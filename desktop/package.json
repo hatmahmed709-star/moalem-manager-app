@@ -1,0 +1,24 @@
+{
+  "name": "moalem-manager-desktop",
+  "version": "2.1.1",
+  "private": true,
+  "description": "نسخة سطح المكتب من مساعد المعلم",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare:web": "node prepare-desktop.mjs",
+    "start": "npm run prepare:web && electron .",
+    "dist:win": "npm run prepare:web && electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.alkadisiya.moalem.desktop",
+    "productName": "مساعد المعلم",
+    "asar": true,
+    "files": ["main.cjs", "www/**/*", "package.json"],
+    "win": {"target": ["nsis", "portable"], "artifactName": "Moalem-Manager-${version}-${arch}.${ext}"},
+    "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true}
+  }
+}

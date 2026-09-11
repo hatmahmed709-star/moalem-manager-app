@@ -1,0 +1,27 @@
+# Gradle and Android build output
+.gradle/
+**/build/
+android/local.properties
+*.apk
+*.aab
+
+# Node and Electron build output
+node_modules/
+desktop/node_modules/
+desktop/dist/
+desktop/out/
+
+# IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Signing keys and local secrets
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+

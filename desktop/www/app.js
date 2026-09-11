@@ -1,0 +1,1668 @@
+"use strict";
+
+const DB_KEY = "moalem_manager_v1";
+const SAFETY_KEY = "moalem_manager_safety_v2";
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+const SUBJECTS = ["الرياضيات", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية"];
+const ATTENDANCE_STATUSES = ["غير مسجل", "حاضر", "غائب", "غائب بعذر", "إجازة", "استئذان", "متأخر", "مريض"];
+const THEMES = [
+  {key:"default", name:"افتراضي", icon:"☀️", colors:["#123a6d","#1d5d96","#d8a31a","#208678"]},
+  {key:"royal-blue", name:"ملكي أزرق", icon:"🌙", colors:["#1937a0","#2563eb","#38bdf8","#0ea5e9"]},
+  {key:"imperial-gold", name:"إمبراطوري ذهبي", icon:"👑", colors:["#9a6500","#d99300","#ffd166","#b7791f"]},
+  {key:"royal-crimson", name:"قرمزي ملكي", icon:"👑", colors:["#8f1238","#e11d48","#fb7185","#be123c"]},
+  {key:"royal-emerald", name:"زمردي ملكي", icon:"💎", colors:["#07664f","#059669","#34d399","#0d9488"]},
+  {key:"royal-purple", name:"بنفسجي ملكي", icon:"🔮", colors:["#5b21b6","#9333ea","#c084fc","#7e22ce"]},
+  {key:"ocean-depths", name:"أعماق المحيط", icon:"🌊", colors:["#075985","#0891b2","#22d3ee","#0e7490"]},
+  {key:"rose-quartz", name:"كوارتز وردي", icon:"🌸", colors:["#be185d","#ec4899","#f9a8d4","#db2777"]},
+  {key:"obsidian", name:"حجر السج", icon:"🖤", colors:["#1f2937","#475569","#94a3b8","#334155"]},
+  {key:"mint-dawn", name:"شفق نعناعي", icon:"💠", colors:["#0f766e","#14b8a6","#5eead4","#0d9488"]},
+  {key:"royal-indigo", name:"نيلي ملكي", icon:"🔷", colors:["#3730a3","#6366f1","#818cf8","#4f46e5"]},
+  {key:"copper-sunset", name:"غروب نحاسي", icon:"🔶", colors:["#9a3412","#f97316","#fb923c","#c2410c"]},
+  {key:"purple-nebula", name:"سديم بنفسجي", icon:"🌌", colors:["#6b21a8","#a21caf","#d946ef","#7e22ce"]},
+  {key:"turquoise-lake", name:"بحيرة فيروزية", icon:"🐬", colors:["#0e7490","#06b6d4","#67e8f9","#0891b2"]},
+  {key:"amber-musk", name:"مسك العنبر", icon:"🔥", colors:["#b45309","#f59e0b","#fb7185","#ea580c"]},
+  {key:"silver-dawn", name:"شفق فضي", icon:"❄️", colors:["#475569","#94a3b8","#e2e8f0","#64748b"]}
+];
+
+const DEFAULT_STATE = {
+  version: 3,
+  security: {
+    username: "akrama1992",
+    passwordHash: "a498a71cb213bd50683d2233253551586f539f13b991d2f798094fc497784887",
+    passwordSalt: "9nJCWG6b9kH1DwphNMOhzg==",
+    passwordIterations: 310000,
+    recoveryHash: "",
+    recoverySalt: "",
+    recoveryIterations: 310000,
+    hashAlgorithm: "PBKDF2-SHA256",
+    configured: true,
+    failedAttempts: 0,
+    lockedUntil: 0
+  },
+  settings: {
+    schoolName: "مدرسة القادسية الابتدائية للبنين",
+    teacherName: "الأستاذ أكرم حاتم الغزالي",
+    academicYear: "2026–2027",
+    schoolGender: "بنين",
+    darkMode: false,
+    themeKey: "default",
+    planFont: "school",
+    backgroundEnabled: true,
+    morningStart: "08:00",
+    eveningStart: "13:00",
+    periodMinutes: 40,
+    periodGapMinutes: 5,
+    periodsPerDay: 6,
+    morningBreakEnabled: true,
+    eveningBreakEnabled: false,
+    breakAfter: 2,
+    breakMinutes: 10,
+    scheduleReversed: false,
+    whatsappNumber: "",
+    whatsappGroup: "",
+    telegramUsername: "",
+    telegramGroup: "",
+    telegramBotToken: "",
+    telegramChatId: "",
+    backupFrequency: "أسبوعي",
+    absenceAlertDays: 3,
+    lowScoreThreshold: 5,
+    lowScoreAlertCount: 3,
+    homeworkAlertCount: 3,
+    behaviorAlertCount: 3,
+    bellsEnabled: true
+  },
+  classes: [],
+  students: [],
+  teachers: [],
+  attendance: {},
+  grades: [],
+  behavior: [],
+  parentContacts: [],
+  homework: {},
+  plans: [],
+  schedule: {},
+  scheduleHistory: [],
+  releases: [],
+  monitorSchedule: {},
+  announcements: [],
+  dailySessions: {},
+  calendar: [],
+  teacherAbsences: [],
+  substitutions: [],
+  schoolArchives: [],
+  trash: [],
+  notifications: [],
+  operations: []
+};
+
+let state = loadState();
+let currentRoute = "home";
+let routeContext = {};
+let nativeSaveResolver = null;
+
+const el = id => document.getElementById(id);
+const uid = prefix => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
+const fmtDate = value => new Intl.DateTimeFormat("ar-IQ", {weekday:"long", year:"numeric", month:"long", day:"numeric"}).format(value ? new Date(`${value}T12:00:00`) : new Date());
+const escapeHTML = value => String(value ?? "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
+const byId = (items, id) => items.find(item => item.id === id);
+
+function loadState() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "null");
+    if (!parsed) return structuredClone(DEFAULT_STATE);
+    return {
+      ...structuredClone(DEFAULT_STATE),
+      ...parsed,
+      security: {...DEFAULT_STATE.security, ...(parsed.security || {})},
+      settings: {...DEFAULT_STATE.settings, ...(parsed.settings || {})}
+    };
+  } catch {
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+function persist() {
+  state.version = 3;
+  localStorage.setItem(DB_KEY, JSON.stringify(state));
+  applySettings();
+  refreshBadge();
+}
+
+function safetySnapshot(reason = "حفظ تلقائي") {
+  try {
+    const previous = JSON.parse(localStorage.getItem(SAFETY_KEY) || "[]");
+    const copy = structuredClone(state);
+    copy.security = {...copy.security, passwordHash:"", passwordSalt:"", recoveryHash:"", recoverySalt:""};
+    previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
+    localStorage.setItem(SAFETY_KEY, JSON.stringify(previous.slice(0,5)));
+  } catch { /* لا توقف العمل إذا امتلأت مساحة التخزين */ }
+}
+
+function ensureAutomaticSafetySnapshot() {
+  const frequency=state.settings.backupFrequency||"أسبوعي";if(frequency==="معطل")return;
+  const last=Date.parse(state.settings.lastAutoSnapshotAt||"")||0,interval=frequency==="يومي"?86400000:7*86400000;
+  if(Date.now()-last<interval)return;safetySnapshot(`نسخة أمان ${frequency}ة`);state.settings.lastAutoSnapshotAt=new Date().toISOString();persist();
+}
+
+function logOperation(action, details = "") {
+  state.operations.unshift({id: uid("op"), at: new Date().toISOString(), action, details});
+  state.operations = state.operations.slice(0, 1500);
+  persist();
+}
+
+function notify(title, message, kind = "info") {
+  state.notifications.unshift({id: uid("nt"), at: new Date().toISOString(), title, message, kind, read: false});
+  state.notifications = state.notifications.slice(0, 300);
+  persist();
+}
+
+function toast(message) {
+  const node = document.createElement("div");
+  node.className = "toast";
+  node.textContent = message;
+  el("toast-root").appendChild(node);
+  setTimeout(() => node.remove(), 2700);
+}
+
+async function legacyHashPassword(value) {
+  if (crypto?.subtle) {
+    const data = new TextEncoder().encode(value);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2,"0")).join("");
+  }
+  let hash = 5381;
+  for (const ch of value) hash = ((hash << 5) + hash) ^ ch.charCodeAt(0);
+  return `fallback_${hash >>> 0}`;
+}
+
+function createSecretSalt() {
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+  return bytesToBase64(bytes);
+}
+
+async function deriveSecretHash(value, saltBase64, iterations = 310000) {
+  if (!crypto?.subtle) throw new Error("التشفير الآمن غير مدعوم على هذا الجهاز");
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(value), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:base64ToBytes(saltBase64), iterations:Number(iterations), hash:"SHA-256"}, material, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2,"0")).join("");
+}
+
+async function createSecretRecord(value, iterations = 310000) {
+  const salt = createSecretSalt();
+  return {hash:await deriveSecretHash(value,salt,iterations),salt,iterations};
+}
+
+async function verifySecret(value, hash, salt, iterations) {
+  if (!hash) return false;
+  if (salt) return await deriveSecretHash(value,salt,iterations||310000) === hash;
+  return await legacyHashPassword(value) === hash;
+}
+
+function applySettings() {
+  document.body.classList.toggle("dark", !!state.settings.darkMode);
+  const theme = THEMES.find(item => item.key === state.settings.themeKey) || THEMES[0];
+  const [primary, primary2, accent, teal] = theme.colors;
+  document.documentElement.style.setProperty("--primary", primary);
+  document.documentElement.style.setProperty("--primary-2", primary2);
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--teal", teal);
+  document.documentElement.style.setProperty("--plan-font", planFontValue(state.settings.planFont));
+  const shell = document.querySelector(".app-shell");
+  if (shell) shell.classList.toggle("no-watermark", !state.settings.backgroundEnabled);
+  if (el("school-name")) el("school-name").textContent = state.settings.schoolName;
+  if (el("academic-year")) el("academic-year").textContent = `العام الدراسي ${state.settings.academicYear}`;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.settings.darkMode ? "#0e1723" : primary);
+}
+
+function planFontValue(key) {
+  return ({
+    school: '"Lateef", "Noto Naskh Arabic", Tahoma, sans-serif',
+    ruqaa: '"Aref Ruqaa", "Noto Naskh Arabic", Tahoma, sans-serif',
+    naskh: '"Noto Naskh Arabic", "Traditional Arabic", Tahoma, sans-serif',
+    formal: '"Noto Kufi Arabic", Tahoma, Arial, sans-serif'
+  })[key] || 'Tahoma, Arial, sans-serif';
+}
+
+async function showAuth() {
+  el("app").classList.add("hidden");
+  const screen = el("auth-screen");
+  screen.classList.remove("hidden");
+  const first = !state.security.configured;
+  const lockedMs = Number(state.security.lockedUntil || 0) - Date.now();
+  screen.innerHTML = `
+    <section class="auth-card">
+      <div class="auth-logo">📘</div>
+      <h1>مساعد المعلم</h1>
+      <p>${first ? "تهيئة حساب المدير لأول مرة" : "تسجيل دخول المدير"}</p>
+      <form id="auth-form">
+        <div class="field"><label>اسم المستخدم</label><input name="username" required readonly value="${escapeHTML(state.security.username)}" autocomplete="username"></div>
+        <div class="field"><label>${first ? "أنشئ كلمة مرور جديدة" : "كلمة المرور"}</label><input name="password" type="password" required minlength="${first?8:6}" autocomplete="${first ? "new-password" : "current-password"}"></div>
+        ${first ? '<div class="field"><label>تأكيد كلمة المرور</label><input name="confirm" type="password" required minlength="8" autocomplete="new-password"></div>' : ""}
+        <p id="auth-error" class="error-text">${lockedMs > 0 ? `الدخول مقفل مؤقتاً. حاول بعد ${Math.ceil(lockedMs/60000)} دقيقة.` : ""}</p>
+        <button class="btn primary block" type="submit" ${lockedMs > 0 ? "disabled" : ""}>${first ? "حفظ وبدء الاستخدام" : "دخول"}</button>
+      </form>
+      ${!first ? '<button id="recover-account" class="btn secondary block" style="margin-top:9px">استعادة الدخول برمز الطوارئ</button>' : ""}
+      <p class="hint">لا تُحفظ كلمة المرور كنص مقروء. احتفظ بنسخة احتياطية من بياناتك بصورة دورية.</p>
+    </section>`;
+  el("auth-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    const username = String(fd.get("username") || "").trim();
+    const password = String(fd.get("password") || "");
+    if (first && password !== String(fd.get("confirm") || "")) {
+      el("auth-error").textContent = "كلمتا المرور غير متطابقتين.";
+      return;
+    }
+    const passwordValid = first ? false : await verifySecret(password,state.security.passwordHash,state.security.passwordSalt,state.security.passwordIterations);
+    if (!first && (username !== state.security.username || !passwordValid)) {
+      state.security.failedAttempts = Number(state.security.failedAttempts || 0) + 1;
+      if (state.security.failedAttempts >= 5) {
+        state.security.failedAttempts = 0;
+        state.security.lockedUntil = Date.now() + 5 * 60 * 1000;
+        persist();
+        el("auth-error").textContent = "تم قفل الدخول لخمس دقائق بعد خمس محاولات خاطئة.";
+        event.currentTarget.querySelector("button[type=submit]").disabled = true;
+      } else {
+        persist();
+        el("auth-error").textContent = `اسم المستخدم أو كلمة المرور غير صحيحة. المحاولات المتبقية: ${5-state.security.failedAttempts}`;
+      }
+      return;
+    }
+    if (first) {
+      const recoveryCode = createRecoveryCode();
+      const passwordRecord=await createSecretRecord(password),recoveryRecord=await createSecretRecord(recoveryCode.replaceAll("-",""));
+      state.security = {
+        username,
+        passwordHash:passwordRecord.hash,
+        passwordSalt:passwordRecord.salt,
+        passwordIterations:passwordRecord.iterations,
+        recoveryHash:recoveryRecord.hash,
+        recoverySalt:recoveryRecord.salt,
+        recoveryIterations:recoveryRecord.iterations,
+        hashAlgorithm:"PBKDF2-SHA256",
+        configured:true,
+        failedAttempts:0,
+        lockedUntil:0
+      };
+      logOperation("تهيئة حساب المدير", `اسم المستخدم: ${username}`);
+      alert(`رمز استرداد الحساب:\n${recoveryCode}\n\nاكتبه في مكان آمن؛ لن يظهر مرة أخرى.`);
+    } else if (!state.security.passwordSalt) {
+      const passwordRecord=await createSecretRecord(password);
+      state.security.passwordHash=passwordRecord.hash;
+      state.security.passwordSalt=passwordRecord.salt;
+      state.security.passwordIterations=passwordRecord.iterations;
+      state.security.hashAlgorithm="PBKDF2-SHA256";
+      logOperation("ترقية حماية الحساب", "تمت ترقية بصمة كلمة المرور القديمة تلقائياً");
+    }
+    if(!first&&!state.security.recoveryHash){const recoveryCode=createRecoveryCode(),recoveryRecord=await createSecretRecord(recoveryCode.replaceAll("-",""));state.security.recoveryHash=recoveryRecord.hash;state.security.recoverySalt=recoveryRecord.salt;state.security.recoveryIterations=recoveryRecord.iterations;alert(`رمز استرداد الحساب:\n${recoveryCode}\n\nاكتبه في مكان آمن؛ لن يظهر مرة أخرى.`);}
+    state.security.failedAttempts = 0;
+    state.security.lockedUntil = 0;
+    persist();
+    sessionStorage.setItem("moalem_session", "1");
+    startApp();
+  });
+  el("recover-account")?.addEventListener("click", showRecoveryForm);
+}
+
+function createRecoveryCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(12);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+  const raw = [...bytes].map(b => chars[b % chars.length]).join("");
+  return raw.match(/.{1,4}/g).join("-");
+}
+
+function showRecoveryForm() {
+  const screen = el("auth-screen");
+  screen.innerHTML = `<section class="auth-card"><div class="auth-logo">🔐</div><h1>استعادة الحساب</h1><p>أدخل رمز الطوارئ الذي ظهر عند الإعداد الأول</p><form id="recovery-form"><div class="field"><label>رمز الاسترداد</label><input name="code" required autocomplete="off"></div><div class="field"><label>كلمة المرور الجديدة</label><input name="password" type="password" minlength="8" required></div><div class="field"><label>تأكيد كلمة المرور</label><input name="confirm" type="password" minlength="8" required></div><p id="recovery-error" class="error-text"></p><button class="btn primary block">تغيير كلمة المرور</button></form><button id="back-login" class="btn secondary block" style="margin-top:9px">العودة للدخول</button></section>`;
+  el("back-login").onclick = showAuth;
+  el("recovery-form").onsubmit = async event => {
+    event.preventDefault(); const fd = new FormData(event.currentTarget);
+    const password = String(fd.get("password") || "");
+    if (password !== String(fd.get("confirm") || "")) { el("recovery-error").textContent = "كلمتا المرور غير متطابقتين."; return; }
+    const code = String(fd.get("code") || "").replaceAll("-", "").trim().toUpperCase();
+    if (!await verifySecret(code,state.security.recoveryHash,state.security.recoverySalt,state.security.recoveryIterations)) { el("recovery-error").textContent = "رمز الاسترداد غير صحيح."; return; }
+    const record=await createSecretRecord(password);
+    state.security.passwordHash=record.hash;state.security.passwordSalt=record.salt;state.security.passwordIterations=record.iterations;state.security.hashAlgorithm="PBKDF2-SHA256";state.security.failedAttempts=0;state.security.lockedUntil=0;
+    logOperation("استعادة حساب المدير", "تم تغيير كلمة المرور برمز الطوارئ");
+    alert("تم تغيير كلمة المرور. يمكنك تسجيل الدخول الآن."); showAuth();
+  };
+}
+
+function startApp() {
+  el("auth-screen").classList.add("hidden");
+  el("app").classList.remove("hidden");
+  applySettings();
+  ensurePrimaryClasses();
+  ensureAutomaticSafetySnapshot();
+  bindGlobalEvents();
+  generateAbsenceAlerts(false);
+  generateSmartAlerts(false);
+  ensureDailyAttendanceReminder();
+  syncNativeBellSchedule();
+  navigate("home");
+  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+function syncNativeBellSchedule() {
+  if (!window.Android?.syncBellSchedule) return;
+  if (!state.settings.bellsEnabled) { window.Android.syncBellSchedule("[]"); return; }
+  const bells=[]; let id=1;
+  const holidays=(state.calendar||[]).filter(x=>x.type==="عطلة").map(x=>x.date).join(",");
+  for (let day=0;day<DAYS.length;day++) {
+      const shift=schoolShiftForDay(day);
+      for (const period of buildPeriodTimes(shift)) {
+        const start=new Date(period.startMin*60000), end=new Date(period.endMin*60000);
+        bells.push({id:id++,weekday:day+1,hour:start.getUTCHours(),minute:start.getUTCMinutes(),title:`بدء الحصة ${ordinal(period.number)}`,message:`الدوام ${shift} • ${period.start}`,skipDates:holidays});
+        bells.push({id:id++,weekday:day+1,hour:end.getUTCHours(),minute:end.getUTCMinutes(),title:`انتهاء الحصة ${ordinal(period.number)}`,message:`الدوام ${shift} • ${period.end}`,skipDates:holidays});
+      }
+  }
+  window.Android.syncBellSchedule(JSON.stringify(bells));
+}
+
+function ensureDailyAttendanceReminder() {
+  const jsDay=new Date().getDay(); if(jsDay<0||jsDay>4)return;
+  const date=todayISO();
+  if((state.calendar||[]).some(x=>x.date===date&&x.type==="عطلة"))return;
+  const incomplete=state.classes.filter(c=>{const pupils=state.students.filter(s=>s.classId===c.id);const rec=state.attendance[`${date}|${c.id}`]||{};return pupils.length&&pupils.some(s=>!rec[s.id]||rec[s.id].status==="غير مسجل");});
+  if(!incomplete.length)return;
+  const marker=`attendance:${date}`;
+  if(!state.notifications.some(n=>n.marker===marker)){
+    state.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title:"تسجيل الحضور اليومي",message:`توجد ${incomplete.length} صفوف لم يكتمل تسجيل حضورها اليوم.`,kind:"warning",read:false});persist();
+  }
+}
+
+function bindGlobalEvents() {
+  if (document.body.dataset.bound) return;
+  document.body.dataset.bound = "1";
+  document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => navigate(btn.dataset.route)));
+  el("settings-button").addEventListener("click", openSettings);
+  el("alerts-button").addEventListener("click", openAlerts);
+  document.addEventListener("click", event => {
+    const target = event.target.closest("[data-go]");
+    if (target) {
+      const context = {};
+      if (target.dataset.subject) context.subject = target.dataset.subject;
+      if (target.dataset.grade) context.classId = state.classes.find(c=>c.grade===target.dataset.grade)?.id || "";
+      navigate(target.dataset.go, context);
+    }
+  });
+}
+
+function navigate(route, context = {}) {
+  currentRoute = route;
+  routeContext = context;
+  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
+  document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.route === rootRoute));
+  const renders = {home:renderHome, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
+  (renders[route] || renderHome)();
+  el("main-content").focus({preventScroll:true});
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function refreshBadge() {
+  if (!el("alerts-badge")) return;
+  const count = state.notifications.filter(n => !n.read).length;
+  el("alerts-badge").textContent = String(count);
+  el("alerts-badge").classList.toggle("hidden", !count);
+}
+
+function classLabel(c) {
+  return c ? `الصف ${c.grade}` : "غير محدد";
+}
+
+function ensurePrimaryClasses() {
+  const before=JSON.stringify(state.classes||[]),source=Array.isArray(state.classes)?state.classes:[];
+  const canonical=[],remap=new Map();
+  for(const grade of GRADES){
+    const matches=source.filter(c=>c.grade===grade);
+    const cls=matches[0]||{id:uid("class"),grade,subjectQuotas:{}};
+    const quotas={};
+    for(const item of matches){
+      remap.set(item.id,cls.id);
+      for(const [subject,count] of Object.entries(item.subjectQuotas||{}))quotas[subject]=Math.max(Number(quotas[subject]||0),Number(count||0));
+    }
+    cls.grade=grade;cls.section="";cls.shift="متناوب";cls.subjectQuotas=Object.keys(quotas).length?quotas:(cls.subjectQuotas||{});
+    canonical.push(cls);
+  }
+  for(const item of source){
+    if(!remap.has(item.id))remap.set(item.id,canonical[0].id);
+  }
+  const mapped=id=>remap.get(id)||id;
+  const remapKeyedObject=value=>{
+    const output={};
+    for(const [key,item] of Object.entries(value||{})){
+      const nextKey=key.split("|").map(part=>mapped(part)).join("|");
+      output[nextKey]=output[nextKey]&&item&&typeof item==="object"&&!Array.isArray(item)?{...output[nextKey],...item}:item;
+    }
+    return output;
+  };
+  state.classes=canonical;
+  state.students.forEach(item=>item.classId=mapped(item.classId));
+  state.grades.forEach(item=>item.classId=mapped(item.classId));
+  state.behavior.forEach(item=>item.classId=mapped(item.classId));
+  state.parentContacts.forEach(item=>{if(item.classId)item.classId=mapped(item.classId);});
+  state.announcements.forEach(item=>{if(item.classId)item.classId=mapped(item.classId);});
+  state.attendance=remapKeyedObject(state.attendance);
+  state.homework=remapKeyedObject(state.homework);
+  state.dailySessions=remapKeyedObject(state.dailySessions);
+  state.schedule=remapKeyedObject(state.schedule);
+  state.scheduleHistory.forEach(item=>item.schedule=remapKeyedObject(item.schedule));
+  state.substitutions.forEach(item=>{if(item.scheduleKey)item.scheduleKey=item.scheduleKey.split("|").map(part=>mapped(part)).join("|");});
+  if(before!==JSON.stringify(state.classes)||[...remap].some(([from,to])=>from!==to))persist();
+}
+
+function schoolShiftForDay(dayIndex, school="primary") {
+  const original = dayIndex <= 1 ? "مسائي" : "صباحي";
+  const primary = state.settings.scheduleReversed ? (original === "صباحي" ? "مسائي" : "صباحي") : original;
+  return school === "secondary" ? (primary === "صباحي" ? "مسائي" : "صباحي") : primary;
+}
+
+function renderHeader(title, subtitle = "") {
+  return `<h1 class="page-title">${escapeHTML(title)}</h1>${subtitle ? `<p class="page-subtitle">${escapeHTML(subtitle)}</p>` : ""}`;
+}
+
+function getCurrentPeriod() {
+  const now = new Date();
+  if((state.calendar||[]).some(x=>x.date===todayISO()&&x.type==="عطلة"))return null;
+  const minutes = now.getHours()*60 + now.getMinutes();
+  const dayIndex = DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(now));
+  if (dayIndex < 0) return null;
+  const shift=schoolShiftForDay(dayIndex),periods=buildPeriodTimes(shift);
+  const match = periods.find(p => minutes >= p.startMin && minutes < p.endMin);
+  if (match) return {...match, shift};
+  return null;
+}
+
+function defaultSubjectForClass(classId) {
+  const grade=byId(state.classes,classId)?.grade;
+  if(grade==="الأول")return "الرياضيات";
+  if(grade==="الثاني")return "التربية الإسلامية";
+  if(["الثالث","الرابع"].includes(grade))return "العلوم";
+  return "اللغة العربية";
+}
+
+function incompleteDailyClass() {
+  return state.classes.find(c=>{
+    const pupils=state.students.filter(s=>s.classId===c.id);
+    const session=state.dailySessions?.[`${todayISO()}|${c.id}`];
+    return pupils.length&&!session?.completed;
+  })||state.classes.find(c=>state.students.some(s=>s.classId===c.id));
+}
+
+function renderHome() {
+  const period = getCurrentPeriod();
+  const todayDay = new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(new Date());
+  const dayIndex = DAYS.indexOf(todayDay);
+  const scheduleEntry = period && dayIndex >= 0 ? Object.entries(state.schedule).find(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===period.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===period.number;})?.[1] : null;
+  const incompleteClasses = state.classes.filter(c => {
+    const key = `${todayISO()}|${c.id}`;
+    const pupils = state.students.filter(s => s.classId === c.id);
+    return pupils.length && pupils.some(s => !state.attendance[key]?.[s.id] || state.attendance[key][s.id].status === "غير مسجل");
+  }).length;
+  const features = [
+    ["📚","سجل الدرجات","يومي وأسبوعي وشهري ونصف السنة","gradebook"],
+    ["📝","الخطة الدراسية","خطة يومية وخماسية للعلوم","plans"],
+    ["🖨️","التقارير والطباعة","PDF وسجل الصف والتلميذ","reports"]
+  ];
+  const todayEvents=(state.calendar||[]).filter(x=>x.date===todayISO());
+  const smartCount=state.notifications.filter(n=>!n.read&&["learning","homework","behavior","improvement"].includes(n.category)).length;
+  el("main-content").innerHTML = `
+    <section class="hero">
+      <div class="today">${fmtDate()}</div>
+      <h1>${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : "لا توجد حصة جارية الآن"}</h1>
+      <p>${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")}` : period ? `${period.start} – ${period.end}` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
+      <div class="chip-row"><span class="chip">⏱️ مدة الحصة ${state.settings.periodMinutes} دقيقة</span><span class="chip">📅 ${state.settings.academicYear}</span></div>
+    </section>
+
+    <h2 class="section-title">موجز اليوم</h2>
+    <section class="dashboard-grid">
+      <article class="card stat-card"><span class="label">إجمالي التلاميذ</span><span class="value">${state.students.length}</span><span class="hint">في ستة صفوف</span></article>
+      <article class="card stat-card"><span class="label">حضور غير مكتمل</span><span class="value">${incompleteClasses}</span><span class="hint">صفوف تحتاج تسجيل اليوم</span></article>
+      <article class="card stat-card"><span class="label">خطط هذا الشهر</span><span class="value">${state.plans.filter(p => p.date?.slice(0,7) === todayISO().slice(0,7)).length}</span><span class="hint">محفوظة تلقائياً</span></article>
+      <article class="card stat-card"><span class="label">تنبيهات جديدة</span><span class="value">${state.notifications.filter(n=>!n.read).length}</span><span class="hint">اضغط الجرس لعرضها</span></article>
+    </section>
+
+    ${todayEvents.length||smartCount?`<section class="notice ${smartCount?"warning":""}" style="margin-top:14px"><strong>متابعة اليوم:</strong> ${todayEvents.map(x=>escapeHTML(x.title)).join("، ")||`${smartCount} تنبيهات تعليمية وسلوكية تحتاج مراجعة`}</section>`:""}
+
+    <h2 class="section-title">موادي وتلاميذي</h2>
+    <section class="grid two feature-grid">
+      ${[["الأول","الرياضيات","🔢"],["الثاني","التربية الإسلامية","📖"],["الثالث","العلوم","🔬"],["الرابع","العلوم","🌱"]].map(([grade,subject,emoji]) => `
+        <button class="feature-card" data-go="gradebook" data-grade="${grade}" data-subject="${subject}">
+          <span class="emoji">${emoji}</span><span><strong>${subject}</strong><small>الصف ${grade} • تقييم من 10</small></span><span>‹</span>
+        </button>`).join("")}
+    </section>
+
+    <h2 class="section-title">الأقسام</h2>
+    <section class="grid two feature-grid">${features.map(([emoji,title,sub,go]) => `<button class="feature-card" data-go="${go}"><span class="emoji">${emoji}</span><span><strong>${title}</strong><small>${sub}</small></span><span>‹</span></button>`).join("")}</section>`;
+}
+
+function renderTimetable() {
+  const reversed=!!state.settings.scheduleReversed;
+  const items=[
+    ["📊","موجز اليوم","الحصص والتوقيت والمفرغون والمراقبون","todaySchedule"],
+    ["🧑‍🏫","جدول المعلمين","اضغط اسم المعلم لعرض توزيع حصصه","teacherSchedules"],
+    ["🗓️","الجدول الأسبوعي","جميع الصفوف والحصص من الأحد إلى الخميس","schedule"],
+    ["⚙️","إعدادات الجدول","الدوام والتوقيت والأنصبة والمراقبة","scheduleSettings"]
+  ];
+  el("main-content").innerHTML=`${renderHeader("الجدول المدرسي", "الإدارة الكاملة للدوام والحصص الأسبوعية")}
+    <div class="notice"><strong>${reversed?"نظام ما بعد نصف السنة":"نظام ما قبل نصف السنة"}:</strong> الأحد والاثنين ${reversed?"صباحي":"مسائي"}، والثلاثاء إلى الخميس ${reversed?"مسائي":"صباحي"}. <span class="pill">صباحي ومسائي معاً</span></div>
+    <section class="grid two feature-grid" style="margin-top:14px">${items.map(([e,t,s,g])=>`<button class="feature-card" data-go="${g}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</section>`;
+}
+
+function scheduleItemForDate(key,date) {
+  const base=state.schedule[key];if(!base)return null;const substitution=state.substitutions.find(x=>x.date===date&&x.scheduleKey===key);if(!substitution)return base;const teacher=byId(state.teachers,substitution.substituteTeacherId);return{...base,teacher:`${teacher?.name||"غير محدد"} (بديل)`,teacherId:substitution.substituteTeacherId,isSubstitution:true};
+}
+
+function renderTodaySchedule() {
+  const todayName=new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(new Date()),dayIndex=DAYS.indexOf(todayName);
+  if(dayIndex<0){el("main-content").innerHTML=`${renderHeader("موجز اليوم",fmtDate())}${emptyState("🏫","لا يوجد دوام اليوم","أيام الدوام من الأحد إلى الخميس.")}<button class="btn secondary" data-go="timetable">العودة</button>`;return;}
+  const date=todayISO(),holiday=(state.calendar||[]).find(x=>x.date===date&&x.type==="عطلة"),shift=schoolShiftForDay(dayIndex),periods=buildPeriodTimes(shift),nowMin=new Date().getHours()*60+new Date().getMinutes();
+  const current=periods.find(p=>nowMin>=p.startMin&&nowMin<p.endMin),next=periods.find(p=>nowMin<p.startMin);
+  const focus=holiday?null:current||next,focusLabel=holiday?`عطلة: ${holiday.title}`:current?`الحصة ${ordinal(current.number)} جارية الآن`:next?`الحصة ${ordinal(next.number)} القادمة`:"انتهى الدوام اليوم";
+  const rows=periods.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${GRADES.map(grade=>{const cls=state.classes.find(c=>c.grade===grade),key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=scheduleItemForDate(key,date);return `<td>${item?`<strong>${escapeHTML(item.subject)}</strong><small>${escapeHTML(item.teacher||"")}${item.isSubstitution?' • طوارئ':''}</small>`:"—"}</td>`;}).join("")}</tr>`).join("");
+  const released=state.releases.filter(r=>r.days.includes(dayIndex)&&(r.shift==="اليوم كاملاً"||r.shift===`${shift} فقط`)).map(r=>byId(state.teachers,r.teacherId)?.name).filter(Boolean);
+  const monitors=(state.monitorSchedule?.[dayIndex]||[]).map(id=>byId(state.teachers,id)?.name).filter(Boolean);
+  el("main-content").innerHTML=`${renderHeader("موجز اليوم",fmtDate())}
+    <section class="hero live-period"><div class="today">دوام المدرسة الأصلية • ${shift}</div><h1>${focusLabel}</h1><div class="big-time">${focus?`${focus.start} – ${focus.end}`:"—"}</div><p>دوام المدرسة الفرعية اليوم: ${schoolShiftForDay(dayIndex,"secondary")}</p></section>
+    <section class="dashboard-grid" style="margin-top:14px"><article class="card stat-card"><span class="label">المعلمون المفرغون</span><span class="value">${released.length}</span><span class="hint">${released.join("، ")||"لا يوجد"}</span></article><article class="card stat-card"><span class="label">المعلمون المراقبون</span><span class="value">${monitors.length}</span><span class="hint">${monitors.join("، ")||"لم يُحددوا"}</span></article></section>
+    <h2 class="section-title">حصص اليوم</h2><div class="table-wrap"><table><thead><tr><th>الحصة</th>${GRADES.map(g=>`<th>${g}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="toolbar no-print" style="margin-top:14px"><button class="btn secondary" data-go="timetable">العودة</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة اليوم</button></div>`;
+}
+
+function renderTeacherSchedules() {
+  const teacherId=routeContext.teacherId||"",teacher=byId(state.teachers,teacherId);
+  if(!teacher){
+    el("main-content").innerHTML=`${renderHeader("جداول المعلمين", "اختر المعلم لعرض توزيع حصصه الأسبوعية")}
+      <div class="toolbar no-print"><button class="btn secondary" data-go="timetable">→ الجدول المدرسي</button><button id="add-teacher" class="btn primary">＋ إضافة معلم</button></div>
+      ${state.teachers.length?`<div class="list">${state.teachers.map((t,i)=>{const count=Object.values(state.schedule).filter(x=>x.teacherId===t.id).length;return `<button class="feature-card" data-teacher-schedule="${t.id}"><span class="class-number">${i+1}</span><span><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.subject||"")} • ${count} حصة موزعة من نصاب ${t.quota||0}</small></span><span>‹</span></button>`;}).join("")}</div>`:emptyState("🧑‍🏫","لا يوجد معلمون","أضف الكادر التدريسي أولاً.")}`;
+    el("add-teacher").onclick=()=>openTeacherForm();
+    document.querySelectorAll("[data-teacher-schedule]").forEach(b=>b.onclick=()=>navigate("teacherSchedules",{teacherId:b.dataset.teacherSchedule}));
+    return;
+  }
+  const rows=DAYS.map((day,dayIndex)=>{const shift=schoolShiftForDay(dayIndex),lessons=[];for(let p=1;p<=Number(state.settings.periodsPerDay);p++){const hit=Object.entries(state.schedule).find(([k,v])=>{const x=k.split("|");return v.teacherId===teacherId&&Number(x[2])===dayIndex&&Number(x[3])===p;});if(hit){const parts=hit[0].split("|"),cls=byId(state.classes,parts[1]),time=buildPeriodTimes(shift)[p-1];lessons.push(`${ordinal(p)} (${time.start}) — ${classLabel(cls)} — ${hit[1].subject}`);}}return `<tr><td>${day}<small>${shift}</small></td><td>${lessons.length?lessons.map(x=>`<div>${escapeHTML(x)}</div>`).join(""):"مفرغ من الحصص"}</td><td>${lessons.length}</td></tr>`;}).join("");
+  el("main-content").innerHTML=`${renderHeader(`جدول ${teacher.name}`, `${teacher.subject} • النصاب ${teacher.quota||0} حصة`)}<div class="toolbar no-print"><button id="back-teachers" class="btn secondary">→ جميع المعلمين</button><button id="edit-current-teacher" class="btn secondary">تعديل المعلم</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button></div><div class="print-header"><h2>${state.settings.schoolName}</h2><p>${teacher.name} • ${state.settings.academicYear}</p></div><div class="table-wrap"><table><thead><tr><th>اليوم</th><th>الحصص</th><th>العدد</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  el("back-teachers").onclick=()=>navigate("teacherSchedules");el("edit-current-teacher").onclick=()=>openTeacherForm(teacher);
+}
+
+function renderScheduleSettings() {
+  const s=state.settings,reversed=!!s.scheduleReversed;
+  const primary=DAYS.map((d,i)=>`<span class="chip">${d}: ${schoolShiftForDay(i)}</span>`).join(""),secondary=DAYS.map((d,i)=>`<span class="chip">${d}: ${schoolShiftForDay(i,"secondary")}</span>`).join("");
+  el("main-content").innerHTML=`${renderHeader("إعدادات الجدول", "كل ما يتعلق بالدوام والتوقيت والتوزيع في مكان واحد")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="timetable">→ الجدول المدرسي</button></div>
+    <section class="card"><h2 class="section-title" style="margin-top:0">نظام الدوام قبل وبعد نصف السنة</h2><p><strong>المدرسة الأصلية — ${reversed?"بعد نصف السنة":"قبل نصف السنة"}:</strong> ${escapeHTML(s.schoolName)}</p><div class="chip-row">${primary}</div><p><strong>المدرسة الفرعية:</strong> دوام معاكس للمدرسة الأصلية</p><div class="chip-row">${secondary}</div><div class="notice ${reversed?"warning":""}" style="margin-top:12px">${reversed?"تم اعتماد نظام ما بعد نصف السنة: الأحد والاثنين صباحي، والثلاثاء إلى الخميس مسائي.":"نظام ما قبل نصف السنة: الأحد والاثنين مسائي، والثلاثاء إلى الخميس صباحي."}</div><button id="reverse-shifts" class="btn warning" style="margin-top:12px">⇄ ${reversed?"العودة إلى نظام ما قبل نصف السنة":"اعتماد نظام ما بعد نصف السنة"}</button><p class="hint">اضغط الزر عند بدء النصف الثاني؛ سيُعكس الدوام والجدول والتنبيهات معاً.</p></section>
+    <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">أوقات الدوام والحصص</h2><form id="schedule-time-form"><div class="grid two"><div class="field"><label>بداية الصباحي</label><input name="morningStart" type="time" value="${s.morningStart}"></div><div class="field"><label>بداية المسائي</label><input name="eveningStart" type="time" value="${s.eveningStart}"></div><div class="field"><label>مدة الحصة بالدقائق</label><input name="periodMinutes" type="number" min="20" max="90" value="${s.periodMinutes}"></div><div class="field"><label>الفاصل بين الحصص</label><input name="periodGapMinutes" type="number" min="0" max="30" value="${s.periodGapMinutes||0}"></div><div class="field"><label>عدد الحصص يومياً</label><input name="periodsPerDay" type="number" min="1" max="10" value="${s.periodsPerDay}"></div><div class="field"><label>الاستراحة بعد الحصة</label><input name="breakAfter" type="number" min="1" max="9" value="${s.breakAfter}"></div><div class="field"><label>مدة الاستراحة الطويلة</label><input name="breakMinutes" type="number" min="1" max="60" value="${s.breakMinutes}"></div></div><label class="check-line"><input name="morningBreakEnabled" type="checkbox" ${s.morningBreakEnabled?"checked":""}> تفعيل الاستراحة الطويلة في الصباحي</label><label class="check-line"><input name="eveningBreakEnabled" type="checkbox" ${s.eveningBreakEnabled?"checked":""}> تفعيل الاستراحة الطويلة في المسائي</label><label class="check-line"><input name="bellsEnabled" type="checkbox" ${s.bellsEnabled?"checked":""}> تنبيهات بداية ونهاية الحصص حتى بعد إغلاق التطبيق</label><button class="btn primary">حفظ التوقيتات</button></form></section>
+    <h2 class="section-title">إعدادات التوزيع</h2><section class="grid two feature-grid"><button class="feature-card" data-go="teacherSchedules"><span class="emoji">🧑‍🏫</span><span><strong>الكادر التدريسي</strong><small>${state.teachers.length} معلم</small></span><span>‹</span></button><button class="feature-card" data-go="releases"><span class="emoji">🚫</span><span><strong>المعلمون المفرغون</strong><small>يوم واحد أو عدة أيام</small></span><span>‹</span></button><button class="feature-card" data-go="monitors"><span class="emoji">👮</span><span><strong>جدول المراقبين</strong><small>أربعة مراقبين اختياريين يومياً</small></span><span>‹</span></button><button class="feature-card" data-go="substitutions"><span class="emoji">🔄</span><span><strong>غياب المعلمين والبدائل</strong><small>جدول طوارئ دون تغيير الجدول الأصلي</small></span><span>‹</span></button><button class="feature-card" data-go="calendar"><span class="emoji">📅</span><span><strong>التقويم المدرسي</strong><small>العطل والامتحانات والاجتماعات</small></span><span>‹</span></button>${GRADES.map(g=>{const c=state.classes.find(x=>x.grade===g),total=Object.values(c?.subjectQuotas||{}).reduce((a,b)=>a+Number(b||0),0);return `<button class="feature-card" data-quota-class="${c?.id||""}"><span class="emoji">📚</span><span><strong>نصاب الصف ${g}</strong><small>${total} من ${Number(s.periodsPerDay)*5} حصة</small></span><span>‹</span></button>`;}).join("")}</section>`;
+  el("reverse-shifts").onclick=reverseSchoolShifts;
+  el("schedule-time-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{morningStart:String(fd.get("morningStart")),eveningStart:String(fd.get("eveningStart")),periodMinutes:Number(fd.get("periodMinutes")),periodGapMinutes:Number(fd.get("periodGapMinutes")),periodsPerDay:Number(fd.get("periodsPerDay")),breakAfter:Number(fd.get("breakAfter")),breakMinutes:Number(fd.get("breakMinutes")),morningBreakEnabled:fd.get("morningBreakEnabled")==="on",eveningBreakEnabled:fd.get("eveningBreakEnabled")==="on",bellsEnabled:fd.get("bellsEnabled")==="on"});logOperation("تعديل توقيتات الجدول",`الحصة ${state.settings.periodMinutes} دقيقة، الفاصل ${state.settings.periodGapMinutes} دقائق`);syncNativeBellSchedule();toast("تم حفظ توقيتات الجدول");renderScheduleSettings();};
+  document.querySelectorAll("[data-quota-class]").forEach(b=>b.onclick=()=>openQuotaForm(b.dataset.quotaClass));
+}
+
+function reverseSchoolShifts() {
+  const next=!state.settings.scheduleReversed;
+  if(!confirm(next?"اعتماد نظام ما بعد نصف السنة: الأحد والاثنين صباحي والثلاثاء إلى الخميس مسائي؟":"العودة إلى نظام ما قبل نصف السنة؟"))return;
+  state.settings.scheduleReversed=next;
+  const remapped={};for(const [key,value] of Object.entries(state.schedule)){const p=key.split("|");if(p.length===5){p[0]=schoolShiftForDay(Number(p[2]));remapped[p.join("|")]=value;}else remapped[key]=value;}state.schedule=remapped;
+  logOperation("تغيير مرحلة الدوام",next?"ما بعد نصف السنة: الأحد والاثنين صباحي، والثلاثاء إلى الخميس مسائي":"ما قبل نصف السنة: الأحد والاثنين مسائي، والثلاثاء إلى الخميس صباحي");syncNativeBellSchedule();notify("تم تغيير نظام الدوام","تم تحديث الجدول والتوقيتات والتنبيهات وفق مرحلة السنة الدراسية.","warning");renderScheduleSettings();
+}
+
+function renderMonitors() {
+  const rows=DAYS.map((day,i)=>`<tr><td><strong>${day}</strong><small>${schoolShiftForDay(i)}</small></td>${[0,1,2,3].map(slot=>`<td><select class="table-select monitor-select" data-day="${i}" data-slot="${slot}"><option value="">اختياري</option>${state.teachers.map(t=>`<option value="${t.id}" ${(state.monitorSchedule?.[i]||[])[slot]===t.id?"selected":""}>${escapeHTML(t.name)}</option>`).join("")}</select></td>`).join("")}</tr>`).join("");
+  el("main-content").innerHTML=`${renderHeader("جدول المراقبين", "حتى أربعة مراقبين اختياريين لكل يوم")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button><button id="save-monitors" class="btn primary">حفظ الجدول</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button></div><div class="print-header"><h2>${state.settings.schoolName}</h2><p>جدول المراقبين • ${state.settings.academicYear}</p></div><div class="table-wrap"><table><thead><tr><th>اليوم</th><th>المراقب الأول</th><th>المراقب الثاني</th><th>المراقب الثالث</th><th>المراقب الرابع</th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint">يمكن ترك أي خانة فارغة. يخفف التوزيع حصص المعلم في يوم مراقبته قدر الإمكان.</p>`;
+  el("save-monitors").onclick=()=>{const next={};for(let day=0;day<5;day++){const ids=[...document.querySelectorAll(`.monitor-select[data-day="${day}"]`)].map(x=>x.value).filter(Boolean);if(new Set(ids).size!==ids.length){toast(`يوجد معلم مكرر يوم ${DAYS[day]}`);return;}next[day]=ids;}state.monitorSchedule=next;state.teachers.forEach(t=>t.monitorDays=DAYS.map((_,i)=>i).filter(i=>(next[i]||[]).includes(t.id)));logOperation("تعديل جدول المراقبين","تم حفظ المراقبين من الأحد إلى الخميس");toast("تم حفظ جدول المراقبين");renderMonitors();};
+}
+
+function ordinal(n) {
+  return ["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة"][n] || String(n);
+}
+
+function parseClock(value) {
+  const [h,m] = String(value).split(":").map(Number);
+  return h*60+m;
+}
+
+function clock(min) {
+  const h24 = Math.floor(min/60)%24;
+  const m = min%60;
+  const suffix = h24 < 12 ? "ص" : "م";
+  const h = h24%12 || 12;
+  return `${h}:${String(m).padStart(2,"0")} ${suffix}`;
+}
+
+function buildPeriodTimes(shift) {
+  let cursor = parseClock(shift === "صباحي" ? state.settings.morningStart : state.settings.eveningStart);
+  const breakEnabled = shift === "صباحي" ? state.settings.morningBreakEnabled : state.settings.eveningBreakEnabled;
+  const rows = [];
+  for (let i=1; i<=Number(state.settings.periodsPerDay); i++) {
+    const startMin = cursor;
+    const endMin = cursor + Number(state.settings.periodMinutes);
+    rows.push({number:i,startMin,endMin,start:clock(startMin),end:clock(endMin)});
+    cursor = endMin;
+    if (i < Number(state.settings.periodsPerDay)) {
+      cursor += breakEnabled && i === Number(state.settings.breakAfter)
+        ? Number(state.settings.breakMinutes)
+        : Number(state.settings.periodGapMinutes || 0);
+    }
+  }
+  return rows;
+}
+
+function renderWeeklySchedule() {
+  ensurePrimaryClasses();
+  if(routeContext.classId){renderSchedule();return;}
+  const dayCards=DAYS.map((day,dayIndex)=>{
+    const shift=schoolShiftForDay(dayIndex),times=buildPeriodTimes(shift);
+    const rows=times.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${GRADES.map(grade=>{
+      const cls=state.classes.find(c=>c.grade===grade),key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=state.schedule[key];
+      return `<td class="schedule-cell" data-schedule-key="${key}">${item?`<strong>${escapeHTML(item.subject)}</strong><small>${escapeHTML(item.teacher||"")}</small>`:'<span class="hint">＋</span>'}</td>`;
+    }).join("")}</tr>`).join("");
+    return `<section class="card day-schedule"><div class="day-heading"><h2>${day}</h2><span class="pill ${shift==="صباحي"?"success":"warning"}">${shift}</span></div><div class="table-wrap"><table><thead><tr><th>الحصة</th>${GRADES.map(g=>`<th>${g}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+  }).join("");
+  el("main-content").innerHTML=`${renderHeader("الجدول الأسبوعي", "جميع حصص الأسبوع للصفوف الستة مع توقيتها")}
+    <div class="toolbar no-print"><button id="back-timetable" class="btn secondary">→ الجدول المدرسي</button><div class="field"><label>تعديل جدول صف</label><select id="edit-class-schedule"><option value="">اختر الصف</option>${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}">${classLabel(c)}</option>`).join("")}</select></div><button id="teacher-releases" class="btn warning">🚫 تفريغ المعلمين</button><button id="print-all-schedule" class="btn secondary">🖨️ طباعة الكل</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>الجدول الأسبوعي • ${state.settings.academicYear}</p></div>${dayCards}`;
+  el("back-timetable").onclick=()=>navigate("timetable");
+  el("edit-class-schedule").onchange=e=>{if(e.target.value)navigate("schedule",{classId:e.target.value});};
+  el("teacher-releases").onclick=()=>navigate("releases");
+  el("print-all-schedule").onclick=()=>window.print();
+  document.querySelectorAll("[data-schedule-key]").forEach(cell=>cell.onclick=()=>openScheduleEditor(cell.dataset.scheduleKey));
+}
+
+function renderSchedule() {
+  ensurePrimaryClasses();
+  const classId = routeContext.classId || state.classes[0]?.id || "";
+  const selectedClass = byId(state.classes,classId);
+  let cells = `<div class="head">الحصة</div>${DAYS.map((d,i)=>`<div class="head">${d}<br><small>${schoolShiftForDay(i)}</small></div>`).join("")}`;
+  for (let period=1;period<=Number(state.settings.periodsPerDay);period++) {
+    cells += `<div class="head">${ordinal(period)}</div>`;
+    for (let day=0; day<5; day++) {
+      const shift=schoolShiftForDay(day),time=buildPeriodTimes(shift)[period-1],key = `${shift}|${classId}|${day}|${period}|slot`,item = state.schedule[key];
+      cells += `<div class="schedule-cell" data-schedule-key="${key}"><small>${time.start}–${time.end}</small>${item ? `<div class="subject">${escapeHTML(item.subject)}</div><div class="meta">${escapeHTML(item.teacher || "")}</div>` : '<span class="hint">+ إضافة</span>'}</div>`;
+    }
+  }
+  el("main-content").innerHTML = `${renderHeader(`تعديل ${classLabel(selectedClass)}`, "تعديل يدوي أو توزيع آلي مع كشف التعارضات")}
+    <div class="toolbar no-print"><button id="back-weekly" class="btn secondary">→ الجدول الأسبوعي</button><div class="field"><label>الصف</label><select id="schedule-class">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><button id="configure-quotas" class="btn secondary">مواد وحصص الصف</button><button id="generate-class-schedule" class="btn primary">⚙️ توليد جدول الصف</button><button id="undo-schedule" class="btn secondary" ${state.scheduleHistory.length?"":"disabled"}>↶ تراجع (${state.scheduleHistory.length})</button></div>
+    ${selectedClass?`<div class="notice">${classLabel(selectedClass)} • مجموع الحصص المطلوبة: ${Object.values(selectedClass.subjectQuotas||{}).reduce((a,b)=>a+Number(b||0),0)} من ${Number(state.settings.periodsPerDay)*5}</div>`:""}
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • ${state.settings.academicYear}</p></div>
+    <div class="table-wrap"><div class="schedule-grid">${cells}</div></div>
+    <div class="toolbar no-print" style="margin-top:14px"><button class="btn secondary" id="print-schedule">🖨️ طباعة</button><button class="btn danger" id="clear-schedule">مسح جدول الصف</button></div>`;
+  el("back-weekly").onclick=()=>navigate("schedule");
+  el("schedule-class").onchange=e=>navigate("schedule",{classId:e.target.value});
+  document.querySelectorAll("[data-schedule-key]").forEach(cell => cell.onclick=()=>openScheduleEditor(cell.dataset.scheduleKey));
+  el("print-schedule").onclick = () => window.print();
+  el("configure-quotas").onclick=()=>openQuotaForm(classId);
+  el("generate-class-schedule").onclick=()=>generateClassSchedule(classId);
+  el("undo-schedule").onclick=undoSchedule;
+  el("clear-schedule").onclick=() => {
+    if (!confirm(`هل تريد مسح جدول ${classLabel(selectedClass)}؟`)) return;
+    rememberSchedule("مسح جدول صف");
+    Object.keys(state.schedule).filter(k => k.split("|")[1]===classId).forEach(k => delete state.schedule[k]);
+    logOperation("مسح جدول صف", classLabel(selectedClass)); notify("تغيير الجدول",`تم مسح جدول ${classLabel(selectedClass)}.`,"warning");
+    renderSchedule();
+  };
+}
+
+function openScheduleEditor(key) {
+  const current = state.schedule[key] || {};
+  const [shift,classId,day,period] = key.split("|");
+  const cls=byId(state.classes,classId);
+  const body = `
+    <form id="schedule-form">
+      <div class="notice">${classLabel(cls)} • ${DAYS[Number(day)]} • الحصة ${ordinal(Number(period))}</div>
+      <div class="field"><label>المادة</label><select name="subject"><option value="">اختر المادة</option>${SUBJECTS.map(s=>`<option ${current.subject===s?"selected":""}>${s}</option>`).join("")}</select></div>
+      <div class="field"><label>المعلم</label><select name="teacherId"><option value="">دون تحديد</option>${state.teachers.map(t=>`<option value="${t.id}" ${current.teacherId===t.id?"selected":""}>${escapeHTML(t.name)} – ${escapeHTML(t.subject)}</option>`).join("")}</select></div>
+      <div class="form-actions"><button class="btn primary" type="submit">حفظ الحصة</button>${current.subject?'<button class="btn danger" type="button" id="delete-cell">حذف</button>':""}</div>
+    </form>`;
+  openModal("تعديل الحصة", body, root => {
+    root.querySelector("#schedule-form").onsubmit = event => {
+      event.preventDefault();
+      const fd = new FormData(event.currentTarget);
+      const subject = String(fd.get("subject")||"");
+      if (!subject) { toast("اختر المادة أولاً"); return; }
+      const teacherId=String(fd.get("teacherId")||""); const teacher=byId(state.teachers,teacherId);
+      const problem=validateScheduleAssignment({key,shift,classId,day:Number(day),period:Number(period),subject,teacherId});
+      if(problem.hard){toast(problem.hard);return;} if(problem.warning&&!confirm(`${problem.warning}\nهل تريد الحفظ رغم ذلك؟`))return;
+      rememberSchedule(current.subject ? "تعديل حصة" : "إضافة حصة");
+      state.schedule[key] = {subject,classId,teacherId,teacher:teacher?.name||"",updatedAt:new Date().toISOString()};
+      logOperation(current.subject ? "تعديل حصة" : "إضافة حصة", `${DAYS[Number(day)]}، ${ordinal(Number(period))}: ${subject}`);
+      notify("تغيير الجدول",`${classLabel(cls)} • ${DAYS[Number(day)]} • الحصة ${ordinal(Number(period))}: ${subject}`);
+      closeModal(); routeContext.classId?renderSchedule():renderWeeklySchedule();
+    };
+    const del = root.querySelector("#delete-cell");
+    if (del) del.onclick = () => { rememberSchedule("حذف حصة"); delete state.schedule[key]; logOperation("حذف حصة", `${DAYS[Number(day)]}، ${ordinal(Number(period))}`); notify("تغيير الجدول",`${classLabel(cls)} • حُذفت حصة ${DAYS[Number(day)]} ${ordinal(Number(period))}.`,"warning"); closeModal(); routeContext.classId?renderSchedule():renderWeeklySchedule(); };
+  });
+}
+
+function validateScheduleAssignment({key,shift,classId,day,period,subject,teacherId}) {
+  const cls=byId(state.classes,classId); const teacher=byId(state.teachers,teacherId);
+  if(teacherId){
+    const conflict=Object.entries(state.schedule).find(([k,v])=>k!==key&&v.teacherId===teacherId&&(()=>{const p=k.split("|");return p.length===5&&p[0]===shift&&Number(p[2])===day&&Number(p[3])===period;})());
+    if(conflict)return {hard:`المعلم ${teacher?.name||""} لديه حصة أخرى في الوقت نفسه.`};
+    const release=state.releases.find(r=>r.teacherId===teacherId&&r.days.includes(day)&&(r.shift==="اليوم كاملاً"||r.shift===`${shift} فقط`));
+    if(release)return {hard:`المعلم ${teacher?.name||""} مفرغ في هذا اليوم والدوام.`};
+  }
+  if(subject==="الرياضة"){
+    const pe=Object.entries(state.schedule).find(([k,v])=>k!==key&&v.subject==="الرياضة"&&(()=>{const p=k.split("|");return p.length===5&&p[0]===shift&&Number(p[2])===day&&Number(p[3])===period;})());
+    if(pe)return {hard:"ملعب الرياضة مستخدم لصف آخر في الوقت نفسه."};
+  }
+  const duplicate=Object.entries(state.schedule).some(([k,v])=>k!==key&&v.subject===subject&&(()=>{const p=k.split("|");return p.length===5&&p[1]===classId&&Number(p[2])===day;})());
+  if(cls?.grade==="الأول"&&subject==="اللغة العربية"&&![1,2].includes(period))return {warning:"أفضلية عربي الصف الأول هي الحصتان الأولى والثانية."};
+  if(duplicate)return {warning:"المادة موجودة بالفعل لهذا الصف في اليوم نفسه."};
+  if(teacher?.monitorDays?.includes(day))return {warning:"هذا يوم مراقبة المعلم؛ يُفضّل تخفيف حصصه."};
+  return {};
+}
+
+function openQuotaForm(classId) {
+  const cls=byId(state.classes,classId); if(!cls)return;
+  const quotas=cls.subjectQuotas||{};
+  openModal("مواد وحصص الصف",`<form id="quota-form"><div class="notice">أدخل عدد الحصص الأسبوعية. يجب أن يساوي المجموع ${Number(state.settings.periodsPerDay)*5} حصة حتى يكتمل الجدول.</div><div class="grid two" style="margin-top:12px">${SUBJECTS.map(s=>`<div class="field"><label>${s}</label><input name="${s}" type="number" min="0" max="15" value="${Number(quotas[s]||0)}"></div>`).join("")}</div><button class="btn primary">حفظ الأنصبة</button></form>`,root=>{root.querySelector("#quota-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),next={};let total=0;SUBJECTS.forEach(s=>{const n=Number(fd.get(s)||0);if(n>0)next[s]=n;total+=n;});if(total>Number(state.settings.periodsPerDay)*5){toast("مجموع الحصص أكبر من خانات الأسبوع");return;}cls.subjectQuotas=next;logOperation("تعديل حصص صف",`${classLabel(cls)}: ${total} حصة`);closeModal();renderSchedule();};});
+}
+
+function generateClassSchedule(classId) {
+  const cls=byId(state.classes,classId); if(!cls)return;
+  const quotas=cls.subjectQuotas||{}; const total=Object.values(quotas).reduce((a,b)=>a+Number(b),0);
+  if(!total){toast("حدد مواد وحصص الصف أولاً");openQuotaForm(classId);return;}
+  if(!state.teachers.length){toast("أضف المعلمين وموادهم أولاً");return;}
+  if(!confirm(`سيُعاد إنشاء جدول ${classLabel(cls)} مع الحفاظ على جداول الصفوف الأخرى. هل تتابع؟`))return;
+  rememberSchedule("توليد جدول صف");
+  Object.keys(state.schedule).filter(k=>k.split("|")[1]===classId).forEach(k=>delete state.schedule[k]);
+  const tasks=[];Object.entries(quotas).forEach(([subject,count])=>{for(let i=0;i<Number(count);i++)tasks.push({subject,index:i});});
+  tasks.sort((a,b)=>scheduleTaskPriority(cls,b.subject)-scheduleTaskPriority(cls,a.subject));
+  const unresolved=[];
+  for(const task of tasks){
+    const teacherCandidates=state.teachers.filter(t=>t.subject===task.subject);
+    const candidates=[];
+    for(let day=0;day<5;day++)for(let period=1;period<=Number(state.settings.periodsPerDay);period++)for(const teacher of teacherCandidates){
+      const shift=schoolShiftForDay(day),key=`${shift}|${classId}|${day}|${period}|slot`; if(state.schedule[key])continue;
+      const validation=validateScheduleAssignment({key,shift,classId,day,period,subject:task.subject,teacherId:teacher.id});if(validation.hard)continue;
+      const teacherUsed=Object.values(state.schedule).filter(v=>v.teacherId===teacher.id).length;if(teacher.quota&&teacherUsed>=teacher.quota)continue;
+      const sameSubjectDay=Object.entries(state.schedule).filter(([k,v])=>v.subject===task.subject&&k.split("|")[1]===classId&&Number(k.split("|")[2])===day).length;
+      const classDay=Object.keys(state.schedule).filter(k=>{const p=k.split("|");return p.length===5&&p[1]===classId&&Number(p[2])===day;}).length;
+      const teacherDay=Object.entries(state.schedule).filter(([k,v])=>v.teacherId===teacher.id&&Number(k.split("|")[2])===day).length;
+      let score=sameSubjectDay*18+classDay*3+teacherDay*2+period*.15;
+      if(cls.grade==="الأول"&&task.subject==="اللغة العربية"){
+        const firstKey=`${shift}|${classId}|${day}|1|slot`;
+        if(period===2&&state.schedule[firstKey]?.subject==="اللغة العربية")score-=55;
+        else score += [1,2].includes(period)?-24:20;
+      }
+      if(task.subject==="اللغة الإنجليزية"&&shift==="مسائي"){
+        const sixthCount=Object.entries(state.schedule).filter(([k,v])=>v.teacherId===teacher.id&&v.subject==="اللغة الإنجليزية"&&k.split("|")[0]==="مسائي"&&Number(k.split("|")[3])===6).length;
+        if(period===6&&sixthCount<3)score-=13; else if(period===6)score+=6;
+      }
+      if(teacher.monitorDays?.includes(day))score+=12;
+      candidates.push({key,teacher,day,period,score});
+    }
+    candidates.sort((a,b)=>a.score-b.score||a.day-b.day||a.period-b.period);
+    const pick=candidates[0];if(!pick){unresolved.push(task.subject);continue;}
+    state.schedule[pick.key]={subject:task.subject,classId,teacherId:pick.teacher.id,teacher:pick.teacher.name,generated:true,updatedAt:new Date().toISOString()};
+  }
+  const message=unresolved.length?`تعذر توزيع ${unresolved.length} حصة: ${unresolved.join("، ")}`:`تم توزيع ${total} حصة بنجاح.`;
+  if(unresolved.length)notify("حصص غير موزعة",`${classLabel(cls)}: ${message}`,"danger");
+  logOperation("توليد جدول صف",`${classLabel(cls)} – ${message}`);notify("توليد الجدول",`${classLabel(cls)} • ${message}`,unresolved.length?"warning":"info");toast(message);renderSchedule();
+}
+
+function rememberSchedule(reason) {
+  state.scheduleHistory.push({at:new Date().toISOString(),reason,schedule:structuredClone(state.schedule)});
+  state.scheduleHistory=state.scheduleHistory.slice(-40);
+}
+
+function undoSchedule() {
+  const previous=state.scheduleHistory.pop(); if(!previous)return;
+  state.schedule=previous.schedule;
+  logOperation("تراجع عن تعديل الجدول",previous.reason);
+  toast("تمت استعادة حالة الجدول السابقة"); renderSchedule();
+}
+
+function scheduleTaskPriority(cls,subject){if(cls.grade==="الأول"&&subject==="اللغة العربية")return 50;if(subject==="الرياضة")return 30;if(subject==="اللغة الإنجليزية")return 20;return 10;}
+
+function renderClasses() {
+  ensurePrimaryClasses();
+  const selectedClass = routeContext.classId || "";
+  const sort = routeContext.sort || "alpha";
+  const query = routeContext.query || "";
+  if (!selectedClass) {
+    const cards=GRADES.map((grade,index)=>{
+      const cls=state.classes.find(c=>c.grade===grade),count=state.students.filter(s=>s.classId===cls?.id).length;
+      return `<button class="class-card" data-open-class="${cls?.id||""}"><span class="class-number">${index+1}</span><span><strong>الصف ${grade} الابتدائي</strong><small>السجل والمتابعة اليومية</small></span><span class="class-card-tail"><b class="class-count">${count}</b><small>تلميذ</small><i>‹</i></span></button>`;
+    }).join("");
+    el("main-content").innerHTML=`${renderHeader("الصفوف", "اختر الصف لإدارة التلاميذ والمتابعة اليومية")}
+      <section class="class-grid">${cards}</section>`;
+    document.querySelectorAll("[data-open-class]").forEach(b=>b.onclick=()=>navigate("classes",{classId:b.dataset.openClass}));
+    return;
+  }
+  let pupils = state.students.filter(s => s.classId === selectedClass);
+  if (query) pupils = pupils.filter(s => s.fullName.includes(query) || s.phone.includes(query) || String(s.guardianName||"").includes(query));
+  pupils.sort((a,b) => {
+    if (sort === "modified") return (b.updatedAt||"").localeCompare(a.updatedAt||"");
+    if (sort === "age") return (a.birthDate||"9999").localeCompare(b.birthDate||"9999");
+    if (sort === "created") return (b.createdAt||"").localeCompare(a.createdAt||"");
+    return a.fullName.localeCompare(b.fullName, "ar");
+  });
+  const cls = byId(state.classes, selectedClass);
+  const defaultSubject=defaultSubjectForClass(selectedClass);
+  el("main-content").innerHTML = `${renderHeader(classLabel(cls), "إدارة التلاميذ والمتابعة اليومية")}
+    <div class="toolbar no-print"><button id="back-classes" class="btn secondary">→ جميع الصفوف</button><button class="btn primary" data-add-student>＋ إضافة تلميذ</button><button class="btn secondary" id="import-students">⬆️ استيراد أسماء</button><button class="btn secondary" id="print-pupils">🖨️ طباعة الأسماء</button></div>
+    <section class="grid two feature-grid class-sections">
+      <button class="feature-card" data-class-section="attendance"><span class="emoji">✅</span><span><strong>الحضور</strong><small>الحضور والغياب والإجازة والاستئذان</small></span><span>‹</span></button>
+      <button class="feature-card" data-class-section="grades"><span class="emoji">⭐</span><span><strong>التقييم اليومي</strong><small>درجة من 10 لجميع التلاميذ</small></span><span>‹</span></button>
+      <button class="feature-card" data-class-section="homework"><span class="emoji">✍️</span><span><strong>متابعة الواجب</strong><small>الدفتر وكتاب التمرينات</small></span><span>‹</span></button>
+      <button class="feature-card" data-class-section="behavior"><span class="emoji">🌟</span><span><strong>السلوك</strong><small>الإشادات والحالات التي تحتاج متابعة</small></span><span>‹</span></button>
+    </section>
+    <h2 class="section-title">أسماء التلاميذ</h2>
+    <div class="toolbar no-print">
+      <div class="field"><label>الترتيب</label><select id="sort-filter"><option value="alpha">أبجدياً</option><option value="modified" ${sort==="modified"?"selected":""}>آخر تعديل</option><option value="age" ${sort==="age"?"selected":""}>العمر</option><option value="created" ${sort==="created"?"selected":""}>تاريخ الإضافة</option></select></div>
+      <div class="field"><label>بحث</label><input id="student-search" value="${escapeHTML(query)}" placeholder="التلميذ أو ولي الأمر أو الهاتف"></div>
+    </div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${cls?classLabel(cls):"قائمة التلاميذ"} • ${state.settings.academicYear}</p></div>
+    ${pupils.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>ولي الأمر</th><th>الهاتف</th><th>المواليد</th><th class="no-print">إجراءات</th></tr></thead><tbody>${pupils.map((s,i)=>`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong>${s.notes?`<small class="hint"> • توجد ملاحظة</small>`:""}</td><td>${escapeHTML(s.guardianName)}</td><td>${escapeHTML(s.phone)}</td><td>${escapeHTML(s.birthDate||"—")}</td><td class="no-print"><button class="btn small primary" data-profile-student="${s.id}">الملف</button> <button class="btn small secondary" data-edit-student="${s.id}">تعديل</button> <button class="btn small secondary" data-whatsapp-student="${s.id}">WhatsApp</button> <button class="btn small secondary" data-message-student="${s.id}">Telegram</button></td></tr>`).join("")}</tbody></table></div>` : emptyState("👦🏻","لا يوجد تلاميذ","اضغط «إضافة تلميذ» لبدء سجل هذا الصف.")}
+    <div class="bottom-add-student no-print"><button class="btn primary block" data-add-student>＋ إضافة تلميذ جديد إلى ${escapeHTML(classLabel(cls))}</button></div>`;
+  el("back-classes").onclick=()=>navigate("classes");
+  document.querySelectorAll("[data-class-section]").forEach(b=>b.onclick=()=>navigate(b.dataset.classSection,{classId:selectedClass,subject:defaultSubject,assessment:"يومي"}));
+  el("sort-filter").onchange = e => {routeContext.sort=e.target.value; renderClasses();};
+  el("student-search").oninput = e => {routeContext.query=e.target.value; renderClasses();};
+  document.querySelectorAll("[data-add-student]").forEach(button=>button.onclick=()=>openStudentForm(null,selectedClass));
+  el("import-students").onclick = () => navigate("importStudents",{classId:selectedClass});
+  el("print-pupils").onclick = () => window.print();
+  document.querySelectorAll("[data-profile-student]").forEach(b=>b.onclick=()=>navigate("studentProfile",{studentId:b.dataset.profileStudent}));
+  document.querySelectorAll("[data-edit-student]").forEach(b=>b.onclick=()=>openStudentForm(byId(state.students,b.dataset.editStudent),selectedClass));
+  document.querySelectorAll("[data-message-student]").forEach(b=>b.onclick=()=>shareTelegram(byId(state.students,b.dataset.messageStudent)));
+  document.querySelectorAll("[data-whatsapp-student]").forEach(b=>b.onclick=()=>shareWhatsApp(byId(state.students,b.dataset.whatsappStudent)));
+}
+
+function emptyState(emoji,title,text) {
+  return `<div class="card empty-state"><div class="emoji">${emoji}</div><strong>${title}</strong><p>${text}</p></div>`;
+}
+
+function guardianFromName(name) {
+  const parts = String(name).trim().split(/\s+/);
+  return parts.length >= 3 ? `${parts[1]} ${parts[2]}` : parts.slice(1).join(" ");
+}
+
+function openStudentForm(student, defaultClassId="") {
+  ensurePrimaryClasses();
+  const initialClassId=defaultClassId||state.classes[0].id;
+  const s = student || {classId:initialClassId, fullName:"", phone:"", guardianName:"", birthDate:byId(state.classes,initialClassId)?.grade==="الأول"?"2020-01-01":"", orphan:"غير محدد", fatherJob:"", fatherIlliterate:false, studentNumber:"", repeated:false, previousGrade:"", previousYear:"", livesWithParents:"نعم", livesWith:"", notes:""};
+  const body = `<form id="student-form">
+    <div class="field"><label>اسم التلميذ الثلاثي *</label><input id="full-name" name="fullName" required value="${escapeHTML(s.fullName)}" placeholder="الاسم واسم الأب واسم الجد"></div>
+    <div class="grid two"><div class="field"><label>الصف *</label><select id="student-class" name="classId">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===s.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>رقم التلميذ (اختياري)</label><input name="studentNumber" value="${escapeHTML(s.studentNumber||"")}"></div></div>
+    <div class="grid two"><div class="field"><label>رقم هاتف ولي الأمر *</label><input name="phone" required inputmode="tel" value="${escapeHTML(s.phone)}"></div><div class="field"><label>اسم ولي الأمر</label><input id="guardian-name" name="guardianName" value="${escapeHTML(s.guardianName)}"></div></div>
+    <div class="field"><label>تاريخ الميلاد (مقترح للصف الأول: 2020 أو كانون الثاني 2021)</label><input id="student-birth" name="birthDate" type="date" value="${escapeHTML(s.birthDate)}"></div>
+    <div class="grid two"><div class="field"><label>حالة اليُتم (اختياري)</label><select name="orphan">${["غير محدد","غير يتيم","يتيم الأب","يتيم الأم","يتيم الأب والأم"].map(v=>`<option ${v===s.orphan?"selected":""}>${v}</option>`).join("")}</select></div><div class="field"><label>مهنة الأب (اختياري)</label><input name="fatherJob" value="${escapeHTML(s.fatherJob)}"></div></div>
+    <label class="check-line"><input name="fatherIlliterate" type="checkbox" ${s.fatherIlliterate?"checked":""}> الأب أميّ/غير متعلم</label>
+    <label class="check-line"><input id="repeated-check" name="repeated" type="checkbox" ${s.repeated?"checked":""}> راسب من العام الماضي</label>
+    <div id="repeat-fields" class="grid two ${s.repeated?"":"hidden"}"><div class="field"><label>الصف السابق</label><input name="previousGrade" value="${escapeHTML(s.previousGrade)}"></div><div class="field"><label>العام السابق</label><input name="previousYear" value="${escapeHTML(s.previousYear)}"></div></div>
+    <div class="field"><label>هل يعيش مع والديه؟</label><select id="lives-select" name="livesWithParents"><option ${s.livesWithParents==="نعم"?"selected":""}>نعم</option><option ${s.livesWithParents==="لا"?"selected":""}>لا</option></select></div>
+    <div id="lives-field" class="field ${s.livesWithParents==="لا"?"":"hidden"}"><label>مع من يعيش؟ (اختياري)</label><input name="livesWith" value="${escapeHTML(s.livesWith)}"></div>
+    <div class="field"><label>الملاحظات</label><textarea name="notes">${escapeHTML(s.notes)}</textarea></div>
+    <div class="form-actions"><button class="btn primary" type="submit">${student?"حفظ التعديلات":"إضافة التلميذ"}</button>${student?'<button id="delete-student" class="btn danger" type="button">حذف</button>':""}</div>
+  </form>`;
+  openModal(student?"تعديل معلومات التلميذ":"إضافة تلميذ",body,root=>{
+    const full=root.querySelector("#full-name"), guardian=root.querySelector("#guardian-name");
+    full.oninput=()=>{if(!guardian.dataset.manual){guardian.value=guardianFromName(full.value);}};
+    guardian.oninput=()=>guardian.dataset.manual="1";
+    if(!student)root.querySelector("#student-class").onchange=e=>{const birth=root.querySelector("#student-birth");if(!birth.value&&byId(state.classes,e.target.value)?.grade==="الأول")birth.value="2020-01-01";};
+    root.querySelector("#repeated-check").onchange=e=>root.querySelector("#repeat-fields").classList.toggle("hidden",!e.target.checked);
+    root.querySelector("#lives-select").onchange=e=>root.querySelector("#lives-field").classList.toggle("hidden",e.target.value!=="لا");
+    root.querySelector("#student-form").onsubmit=event=>{
+      event.preventDefault(); const fd=new FormData(event.currentTarget); const name=String(fd.get("fullName")||"").trim();
+      if(name.split(/\s+/).length<3){toast("اكتب اسم التلميذ الثلاثي");return;}
+      const duplicate=state.students.find(x=>x.id!==s.id&&x.fullName===name&&x.classId===String(fd.get("classId")));
+      if(duplicate&&!confirm("يوجد تلميذ بالاسم نفسه في الصف. هل تريد المتابعة؟"))return;
+      const now=new Date().toISOString();
+      const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone:String(fd.get("phone")||""),guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate:String(fd.get("birthDate")||""),orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
+      if(student)state.students[state.students.findIndex(x=>x.id===s.id)]=item;else state.students.push(item);
+      routeContext.classId=item.classId; logOperation(student?"تعديل تلميذ":"إضافة تلميذ",item.fullName); closeModal(); renderClasses();
+    };
+    const del=root.querySelector("#delete-student"); if(del)del.onclick=()=>{if(!confirm(`نقل ملف ${s.fullName} إلى سلة المحذوفات؟ يمكن استعادته لاحقاً.`))return;safetySnapshot(`قبل حذف ${s.fullName}`);state.trash.unshift({id:uid("trash"),deletedAt:new Date().toISOString(),student:structuredClone(s),grades:state.grades.filter(x=>x.studentId===s.id),behavior:state.behavior.filter(x=>x.studentId===s.id),parentContacts:state.parentContacts.filter(x=>x.studentId===s.id),attendance:Object.fromEntries(Object.entries(state.attendance).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])])),homework:Object.fromEntries(Object.entries(state.homework).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])]))});state.trash=state.trash.slice(0,100);state.students=state.students.filter(x=>x.id!==s.id);state.grades=state.grades.filter(x=>x.studentId!==s.id);state.behavior=state.behavior.filter(x=>x.studentId!==s.id);state.parentContacts=state.parentContacts.filter(x=>x.studentId!==s.id);Object.values(state.attendance).forEach(v=>delete v[s.id]);Object.values(state.homework).forEach(v=>delete v[s.id]);logOperation("نقل تلميذ إلى سلة المحذوفات",s.fullName);closeModal();renderClasses();};
+  });
+}
+
+function shareTelegram(student) {
+  const text = `السلام عليكم، ولي أمر التلميذ ${student.fullName}.\nتحية طيبة من ${state.settings.schoolName}.`;
+  openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(text)}`);
+  logOperation("فتح Telegram للتواصل", student.fullName);
+}
+
+function shareWhatsApp(student) {
+  if(!student)return;
+  const text=`السلام عليكم، ولي أمر التلميذ ${student.fullName}.\nتحية طيبة من ${state.settings.schoolName}.`;
+  const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");
+  openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`);
+  logOperation("فتح WhatsApp للتواصل",student.fullName);
+}
+
+function openExternal(url) {
+  if (window.Android?.openExternal) window.Android.openExternal(url);
+  else window.open(url, "_blank", "noopener");
+}
+
+function renderAttendance() {
+  const classId = routeContext.classId || state.classes[0]?.id || "";
+  const date = routeContext.date || todayISO();
+  const pupils = state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const key = `${date}|${classId}`;
+  state.attendance[key] ||= {};
+  state.dailySessions ||= {};
+  const session=state.dailySessions[key];
+  const counts = Object.values(state.attendance[key]).reduce((acc,x)=>(acc[x.status]=(acc[x.status]||0)+1,acc),{});
+  el("main-content").innerHTML = `${renderHeader("الحضور والغياب", "سجل يومي تلقائي مع تنبيه الغياب المتكرر")}
+    <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="attendance-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>اليوم والتاريخ</label><input id="attendance-date" type="date" value="${date}"></div></div>
+    <div class="chip-row"><span class="chip">حاضر: ${counts["حاضر"]||0}</span><span class="chip">غائب: ${(counts["غائب"]||0)+(counts["غائب بعذر"]||0)}</span><span class="chip">متأخر: ${counts["متأخر"]||0}</span><span class="chip">إجازة: ${counts["إجازة"]||0}</span></div>
+    ${classId&&pupils.length?`<section class="card daily-launch no-print" style="margin:14px 0"><div><span class="pill success">الحضور + التقييم + الواجب + السلوك</span><h2>${session&&!session.completed?"متابعة تفقّد التلاميذ":"ابدأ تفقّد التلاميذ"}</h2><p>تسجيل جميع المعلومات اليومية لكل تلميذ مرة واحدة.</p></div><button id="start-daily-check" class="btn primary block">${session&&!session.completed?`متابعة من ${Number(session.cursor||0)+1} من ${pupils.length}`:"ابدأ تفقّد التلاميذ"}</button></section>`:""}
+    <div class="toolbar no-print" style="margin-top:14px"><button id="all-present" class="btn success">✓ حضور الكل</button><button id="save-attendance" class="btn primary">حفظ سجل اليوم</button><button id="print-attendance" class="btn secondary">🖨️ طباعة</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل الحضور • ${fmtDate(date)} • ${classLabel(byId(state.classes,classId))}</p></div>
+    ${!classId?emptyState("✅","اختر الصف","اختر الصف لبدء تسجيل الحضور."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى هذا الصف أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الحالة</th><th>الوقت/السبب</th></tr></thead><tbody>${pupils.map((s,i)=>{const rec=state.attendance[key][s.id]||{status:"غير مسجل",note:""};return`<tr><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td><select class="table-select attendance-status" data-student="${s.id}">${ATTENDANCE_STATUSES.map(v=>`<option ${v===rec.status?"selected":""}>${v}</option>`).join("")}</select></td><td><input class="table-input attendance-note" data-student="${s.id}" value="${escapeHTML(rec.note||"")}" placeholder="اختياري"></td></tr>`}).join("")}</tbody></table></div>`}`;
+  el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
+  el("attendance-date").onchange=e=>{routeContext.date=e.target.value;renderAttendance();};
+  el("start-daily-check")?.addEventListener("click",()=>navigate("dailyCheckin",{classId,date,index:Number(session?.cursor||0)}));
+  el("all-present").onclick=()=>{pupils.forEach(s=>state.attendance[key][s.id]={status:"حاضر",note:"",updatedAt:new Date().toISOString()});logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
+  document.querySelectorAll(".attendance-status").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
+  document.querySelectorAll(".attendance-note").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
+  el("save-attendance").onclick=()=>{document.querySelectorAll(".attendance-status").forEach(x=>saveAttendanceRow(key,x.dataset.student,false));generateAbsenceAlerts(true);logOperation("حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date}`);toast("تم حفظ سجل الحضور");renderAttendance();};
+  el("print-attendance").onclick=()=>window.print();
+}
+
+function saveAttendanceRow(key, studentId, shouldLog=true) {
+  const status=document.querySelector(`.attendance-status[data-student="${studentId}"]`)?.value||"غير مسجل";
+  const note=document.querySelector(`.attendance-note[data-student="${studentId}"]`)?.value||"";
+  state.attendance[key][studentId]={status,note,updatedAt:new Date().toISOString()};
+  if(shouldLog)logOperation("تعديل حضور تلميذ",`${byId(state.students,studentId)?.fullName||""}: ${status}`);else persist();
+}
+
+function generateAbsenceAlerts(showToast) {
+  const threshold=Number(state.settings.absenceAlertDays)||3;
+  let added=0;
+  for(const student of state.students){
+    const records=Object.entries(state.attendance).filter(([key,val])=>val[student.id]).map(([key,val])=>({date:key.split("|")[0],status:val[student.id].status})).sort((a,b)=>b.date.localeCompare(a.date));
+    let consecutive=0; for(const r of records){if(r.status==="غائب")consecutive++;else break;}
+    if(consecutive>=threshold){const marker=`absence:${student.id}:${records[0]?.date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,category:"attendance",at:new Date().toISOString(),title:"غياب متكرر",message:`التلميذ ${student.fullName} غائب ${consecutive} أيام متتالية.`,kind:"danger",read:false});added++;}}
+  }
+  persist(); if(showToast&&added)toast(`تم إنشاء ${added} تنبيه غياب متكرر`);
+}
+
+function dailySessionKey(date,classId){return `${date}|${classId}`;}
+
+function renderDailyCheckin() {
+  const classId=routeContext.classId||state.classes[0]?.id||"",date=routeContext.date||todayISO();
+  const cls=byId(state.classes,classId),pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  if(!classId||!pupils.length){el("main-content").innerHTML=`${renderHeader("التفقد اليومي",fmtDate(date))}${emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى الصف أولاً.")}<button class="btn secondary" data-go="classes">العودة إلى الصفوف</button>`;return;}
+  state.dailySessions ||= {};
+  const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
+  state.dailySessions[key]=session;
+  if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
+  const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=defaultSubjectForClass(classId);
+  const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
+  const grade=gradeRecord(student.id,subject,"يومي",date);
+  const homework=state.homework?.[`${date}|${classId}|${subject}`]?.[student.id]||{};
+  const behavior=state.behavior.find(x=>x.sourceKey===`${key}|${student.id}`);
+  const existing=session.records?.[student.id]||{};
+  const score=grade?.score??existing.score??"";
+  const skillOptions=cls?.grade==="الأول"&&subject==="الرياضيات"?["عام","أتأكد","أحل","أتحدث","أفكر","أتدرب","كتاب التمرينات"]:["عام","فهم الدرس","المشاركة","حل التمارين","الحفظ","القراءة","كتابة الواجب"];
+  const skill=grade?.skill||existing.skill||"عام";
+  const savedHomework=existing.homework||homeworkChoiceFromRecord(homework)||"كلاهما",homeworkChoice=savedHomework==="غائب"?"كلاهما":savedHomework;
+  const behaviorChoice=existing.behavior||behavior?.kind||"طبيعي";
+  const progress=Math.round((index/pupils.length)*100);
+  el("main-content").innerHTML=`${renderHeader("التفقد اليومي الموحّد",`${classLabel(cls)} • ${fmtDate(date)}`)}
+    <section class="daily-inspection card">
+      <div class="inspection-top"><span>التلميذ ${index+1} من ${pupils.length}</span><strong>${progress}%</strong></div><div class="progress"><span style="width:${progress}%"></span></div>
+      <div class="student-focus"><div class="student-avatar">${escapeHTML(student.fullName.trim().charAt(0)||"ت")}</div><h2>${escapeHTML(student.fullName)}</h2><p>ولي الأمر: ${escapeHTML(student.guardianName||"غير مسجل")}</p></div>
+      <div class="inspection-section"><h3>⭐ التقييم اليومي</h3><div class="score-picker">${Array.from({length:10},(_,i)=>i+1).map(n=>`<button class="score-button ${Number(score)===n?"selected":""}" data-daily-score="${n}">${n}</button>`).join("")}</div><button id="not-assessed" class="btn small secondary ${score===""?"active":""}" type="button">غير مُقيّم</button><h3 style="margin-top:12px">المهارة المقيمة</h3><div class="quick-picker">${skillOptions.map(v=>`<button class="quick-button ${skill===v?"selected":""}" data-skill-choice="${v}">${v}</button>`).join("")}</div></div>
+      <div class="inspection-section"><h3>✍️ متابعة الواجب</h3><div class="quick-picker">${["كلاهما","الدفتر","كتاب التمرينات","غير مكتمل","لا يوجد واجب"].map(v=>`<button class="quick-button ${homeworkChoice===v?"selected":""}" data-homework-choice="${v}">${v}</button>`).join("")}</div></div>
+      <div class="inspection-section"><h3>🌟 السلوك</h3><div class="quick-picker">${["طبيعي","إيجابي","يحتاج متابعة"].map(v=>`<button class="quick-button ${behaviorChoice===v?"selected":""}" data-behavior-choice="${v}">${v}</button>`).join("")}</div></div>
+      <div class="field"><label>ملاحظة اليوم (اختيارية)</label><textarea id="daily-note" placeholder="ملاحظة مختصرة عن التلميذ">${escapeHTML(existing.note??attendance.note??"")}</textarea></div>
+      <div class="attendance-actions"><button id="mark-present" class="btn success">✓ حاضر</button><button id="mark-absent" class="btn danger">✕ غائب</button></div>
+      <div class="other-status"><select id="daily-other-status">${["غائب بعذر","إجازة","استئذان","متأخر","مريض"].map(v=>`<option ${attendance.status===v?"selected":""}>${v}</option>`).join("")}</select><button id="save-other-status" class="btn secondary">حفظ الحالة والانتقال</button></div>
+      <div class="inspection-nav"><button id="daily-previous" class="btn secondary" ${index===0?"disabled":""}>السابق</button><button id="daily-summary" class="btn secondary">ملخص الجولة</button></div>
+    </section>`;
+  let selectedScore=score===""?null:Number(score),selectedSkill=skill,selectedHomework=homeworkChoice,selectedBehavior=behaviorChoice;
+  document.querySelectorAll("[data-daily-score]").forEach(b=>b.onclick=()=>{selectedScore=Number(b.dataset.dailyScore);document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.toggle("selected",x===b));el("not-assessed").classList.remove("active");});
+  el("not-assessed").onclick=()=>{selectedScore=null;document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.remove("selected"));el("not-assessed").classList.add("active");};
+  document.querySelectorAll("[data-homework-choice]").forEach(b=>b.onclick=()=>{selectedHomework=b.dataset.homeworkChoice;document.querySelectorAll("[data-homework-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
+  document.querySelectorAll("[data-skill-choice]").forEach(b=>b.onclick=()=>{selectedSkill=b.dataset.skillChoice;document.querySelectorAll("[data-skill-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
+  document.querySelectorAll("[data-behavior-choice]").forEach(b=>b.onclick=()=>{selectedBehavior=b.dataset.behaviorChoice;document.querySelectorAll("[data-behavior-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
+  const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,homework:selectedHomework,behavior:selectedBehavior,note:el("daily-note").value});
+  el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>save(el("daily-other-status").value);
+  el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
+}
+
+function homeworkChoiceFromRecord(record){if(!record||!Object.keys(record).length)return "";if(record.status==="غائب")return "غائب";if(record.status==="لا يوجد واجب")return "لا يوجد واجب";if(record.notebook&&record.workbook)return "كلاهما";if(record.notebook)return "الدفتر";if(record.workbook)return "كتاب التمرينات";return record.status==="يحتاج متابعة"?"غير مكتمل":"";}
+
+function saveDailyInspection({session,pupils,index,student,cls,subject,status,score,skill,homework,behavior,note}) {
+  const date=session.date,classId=session.classId,key=dailySessionKey(date,classId),now=new Date().toISOString();
+  state.attendance[`${date}|${classId}`] ||= {};
+  state.attendance[`${date}|${classId}`][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
+  const isAvailable=["حاضر","متأخر"].includes(status);
+  const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(g=>g.key===gradeKeyValue);
+  if(isAvailable&&Number.isFinite(score)&&score>=1&&score<=10){const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
+  const homeworkKey=`${date}|${classId}|${subject}`;state.homework[homeworkKey]||={};
+  const hw=isAvailable?homework:"غائب";
+  state.homework[homeworkKey][student.id]={notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,note,updatedAt:now,source:"التفقد اليومي"};
+  const sourceKey=`${key}|${student.id}`;state.behavior=state.behavior.filter(x=>x.sourceKey!==sourceKey);
+  if(isAvailable&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:behavior==="إيجابي"?1:-1,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
+  session.records ||= {};session.records[student.id]={status,score:isAvailable?score:null,skill:isAvailable?skill:"غير مُقيّم",homework:hw,behavior:isAvailable?behavior:"غير مُقيّم",note,updatedAt:now};session.cursor=index+1;session.completed=false;session.updatedAt=now;
+  state.operations.unshift({id:uid("op"),at:now,action:"تفقد تلميذ",details:`${student.fullName}: ${status}${isAvailable&&score?`، تقييم ${score}/10`:"، غير مُقيّم"}`});state.operations=state.operations.slice(0,1500);persist();
+  navigator.vibrate?.(35);
+  if(status==="غائب"){const marker=`daily-absence:${student.id}:${date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:`تم تسجيل غياب ${student.fullName}. يمكن إبلاغ ولي الأمر من ملخص الجولة.`,kind:"warning",read:false});persist();}}
+  if(index+1>=pupils.length)navigate("dailyCheckin",{classId,date,summary:true});else navigate("dailyCheckin",{classId,date,index:index+1});
+}
+
+function renderDailySummary(session,pupils,cls) {
+  const records=session.records||{},values=Object.values(records),counts=values.reduce((a,r)=>(a[r.status]=(a[r.status]||0)+1,a),{}),missing=pupils.filter(s=>!records[s.id]);
+  const averageScore=average(values.map(r=>r.score).filter(Number.isFinite));
+  el("main-content").innerHTML=`${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
+    <section class="dashboard-grid"><article class="card stat-card"><span class="label">تم التفقد</span><span class="value">${values.length}/${pupils.length}</span><span class="hint">${missing.length?`${missing.length} لم يسجلوا بعد`:"اكتمل جميع التلاميذ"}</span></article><article class="card stat-card"><span class="label">الحاضرون</span><span class="value">${counts["حاضر"]||0}</span><span class="hint">المتأخرون ${counts["متأخر"]||0}</span></article><article class="card stat-card"><span class="label">الغائبون</span><span class="value">${(counts["غائب"]||0)+(counts["غائب بعذر"]||0)}</span><span class="hint">إجازة/استئذان ${(counts["إجازة"]||0)+(counts["استئذان"]||0)}</span></article><article class="card stat-card"><span class="label">متوسط التقييم</span><span class="value">${displayGrade(averageScore)}</span><span class="hint">من 10 دون احتساب الغائب</span></article></section>
+    <div class="list" style="margin-top:14px">${pupils.map((s,i)=>{const r=records[s.id];return`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(s.fullName)}</strong><small>${r?`${escapeHTML(r.status)} • ${r.score?`تقييم ${r.score}/10`:"غير مُقيّم"} • ${escapeHTML(r.homework||"الواجب غير محدد")} • ${escapeHTML(r.behavior||"السلوك غير محدد")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${r?.status==="غائب"?`<button class="btn small secondary" data-absence-whatsapp="${s.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
+    <div class="form-actions no-print"><button id="continue-daily" class="btn secondary">${missing.length?"متابعة الحالات الناقصة":"مراجعة من البداية"}</button><button id="complete-daily" class="btn primary" ${missing.length?"disabled":""}>✓ اعتماد تفقد اليوم</button><button id="print-daily" class="btn secondary">🖨️ طباعة الملخص</button></div>`;
+  const reopen=index=>{if(session.completed&&!confirm("سجل اليوم معتمد. هل تريد فتحه للتعديل؟ سيُسجل ذلك في سجل العمليات."))return;if(session.completed){session.completed=false;logOperation("إعادة فتح تفقد يوم معتمد",`${classLabel(cls)} • ${session.date}`);}navigate("dailyCheckin",{classId:session.classId,date:session.date,index});};
+  document.querySelectorAll("[data-recheck-index]").forEach(b=>b.onclick=()=>reopen(Number(b.dataset.recheckIndex)));
+  document.querySelectorAll("[data-absence-whatsapp]").forEach(b=>b.onclick=()=>sendAbsenceNotice(byId(state.students,b.dataset.absenceWhatsapp),session.date));
+  el("continue-daily").onclick=()=>{const first=missing.length?pupils.findIndex(s=>s.id===missing[0].id):0;reopen(first);};
+  el("complete-daily").onclick=()=>{session.completed=true;session.completedAt=new Date().toISOString();session.cursor=pupils.length;generateAbsenceAlerts(false);generateSmartAlerts(false);logOperation("اعتماد التفقد اليومي",`${classLabel(cls)} – حاضر ${counts["حاضر"]||0}، غائب ${counts["غائب"]||0}`);toast("تم اعتماد سجل اليوم وربطه بجميع الأقسام");navigate("attendance",{classId:session.classId,date:session.date});};
+  el("print-daily").onclick=()=>window.print();
+}
+
+function sendAbsenceNotice(student,date) {
+  if(!student)return;const message=`السلام عليكم، ولي أمر التلميذ ${student.fullName}. نعلمكم بتسجيل غيابه يوم ${fmtDate(date)}. يرجى التواصل مع ${state.settings.schoolName}.`;
+  const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);logOperation("فتح إشعار غياب لولي الأمر",student.fullName);
+}
+
+function generateSmartAlerts(showToast=false) {
+  state.notifications ||= [];let added=0;
+  const add=(marker,title,message,category,studentId)=>{if(state.notifications.some(n=>n.marker===marker))return;state.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title,message,category,studentId,kind:category==="improvement"?"info":"warning",read:false});added++;};
+  for(const student of state.students){
+    const scores=state.grades.filter(g=>g.studentId===student.id&&g.assessment==="يومي").sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const lowCount=Number(state.settings.lowScoreAlertCount)||3,low=scores.slice(0,lowCount);
+    if(low.length===lowCount&&low.every(g=>Number(g.score)<=Number(state.settings.lowScoreThreshold||5)))add(`low:${student.id}:${low[0].date}`,"انخفاض مستوى التلميذ",`${student.fullName}: ${lowCount} تقييمات متتالية عند ${state.settings.lowScoreThreshold}/10 أو أقل.`,"learning",student.id);
+    if(scores.length>=6){const latest=average(scores.slice(0,3).map(g=>g.score)),before=average(scores.slice(3,6).map(g=>g.score));if(latest!==null&&before!==null&&latest-before>=2)add(`improve:${student.id}:${scores[0].date}`,"تحسن ملحوظ",`تحسن متوسط ${student.fullName} من ${displayGrade(before)} إلى ${displayGrade(latest)}.`,"improvement",student.id);}
+    const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));const hwCount=Number(state.settings.homeworkAlertCount)||3;
+    if(homework.length>=hwCount&&homework.slice(0,hwCount).every(r=>["يحتاج متابعة","غير مكتمل"].includes(r.status)))add(`homework:${student.id}:${homework[0].date}`,"تكرار عدم إنجاز الواجب",`${student.fullName}: لم يكتمل الواجب ${hwCount} مرات متتالية.`,"homework",student.id);
+    const behavior=state.behavior.filter(r=>r.studentId===student.id&&r.kind==="يحتاج متابعة").sort((a,b)=>b.date.localeCompare(a.date)),behaviorCount=Number(state.settings.behaviorAlertCount)||3;
+    if(behavior.length>=behaviorCount)add(`behavior:${student.id}:${behavior[0].date}`,"متابعة سلوكية",`${student.fullName}: تكررت ملاحظات السلوك ${behaviorCount} مرات أو أكثر.`,"behavior",student.id);
+  }
+  state.notifications=state.notifications.slice(0,300);persist();if(showToast&&added)toast(`تم إنشاء ${added} تنبيهات ذكية`);return added;
+}
+
+function homeworkRates(studentId,classId,subject,date) {
+  const chosen=new Date(`${date}T12:00:00`),start=new Date(chosen);start.setDate(chosen.getDate()-chosen.getDay());
+  const end=new Date(start);end.setDate(start.getDate()+6);
+  const records=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");const at=new Date(`${d}T12:00:00`);return c===classId&&s===subject&&value[studentId]&&d.slice(0,7)===date.slice(0,7)&&at>=start&&at<=end;}).map(([,value])=>value[studentId]);
+  const monthRecords=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");return c===classId&&s===subject&&d.slice(0,7)===date.slice(0,7)&&value[studentId];}).map(([,value])=>value[studentId]);
+  const rate=list=>list.length?Math.round(list.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.workbook?1:0),0)/(list.length*2)*100):null;
+  return {week:rate(records),month:rate(monthRecords)};
+}
+
+function renderHomework() {
+  const classId=routeContext.classId||state.classes.find(c=>c.grade==="الأول")?.id||state.classes[0]?.id||"";
+  const subject=routeContext.subject||"الرياضيات",date=routeContext.date||todayISO();
+  const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const key=`${date}|${classId}|${subject}`;state.homework[key]||={};
+  el("main-content").innerHTML=`${renderHeader("متابعة الواجب البيتي", "تسجيل الكتابة في الدفتر وكتاب التمرينات باليوم والتاريخ")}
+    <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="homework-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>المادة</label><select id="homework-subject">${SUBJECTS.map(s=>`<option ${s===subject?"selected":""}>${s}</option>`).join("")}</select></div><div class="field"><label>اليوم والتاريخ</label><input id="homework-date" type="date" value="${date}"></div></div>
+    <div class="toolbar no-print"><button id="homework-all" class="btn success">✓ إنجاز الكل</button><button id="save-homework" class="btn primary">حفظ المتابعة</button><button id="print-homework" class="btn secondary">🖨️ طباعة</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>متابعة الواجب • ${subject} • ${fmtDate(date)} • ${classLabel(byId(state.classes,classId))}</p></div>
+    ${!classId?emptyState("✍️","اختر الصف","اختر الصف لبدء متابعة الواجب."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الدفتر</th><th>كتاب التمرينات</th><th>التقييم</th><th>الأسبوع</th><th>الشهر</th><th>ملاحظة</th></tr></thead><tbody>${pupils.map((s,i)=>{const r=state.homework[key][s.id]||{};const rates=homeworkRates(s.id,classId,subject,date);return`<tr data-homework-row="${s.id}"><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td><input class="homework-notebook" type="checkbox" ${r.notebook?"checked":""}></td><td><input class="homework-workbook" type="checkbox" ${r.workbook?"checked":""}></td><td><select class="table-select homework-status">${["غير مسجل","ممتاز","جيد جداً","جيد","يحتاج متابعة","غائب"].map(v=>`<option ${v===(r.status||"غير مسجل")?"selected":""}>${v}</option>`).join("")}</select></td><td>${rates.week===null?"—":rates.week+"%"}</td><td>${rates.month===null?"—":rates.month+"%"}</td><td><input class="table-input homework-note" value="${escapeHTML(r.note||"")}"></td></tr>`}).join("")}</tbody></table></div>`}`;
+  el("homework-class").onchange=e=>{routeContext.classId=e.target.value;renderHomework();};el("homework-subject").onchange=e=>{routeContext.subject=e.target.value;renderHomework();};el("homework-date").onchange=e=>{routeContext.date=e.target.value;renderHomework();};
+  el("homework-all").onclick=()=>{document.querySelectorAll("[data-homework-row]").forEach(row=>{row.querySelector(".homework-notebook").checked=true;row.querySelector(".homework-workbook").checked=true;row.querySelector(".homework-status").value="ممتاز";});saveHomeworkRows(key,pupils);renderHomework();};
+  el("save-homework").onclick=()=>{saveHomeworkRows(key,pupils);toast("تم حفظ متابعة الواجب");renderHomework();};el("print-homework").onclick=()=>window.print();
+}
+
+function saveHomeworkRows(key,pupils) {
+  document.querySelectorAll("[data-homework-row]").forEach(row=>{state.homework[key][row.dataset.homeworkRow]={notebook:row.querySelector(".homework-notebook").checked,workbook:row.querySelector(".homework-workbook").checked,status:row.querySelector(".homework-status").value,note:row.querySelector(".homework-note").value,updatedAt:new Date().toISOString()};});
+  logOperation("حفظ متابعة الواجب",`${classLabel(byId(state.classes,pupils[0]?.classId))} – ${key.split("|")[0]}`);
+}
+
+function renderStudentProfile() {
+  const student=byId(state.students,routeContext.studentId);if(!student){navigate("classes");return;}
+  const cls=byId(state.classes,student.classId),subject=defaultSubjectForClass(student.classId),month=routeContext.month||todayISO().slice(0,7);
+  const attendance=Object.entries(state.attendance).filter(([k,v])=>k.split("|")[1]===student.classId&&v[student.id]).map(([k,v])=>({date:k.split("|")[0],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const present=attendance.filter(x=>["حاضر","متأخر"].includes(x.status)).length,absent=attendance.filter(x=>["غائب","غائب بعذر"].includes(x.status)).length,attendanceRate=attendance.length?Math.round(present/attendance.length*100):null;
+  const grades=state.grades.filter(g=>g.studentId===student.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))),summary=summaryForStudent(student.id,subject,month);
+  const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],subject:k.split("|")[2],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const behaviors=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
+  const messages=(state.announcements||[]).filter(a=>a.studentId===student.id).sort((a,b)=>b.at.localeCompare(a.at));
+  const timeline=[...attendance.slice(0,20).map(x=>({date:x.date,type:"الحضور",text:x.status})),...grades.slice(0,20).map(x=>({date:x.date,type:"التقييم",text:`${x.subject}: ${x.score}/10`})),...homework.slice(0,20).map(x=>({date:x.date,type:"الواجب",text:`${x.subject}: ${x.status}`})),...behaviors.slice(0,20).map(x=>({date:x.date,type:"السلوك",text:x.kind}))].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
+  const recentScores=grades.filter(g=>g.assessment==="يومي").slice(0,8).reverse();
+  el("main-content").innerHTML=`${renderHeader("ملف التلميذ الشامل",`${classLabel(cls)} • ${student.fullName}`)}
+    <div class="toolbar no-print"><button id="back-student-profile" class="btn secondary">→ الصف</button><button id="edit-profile-student" class="btn secondary">تعديل المعلومات</button><button id="profile-whatsapp" class="btn success">WhatsApp</button><button id="profile-telegram" class="btn secondary">Telegram</button><button id="print-profile" class="btn primary">🖨️ طباعة الملف</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • ${state.settings.academicYear}</p></div>
+    <section class="card profile-card"><div class="student-avatar">${escapeHTML(student.fullName.charAt(0))}</div><div><h2>${escapeHTML(student.fullName)}</h2><p>${escapeHTML(classLabel(cls))} • ولي الأمر: ${escapeHTML(student.guardianName||"—")} • ${escapeHTML(student.phone||"—")}</p><p class="hint">المواليد: ${escapeHTML(student.birthDate||"—")} ${student.notes?`• ${escapeHTML(student.notes)}`:""}</p></div></section>
+    <section class="dashboard-grid" style="margin-top:14px"><article class="card stat-card"><span class="label">نسبة الحضور</span><span class="value">${attendanceRate===null?"—":attendanceRate+"%"}</span><span class="hint">غياب ${absent} يوم</span></article><article class="card stat-card"><span class="label">التقييم الشهري</span><span class="value">${displayGrade(summary.monthly)}</span><span class="hint">${escapeHTML(subject)}</span></article><article class="card stat-card"><span class="label">الواجبات</span><span class="value">${homework.length}</span><span class="hint">${homework.filter(x=>x.status==="يحتاج متابعة").length} تحتاج متابعة</span></article><article class="card stat-card"><span class="label">السلوك</span><span class="value">${behaviors.length}</span><span class="hint">${behaviors.filter(x=>x.kind==="إيجابي").length} إيجابي</span></article></section>
+    <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">اتجاه التقييم اليومي</h2>${recentScores.length?`<div class="score-trend">${recentScores.map(x=>`<div><span style="height:${Math.max(8,Number(x.score)*9)}%"></span><small>${x.score}</small></div>`).join("")}</div>`:'<p class="hint">لا توجد تقييمات يومية بعد.</p>'}</section>
+    <h2 class="section-title">السجل الزمني</h2>${timeline.length?`<div class="list">${timeline.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.type)}</strong><small>${escapeHTML(x.date)}</small><div>${escapeHTML(x.text)}</div></div></article>`).join("")}</div>`:emptyState("🗂️","لا توجد سجلات","ستظهر المتابعات اليومية هنا تلقائياً.")}
+    <p class="hint">الرسائل المجهزة لولي الأمر: ${messages.length}</p>`;
+  el("back-student-profile").onclick=()=>navigate("classes",{classId:student.classId});
+  el("edit-profile-student").onclick=()=>openStudentForm(student,student.classId);el("profile-whatsapp").onclick=()=>shareWhatsApp(student);el("profile-telegram").onclick=()=>shareTelegram(student);el("print-profile").onclick=()=>window.print();
+}
+
+function renderImportStudents() {
+  const classId=routeContext.classId||state.classes[0]?.id||"",cls=byId(state.classes,classId),rows=routeContext.importRows||[];
+  el("main-content").innerHTML=`${renderHeader("استيراد التلاميذ",`${classLabel(cls)} • إدخال جماعي مع كشف التكرار`)}
+    <div class="toolbar"><button class="btn secondary" id="back-import">→ العودة إلى الصف</button></div>
+    <section class="card"><div class="field"><label>الصق الأسماء — كل تلميذ في سطر</label><textarea id="import-text" placeholder="الاسم الثلاثي، رقم الهاتف، اسم ولي الأمر، تاريخ الميلاد، ملاحظات"></textarea></div><div class="form-actions"><button id="parse-import" class="btn primary">معاينة الأسماء</button><button id="native-spreadsheet" class="btn secondary ${window.Android?.pickStudentSpreadsheet?"":"hidden"}">اختيار Excel أو CSV</button><label class="btn secondary ${window.Android?.pickStudentSpreadsheet?"hidden":""}">اختيار CSV<input id="import-file" type="file" accept=".csv,.txt,text/csv" class="hidden"></label></div><p class="hint">على الهاتف يقرأ التطبيق ملف Excel بصيغة XLSX أو CSV مباشرة. ترتيب الأعمدة: الاسم، الهاتف، ولي الأمر، الميلاد، الملاحظات.</p></section>
+    ${rows.length?`<section class="card" style="margin-top:14px"><h2>المعاينة (${rows.length})</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>ولي الأمر</th><th>الحالة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.fullName)}</td><td>${escapeHTML(r.phone)}</td><td>${escapeHTML(r.guardianName)}</td><td><span class="pill ${r.valid&&!r.duplicate?"success":"danger"}">${r.duplicate?"مكرر":r.valid?"جاهز":"الاسم غير ثلاثي"}</span></td></tr>`).join("")}</tbody></table></div><button id="confirm-import" class="btn success" style="margin-top:12px">إضافة الأسماء السليمة</button></section>`:""}`;
+  el("back-import").onclick=()=>navigate("classes",{classId});
+  const process=text=>{routeContext.importRows=parseStudentImport(text,classId);renderImportStudents();};
+  el("parse-import").onclick=()=>process(el("import-text").value);el("import-file").onchange=e=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>process(String(reader.result||""));reader.readAsText(file,"UTF-8");};
+  el("native-spreadsheet").onclick=()=>window.Android.pickStudentSpreadsheet();
+  el("confirm-import")?.addEventListener("click",()=>{const ready=rows.filter(r=>r.valid&&!r.duplicate);if(!ready.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString();ready.forEach(r=>state.students.push({...r,id:uid("student"),classId,orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",createdAt:now,updatedAt:now}));logOperation("استيراد تلاميذ",`${ready.length} تلميذاً إلى ${classLabel(cls)}`);toast(`تمت إضافة ${ready.length} تلميذاً`);navigate("classes",{classId});});
+}
+
+window.__spreadsheetImportResult=(encoded,error)=>{if(error){toast(error);return;}try{routeContext.importRows=parseStudentImport(new TextDecoder().decode(base64ToBytes(encoded)),routeContext.classId);renderImportStudents();}catch{toast("تعذر تحليل الملف");}};
+
+function parseStudentImport(text,classId) {
+  const lines=String(text||"").replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const normalized=value=>String(value||"").trim().replace(/\s+/g," ");
+  return lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",";const parts=splitDelimitedLine(line,delimiter).map(normalized),fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، ");const duplicate=state.students.some(s=>s.classId===classId&&(normalized(s.fullName)===fullName||(phone&&String(s.phone).replace(/\D/g,"")===phone.replace(/\D/g,""))));return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:fullName.split(/\s+/).length>=3,duplicate};});
+}
+
+function normalizeImportedDate(value){if(!/^\d{4,5}$/.test(value))return value;const date=new Date(Date.UTC(1899,11,30)+Number(value)*86400000);return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,"0")}-${String(date.getUTCDate()).padStart(2,"0")}`;}
+function normalizeImportedPhone(value){let phone=String(value||"").trim();if(/[eE][+-]?\d+/.test(phone))phone=String(Math.round(Number(phone)));phone=phone.replace(/\.0+$/,"");if(/^7\d{9}$/.test(phone))phone=`0${phone}`;return phone;}
+function splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(value);value="";}else value+=ch;}out.push(value);return out;}
+
+function numberToArabicWords(score) {
+  const n=Number(score); if(Number.isNaN(n))return "—";
+  const whole=Math.floor(n), half=Math.abs(n-whole)>=.49;
+  const words=["صفر","درجة واحدة","درجتان","ثلاث درجات","أربع درجات","خمس درجات","ست درجات","سبع درجات","ثماني درجات","تسع درجات","عشر درجات"];
+  if(half)return `${words[whole]||whole} ونصف`;
+  return words[whole]||String(n);
+}
+
+function gradeKey(studentId,subject,assessment,date){return `${studentId}|${subject}|${assessment}|${date}`;}
+function gradeRecord(studentId,subject,assessment,date){return state.grades.find(g=>g.key===gradeKey(studentId,subject,assessment,date));}
+
+function renderGrades() {
+  const classId=routeContext.classId||state.classes[0]?.id||"";
+  const subject=routeContext.subject||"الرياضيات";
+  const assessment=routeContext.assessment||"يومي";
+  const date=routeContext.date||todayISO();
+  const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const islamic=byId(state.classes,classId)?.grade==="الثاني"&&subject==="التربية الإسلامية"&&["نصف السنة","نهاية السنة"].includes(assessment);
+  el("main-content").innerHTML=`${renderHeader("سجل الدرجات", "الدرجة من 10 وتظهر رقماً وكتابةً")}
+    <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="grades-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>المادة</label><select id="grades-subject">${SUBJECTS.map(s=>`<option ${s===subject?"selected":""}>${s}</option>`).join("")}</select></div><div class="field"><label>نوع التقييم</label><select id="grades-assessment">${["يومي","أسبوعي","شهري","نصف السنة","نهاية السنة"].map(v=>`<option ${v===assessment?"selected":""}>${v}</option>`).join("")}</select></div><div class="field"><label>التاريخ</label><input id="grades-date" type="date" value="${date}"></div></div>
+    ${islamic?'<div class="notice">توزيع الإسلامية: القرآن 5 (حفظ 2، تلاوة 2، معاني 1)، الحديث 2، العقائد والعبادات 1، السيرة 1، الآداب 1.</div>':""}
+    <div class="toolbar no-print" style="margin-top:14px"><button id="save-grades" class="btn primary">حفظ الدرجات</button><button id="print-grades" class="btn secondary">🖨️ طباعة السجل</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${subject} • ${assessment} • ${classLabel(byId(state.classes,classId))} • ${state.settings.academicYear}</p></div>
+    ${!classId?emptyState("📚","اختر الصف","اختر الصف لعرض سجل الدرجات."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th>${islamic?"<th>حفظ /2</th><th>تلاوة /2</th><th>معاني /1</th><th>حديث /2</th><th>عقائد وعبادات /1</th><th>سيرة /1</th><th>آداب /1</th>":""}<th>الدرجة /10</th><th>كتابةً</th></tr></thead><tbody>${pupils.map((s,i)=>{const rec=gradeRecord(s.id,subject,assessment,date)||{};return`<tr data-grade-row="${s.id}"><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td>${islamic?[['memorization',2],['recitation',2],['meanings',1],['hadith',2],['beliefs',1],['sira',1],['adab',1]].map(([k,max])=>`<td><input class="table-input grade-part" data-part="${k}" type="number" min="0" max="${max}" step="0.5" value="${rec[k]??""}"></td>`).join(""):""}<td><input class="table-input grade-score" type="number" min="0" max="10" step="0.5" value="${rec.score??""}" ${islamic?"readonly":""}></td><td class="grade-words">${rec.score!==undefined?numberToArabicWords(rec.score):"—"}</td></tr>`}).join("")}</tbody></table></div>`}`;
+  el("grades-class").onchange=e=>{routeContext.classId=e.target.value;renderGrades();};
+  el("grades-subject").onchange=e=>{routeContext.subject=e.target.value;renderGrades();};
+  el("grades-assessment").onchange=e=>{routeContext.assessment=e.target.value;renderGrades();};
+  el("grades-date").onchange=e=>{routeContext.date=e.target.value;renderGrades();};
+  document.querySelectorAll(".grade-score").forEach(input=>input.oninput=()=>input.closest("tr").querySelector(".grade-words").textContent=input.value===""?"—":numberToArabicWords(input.value));
+  document.querySelectorAll(".grade-part").forEach(input=>input.oninput=()=>{const row=input.closest("tr");const sum=[...row.querySelectorAll(".grade-part")].reduce((a,x)=>a+(Number(x.value)||0),0);row.querySelector(".grade-score").value=sum;row.querySelector(".grade-words").textContent=numberToArabicWords(sum);});
+  el("save-grades").onclick=()=>{
+    document.querySelectorAll("[data-grade-row]").forEach(row=>{const studentId=row.dataset.gradeRow;const scoreEl=row.querySelector(".grade-score");if(scoreEl.value==="")return;const score=Number(scoreEl.value);if(score<0||score>10)return;const key=gradeKey(studentId,subject,assessment,date);const item={key,studentId,classId,subject,assessment,date,score,updatedAt:new Date().toISOString()};row.querySelectorAll(".grade-part").forEach(x=>item[x.dataset.part]=Number(x.value)||0);const ix=state.grades.findIndex(g=>g.key===key);if(ix>=0)state.grades[ix]=item;else state.grades.push(item);});
+    logOperation("حفظ سجل الدرجات",`${subject} – ${assessment} – ${classLabel(byId(state.classes,classId))}`);toast("تم حفظ الدرجات");renderGrades();
+  };
+  el("print-grades").onclick=()=>window.print();
+}
+
+function average(values) {
+  const clean = values.filter(v => Number.isFinite(Number(v))).map(Number);
+  return clean.length ? Math.round((clean.reduce((a,b)=>a+b,0)/clean.length)*100)/100 : null;
+}
+
+function displayGrade(value) {
+  return value === null || value === undefined ? "—" : Number(value).toLocaleString("ar-IQ", {maximumFractionDigits:2});
+}
+
+function summaryForStudent(studentId, subject, month) {
+  const records = state.grades.filter(g => g.studentId===studentId && g.subject===subject);
+  const inMonth = records.filter(g => String(g.date||"").startsWith(month));
+  const daily = average(inMonth.filter(g=>g.assessment==="يومي").map(g=>g.score));
+  const weeklyExplicit = inMonth.filter(g=>g.assessment==="أسبوعي").map(g=>g.score);
+  const weekly = average(weeklyExplicit.length ? weeklyExplicit : daily===null?[]:[daily]);
+  const monthlyExplicit = inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score);
+  const monthly = average(monthlyExplicit.length ? monthlyExplicit : weekly===null?[]:[weekly]);
+  const half = records.filter(g=>g.assessment==="نصف السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
+  const end = records.filter(g=>g.assessment==="نهاية السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
+  return {daily,weekly,monthly,half,end,count:inMonth.length};
+}
+
+function renderGradebook() {
+  const classId=routeContext.classId||state.classes[0]?.id||"";
+  const subject=routeContext.subject||"الرياضيات";
+  const month=routeContext.month||todayISO().slice(0,7);
+  const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  el("main-content").innerHTML=`${renderHeader("سجل الدرجات", "اليومي والأسبوعي والشهري ونصف السنة ونهاية السنة")}
+    <div class="tabs gradebook-actions no-print"><button class="tab active">سجل المستويات</button><button class="tab" id="grade-entry">إدخال تقييم</button><button class="tab exam-tab" id="half-year-entry">نصف السنة</button><button class="tab exam-tab" id="end-year-entry">نهاية السنة</button></div>
+    <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="book-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>المادة</label><select id="book-subject">${SUBJECTS.map(s=>`<option ${s===subject?"selected":""}>${s}</option>`).join("")}</select></div><div class="field"><label>الشهر</label><input id="book-month" type="month" value="${month}"></div></div>
+    <div class="toolbar no-print"><button id="print-book" class="btn secondary">🖨️ طباعة الصف كاملاً</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • سجل ${subject} • ${classLabel(byId(state.classes,classId))} • ${state.settings.academicYear}</p></div>
+    ${!classId?emptyState("📚","اختر الصف","اختر الصف لعرض المستويات."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>صفحة</th><th>اسم التلميذ</th><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th><th>التقدير الشهري</th><th class="no-print">تقرير</th></tr></thead><tbody>${pupils.map((s,i)=>{const x=summaryForStudent(s.id,subject,month);return`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong></td><td>${displayGrade(x.daily)}</td><td>${displayGrade(x.weekly)}</td><td class="grade-value">${displayGrade(x.monthly)}</td><td>${displayGrade(x.half)}</td><td>${displayGrade(x.end)}</td><td>${x.monthly===null?"—":gradeLabel(x.monthly)}</td><td class="no-print"><button class="btn small secondary" data-pupil-report="${s.id}">عرض/طباعة</button></td></tr>`}).join("")}</tbody></table></div>`}`;
+  el("book-class").onchange=e=>{routeContext.classId=e.target.value;renderGradebook();};
+  el("book-subject").onchange=e=>{routeContext.subject=e.target.value;renderGradebook();};
+  el("book-month").onchange=e=>{routeContext.month=e.target.value;renderGradebook();};
+  el("grade-entry").onclick=()=>navigate("grades",{classId,subject});
+  el("half-year-entry").onclick=()=>navigate("grades",{classId,subject,assessment:"نصف السنة"});
+  el("end-year-entry").onclick=()=>navigate("grades",{classId,subject,assessment:"نهاية السنة"});
+  el("print-book").onclick=()=>window.print();
+  document.querySelectorAll("[data-pupil-report]").forEach(b=>b.onclick=()=>openPupilReport(byId(state.students,b.dataset.pupilReport),subject,month));
+}
+
+function gradeLabel(score) {
+  const n=Number(score);
+  if(n>=9)return "ممتاز"; if(n>=8)return "جيد جداً"; if(n>=7)return "جيد"; if(n>=6)return "متوسط"; if(n>=5)return "مقبول"; return "يحتاج متابعة";
+}
+
+function schoolYearMonthRows(selectedMonth) {
+  const selectedYear=Number(selectedMonth.slice(0,4)),selectedNumber=Number(selectedMonth.slice(5,7)),startYear=selectedNumber>=9?selectedYear:selectedYear-1;
+  return [[9,"أيلول"],[10,"تشرين الأول"],[11,"تشرين الثاني"],[12,"كانون الأول"],[1,"كانون الثاني"],[2,"شباط"],[3,"آذار"],[4,"نيسان"],[5,"أيار"]].map(([number,name])=>({number,name,year:number>=9?startYear:startYear+1,key:`${number>=9?startYear:startYear+1}-${String(number).padStart(2,"0")}`}));
+}
+
+function monthlyRegisterData(studentId,subject,selectedMonth) {
+  return schoolYearMonthRows(selectedMonth).map(info=>{
+    const records=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date||"").startsWith(info.key));
+    const explicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(g=>g.score);
+    const groups=[[],[],[],[]];
+    records.filter(g=>g.assessment==="يومي").forEach(g=>{const day=Number(String(g.date).slice(8,10))||1;groups[Math.min(3,Math.floor((day-1)/7))].push(g.score);});
+    const weekly=[0,1,2,3].map((_,i)=>explicit[i]??average(groups[i]));
+    const monthly=records.filter(g=>g.assessment==="شهري").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score??average(records.filter(g=>g.assessment==="يومي").map(g=>g.score))??average(weekly);
+    const behavior=state.behavior.filter(r=>r.studentId===studentId&&String(r.date||"").startsWith(info.key));
+    const points=behavior.reduce((sum,r)=>sum+Number(r.points||0),0);
+    return {...info,weekly,monthly,behavior:behavior.length?(points<0?"يحتاج متابعة":"جيد"):"—"};
+  });
+}
+
+function primaryGradeRegister(student,subject,month,page) {
+  const cls=byId(state.classes,student.classId),rows=monthlyRegisterData(student.id,subject,month),summary=summaryForStudent(student.id,subject,month);
+  const classification=["امتياز","جيد جداً","جيد","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
+  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=n>=9?"امتياز":n>=8?"جيد جداً":n>=7?"جيد":n>=6?"متوسط":n>=5?"مقبول":"ضعيف";counts[label]++;});
+  const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="7">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="6">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="6">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
+  return `<div class="primary-register-viewport"><article class="primary-grade-register">
+    <header class="primary-register-top"><div class="register-title-box"><strong>سجل الدرجات للصفوف الأولية</strong><span>${escapeHTML(state.settings.schoolName)}</span><small>للعام الدراسي ${escapeHTML(state.settings.academicYear)}</small></div><div class="register-side-box">إدارة المدرسة<br><strong>${escapeHTML(state.settings.schoolName)}</strong></div><div class="register-side-box">رقم الصفحة<strong class="page-number">${page}</strong></div></header>
+    <section class="primary-student-info"><div class="wide"><strong>الاسم:</strong> ${escapeHTML(student.fullName)}</div><div><strong>هاتف ولي الأمر:</strong> ${escapeHTML(student.phone||"—")}</div><div><strong>الصف:</strong> ${escapeHTML(classLabel(cls))}</div><div><strong>المادة:</strong> ${escapeHTML(subject)}</div><div><strong>رقم التلميذ:</strong> ${escapeHTML(student.studentNumber||"—")}</div><div><strong>التولد:</strong> ${escapeHTML(student.birthDate||"—")}</div><div><strong>راسب من العام الماضي:</strong> ${student.repeated?"نعم":"لا"}</div><div><strong>يعيش مع والديه:</strong> ${escapeHTML(student.livesWithParents||"—")}</div><div><strong>حالة اليتم:</strong> ${escapeHTML(student.orphan||"غير محدد")}</div></section>
+    <div class="primary-register-table-wrap"><table class="primary-register-table"><thead><tr><th rowspan="2">الشهر</th><th colspan="4">التقييم الأسبوعي</th><th rowspan="2">السلوك</th><th rowspan="2">التقييم الشهري</th></tr><tr><th>الأول</th><th>الثاني</th><th>الثالث</th><th>الرابع</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+    <section class="classification-strip"><strong>التقييمات الشهرية:</strong>${classification.map(label=>`<div><span>${label}</span><b>${counts[label]}</b></div>`).join("")}</section>
+    <section class="register-lower"><div class="register-signatures"><div><strong>مرشد/ة الصف</strong><span>${escapeHTML(state.settings.teacherName)}</span></div><div><strong>مدير/ة المدرسة</strong><span>${escapeHTML(state.settings.teacherName)}</span></div></div><div class="register-notes"><strong>الملاحظات</strong><p>${escapeHTML(student.notes||"لا توجد ملاحظات")}</p></div></section>
+    <section class="parent-visits">${[1,2,3].map(i=>`<div><strong>اسم وتوقيع ولي الأمر (${i})</strong><span>${escapeHTML(student.guardianName||"________________")}</span><small>تاريخ الزيارة: ____ / ____ / ______</small></div>`).join("")}</section>
+  </article></div>`;
+}
+
+function openPupilReport(student, subject, month) {
+  const cls=byId(state.classes,student.classId);
+  const ordered=state.students.filter(s=>s.classId===student.classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const page=ordered.findIndex(s=>s.id===student.id)+1;
+  const summary=summaryForStudent(student.id,subject,month);
+  const attendanceRows=Object.entries(state.attendance).filter(([key,val])=>key.includes(`|${student.classId}`)&&val[student.id]).map(([key,val])=>({date:key.split("|")[0],...val[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const absence=attendanceRows.filter(r=>r.status==="غائب").length;
+  const behavior=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
+  const monthRecords=state.grades.filter(g=>g.studentId===student.id&&g.subject===subject&&String(g.date).startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(cls?.grade==="الأول"){
+    openModal("سجل تلميذ الصف الأول",`${primaryGradeRegister(student,subject,month,page)}<div class="form-actions no-print"><button id="print-pupil-report" class="btn primary">🖨️ طباعة النموذج</button><button id="message-parent-report" class="btn secondary">Telegram</button></div>`,root=>{root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student);});
+    return;
+  }
+  openModal("تقرير التلميذ",`<article class="pupil-report"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(state.settings.teacherName)} • ${escapeHTML(state.settings.academicYear)} • رقم الصفحة ${page}</p></div><div class="card"><div class="grid two"><div><strong>اسم التلميذ:</strong> ${escapeHTML(student.fullName)}</div><div><strong>الصف:</strong> ${escapeHTML(classLabel(cls))}</div><div><strong>ولي الأمر:</strong> ${escapeHTML(student.guardianName)}</div><div><strong>الهاتف:</strong> ${escapeHTML(student.phone)}</div><div><strong>التولد:</strong> ${escapeHTML(student.birthDate||"—")}</div><div><strong>رقم التلميذ:</strong> ${escapeHTML(student.studentNumber||"—")}</div></div></div><h3>${escapeHTML(subject)} – ${escapeHTML(month)}</h3><div class="table-wrap"><table><thead><tr><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th></tr></thead><tbody><tr><td>${displayGrade(summary.daily)}</td><td>${displayGrade(summary.weekly)}</td><td>${displayGrade(summary.monthly)}</td><td>${displayGrade(summary.half)}</td><td>${displayGrade(summary.end)}</td></tr></tbody></table></div><p><strong>الدرجة كتابةً:</strong> ${summary.monthly===null?"—":numberToArabicWords(summary.monthly)} من عشر درجات</p><p><strong>غياب مسجل:</strong> ${absence} يوم • <strong>ملاحظات سلوكية:</strong> ${behavior.length}</p>${monthRecords.length?`<h3>تفاصيل تقييمات الشهر</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الدرجة</th><th>كتابةً</th></tr></thead><tbody>${monthRecords.map(g=>`<tr><td>${escapeHTML(g.date)}</td><td>${escapeHTML(g.assessment)}</td><td>${displayGrade(g.score)}</td><td>${numberToArabicWords(g.score)}</td></tr>`).join("")}</tbody></table></div>`:""}<section id="legacy-register" class="hidden"><h3>سجل الدرجات التقليدي (اختياري)</h3>${legacyRegisterTable(student.id,subject,month)}</section><h3>الملاحظات</h3><p>${escapeHTML(student.notes||"لا توجد ملاحظات")}</p><div class="grid three signatures"><div>توقيع المعلم: __________</div><div>توقيع المدير: __________</div><div>توقيع ولي الأمر: __________</div></div></article><div class="form-actions no-print"><button id="toggle-legacy" class="btn secondary">إظهار النموذج التقليدي</button><button id="print-pupil-report" class="btn primary">🖨️ طباعة التقرير</button><button id="message-parent-report" class="btn secondary">Telegram</button></div>`,root=>{root.querySelector("#toggle-legacy").onclick=()=>{const section=root.querySelector("#legacy-register"),show=section.classList.toggle("hidden");root.querySelector("#toggle-legacy").textContent=show?"إظهار النموذج التقليدي":"إخفاء النموذج التقليدي";};root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student);});
+}
+
+function legacyRegisterTable(studentId,subject,selectedMonth) {
+  const selectedYear=Number(selectedMonth.slice(0,4)),selectedNumber=Number(selectedMonth.slice(5,7)),startYear=selectedNumber>=9?selectedYear:selectedYear-1;
+  const months=[[9,"أيلول"],[10,"تشرين الأول"],[11,"تشرين الثاني"],[12,"كانون الأول"],[1,"كانون الثاني"],[2,"شباط"],[3,"آذار"],[4,"نيسان"],[5,"أيار"]];
+  const rows=months.map(([number,name])=>{const year=number>=9?startYear:startYear+1,key=`${year}-${String(number).padStart(2,"0")}`;const recs=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date).startsWith(key));const weekly=recs.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);const monthly=recs.filter(g=>g.assessment==="شهري").sort((a,b)=>b.date.localeCompare(a.date))[0]?.score??average(recs.filter(g=>g.assessment==="يومي").map(g=>g.score));return`<tr><td>${name}</td>${[0,1,2,3].map(i=>`<td>${displayGrade(weekly[i]?.score??null)}</td>`).join("")}<td>${displayGrade(monthly)}</td></tr>`;}).join("");
+  return `<div class="table-wrap"><table><thead><tr><th>الشهر</th><th>الأسبوع الأول</th><th>الثاني</th><th>الثالث</th><th>الرابع</th><th>التقييم الشهري</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderBehavior() {
+  const classId=routeContext.classId||state.classes[0]?.id||"";
+  const pupils=state.students.filter(s=>!classId||s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const records=state.behavior.filter(r=>!classId||r.classId===classId).sort((a,b)=>b.date.localeCompare(a.date));
+  el("main-content").innerHTML=`${renderHeader("السلوك والانضباط", "سجل سري للسلوك الإيجابي والحالات التي تحتاج متابعة")}
+    <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="behavior-class"><option value="">جميع الصفوف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><button id="add-behavior" class="btn primary">＋ تسجيل سلوك</button><button id="print-behavior" class="btn secondary">🖨️ طباعة</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل السلوك والانضباط • ${state.settings.academicYear}</p></div>
+    <h2 class="section-title">أسماء التلاميذ</h2>
+    ${pupils.length?`<div class="behavior-pupil-list">${pupils.map((student,index)=>{const pupilRecords=records.filter(r=>r.studentId===student.id),points=pupilRecords.reduce((sum,r)=>sum+Number(r.points||0),0),latest=pupilRecords[0];return`<article class="behavior-pupil-card"><span class="pupil-order">${index+1}</span><div><strong>${escapeHTML(student.fullName)}</strong><small>${pupilRecords.length?`${pupilRecords.length} سجلات • آخرها ${escapeHTML(latest.date)}`:"لا توجد ملاحظات سلوكية"}</small><span class="pill ${points<0?"warning":"success"}">الرصيد ${points>0?"+":""}${points}</span></div><div class="no-print"><button class="btn small primary" data-add-pupil-behavior="${student.id}">تسجيل</button><button class="btn small secondary" data-behavior-profile="${student.id}">الملف</button></div></article>`;}).join("")}</div>`:emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى الصف أولاً.")}
+    <h2 class="section-title">السجل التفصيلي</h2>
+    ${records.length?`<div class="list">${records.map(r=>{const s=byId(state.students,r.studentId);return`<article class="list-item"><div><strong>${escapeHTML(s?.fullName||"تلميذ محذوف")}</strong><small>${escapeHTML(r.date)} • ${escapeHTML(r.category)} • ${escapeHTML(r.severity)}</small><div>${escapeHTML(r.description)}</div><div class="chip-row"><span class="pill ${r.kind==="إيجابي"?"success":"warning"}">${escapeHTML(r.kind)} ${r.points?`(${r.points>0?"+":""}${r.points})`:""}</span>${r.resolved?'<span class="pill success">تمت المعالجة</span>':""}</div></div><button class="btn small secondary no-print" data-edit-behavior="${r.id}">تعديل</button></article>`}).join("")}</div>`:emptyState("🌟","لا توجد سجلات سلوكية","أضف إشادة أو حالة تحتاج متابعة.")}`;
+  el("behavior-class").onchange=e=>{routeContext.classId=e.target.value;renderBehavior();};
+  el("add-behavior").onclick=()=>openBehaviorForm(null,classId);
+  el("print-behavior").onclick=()=>window.print();
+  document.querySelectorAll("[data-add-pupil-behavior]").forEach(b=>b.onclick=()=>openBehaviorForm(null,classId,b.dataset.addPupilBehavior));
+  document.querySelectorAll("[data-behavior-profile]").forEach(b=>b.onclick=()=>navigate("studentProfile",{studentId:b.dataset.behaviorProfile}));
+  document.querySelectorAll("[data-edit-behavior]").forEach(b=>b.onclick=()=>openBehaviorForm(byId(state.behavior,b.dataset.editBehavior),classId));
+}
+
+function openBehaviorForm(record=null,defaultClassId="",defaultStudentId="") {
+  if(!state.students.length){toast("أضف تلميذاً أولاً");return;}
+  const r=record||{classId:defaultClassId||state.students[0].classId,studentId:defaultStudentId,date:todayISO(),kind:"إيجابي",category:"الالتزام والمواظبة",severity:"بسيط",points:1,description:"",action:"",parentFollowup:"",resolved:false};
+  const body=`<form id="behavior-form"><div class="grid two"><div class="field"><label>الصف</label><select id="behavior-form-class" name="classId">${state.classes.map(c=>`<option value="${c.id}" ${c.id===r.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>التلميذ</label><select id="behavior-student" name="studentId"></select></div></div><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${r.date}"></div><div class="field"><label>النوع</label><select name="kind"><option ${r.kind==="إيجابي"?"selected":""}>إيجابي</option><option ${r.kind==="يحتاج متابعة"?"selected":""}>يحتاج متابعة</option></select></div></div><div class="grid two"><div class="field"><label>التصنيف</label><select name="category">${["الالتزام والمواظبة","التعاون والمشاركة","احترام الآخرين","أداء الواجب","التأخر","التشويش","الشجار أو الإساءة","إتلاف الممتلكات","مخالفة التعليمات","أخرى"].map(v=>`<option ${v===r.category?"selected":""}>${v}</option>`).join("")}</select></div><div class="field"><label>الشدة</label><select name="severity">${["بسيط","متوسط","شديد"].map(v=>`<option ${v===r.severity?"selected":""}>${v}</option>`).join("")}</select></div></div><div class="field"><label>النقاط</label><input name="points" type="number" min="-20" max="20" value="${r.points}"></div><div class="field"><label>الوصف</label><textarea name="description" required>${escapeHTML(r.description)}</textarea></div><div class="field"><label>الإجراء المتخذ</label><textarea name="action">${escapeHTML(r.action)}</textarea></div><div class="field"><label>متابعة ولي الأمر</label><textarea name="parentFollowup">${escapeHTML(r.parentFollowup)}</textarea></div><label class="check-line"><input name="resolved" type="checkbox" ${r.resolved?"checked":""}> تمت المعالجة</label><div class="form-actions"><button class="btn primary">حفظ</button>${record?'<button id="delete-behavior" class="btn danger" type="button">حذف</button>':""}</div></form>`;
+  openModal(record?"تعديل سجل السلوك":"تسجيل سلوك",body,root=>{
+    const classSelect=root.querySelector("#behavior-form-class"),studentSelect=root.querySelector("#behavior-student");
+    const fill=()=>{const pupils=state.students.filter(s=>s.classId===classSelect.value).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));studentSelect.innerHTML=pupils.map(s=>`<option value="${s.id}" ${s.id===r.studentId?"selected":""}>${escapeHTML(s.fullName)}</option>`).join("");};fill();classSelect.onchange=fill;
+    root.querySelector("#behavior-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const item={...r,id:r.id||uid("behavior"),classId:String(fd.get("classId")),studentId:String(fd.get("studentId")),date:String(fd.get("date")),kind:String(fd.get("kind")),category:String(fd.get("category")),severity:String(fd.get("severity")),points:Number(fd.get("points")),description:String(fd.get("description")),action:String(fd.get("action")),parentFollowup:String(fd.get("parentFollowup")),resolved:fd.get("resolved")==="on",updatedAt:new Date().toISOString()};if(!item.studentId){toast("اختر التلميذ");return;}const ix=state.behavior.findIndex(x=>x.id===item.id);if(ix>=0)state.behavior[ix]=item;else state.behavior.push(item);logOperation(record?"تعديل سجل سلوك":"إضافة سجل سلوك",`${byId(state.students,item.studentId)?.fullName}: ${item.category}`);closeModal();renderBehavior();};
+    root.querySelector("#delete-behavior")?.addEventListener("click",()=>{if(!confirm("حذف سجل السلوك؟"))return;state.behavior=state.behavior.filter(x=>x.id!==r.id);logOperation("حذف سجل سلوك",byId(state.students,r.studentId)?.fullName||"");closeModal();renderBehavior();});
+  });
+}
+
+function renderPlans() {
+  const subject=routeContext.subject||"";
+  const plans=state.plans.filter(p=>!subject||p.subject===subject).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  el("main-content").innerHTML=`${renderHeader("الخطة الدراسية", "سنوية وشهرية وأسبوعية وتحضير يومي وخطة خماسية للعلوم")}
+    <div class="toolbar no-print"><button id="add-plan" class="btn primary">＋ خطة جديدة</button><div class="field"><label>تصفية حسب المادة</label><select id="plan-filter"><option value="">جميع المواد</option>${SUBJECTS.map(s=>`<option ${s===subject?"selected":""}>${s}</option>`).join("")}</select></div></div>
+    ${plans.length?`<div class="list">${plans.map(p=>`<article class="list-item"><div><strong>${escapeHTML(p.title)}</strong><small>${escapeHTML(p.subject)} • الصف ${escapeHTML(p.grade)} • ${fmtDate(p.date)}</small><div class="chip-row"><span class="pill">${p.type==="five"?"الخطة الخماسية":"تحضير يومي"}</span>${p.status?`<span class="pill success">${escapeHTML(p.status)}</span>`:""}</div></div><div class="no-print"><button class="btn small secondary" data-view-plan="${p.id}">عرض</button> <button class="btn small secondary" data-edit-plan="${p.id}">تعديل</button></div></article>`).join("")}</div>`:emptyState("📝","لا توجد خطط محفوظة","أضف أول خطة دراسية.")}`;
+  el("plan-filter").onchange=e=>{routeContext.subject=e.target.value;renderPlans();};
+  el("add-plan").onclick=()=>openPlanForm();
+  document.querySelectorAll("[data-view-plan]").forEach(b=>b.onclick=()=>openPlanPreview(byId(state.plans,b.dataset.viewPlan)));
+  document.querySelectorAll("[data-edit-plan]").forEach(b=>b.onclick=()=>openPlanForm(byId(state.plans,b.dataset.editPlan)));
+}
+
+function openPlanForm(plan=null) {
+  const p=plan||{date:todayISO(),grade:"الأول",subject:"الرياضيات",title:"",unit:"",chapter:"",pages:"",type:"standard",objectives:"",intro:"",aids:"",method:"",activity:"",evaluation:"",homework:"",notes:"",stage1:"",stage2:"",stage3:"",stage4:"",stage5:"",mathActivities:[],status:"مخطط",font:state.settings.planFont,image:""};
+  const mathOptions=["أتأكد","أحل","أتحدث","أفكر","أتدرب","كتاب التمرينات"];
+  const body=`<form id="plan-form">
+    <div class="grid two"><div class="field"><label>المادة</label><select id="plan-subject" name="subject">${SUBJECTS.map(s=>`<option ${s===p.subject?"selected":""}>${s}</option>`).join("")}</select></div><div class="field"><label>الصف</label><select name="grade">${GRADES.map(g=>`<option ${g===p.grade?"selected":""}>${g}</option>`).join("")}</select></div></div>
+    <div class="grid two"><div class="field"><label>اليوم والتاريخ</label><input type="date" name="date" value="${p.date}"></div><div class="field"><label>نوع الخطة</label><select id="plan-type" name="type"><option value="standard" ${p.type==="standard"?"selected":""}>تحضير يومي</option><option value="five" ${p.type==="five"?"selected":""}>الخطة الخماسية للعلوم</option></select></div></div>
+    <div class="field"><label>عنوان الدرس</label><input name="title" required value="${escapeHTML(p.title)}"></div>
+    <div class="grid three"><div class="field"><label>الوحدة</label><input name="unit" value="${escapeHTML(p.unit)}"></div><div class="field"><label>الفصل</label><input name="chapter" value="${escapeHTML(p.chapter)}"></div><div class="field"><label>الصفحات</label><input name="pages" value="${escapeHTML(p.pages)}"></div></div>
+    <div class="grid two"><div class="field"><label>نوع الخط</label><select name="font"><option value="school" ${p.font==="school"?"selected":""}>خط يدوي مدرسي</option><option value="ruqaa" ${p.font==="ruqaa"?"selected":""}>الرقعة</option><option value="naskh" ${p.font==="naskh"?"selected":""}>النسخ</option><option value="formal" ${p.font==="formal"?"selected":""}>رسمي واضح</option></select></div><div class="field"><label>حالة الدرس</label><select name="status">${["مخطط","تم شرحه","يحتاج إعادة","مؤجل","ملغى"].map(v=>`<option ${v===p.status?"selected":""}>${v}</option>`).join("")}</select></div></div>
+    <div id="math-activities" class="card ${p.subject==="الرياضيات"?"":"hidden"}"><strong>عناصر رياضيات الصف الأول (اختيارية)</strong><div class="chip-row">${mathOptions.map(v=>`<label class="chip"><input type="checkbox" name="mathActivities" value="${v}" ${(p.mathActivities||[]).includes(v)?"checked":""}> ${v}</label>`).join("")}</div></div>
+    <div id="standard-plan" class="${p.type==="five"?"hidden":""}">
+      <div class="field"><label>الأهداف التعليمية</label><textarea name="objectives">${escapeHTML(p.objectives)}</textarea></div>
+      <div class="field"><label>التمهيد</label><textarea name="intro">${escapeHTML(p.intro)}</textarea></div>
+      <div class="grid two"><div class="field"><label>الوسائل التعليمية</label><textarea name="aids">${escapeHTML(p.aids)}</textarea></div><div class="field"><label>طريقة التدريس</label><textarea name="method">${escapeHTML(p.method)}</textarea></div></div>
+      <div class="field"><label>النشاط وخطوات الشرح</label><textarea name="activity">${escapeHTML(p.activity)}</textarea></div>
+      <div class="field"><label>التقويم من 10</label><textarea name="evaluation">${escapeHTML(p.evaluation)}</textarea></div>
+    </div>
+    <div id="five-plan" class="${p.type==="five"?"":"hidden"}">
+      <div class="notice">نموذج احترافي للعلوم: التهيئة ← الاستكشاف ← الشرح والتفسير ← التقويم ← التوسع والإثراء.</div>
+      <div class="field"><label>1. التهيئة: النتاجات، الخبرات السابقة، ماذا أعرف؟</label><textarea name="stage1">${escapeHTML(p.stage1)}</textarea></div>
+      <div class="field"><label>2. الاستكشاف: الهدف، الأدوات، خطوات العمل</label><textarea name="stage2">${escapeHTML(p.stage2)}</textarea></div>
+      <div class="field"><label>3. الشرح والتفسير: الفكرة، المفردات، الصور والأسئلة</label><textarea name="stage3">${escapeHTML(p.stage3)}</textarea></div>
+      <div class="field"><label>4. التقويم: أسئلة التفكير والتقييم من 10</label><textarea name="stage4">${escapeHTML(p.stage4)}</textarea></div>
+      <div class="field"><label>5. التوسع والإثراء: النشاط والواجب والتقوية</label><textarea name="stage5">${escapeHTML(p.stage5)}</textarea></div>
+    </div>
+    <div class="field"><label>الواجب البيتي ومكانه</label><textarea name="homework">${escapeHTML(p.homework)}</textarea></div>
+    <div class="field"><label>الملاحظات</label><textarea name="notes">${escapeHTML(p.notes)}</textarea></div>
+    <div class="field"><label>إرفاق صورة لخطة مكتوبة (اختياري، أقل من 1 ميغابايت)</label><input id="plan-image" type="file" accept="image/*"><span class="hint">تُحفظ الصورة داخل بيانات التطبيق ويمكن طباعتها مع الخطة.</span></div>
+    <div class="form-actions"><button class="btn primary" type="submit">حفظ الخطة</button>${plan?'<button id="delete-plan" class="btn danger" type="button">حذف</button>':""}</div>
+  </form>`;
+  openModal(plan?"تعديل الخطة":"خطة دراسية جديدة",body,root=>{
+    const type=root.querySelector("#plan-type"),subject=root.querySelector("#plan-subject");
+    const toggle=()=>{root.querySelector("#standard-plan").classList.toggle("hidden",type.value==="five");root.querySelector("#five-plan").classList.toggle("hidden",type.value!=="five");root.querySelector("#math-activities").classList.toggle("hidden",subject.value!=="الرياضيات");if(subject.value==="العلوم"&&type.value==="standard")type.value="five";};
+    type.onchange=toggle;subject.onchange=toggle;
+    let imageData=p.image||"";
+    root.querySelector("#plan-image").onchange=event=>{const file=event.target.files[0];if(!file)return;if(file.size>1024*1024){toast("حجم الصورة أكبر من 1 ميغابايت");event.target.value="";return;}const reader=new FileReader();reader.onload=()=>imageData=String(reader.result);reader.readAsDataURL(file);};
+    root.querySelector("#plan-form").onsubmit=event=>{event.preventDefault();const fd=new FormData(event.currentTarget);const now=new Date().toISOString();const item={...p,id:p.id||uid("plan"),subject:String(fd.get("subject")),grade:String(fd.get("grade")),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")),unit:String(fd.get("unit")),chapter:String(fd.get("chapter")),pages:String(fd.get("pages")),font:String(fd.get("font")),status:String(fd.get("status")),objectives:String(fd.get("objectives")||""),intro:String(fd.get("intro")||""),aids:String(fd.get("aids")||""),method:String(fd.get("method")||""),activity:String(fd.get("activity")||""),evaluation:String(fd.get("evaluation")||""),stage1:String(fd.get("stage1")||""),stage2:String(fd.get("stage2")||""),stage3:String(fd.get("stage3")||""),stage4:String(fd.get("stage4")||""),stage5:String(fd.get("stage5")||""),homework:String(fd.get("homework")||""),notes:String(fd.get("notes")||""),mathActivities:fd.getAll("mathActivities"),image:imageData,createdAt:p.createdAt||now,updatedAt:now};const ix=state.plans.findIndex(x=>x.id===item.id);if(ix>=0)state.plans[ix]=item;else state.plans.push(item);logOperation(plan?"تعديل خطة دراسية":"إضافة خطة دراسية",`${item.subject}: ${item.title}`);closeModal();renderPlans();};
+    const del=root.querySelector("#delete-plan");if(del)del.onclick=()=>{if(!confirm("حذف هذه الخطة؟"))return;state.plans=state.plans.filter(x=>x.id!==p.id);logOperation("حذف خطة دراسية",p.title);closeModal();renderPlans();};
+  });
+}
+
+function openPlanPreview(p) {
+  const stages=p.type==="five"?[["أولاً: التهيئة",p.stage1],["ثانياً: الاستكشاف",p.stage2],["ثالثاً: الشرح والتفسير",p.stage3],["رابعاً: التقويم",p.stage4],["خامساً: التوسع والإثراء",p.stage5]]:[["الأهداف التعليمية",p.objectives],["التمهيد",p.intro],["الوسائل التعليمية",p.aids],["طريقة التدريس",p.method],["النشاط وخطوات الشرح",p.activity],["التقويم",p.evaluation]];
+  openModal("معاينة الخطة",`<article class="plan-preview" style="font-family:${planFontValue(p.font)}"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(state.settings.teacherName)} • ${escapeHTML(state.settings.academicYear)}</p></div><h2>${escapeHTML(p.title)}</h2><p>${escapeHTML(p.subject)} • الصف ${escapeHTML(p.grade)} • ${fmtDate(p.date)}</p><p>الوحدة: ${escapeHTML(p.unit||"—")} • الفصل: ${escapeHTML(p.chapter||"—")} • الصفحات: ${escapeHTML(p.pages||"—")}</p>${p.mathActivities?.length?`<p><strong>الأنشطة:</strong> ${p.mathActivities.map(escapeHTML).join("، ")}</p>`:""}${stages.filter(x=>x[1]).map(([h,v])=>`<section class="plan-stage"><strong>${h}</strong><div>${escapeHTML(v).replace(/\n/g,"<br>")}</div></section>`).join("")}<section class="plan-stage"><strong>الواجب</strong><div>${escapeHTML(p.homework||"—").replace(/\n/g,"<br>")}</div></section>${p.notes?`<section class="plan-stage"><strong>الملاحظات</strong><div>${escapeHTML(p.notes).replace(/\n/g,"<br>")}</div></section>`:""}${p.image?`<img src="${p.image}" alt="صورة الخطة الورقية" style="max-width:100%;border-radius:14px;margin-top:12px">`:""}</article><div class="form-actions no-print"><button class="btn primary" id="print-plan">🖨️ طباعة</button></div>`,root=>{root.querySelector("#print-plan").onclick=printModal;});
+}
+
+function renderReleases() {
+  el("main-content").innerHTML=`${renderHeader("تفريغ المعلمين", "يوم واحد أو عدة أيام، صباحي أو مسائي أو اليوم كاملاً")}
+    <div class="toolbar"><button class="btn secondary" data-go="schedule">→ الجدول الأسبوعي</button><button id="add-teacher" class="btn secondary">＋ إضافة معلم</button><button id="add-release" class="btn primary">＋ إعداد تفريغ</button></div>
+    ${state.releases.length?`<div class="list">${state.releases.map(r=>{const t=byId(state.teachers,r.teacherId);return`<article class="list-item"><div><strong>${escapeHTML(t?.name||"معلم محذوف")}</strong><small>${r.days.map(i=>DAYS[i]).join("، ")} • ${escapeHTML(r.shift)}</small><div class="chip-row"><span class="pill warning">${r.days.length} يوم تفريغ</span></div></div><button class="btn small danger" data-delete-release="${r.id}">حذف</button></article>`}).join("")}</div>`:emptyState("🧑‍🏫","لا توجد أيام تفريغ","أضف المعلمين ثم حدد أيام التفريغ.")}
+    <h2 class="section-title">المعلمون</h2>${state.teachers.length?`<div class="list">${state.teachers.map(t=>`<div class="list-item"><div><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.subject||"")} • النصاب ${t.quota||0} • مراقبة: ${(t.monitorDays||[]).map(i=>DAYS[i]).join("، ")||"لا يوجد"}</small></div><div class="form-actions"><button class="btn small secondary" data-edit-teacher="${t.id}">تعديل</button><button class="btn small danger" data-delete-teacher="${t.id}">حذف</button></div></div>`).join("")}</div>`:'<p class="hint">لم تتم إضافة معلمين بعد.</p>'}`;
+  el("add-teacher").onclick=()=>openTeacherForm();
+  el("add-release").onclick=openReleaseForm;
+  document.querySelectorAll("[data-delete-release]").forEach(b=>b.onclick=()=>{const r=byId(state.releases,b.dataset.deleteRelease);state.releases=state.releases.filter(x=>x.id!==r.id);logOperation("حذف تفريغ معلم",byId(state.teachers,r.teacherId)?.name||"");renderReleases();});
+  document.querySelectorAll("[data-edit-teacher]").forEach(b=>b.onclick=()=>openTeacherForm(byId(state.teachers,b.dataset.editTeacher)));
+  document.querySelectorAll("[data-delete-teacher]").forEach(b=>b.onclick=()=>deleteTeacher(b.dataset.deleteTeacher));
+}
+
+function openTeacherForm(teacher=null) {
+  const t=teacher||{id:"",name:"",subject:SUBJECTS[0],quota:20,monitorDays:[]};
+  openModal(teacher?"تعديل معلم":"إضافة معلم",`<form id="teacher-form"><div class="field"><label>اسم المعلم</label><input name="name" required value="${escapeHTML(t.name)}"></div><div class="field"><label>المادة</label><select name="subject">${SUBJECTS.map(s=>`<option ${s===t.subject?"selected":""}>${s}</option>`).join("")}</select></div><div class="field"><label>النصاب الأسبوعي</label><input name="quota" type="number" min="0" max="40" value="${t.quota}"></div><p class="hint">تُحدد أيام المراقبة من صفحة «جدول المراقبين» ويخفف التوزيع حصص المعلم فيها قدر الإمكان.</p><button class="btn primary" type="submit">حفظ</button></form>`,root=>{root.querySelector("#teacher-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const next={id:t.id||uid("teacher"),name:String(fd.get("name")),subject:String(fd.get("subject")),quota:Number(fd.get("quota")),monitorDays:t.monitorDays||[]};if(teacher){state.teachers[state.teachers.findIndex(x=>x.id===t.id)]=next;Object.values(state.schedule).filter(x=>x.teacherId===t.id).forEach(x=>x.teacher=next.name);}else state.teachers.push(next);logOperation(teacher?"تعديل معلم":"إضافة معلم",next.name);closeModal();navigate(currentRoute,routeContext);};});
+}
+
+function deleteTeacher(id) {
+  const teacher=byId(state.teachers,id); if(!teacher)return;
+  const used=Object.values(state.schedule).filter(x=>x.teacherId===id).length;
+  if(!confirm(`حذف ${teacher.name}؟${used?` سيتم إخلاء اسمه من ${used} حصة.`:""}`))return;
+  state.teachers=state.teachers.filter(x=>x.id!==id); state.releases=state.releases.filter(x=>x.teacherId!==id);
+  Object.values(state.schedule).filter(x=>x.teacherId===id).forEach(x=>{x.teacherId="";x.teacher="";});
+  logOperation("حذف معلم",teacher.name);navigate(currentRoute,routeContext);
+}
+
+function openReleaseForm() {
+  if(!state.teachers.length){toast("أضف معلماً أولاً");openTeacherForm();return;}
+  openModal("إعداد تفريغ معلم",`<form id="release-form"><div class="field"><label>المعلم</label><select name="teacherId">${state.teachers.map(t=>`<option value="${t.id}">${escapeHTML(t.name)}</option>`).join("")}</select></div><div class="field"><label>الأيام</label><div class="chip-row">${DAYS.map((d,i)=>`<label class="chip"><input type="checkbox" name="days" value="${i}"> ${d}</label>`).join("")}</div></div><div class="field"><label>نوع التفريغ</label><select name="shift"><option>اليوم كاملاً</option><option>صباحي فقط</option><option>مسائي فقط</option></select></div><button class="btn primary" type="submit">حفظ التفريغ</button></form>`,root=>{root.querySelector("#release-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),days=fd.getAll("days").map(Number);if(!days.length){toast("اختر يوماً واحداً على الأقل");return;}const r={id:uid("release"),teacherId:String(fd.get("teacherId")),days,shift:String(fd.get("shift"))};state.releases.push(r);logOperation("إضافة تفريغ معلم",`${byId(state.teachers,r.teacherId)?.name}: ${days.map(i=>DAYS[i]).join("، ")}`);closeModal();renderReleases();};});
+}
+
+function renderCalendar() {
+  const events=(state.calendar||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+  el("main-content").innerHTML=`${renderHeader("التقويم المدرسي","العطل والامتحانات والاجتماعات والمناسبات")}
+    <div class="toolbar"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button></div>
+    <form id="calendar-form" class="card"><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>النوع</label><select name="type"><option>عطلة</option><option>امتحان</option><option>اجتماع</option><option>استدعاء أولياء الأمور</option><option>مناسبة</option><option>أخرى</option></select></div></div><div class="field"><label>العنوان</label><input name="title" required placeholder="مثال: امتحان الرياضيات"></div><div class="field"><label>التفاصيل</label><textarea name="details" placeholder="الوقت أو الصف أو تعليمات إضافية"></textarea></div><button class="btn primary">إضافة إلى التقويم</button></form>
+    <h2 class="section-title">المواعيد المسجلة</h2>${events.length?`<div class="list">${events.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.title)}</strong><small>${fmtDate(x.date)} • ${escapeHTML(x.type)}</small><div class="hint">${escapeHTML(x.details||"")}</div></div><div class="form-actions"><button class="btn small secondary" data-calendar-message="${x.id}">تبليغ</button><button class="btn small danger" data-delete-calendar="${x.id}">حذف</button></div></article>`).join("")}</div>`:emptyState("📅","لا توجد مواعيد","أضف عطلة أو امتحاناً أو اجتماعاً.")}`;
+  el("calendar-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),item={id:uid("event"),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")).trim(),details:String(fd.get("details")||""),createdAt:new Date().toISOString()};state.calendar.push(item);logOperation("إضافة موعد للتقويم",`${item.date}: ${item.title}`);syncNativeBellSchedule();renderCalendar();};
+  document.querySelectorAll("[data-delete-calendar]").forEach(b=>b.onclick=()=>{const item=byId(state.calendar,b.dataset.deleteCalendar);if(!confirm(`حذف ${item.title}؟`))return;state.calendar=state.calendar.filter(x=>x.id!==item.id);logOperation("حذف موعد من التقويم",item.title);syncNativeBellSchedule();renderCalendar();});
+  document.querySelectorAll("[data-calendar-message]").forEach(b=>b.onclick=()=>{const item=byId(state.calendar,b.dataset.calendarMessage);navigate("announcements",{prefill:{template:item.type==="عطلة"?"يوم عطلة":item.type==="امتحان"?"موعد امتحان":"إعلان عام",date:item.date,subject:item.title,details:item.details}});});
+}
+
+function dateDayIndex(date){const day=new Date(`${date}T12:00:00`).getDay();return day>=0&&day<5?day:-1;}
+
+function teacherUnavailable(teacherId,date,period,dayIndex) {
+  if((state.teacherAbsences||[]).some(x=>x.teacherId===teacherId&&x.date===date))return true;
+  if(state.releases.some(r=>r.teacherId===teacherId&&r.days.includes(dayIndex)))return true;
+  return Object.entries(state.schedule).some(([k,v])=>{const p=k.split("|");return v.teacherId===teacherId&&Number(p[2])===dayIndex&&Number(p[3])===period;});
+}
+
+function substituteCandidates(absence,scheduleKey) {
+  const parts=scheduleKey.split("|"),day=Number(parts[2]),period=Number(parts[3]);
+  return state.teachers.filter(t=>t.id!==absence.teacherId&&!teacherUnavailable(t.id,absence.date,period,day)).map(t=>{const dayLoad=Object.entries(state.schedule).filter(([k,v])=>v.teacherId===t.id&&Number(k.split("|")[2])===day).length;const monitoring=(state.monitorSchedule?.[day]||[]).includes(t.id);return{...t,rank:dayLoad+(monitoring?5:0)};}).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,"ar"));
+}
+
+function renderSubstitutions() {
+  const absences=(state.teacherAbsences||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const selectedId=routeContext.absenceId||absences[0]?.id||"",selected=byId(absences,selectedId);
+  let affected=[];if(selected){const day=dateDayIndex(selected.date);affected=Object.entries(state.schedule).filter(([k,v])=>v.teacherId===selected.teacherId&&Number(k.split("|")[2])===day).map(([key,value])=>({key,value,parts:key.split("|")})).sort((a,b)=>Number(a.parts[3])-Number(b.parts[3]));}
+  el("main-content").innerHTML=`${renderHeader("غياب المعلمين والبدائل","إنشاء جدول طوارئ لليوم دون تغيير الجدول الأسبوعي")}
+    <div class="toolbar"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button></div>
+    <form id="teacher-absence-form" class="card"><div class="grid two"><div class="field"><label>المعلم الغائب</label><select name="teacherId">${state.teachers.map(t=>`<option value="${t.id}">${escapeHTML(t.name)}</option>`).join("")}</select></div><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div></div><div class="field"><label>السبب (اختياري)</label><input name="reason"></div><button class="btn primary" ${state.teachers.length?"":"disabled"}>تسجيل الغياب واقتراح البدائل</button></form>
+    <h2 class="section-title">حالات الغياب</h2>${absences.length?`<div class="tabs">${absences.map(x=>`<button class="tab ${x.id===selectedId?"active":""}" data-absence-tab="${x.id}">${escapeHTML(byId(state.teachers,x.teacherId)?.name||"معلم محذوف")} • ${escapeHTML(x.date)}</button>`).join("")}</div>`:emptyState("🔄","لا يوجد غياب مسجل","سجل غياب المعلم لإنشاء جدول البدائل.")}
+    ${selected?`<section class="card"><h2>${escapeHTML(byId(state.teachers,selected.teacherId)?.name||"")} — ${fmtDate(selected.date)}</h2>${dateDayIndex(selected.date)<0?'<div class="notice warning">التاريخ ليس من الأحد إلى الخميس.</div>':!affected.length?'<div class="notice">لا توجد حصص لهذا المعلم في اليوم المحدد.</div>':`<div class="table-wrap"><table><thead><tr><th>الحصة</th><th>الصف</th><th>المادة</th><th>المعلم البديل</th></tr></thead><tbody>${affected.map(item=>{const current=state.substitutions.find(x=>x.date===selected.date&&x.scheduleKey===item.key),candidates=substituteCandidates(selected,item.key);return`<tr><td>${ordinal(Number(item.parts[3]))}</td><td>${escapeHTML(classLabel(byId(state.classes,item.parts[1])))}</td><td>${escapeHTML(item.value.subject)}</td><td><select class="table-select substitute-select" data-schedule-key="${item.key}"><option value="">لم يُحدد</option>${candidates.map((t,i)=>`<option value="${t.id}" ${(current?.substituteTeacherId===t.id)?"selected":""}>${escapeHTML(t.name)}${i===0?" — مقترح":""}</option>`).join("")}</select></td></tr>`;}).join("")}</tbody></table></div><button id="save-substitutions" class="btn success" style="margin-top:12px">حفظ جدول البدائل</button>`}<div class="form-actions"><button id="print-substitutions" class="btn secondary">🖨️ طباعة</button><button id="delete-absence" class="btn danger">حذف حالة الغياب</button></div></section>`:""}`;
+  el("teacher-absence-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),item={id:uid("absence"),teacherId:String(fd.get("teacherId")),date:String(fd.get("date")),reason:String(fd.get("reason")||""),createdAt:new Date().toISOString()};if(state.teacherAbsences.some(x=>x.teacherId===item.teacherId&&x.date===item.date)){toast("غياب هذا المعلم مسجل في التاريخ نفسه");return;}state.teacherAbsences.push(item);logOperation("تسجيل غياب معلم",`${byId(state.teachers,item.teacherId)?.name} • ${item.date}`);navigate("substitutions",{absenceId:item.id});};
+  document.querySelectorAll("[data-absence-tab]").forEach(b=>b.onclick=()=>navigate("substitutions",{absenceId:b.dataset.absenceTab}));
+  el("save-substitutions")?.addEventListener("click",()=>{state.substitutions=state.substitutions.filter(x=>!(x.date===selected.date&&affected.some(a=>a.key===x.scheduleKey)));document.querySelectorAll(".substitute-select").forEach(select=>{if(!select.value)return;state.substitutions.push({id:uid("sub"),date:selected.date,absenceId:selected.id,scheduleKey:select.dataset.scheduleKey,substituteTeacherId:select.value,createdAt:new Date().toISOString()});});logOperation("حفظ جدول البدائل",`${selected.date} • ${byId(state.teachers,selected.teacherId)?.name}`);toast("تم حفظ جدول البدائل دون تغيير الجدول الأصلي");renderSubstitutions();});
+  el("delete-absence")?.addEventListener("click",()=>{if(!confirm("حذف حالة الغياب وجدول بدائلها؟"))return;state.teacherAbsences=state.teacherAbsences.filter(x=>x.id!==selected.id);state.substitutions=state.substitutions.filter(x=>x.absenceId!==selected.id);logOperation("حذف غياب معلم",`${selected.date}`);navigate("substitutions");});el("print-substitutions")?.addEventListener("click",()=>window.print());
+}
+
+function renderMore() {
+  const items=[["📚","سجل الدرجات","gradebook"],["📝","الخطة الدراسية","plans"],["🗓️","الجدول المدرسي","timetable"],["🖨️","التقارير والنسخ الاحتياطي","reports"],["🧾","سجل العمليات","operations"]];
+  el("main-content").innerHTML=`${renderHeader("المزيد", "أقسام إدارة المدرسة والتقارير")}
+    <div class="list">${items.map(([e,t,g])=>`<button class="feature-card" data-go="${g}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>فتح القسم</small></span><span>‹</span></button>`).join("")}</div>`;
+}
+
+function nextAcademicYearLabel(current) {
+  const years=String(current||"").match(/\d{4}/g);if(years?.length>=2)return `${Number(years[0])+1}–${Number(years[1])+1}`;const year=new Date().getFullYear();return `${year+1}–${year+2}`;
+}
+
+function renderSchoolYear() {
+  const archives=state.schoolArchives||[],next=nextAcademicYearLabel(state.settings.academicYear);
+  const counts=GRADES.map(g=>{const c=state.classes.find(x=>x.grade===g);return[g,state.students.filter(s=>s.classId===c?.id).length];});
+  el("main-content").innerHTML=`${renderHeader("إدارة السنة الدراسية","أرشفة النتائج وترحيل التلاميذ دون إعادة إدخال معلوماتهم")}
+    <section class="card"><h2>${escapeHTML(state.settings.academicYear)}</h2><div class="chip-row">${counts.map(([g,n])=>`<span class="chip">${g}: ${n} تلميذ</span>`).join("")}</div><div class="notice warning" style="margin-top:14px">سيُنشئ التطبيق أرشيفاً كاملاً قبل الترحيل. ينتقل تلاميذ الأول إلى الخامس للصف التالي، ويبقى الراسب في صفه، وينتقل السادس إلى الأرشيف.</div><form id="roll-year-form"><div class="field" style="margin-top:12px"><label>السنة الدراسية الجديدة</label><input name="nextYear" value="${escapeHTML(next)}" required></div><label class="check-line"><input name="keepSchedule" type="checkbox"> الاحتفاظ بالجدول الأسبوعي الحالي للسنة الجديدة</label><button class="btn warning">أرشفة السنة وترحيل التلاميذ</button></form></section>
+    <h2 class="section-title">أرشيف السنوات السابقة</h2>${archives.length?`<div class="list">${archives.map(a=>`<article class="list-item"><div><strong>${escapeHTML(a.academicYear)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(a.createdAt))}</small><div class="hint">${a.data.students.length} تلميذ • ${a.data.grades.length} سجل درجات</div></div><button class="btn small secondary" data-view-archive="${a.id}">عرض</button></article>`).join("")}</div>`:emptyState("🗄️","لا يوجد أرشيف","يظهر هنا أرشيف كل سنة بعد الترحيل.")}`;
+  el("roll-year-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);rollAcademicYear(String(fd.get("nextYear")).trim(),fd.get("keepSchedule")==="on");};
+  document.querySelectorAll("[data-view-archive]").forEach(b=>b.onclick=()=>openArchive(byId(state.schoolArchives,b.dataset.viewArchive)));
+}
+
+function rollAcademicYear(nextYear,keepSchedule) {
+  if(!confirm(`إنهاء ${state.settings.academicYear} وبدء ${nextYear}؟ سيتم إنشاء أرشيف ونسخة أمان داخلية أولاً.`))return;
+  safetySnapshot(`قبل ترحيل ${state.settings.academicYear}`);
+  const archiveData={students:structuredClone(state.students),attendance:structuredClone(state.attendance),grades:structuredClone(state.grades),behavior:structuredClone(state.behavior),homework:structuredClone(state.homework),plans:structuredClone(state.plans),dailySessions:structuredClone(state.dailySessions),calendar:structuredClone(state.calendar),announcements:structuredClone(state.announcements),schedule:structuredClone(state.schedule)};
+  state.schoolArchives.unshift({id:uid("archive"),academicYear:state.settings.academicYear,createdAt:new Date().toISOString(),data:archiveData});state.schoolArchives=state.schoolArchives.slice(0,12);
+  const promoted=[];for(const student of state.students){const cls=byId(state.classes,student.classId),index=GRADES.indexOf(cls?.grade);if(index<0)continue;if(index===5)continue;if(!student.repeated){const nextClass=state.classes.find(c=>c.grade===GRADES[index+1]);promoted.push({...student,classId:nextClass?.id||student.classId,repeated:false,previousGrade:cls.grade,previousYear:state.settings.academicYear,updatedAt:new Date().toISOString()});}else promoted.push({...student,repeated:false,previousGrade:cls.grade,previousYear:state.settings.academicYear,updatedAt:new Date().toISOString()});}
+  state.students=promoted;state.attendance={};state.grades=[];state.behavior=[];state.parentContacts=[];state.homework={};state.plans=[];state.dailySessions={};state.announcements=[];state.calendar=[];state.teacherAbsences=[];state.substitutions=[];if(!keepSchedule){state.schedule={};state.scheduleHistory=[];}
+  state.settings.academicYear=nextYear;logOperation("ترحيل السنة الدراسية",`بدء ${nextYear} • ${promoted.length} تلميذاً نشطاً`);notify("بدأت سنة دراسية جديدة",`تم أرشفة السنة السابقة وترحيل ${promoted.length} تلميذاً.`,"info");syncNativeBellSchedule();renderSchoolYear();
+}
+
+function openArchive(archive) {
+  if(!archive)return;const counts=GRADES.map(g=>{const cls=state.classes.find(c=>c.grade===g);return[g,archive.data.students.filter(s=>s.classId===cls?.id).length];});
+  openModal(`أرشيف ${archive.academicYear}`,`<article class="archive-report"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(archive.academicYear)}</p></div><div class="dashboard-grid">${counts.map(([g,n])=>`<div class="card stat-card"><span class="label">الصف ${g}</span><span class="value">${n}</span><span class="hint">تلميذ</span></div>`).join("")}</div><div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الصف</th><th>عدد التقييمات</th></tr></thead><tbody>${archive.data.students.slice().sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar")).map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td>${escapeHTML(classLabel(byId(state.classes,s.classId)))}</td><td>${archive.data.grades.filter(g=>g.studentId===s.id).length}</td></tr>`).join("")}</tbody></table></div></article><div class="form-actions no-print"><button id="print-archive" class="btn primary">🖨️ طباعة</button></div>`,root=>root.querySelector("#print-archive").onclick=printModal);
+}
+
+function renderDataSafety() {
+  let snapshots=[];try{snapshots=JSON.parse(localStorage.getItem(SAFETY_KEY)||"[]");}catch{}
+  el("main-content").innerHTML=`${renderHeader("حماية البيانات وسلة المحذوفات","استعادة الأخطاء والنسخ الداخلية قبل العمليات الكبيرة")}
+    <section class="card"><h2>نسخ الأمان الداخلية</h2><p class="hint">تحفظ داخل الهاتف قبل الحذف أو ترحيل السنة، ولا تغني عن النسخة المشفرة الخارجية.</p><button id="manual-snapshot" class="btn primary">إنشاء نقطة استعادة الآن</button>${snapshots.length?`<div class="list" style="margin-top:12px">${snapshots.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.reason)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.at))}</small></div><button class="btn small secondary" data-restore-snapshot="${x.id}">استعادة</button></article>`).join("")}</div>`:""}</section>
+    <h2 class="section-title">سلة المحذوفات</h2>${state.trash.length?`<div class="list">${state.trash.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.student.fullName)}</strong><small>حُذف ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.deletedAt))}</small></div><button class="btn small success" data-restore-student="${x.id}">استعادة</button></article>`).join("")}</div>`:emptyState("🗑️","السلة فارغة","يمكن استعادة التلميذ المحذوف وجميع سجلاته من هنا.")}`;
+  el("manual-snapshot").onclick=()=>{safetySnapshot("نقطة استعادة يدوية");logOperation("إنشاء نقطة استعادة داخلية",todayISO());renderDataSafety();};
+  document.querySelectorAll("[data-restore-snapshot]").forEach(b=>b.onclick=()=>{const snapshot=snapshots.find(x=>x.id===b.dataset.restoreSnapshot);if(!snapshot||!confirm("استعادة نقطة الأمان؟ ستستبدل البيانات الحالية مع إبقاء حساب الدخول الحالي."))return;const security=state.security,archives=state.schoolArchives;state={...structuredClone(DEFAULT_STATE),...structuredClone(snapshot.data),security,schoolArchives:snapshot.data.schoolArchives||archives,settings:{...DEFAULT_STATE.settings,...snapshot.data.settings}};logOperation("استعادة نقطة أمان داخلية",snapshot.reason);navigate("home");});
+  document.querySelectorAll("[data-restore-student]").forEach(b=>b.onclick=()=>restoreTrashedStudent(b.dataset.restoreStudent));
+}
+
+function restoreTrashedStudent(id) {
+  const item=byId(state.trash,id);if(!item)return;if(state.students.some(s=>s.id===item.student.id)){toast("التلميذ موجود بالفعل");return;}state.students.push(item.student);state.grades.push(...item.grades);state.behavior.push(...item.behavior);state.parentContacts.push(...item.parentContacts);for(const [key,value] of Object.entries(item.attendance)){state.attendance[key]||={};state.attendance[key][item.student.id]=value;}for(const [key,value] of Object.entries(item.homework)){state.homework[key]||={};state.homework[key][item.student.id]=value;}state.trash=state.trash.filter(x=>x.id!==id);logOperation("استعادة تلميذ من السلة",item.student.fullName);renderDataSafety();
+}
+
+function renderReports() {
+  el("main-content").innerHTML=`${renderHeader("التقارير والنسخ الاحتياطي", "طباعة وتصدير واستعادة بيانات التطبيق")}
+    <section class="card"><h2 class="section-title" style="margin-top:0">التقارير</h2><div class="grid two"><button class="btn secondary" data-go="classes">قائمة التلاميذ</button><button class="btn secondary" data-go="attendance">سجل الحضور</button><button class="btn secondary" data-go="gradebook">سجل الدرجات</button><button class="btn secondary" data-go="behavior">سجل السلوك</button><button class="btn secondary" data-go="plans">الخطط الدراسية</button><button class="btn secondary" data-go="schedule">الجدول الأسبوعي</button><button class="btn secondary" data-go="schoolYear">إدارة السنة والأرشيف</button><button class="btn secondary" data-go="dataSafety">سلة المحذوفات والاستعادة</button><button class="btn secondary" onclick="window.print()">طباعة الصفحة الحالية</button></div></section>
+    <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">النسخ الاحتياطي</h2><p class="hint">تحتوي النسخة على الصفوف والتلاميذ والحضور والدرجات والخطط والإعدادات. احفظها في Google Drive أو أرسلها عبر Gmail.</p><div class="field"><label>نقطة الاستعادة الداخلية</label><select id="backup-frequency"><option ${state.settings.backupFrequency==="يومي"?"selected":""}>يومي</option><option ${state.settings.backupFrequency==="أسبوعي"?"selected":""}>أسبوعي</option><option ${state.settings.backupFrequency==="معطل"?"selected":""}>معطل</option></select></div><div class="form-actions"><button id="export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><label class="btn secondary">استعادة نسخة<input id="import-backup" type="file" accept="application/json" class="hidden"></label><button id="share-email" class="btn secondary">فتح Gmail</button></div><p class="hint">تُشفّر النسخة محلياً بكلمة حماية تختارها أنت. لا يمكن استعادتها إذا فُقدت كلمة الحماية. ربط Google Drive التلقائي يحتاج إعداد OAuth عند إنتاج APK.</p></section>
+    <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">Telegram</h2><p>الحساب: ${escapeHTML(state.settings.telegramUsername||"غير مربوط")} • المجموعة: ${escapeHTML(state.settings.telegramGroup||"غير محددة")}</p><button class="btn secondary" id="test-telegram">اختبار فتح Telegram</button></section>`;
+  el("export-backup").onclick=exportBackup;
+  el("backup-frequency").onchange=e=>{state.settings.backupFrequency=e.target.value;state.settings.lastAutoSnapshotAt="";logOperation("تغيير تكرار النسخ الداخلية",e.target.value);};
+  el("import-backup").onchange=importBackup;
+  el("share-email").onclick=()=>{const subject=encodeURIComponent(`نسخة احتياطية - ${state.settings.schoolName}`);const body=encodeURIComponent("أرفق ملف النسخة الاحتياطية الذي تم تنزيله من تطبيق مساعد المعلم.");location.href=`mailto:?subject=${subject}&body=${body}`;};
+  el("test-telegram").onclick=()=>openExternal(state.settings.telegramGroup||"https://t.me/");
+}
+
+function bytesToBase64(bytes) {
+  let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);
+}
+
+function base64ToBytes(value) {const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;}
+
+async function backupKey(password,salt) {
+  const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+
+function requestSecret(title,{confirmEntry=false,minLength=1}={}) {
+  return new Promise(resolve=>{
+    openModal(title,`<form id="secret-form"><div class="field"><label>كلمة الحماية</label><input name="secret" type="password" minlength="${minLength}" required autocomplete="new-password"></div>${confirmEntry?`<div class="field"><label>تأكيد كلمة الحماية</label><input name="confirm" type="password" minlength="${minLength}" required autocomplete="new-password"></div>`:""}<p id="secret-error" class="error-text"></p><button class="btn primary" type="submit">متابعة</button></form>`,root=>{
+      let settled=false;const finish=value=>{if(settled)return;settled=true;closeModal();resolve(value);};
+      root.querySelector(".modal-close").onclick=()=>finish(null);root.addEventListener("click",e=>{if(e.target===root)finish(null);});
+      root.querySelector("#secret-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),secret=String(fd.get("secret")||"");if(secret.length<minLength){root.querySelector("#secret-error").textContent=`اكتب ${minLength} أحرف على الأقل.`;return;}if(confirmEntry&&secret!==String(fd.get("confirm")||"")){root.querySelector("#secret-error").textContent="كلمتا الحماية غير متطابقتين.";return;}finish(secret);};
+    });
+  });
+}
+
+async function exportBackup() {
+  if(!crypto?.subtle){toast("التشفير غير مدعوم في هذا الجهاز");return false;}
+  const password=await requestSecret("حماية النسخة الاحتياطية",{confirmEntry:true,minLength:8});if(password===null)return false;
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const plaintext=new TextEncoder().encode(JSON.stringify({...state,exportedAt:new Date().toISOString()}));
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
+  const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
+  const content=JSON.stringify(envelope),filename=`moalem-backup-${todayISO()}.encrypted.json`;
+  if(window.Android?.saveTextFile){const saved=await new Promise(resolve=>{nativeSaveResolver=resolve;window.Android.saveTextFile(filename,content);});if(!saved){toast("أُلغي حفظ النسخة");return false;}}
+  else{const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
+  logOperation("تصدير نسخة احتياطية مشفّرة",todayISO());return true;
+}
+
+window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};
+
+async function importBackup(event) {
+  const file=event.target.files[0];if(!file)return;
+  if(!confirm("ستُستبدل البيانات الحالية بعد تنزيل نسخة أمان مشفّرة. هل تتابع؟")){event.target.value="";return;}
+  if(!await exportBackup()){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");event.target.value="";return;}
+  try{
+    const parsed=JSON.parse(await file.text());let next=parsed;
+    if(parsed.format==="moalem-encrypted-v1"){
+      const password=await requestSecret("فتح النسخة الاحتياطية",{minLength:1});if(password===null)throw new Error("cancelled");
+      const salt=base64ToBytes(parsed.salt),iv=base64ToBytes(parsed.iv),cipher=base64ToBytes(parsed.data);
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);next=JSON.parse(new TextDecoder().decode(plain));
+    }
+    if(!next.settings||!Array.isArray(next.students))throw new Error("invalid");
+    state={...structuredClone(DEFAULT_STATE),...next,settings:{...DEFAULT_STATE.settings,...next.settings},security:{...DEFAULT_STATE.security,...next.security}};persist();syncNativeBellSchedule();logOperation("استعادة نسخة احتياطية",file.name);toast("تمت استعادة النسخة");navigate("home");
+  }catch(error){toast(error.message==="cancelled"?"أُلغيت الاستعادة":"تعذرت الاستعادة: الملف أو كلمة الحماية غير صحيحة");}
+  event.target.value="";
+}
+
+function renderAnnouncements() {
+  ensurePrimaryClasses();
+  const prefill=routeContext.prefill||{};
+  const recent=(state.announcements||[]).slice().sort((a,b)=>b.at.localeCompare(a.at)).slice(0,20);
+  el("main-content").innerHTML=`${renderHeader("الإشعارات والتبليغات", "إنشاء رسالة ومراجعتها ثم فتح WhatsApp أو Telegram للإرسال")}
+    <form id="announcement-form" class="card"><div class="grid two"><div class="field"><label>نوع التبليغ</label><select name="template">${["موعد امتحان","يوم عطلة","استدعاء ولي الأمر","تنبيه غياب","إعلان عام"].map(x=>`<option ${prefill.template===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>وسيلة الإرسال</label><select name="channel"><option>WhatsApp</option><option>Telegram</option></select></div><div class="field"><label>المستلمون</label><select id="announcement-scope" name="scope"><option value="all">جميع الصفوف</option><option value="class">صف كامل</option><option value="student">تلميذ محدد</option></select></div><div class="field"><label>الصف</label><select id="announcement-class" name="classId">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}">${classLabel(c)}</option>`).join("")}</select></div></div><div id="announcement-student-field" class="field hidden"><label>التلميذ</label><select id="announcement-student" name="studentId"></select></div><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${escapeHTML(prefill.date||todayISO())}"></div><div class="field"><label>المادة/العنوان</label><input name="subject" value="${escapeHTML(prefill.subject||"")}" placeholder="مثال: الرياضيات"></div></div><div class="field"><label>التفاصيل</label><textarea name="details" required placeholder="اكتب وقت الامتحان أو سبب العطلة أو سبب الاستدعاء...">${escapeHTML(prefill.details||"")}</textarea></div><div class="field"><label>معاينة الرسالة</label><textarea id="announcement-preview" readonly></textarea></div><div class="form-actions"><button id="preview-announcement" class="btn secondary" type="button">معاينة</button><button class="btn primary" type="submit">فتح وسيلة الإرسال</button></div><p class="hint">لن تُرسل الرسالة خفيةً أو تلقائياً؛ تُفتح في التطبيق المختار لتراجعها وتؤكد الإرسال.</p></form>
+    <h2 class="section-title">آخر التبليغات</h2>${recent.length?`<div class="list">${recent.map(a=>`<article class="list-item"><div><strong>${escapeHTML(a.template)}</strong><small>${escapeHTML(a.channel)} • ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(a.at))}</small><div class="hint">${escapeHTML(a.message)}</div></div></article>`).join("")}</div>`:emptyState("📣","لا توجد تبليغات","ستظهر الرسائل التي فتحتها للإرسال هنا.")}`;
+  const form=el("announcement-form"),classSelect=el("announcement-class"),studentSelect=el("announcement-student"),scope=el("announcement-scope");
+  const fillStudents=()=>{const pupils=state.students.filter(x=>x.classId===classSelect.value).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));studentSelect.innerHTML=pupils.map(x=>`<option value="${x.id}">${escapeHTML(x.fullName)}</option>`).join("");};
+  const preview=()=>{const fd=new FormData(form),student=byId(state.students,String(fd.get("studentId")||"")),cls=byId(state.classes,String(fd.get("classId")||""));el("announcement-preview").value=announcementMessage({template:String(fd.get("template")),date:String(fd.get("date")),subject:String(fd.get("subject")||""),details:String(fd.get("details")||""),student,cls,scope:String(fd.get("scope"))});};
+  fillStudents();classSelect.onchange=()=>{fillStudents();preview();};scope.onchange=()=>{el("announcement-student-field").classList.toggle("hidden",scope.value!=="student");preview();};form.oninput=preview;el("preview-announcement").onclick=preview;preview();
+  form.onsubmit=e=>{e.preventDefault();preview();const fd=new FormData(form),channel=String(fd.get("channel")),student=byId(state.students,String(fd.get("studentId")||"")),message=el("announcement-preview").value;if(!String(fd.get("details")||"").trim()){toast("اكتب تفاصيل التبليغ");return;}const item={id:uid("announcement"),at:new Date().toISOString(),template:String(fd.get("template")),channel,scope:scope.value,classId:String(fd.get("classId")||""),studentId:String(fd.get("studentId")||""),message};state.announcements.unshift(item);logOperation("فتح تبليغ للإرسال",`${item.template} عبر ${channel}`);if(channel==="WhatsApp"&&scope.value!=="student"){const recipients=state.students.filter(s=>scope.value==="all"||s.classId===item.classId).filter(s=>s.phone);openBulkWhatsApp(recipients,{template:item.template,date:String(fd.get("date")),subject:String(fd.get("subject")||""),details:String(fd.get("details")||"")});return;}if(channel==="WhatsApp"){const phone=String(student?.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);}else openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(message)}`);notify("تم تجهيز التبليغ","فُتحت وسيلة التواصل لمراجعة الرسالة وإرسالها.");renderAnnouncements();};
+}
+
+function openBulkWhatsApp(recipients,data) {
+  openModal("إرسال واتساب لأولياء الأمور",`${recipients.length?`<p class="notice">اضغط «فتح» بجانب كل ولي أمر. يؤكد واتساب كل رسالة يدوياً لحماية الحساب.</p><div class="list">${recipients.map((s,i)=>`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(s.fullName)}</strong><small>${escapeHTML(s.guardianName||"")} • ${escapeHTML(s.phone)}</small></div><button class="btn small success" data-bulk-whatsapp="${s.id}">فتح WhatsApp</button></article>`).join("")}</div>`:emptyState("📱","لا توجد أرقام","أضف أرقام أولياء الأمور أولاً.")}<div class="form-actions"><button id="close-bulk" class="btn secondary">إنهاء</button></div>`,root=>{root.querySelectorAll("[data-bulk-whatsapp]").forEach(b=>b.onclick=()=>{const s=byId(state.students,b.dataset.bulkWhatsapp),message=announcementMessage({...data,student:s,scope:"student"}),phone=String(s.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);b.textContent="تم الفتح";b.disabled=true;state.announcements.unshift({id:uid("announcement"),at:new Date().toISOString(),template:data.template,channel:"WhatsApp",scope:"student",classId:s.classId,studentId:s.id,message});logOperation("فتح تبليغ واتساب",s.fullName);});root.querySelector("#close-bulk").onclick=()=>{closeModal();navigate("announcements");};});
+}
+
+function announcementMessage({template,date,subject,details,student,cls,scope}) {
+  const recipient=scope==="student"&&student?`ولي أمر التلميذ ${student.fullName}`:scope==="class"&&cls?`أولياء أمور تلاميذ ${classLabel(cls)}`:"أولياء الأمور الكرام";
+  const titles={"موعد امتحان":"إعلان موعد امتحان","يوم عطلة":"إعلان عطلة","استدعاء ولي الأمر":"استدعاء ولي أمر","تنبيه غياب":"تنبيه غياب","إعلان عام":"إعلان مدرسي"};
+  return `السلام عليكم ${recipient}،\n${titles[template]||template}${subject?` – ${subject}`:""}\nالتاريخ: ${date}\n${details}\nمع التقدير، ${state.settings.schoolName}\n${state.settings.teacherName}`;
+}
+
+function renderOperations() {
+  el("main-content").innerHTML=`${renderHeader("سجل العمليات", "كل إضافة وتعديل وحذف داخل البرنامج")}
+    <div class="toolbar no-print"><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button><button id="clear-ops" class="btn danger">مسح السجل</button></div>
+    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل العمليات • ${state.settings.academicYear}</p></div>
+    ${state.operations.length?`<div class="list">${state.operations.map(op=>`<article class="list-item"><div><strong>${escapeHTML(op.action)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(op.at))}</small><div class="hint">${escapeHTML(op.details)}</div></div></article>`).join("")}</div>`:emptyState("🧾","السجل فارغ","ستظهر العمليات هنا تلقائياً.")}`;
+  el("clear-ops").onclick=()=>{if(!confirm("مسح سجل العمليات بالكامل؟"))return;state.operations=[];persist();toast("تم مسح السجل");renderOperations();};
+}
+
+function openSettings() {
+  const items=[["🏫","معلومات المدرسة","الاسم والمعلم والسنة الدراسية","info"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","تغيير كلمة المرور","تحديث كلمة مرور المدير","password"]];
+  openModal("الإعدادات",`<div class="settings-menu">${items.map(([e,t,s,a])=>`<button class="feature-card" data-settings-action="${a}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</div><div class="form-actions"><button id="logout" class="btn danger">تسجيل الخروج</button></div><p class="hint">أوقات الدوام ومدة الحصة والاستراحة موجودة في «الجدول المدرسي ← إعدادات الجدول».</p>`,root=>{
+    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else if(a==="password")openPasswordChange();else navigate(a);});
+    root.querySelector("#logout").onclick=()=>{if(!confirm("تسجيل الخروج من التطبيق؟"))return;sessionStorage.removeItem("moalem_session");closeModal();showAuth();};
+  });
+}
+
+function openSchoolInfoSettings() {
+  const s=state.settings;
+  openModal("معلومات المدرسة",`<form id="school-info-form"><div class="field"><label>اسم المدرسة</label><input name="schoolName" required value="${escapeHTML(s.schoolName)}"></div><div class="field"><label>اسم المعلم/المدير</label><input name="teacherName" required value="${escapeHTML(s.teacherName)}"></div><div class="grid two"><div class="field"><label>السنة الدراسية</label><input name="academicYear" required value="${escapeHTML(s.academicYear)}"></div><div class="field"><label>نوع المدرسة</label><select name="schoolGender"><option ${s.schoolGender==="بنين"?"selected":""}>بنين</option><option ${s.schoolGender==="بنات"?"selected":""}>بنات</option><option ${s.schoolGender==="مختلطة"?"selected":""}>مختلطة</option></select></div></div><h3>حدود التنبيهات الذكية</h3><div class="grid two"><div class="field"><label>تنبيه الغياب بعد عدد أيام</label><input name="absenceAlertDays" type="number" min="1" max="30" value="${s.absenceAlertDays}"></div><div class="field"><label>درجة انخفاض المستوى</label><input name="lowScoreThreshold" type="number" min="1" max="10" value="${s.lowScoreThreshold}"></div><div class="field"><label>عدد التقييمات المنخفضة</label><input name="lowScoreAlertCount" type="number" min="2" max="10" value="${s.lowScoreAlertCount}"></div><div class="field"><label>مرات عدم إنجاز الواجب</label><input name="homeworkAlertCount" type="number" min="2" max="10" value="${s.homeworkAlertCount}"></div><div class="field"><label>مرات تكرار السلوك</label><input name="behaviorAlertCount" type="number" min="2" max="10" value="${s.behaviorAlertCount}"></div></div><div class="form-actions"><button class="btn primary">حفظ المعلومات</button><button id="manage-school-year" class="btn secondary" type="button">إدارة السنة الدراسية</button><button id="open-data-safety" class="btn secondary" type="button">سلة المحذوفات</button></div></form>`,root=>{root.querySelector("#school-info-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{schoolName:String(fd.get("schoolName")),teacherName:String(fd.get("teacherName")),academicYear:String(fd.get("academicYear")),schoolGender:String(fd.get("schoolGender")),absenceAlertDays:Number(fd.get("absenceAlertDays")),lowScoreThreshold:Number(fd.get("lowScoreThreshold")),lowScoreAlertCount:Number(fd.get("lowScoreAlertCount")),homeworkAlertCount:Number(fd.get("homeworkAlertCount")),behaviorAlertCount:Number(fd.get("behaviorAlertCount"))});logOperation("تعديل معلومات المدرسة",state.settings.schoolName);closeModal();navigate(currentRoute,routeContext);};root.querySelector("#manage-school-year").onclick=()=>{closeModal();navigate("schoolYear");};root.querySelector("#open-data-safety").onclick=()=>{closeModal();navigate("dataSafety");};});
+}
+
+function openThemeSettings() {
+  const s=state.settings;
+  openModal("الثيمات والألوان",`<form id="theme-form"><label class="check-line"><input name="darkMode" type="checkbox" ${s.darkMode?"checked":""}> الوضع الداكن</label><div class="theme-picker">${THEMES.map(theme=>`<label class="theme-option"><input type="radio" name="themeKey" value="${theme.key}" ${(s.themeKey||"default")===theme.key?"checked":""}><span class="theme-swatch" style="--swatch-1:${theme.colors[0]};--swatch-2:${theme.colors[1]};--swatch-3:${theme.colors[2]}"><span>${theme.icon}</span><strong>${theme.name}</strong><small><i></i><i></i><i></i></small></span></label>`).join("")}</div><label class="check-line"><input name="backgroundEnabled" type="checkbox" ${s.backgroundEnabled?"checked":""}> إظهار صورة الاسم كخلفية</label><div class="field"><label>الخط الافتراضي للخطة</label><select name="planFont"><option value="school" ${s.planFont==="school"?"selected":""}>يدوي مدرسي</option><option value="ruqaa" ${s.planFont==="ruqaa"?"selected":""}>الرقعة</option><option value="naskh" ${s.planFont==="naskh"?"selected":""}>النسخ</option><option value="formal" ${s.planFont==="formal"?"selected":""}>رسمي</option></select></div><button class="btn primary">حفظ المظهر</button></form>`,root=>{root.querySelector("#theme-form").onchange=e=>{if(["darkMode","themeKey"].includes(e.target.name)){const fd=new FormData(e.currentTarget);state.settings.darkMode=fd.get("darkMode")==="on";state.settings.themeKey=String(fd.get("themeKey")||"default");persist();}};root.querySelector("#theme-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{darkMode:fd.get("darkMode")==="on",themeKey:String(fd.get("themeKey")||"default"),backgroundEnabled:fd.get("backgroundEnabled")==="on",planFont:String(fd.get("planFont"))});logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");closeModal();navigate(currentRoute,routeContext);};});
+}
+
+function openSocialSettings() {
+  const s=state.settings;
+  openModal("التواصل الاجتماعي",`<form id="social-form"><h3>WhatsApp</h3><div class="grid two"><div class="field"><label>رقم واتساب المعلم</label><input name="whatsappNumber" inputmode="tel" value="${escapeHTML(s.whatsappNumber||"")}" placeholder="9647xxxxxxxxx"></div><div class="field"><label>رابط مجموعة واتساب</label><input name="whatsappGroup" value="${escapeHTML(s.whatsappGroup||"")}" placeholder="https://chat.whatsapp.com/..."></div></div><h3>Telegram</h3><div class="grid two"><div class="field"><label>اسم مستخدم المعلم</label><input name="telegramUsername" value="${escapeHTML(s.telegramUsername||"")}" placeholder="@username"></div><div class="field"><label>رابط المجموعة أو القناة</label><input name="telegramGroup" value="${escapeHTML(s.telegramGroup||"")}" placeholder="https://t.me/..."></div><div class="field"><label>رمز البوت (اختياري)</label><input name="telegramBotToken" type="password" value="${escapeHTML(s.telegramBotToken||"")}" autocomplete="off"></div><div class="field"><label>معرّف المجموعة/Chat ID</label><input name="telegramChatId" value="${escapeHTML(s.telegramChatId||"")}"></div></div><p class="hint">الإرسال عبر الحساب الشخصي يفتح التطبيق برسالة جاهزة لتراجعها وتؤكد إرسالها. البوت يُحفظ للربط المباشر في إصدار الخادم الآمن ولا يظهر في التقارير.</p><div class="form-actions"><button class="btn primary">حفظ الربط</button><button id="test-whatsapp" class="btn secondary" type="button">اختبار WhatsApp</button><button id="test-telegram" class="btn secondary" type="button">اختبار Telegram</button></div></form>`,root=>{root.querySelector("#social-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{whatsappNumber:String(fd.get("whatsappNumber")||""),whatsappGroup:String(fd.get("whatsappGroup")||""),telegramUsername:String(fd.get("telegramUsername")||""),telegramGroup:String(fd.get("telegramGroup")||""),telegramBotToken:String(fd.get("telegramBotToken")||""),telegramChatId:String(fd.get("telegramChatId")||"")});logOperation("تعديل ربط التواصل","تم تحديث WhatsApp وTelegram");closeModal();navigate(currentRoute,routeContext);};root.querySelector("#test-whatsapp").onclick=()=>openExternal(s.whatsappGroup||"https://wa.me/");root.querySelector("#test-telegram").onclick=()=>openExternal(s.telegramGroup||"https://t.me/");});
+}
+
+function openPasswordChange() {
+  openModal("تغيير كلمة المرور", `<form id="password-form"><div class="field"><label>كلمة المرور الحالية</label><input name="current" type="password" required></div><div class="field"><label>كلمة المرور الجديدة</label><input name="next" type="password" minlength="8" required></div><div class="field"><label>تأكيد كلمة المرور الجديدة</label><input name="confirm" type="password" minlength="8" required></div><p id="password-error" class="error-text"></p><button class="btn primary">حفظ كلمة المرور</button></form>`, root => {
+    root.querySelector("#password-form").onsubmit = async event => {
+      event.preventDefault(); const fd = new FormData(event.currentTarget);
+      if (!await verifySecret(String(fd.get("current")||""),state.security.passwordHash,state.security.passwordSalt,state.security.passwordIterations)) { root.querySelector("#password-error").textContent = "كلمة المرور الحالية غير صحيحة."; return; }
+      if (String(fd.get("next") || "") !== String(fd.get("confirm") || "")) { root.querySelector("#password-error").textContent = "كلمتا المرور الجديدتان غير متطابقتين."; return; }
+      const record=await createSecretRecord(String(fd.get("next")));state.security.passwordHash=record.hash;state.security.passwordSalt=record.salt;state.security.passwordIterations=record.iterations;state.security.hashAlgorithm="PBKDF2-SHA256";logOperation("تغيير كلمة المرور", "تمت من داخل الإعدادات"); closeModal(); toast("تم تغيير كلمة المرور");
+    };
+  });
+}
+
+function openAlerts() {
+  const list=state.notifications;
+  openModal("التنبيهات",`${list.length?`<div class="list">${list.map(n=>`<article class="list-item"><div><strong>${escapeHTML(n.title)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(n.at))}</small><div class="hint">${escapeHTML(n.message)}</div></div><div class="form-actions">${n.studentId?`<button class="btn small primary" data-alert-student="${n.studentId}">فتح الملف</button>`:""}<button class="btn small secondary" data-read-alert="${n.id}">${n.read?"مقروء":"تعليم كمقروء"}</button></div></article>`).join("")}</div>`:emptyState("🔔","لا توجد تنبيهات","ستظهر تنبيهات الغياب والتعارضات هنا.")}<div class="form-actions"><button id="read-all" class="btn secondary">تحديد الكل كمقروء</button><button id="clear-alerts" class="btn danger">حذف الكل</button></div>`,root=>{root.querySelectorAll("[data-read-alert]").forEach(b=>b.onclick=()=>{const n=byId(state.notifications,b.dataset.readAlert);n.read=true;persist();b.textContent="مقروء";});root.querySelectorAll("[data-alert-student]").forEach(b=>b.onclick=()=>{closeModal();navigate("studentProfile",{studentId:b.dataset.alertStudent});});root.querySelector("#read-all").onclick=()=>{state.notifications.forEach(n=>n.read=true);persist();closeModal();};root.querySelector("#clear-alerts").onclick=()=>{if(!confirm("حذف جميع التنبيهات؟"))return;state.notifications=[];persist();closeModal();};});
+}
+
+function openModal(title, body, onReady) {
+  closeModal();const tpl=el("modal-template").content.cloneNode(true);tpl.querySelector(".modal-title").textContent=title;tpl.querySelector(".modal-body").innerHTML=body;el("modal-root").appendChild(tpl);const root=el("modal-root").firstElementChild;root.querySelector(".modal-close").onclick=closeModal;root.addEventListener("click",e=>{if(e.target===root)closeModal();});onReady?.(root);
+}
+function closeModal(){el("modal-root").innerHTML="";}
+function printModal(){document.body.classList.add("printing-modal");window.print();setTimeout(()=>document.body.classList.remove("printing-modal"),700);}
+
+document.addEventListener("DOMContentLoaded",()=>{
+  if (window.Android?.printPage) window.print = () => window.Android.printPage();
+  applySettings();
+  if(state.security.configured&&sessionStorage.getItem("moalem_session")==="1")startApp();else showAuth();
+});

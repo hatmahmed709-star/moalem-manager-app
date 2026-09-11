@@ -1,0 +1,220 @@
+package com.alkadisiya.moalem;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.provider.Settings;
+import android.util.Base64;
+import android.widget.Toast;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import java.io.ByteArrayInputStream;
+
+public class MainActivity extends Activity {
+    private static final int FILE_CHOOSER_REQUEST = 901;
+    private static final int BACKUP_CREATE_REQUEST = 903;
+    private static final int SPREADSHEET_PICK_REQUEST = 904;
+    private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private String pendingFileContent;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 902);
+        }
+        webView = new WebView(this);
+        setContentView(webView);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+
+        webView.addJavascriptInterface(new AppBridge(), "Android");
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("file".equals(uri.getScheme()) && uri.toString().startsWith("file:///android_asset/")) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                catch (Exception ignored) { }
+                return true;
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                Intent chooser = params.createIntent();
+                try { startActivityForResult(chooser, FILE_CHOOSER_REQUEST); }
+                catch (Exception error) { filePathCallback = null; return false; }
+                return true;
+            }
+        });
+        webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == BACKUP_CREATE_REQUEST) {
+            boolean saved = false;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingFileContent != null) {
+                try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new IllegalStateException("No output stream");
+                    output.write(pendingFileContent.getBytes(StandardCharsets.UTF_8));
+                    saved = true;
+                    Toast.makeText(this, "تم حفظ النسخة المشفّرة", Toast.LENGTH_LONG).show();
+                } catch (Exception error) {
+                    Toast.makeText(this, "تعذر حفظ النسخة", Toast.LENGTH_LONG).show();
+                }
+            }
+            pendingFileContent = null;
+            reportBackupSave(saved);
+            return;
+        }
+        if (requestCode == SPREADSHEET_PICK_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try { reportSpreadsheetImport(readSpreadsheet(data.getData()), null); }
+                catch (Exception error) { reportSpreadsheetImport("", "تعذر قراءة ملف Excel أو CSV"); }
+            }
+            return;
+        }
+        if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) return;
+        Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+        filePathCallback.onReceiveValue(result);
+        filePathCallback = null;
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView.canGoBack()) webView.goBack(); else super.onBackPressed();
+    }
+
+    private class AppBridge {
+        @JavascriptInterface
+        public void printPage() {
+            runOnUiThread(() -> {
+                PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("مساعد المعلم");
+                printManager.print("مساعد المعلم", adapter, null);
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+        }
+
+        @JavascriptInterface
+        public void openExternal(String url) {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+                catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public void syncBellSchedule(String json) {
+            BellScheduler.sync(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public void saveTextFile(String filename, String content) {
+            runOnUiThread(() -> {
+                pendingFileContent = content;
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, filename);
+                try { startActivityForResult(intent, BACKUP_CREATE_REQUEST); }
+                catch (Exception error) { pendingFileContent = null; reportBackupSave(false); Toast.makeText(MainActivity.this, "تعذر فتح نافذة الحفظ", Toast.LENGTH_LONG).show(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void pickStudentSpreadsheet() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/csv","text/plain","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+                try { startActivityForResult(intent, SPREADSHEET_PICK_REQUEST); }
+                catch (Exception error) { reportSpreadsheetImport("", "تعذر فتح نافذة اختيار الملف"); }
+            });
+        }
+    }
+
+    private void reportBackupSave(boolean success) {
+        webView.post(() -> webView.evaluateJavascript("window.__backupSaveResult(" + success + ")", null));
+    }
+
+    private void reportSpreadsheetImport(String text, String error) {
+        String value=Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8),Base64.NO_WRAP);
+        String message=error==null?"null":"\""+error.replace("\\","\\\\").replace("\"","\\\"")+"\"";
+        webView.post(() -> webView.evaluateJavascript("window.__spreadsheetImportResult(\""+value+"\","+message+")",null));
+    }
+
+    private String readSpreadsheet(Uri uri) throws Exception {
+        byte[] bytes;
+        try(InputStream input=getContentResolver().openInputStream(uri)){if(input==null)throw new IllegalStateException();bytes=readAll(input);}
+        if(bytes.length>=2&&bytes[0]=='P'&&bytes[1]=='K')return readXlsx(bytes);
+        return new String(bytes,StandardCharsets.UTF_8).replace("\uFEFF","");
+    }
+
+    private byte[] readAll(InputStream input) throws Exception {
+        ByteArrayOutputStream output=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int count;
+        while((count=input.read(buffer))!=-1)output.write(buffer,0,count);return output.toByteArray();
+    }
+
+    private String readXlsx(byte[] bytes) throws Exception {
+        Map<String,byte[]> entries=new HashMap<>();
+        try(ZipInputStream zip=new ZipInputStream(new ByteArrayInputStream(bytes))){ZipEntry entry;while((entry=zip.getNextEntry())!=null){String name=entry.getName();if(name.equals("xl/sharedStrings.xml")||name.equals("xl/worksheets/sheet1.xml"))entries.put(name,readAll(zip));}}
+        byte[] sheet=entries.get("xl/worksheets/sheet1.xml");if(sheet==null)throw new IllegalArgumentException("No worksheet");
+        List<String> shared=new ArrayList<>();byte[] sharedXml=entries.get("xl/sharedStrings.xml");
+        if(sharedXml!=null){Document doc=parseXml(sharedXml);NodeList items=doc.getElementsByTagName("si");for(int i=0;i<items.getLength();i++){Element item=(Element)items.item(i);NodeList texts=item.getElementsByTagName("t");StringBuilder value=new StringBuilder();for(int j=0;j<texts.getLength();j++)value.append(texts.item(j).getTextContent());shared.add(value.toString());}}
+        Document doc=parseXml(sheet);NodeList rows=doc.getElementsByTagName("row");StringBuilder result=new StringBuilder();
+        for(int i=0;i<rows.getLength();i++){Element row=(Element)rows.item(i);NodeList cells=row.getElementsByTagName("c");TreeMap<Integer,String> values=new TreeMap<>();int max=-1;for(int j=0;j<cells.getLength();j++){Element cell=(Element)cells.item(j);int column=columnIndex(cell.getAttribute("r"));String type=cell.getAttribute("t"),value="";NodeList direct=cell.getElementsByTagName("v");if(direct.getLength()>0)value=direct.item(0).getTextContent();else{NodeList inline=cell.getElementsByTagName("t");if(inline.getLength()>0)value=inline.item(0).getTextContent();}if("s".equals(type)&&!value.isEmpty()){int index=Integer.parseInt(value);value=index>=0&&index<shared.size()?shared.get(index):"";}values.put(column,value.replace('\t',' ').replace('\n',' '));max=Math.max(max,column);}for(int column=0;column<=max;column++){if(column>0)result.append('\t');result.append(values.getOrDefault(column,""));}if(i<rows.getLength()-1)result.append('\n');}
+        return result.toString();
+    }
+
+    private Document parseXml(byte[] xml) throws Exception {DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(false);return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));}
+    private int columnIndex(String reference){int value=0;for(int i=0;i<reference.length();i++){char c=reference.charAt(i);if(c<'A'||c>'Z')break;value=value*26+(c-'A'+1);}return Math.max(0,value-1);}
+}
+
