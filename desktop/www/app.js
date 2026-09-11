@@ -26,7 +26,7 @@ const THEMES = [
 ];
 
 const DEFAULT_STATE = {
-  version: 3,
+  version: 4,
   security: {
     username: "akrama1992",
     passwordHash: "a498a71cb213bd50683d2233253551586f539f13b991d2f798094fc497784887",
@@ -128,7 +128,7 @@ function loadState() {
 }
 
 function persist() {
-  state.version = 3;
+  state.version = 4;
   localStorage.setItem(DB_KEY, JSON.stringify(state));
   applySettings();
   refreshBadge();
@@ -218,7 +218,9 @@ function applySettings() {
   const shell = document.querySelector(".app-shell");
   if (shell) shell.classList.toggle("no-watermark", !state.settings.backgroundEnabled);
   if (el("school-name")) el("school-name").textContent = state.settings.schoolName;
-  if (el("academic-year")) el("academic-year").textContent = `العام الدراسي ${state.settings.academicYear}`;
+  if (el("academic-year")) el("academic-year").textContent = state.settings.academicYear;
+  const banner=document.querySelector(".teacher-name-banner");
+  if(banner)banner.alt=state.settings.teacherName||"الأستاذ أكرم حاتم الغزالي";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.settings.darkMode ? "#0e1723" : primary);
 }
 
@@ -432,6 +434,7 @@ function ensurePrimaryClasses() {
       for(const [subject,count] of Object.entries(item.subjectQuotas||{}))quotas[subject]=Math.max(Number(quotas[subject]||0),Number(count||0));
     }
     cls.grade=grade;cls.section="";cls.shift="متناوب";cls.subjectQuotas=Object.keys(quotas).length?quotas:(cls.subjectQuotas||{});
+    if(!cls.primarySubject)cls.primarySubject=defaultSubjectForGrade(grade);
     canonical.push(cls);
   }
   for(const item of source){
@@ -483,12 +486,16 @@ function getCurrentPeriod() {
   return null;
 }
 
-function defaultSubjectForClass(classId) {
-  const grade=byId(state.classes,classId)?.grade;
+function defaultSubjectForGrade(grade) {
   if(grade==="الأول")return "الرياضيات";
   if(grade==="الثاني")return "التربية الإسلامية";
   if(["الثالث","الرابع"].includes(grade))return "العلوم";
   return "اللغة العربية";
+}
+
+function defaultSubjectForClass(classId) {
+  const cls=byId(state.classes,classId);
+  return cls?.primarySubject||defaultSubjectForGrade(cls?.grade);
 }
 
 function incompleteDailyClass() {
@@ -516,6 +523,17 @@ function renderHome() {
   ];
   const todayEvents=(state.calendar||[]).filter(x=>x.date===todayISO());
   const smartCount=state.notifications.filter(n=>!n.read&&["learning","homework","behavior","improvement"].includes(n.category)).length;
+  const availableClasses=state.classes.filter(c=>state.students.some(s=>s.classId===c.id));
+  const suggestedClass=incompleteDailyClass()||availableClasses[0]||state.classes[0];
+  const savedClass=byId(state.classes,state.settings.homeCheckClassId);
+  const dailyClass=savedClass&&state.students.some(s=>s.classId===savedClass.id)?savedClass:suggestedClass;
+  const dailyPupils=state.students.filter(s=>s.classId===dailyClass?.id);
+  const dailySession=state.dailySessions?.[`${todayISO()}|${dailyClass?.id}`];
+  const checkedCount=dailySession?Object.keys(dailySession.records||{}).filter(id=>dailyPupils.some(s=>s.id===id)).length:0;
+  const homeSubjects=["الأول","الثاني","الثالث","الرابع"].map((grade,index)=>{
+    const cls=state.classes.find(c=>c.grade===grade);
+    return {grade,cls,subject:defaultSubjectForClass(cls?.id),emoji:["🔢","📖","🔬","🌱"][index]};
+  });
   el("main-content").innerHTML = `
     <section class="hero">
       <div class="today">${fmtDate()}</div>
@@ -534,16 +552,33 @@ function renderHome() {
 
     ${todayEvents.length||smartCount?`<section class="notice ${smartCount?"warning":""}" style="margin-top:14px"><strong>متابعة اليوم:</strong> ${todayEvents.map(x=>escapeHTML(x.title)).join("، ")||`${smartCount} تنبيهات تعليمية وسلوكية تحتاج مراجعة`}</section>`:""}
 
+    <section class="card daily-launch home-daily-check no-print">
+      <div class="daily-launch-heading"><span class="daily-launch-icon">👦🏻</span><div><span class="pill success">الحضور + التقييم + الواجب + السلوك</span><h2>تفقّد التلاميذ</h2><p>اعرض التلاميذ واحداً بعد واحد وسجّل يومهم من شاشة واحدة.</p></div></div>
+      <div class="home-check-controls">
+        <div class="field"><label>الصف</label><select id="home-check-class">${state.classes.map(c=>`<option value="${c.id}" ${c.id===dailyClass?.id?"selected":""}>${classLabel(c)} — ${state.students.filter(s=>s.classId===c.id).length} تلميذ</option>`).join("")}</select></div>
+        <div class="home-check-progress"><strong>${dailySession?.completed?"مكتمل":`${checkedCount}/${dailyPupils.length}`}</strong><small>${dailySession?.completed?"تم اعتماد تفقد اليوم":"تم تفقدهم اليوم"}</small></div>
+      </div>
+      <button id="home-start-daily" class="btn primary block">${!dailyPupils.length?"إضافة تلميذ إلى الصف":dailySession?.completed?"مراجعة تفقد اليوم":checkedCount?"متابعة تفقد التلاميذ":"ابدأ تفقد التلاميذ"}</button>
+    </section>
+
     <h2 class="section-title">موادي وتلاميذي</h2>
     <section class="grid two feature-grid">
-      ${[["الأول","الرياضيات","🔢"],["الثاني","التربية الإسلامية","📖"],["الثالث","العلوم","🔬"],["الرابع","العلوم","🌱"]].map(([grade,subject,emoji]) => `
-        <button class="feature-card" data-go="gradebook" data-grade="${grade}" data-subject="${subject}">
-          <span class="emoji">${emoji}</span><span><strong>${subject}</strong><small>الصف ${grade} • تقييم من 10</small></span><span>‹</span>
+      ${homeSubjects.map(({grade,subject,emoji}) => `
+        <button class="feature-card" data-go="gradebook" data-grade="${grade}" data-subject="${escapeHTML(subject)}">
+          <span class="emoji">${emoji}</span><span><strong>${escapeHTML(subject)}</strong><small>الصف ${grade} • المادة المثبتة • تقييم من 10</small></span><span>‹</span>
         </button>`).join("")}
     </section>
 
     <h2 class="section-title">الأقسام</h2>
     <section class="grid two feature-grid">${features.map(([emoji,title,sub,go]) => `<button class="feature-card" data-go="${go}"><span class="emoji">${emoji}</span><span><strong>${title}</strong><small>${sub}</small></span><span>‹</span></button>`).join("")}</section>`;
+  el("home-check-class")?.addEventListener("change",event=>{state.settings.homeCheckClassId=event.target.value;persist();renderHome();});
+  el("home-start-daily")?.addEventListener("click",()=>{
+    if(!dailyClass)return;
+    state.settings.homeCheckClassId=dailyClass.id;persist();
+    if(!dailyPupils.length){toast("أضف تلاميذ إلى الصف أولاً");navigate("classes",{classId:dailyClass.id});return;}
+    if(dailySession?.completed){navigate("dailyCheckin",{classId:dailyClass.id,date:todayISO(),summary:true});return;}
+    navigate("dailyCheckin",{classId:dailyClass.id,date:todayISO(),index:Number(dailySession?.cursor||0)});
+  });
 }
 
 function renderTimetable() {
@@ -584,14 +619,21 @@ function renderTeacherSchedules() {
   if(!teacher){
     el("main-content").innerHTML=`${renderHeader("جداول المعلمين", "اختر المعلم لعرض توزيع حصصه الأسبوعية")}
       <div class="toolbar no-print"><button class="btn secondary" data-go="timetable">→ الجدول المدرسي</button><button id="add-teacher" class="btn primary">＋ إضافة معلم</button></div>
-      ${state.teachers.length?`<div class="list">${state.teachers.map((t,i)=>{const count=Object.values(state.schedule).filter(x=>x.teacherId===t.id).length;return `<button class="feature-card" data-teacher-schedule="${t.id}"><span class="class-number">${i+1}</span><span><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.subject||"")} • ${count} حصة موزعة من نصاب ${t.quota||0}</small></span><span>‹</span></button>`;}).join("")}</div>`:emptyState("🧑‍🏫","لا يوجد معلمون","أضف الكادر التدريسي أولاً.")}`;
+      ${state.teachers.length?`<div class="list">${state.teachers.map((t,i)=>{const summary=teacherScheduleSummary(t.id);return `<button class="feature-card" data-teacher-schedule="${t.id}"><span class="class-number">${i+1}</span><span><strong>${escapeHTML(t.name)}</strong><small>${summary.count} حصة • ${escapeHTML(summary.subjects||"لم تُحدد مادة داخل الجدول")}</small></span><span>‹</span></button>`;}).join("")}</div>`:emptyState("🧑‍🏫","لا يوجد معلمون","أضف أسماء المعلمين أولاً؛ تُحدد المواد والحصص داخل الجدول.")}`;
     el("add-teacher").onclick=()=>openTeacherForm();
     document.querySelectorAll("[data-teacher-schedule]").forEach(b=>b.onclick=()=>navigate("teacherSchedules",{teacherId:b.dataset.teacherSchedule}));
     return;
   }
+  const teacherSummary=teacherScheduleSummary(teacherId);
   const rows=DAYS.map((day,dayIndex)=>{const shift=schoolShiftForDay(dayIndex),lessons=[];for(let p=1;p<=Number(state.settings.periodsPerDay);p++){const hit=Object.entries(state.schedule).find(([k,v])=>{const x=k.split("|");return v.teacherId===teacherId&&Number(x[2])===dayIndex&&Number(x[3])===p;});if(hit){const parts=hit[0].split("|"),cls=byId(state.classes,parts[1]),time=buildPeriodTimes(shift)[p-1];lessons.push(`${ordinal(p)} (${time.start}) — ${classLabel(cls)} — ${hit[1].subject}`);}}return `<tr><td>${day}<small>${shift}</small></td><td>${lessons.length?lessons.map(x=>`<div>${escapeHTML(x)}</div>`).join(""):"مفرغ من الحصص"}</td><td>${lessons.length}</td></tr>`;}).join("");
-  el("main-content").innerHTML=`${renderHeader(`جدول ${teacher.name}`, `${teacher.subject} • النصاب ${teacher.quota||0} حصة`)}<div class="toolbar no-print"><button id="back-teachers" class="btn secondary">→ جميع المعلمين</button><button id="edit-current-teacher" class="btn secondary">تعديل المعلم</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button></div><div class="print-header"><h2>${state.settings.schoolName}</h2><p>${teacher.name} • ${state.settings.academicYear}</p></div><div class="table-wrap"><table><thead><tr><th>اليوم</th><th>الحصص</th><th>العدد</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  el("main-content").innerHTML=`${renderHeader(`جدول ${teacher.name}`, `${teacherSummary.count} حصة • ${teacherSummary.subjects||"لم تُحدد المواد بعد"}`)}<div class="toolbar no-print"><button id="back-teachers" class="btn secondary">→ جميع المعلمين</button><button id="edit-current-teacher" class="btn secondary">تعديل الاسم</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button></div><div class="print-header"><h2>${state.settings.schoolName}</h2><p>${teacher.name} • ${state.settings.academicYear}</p></div><div class="table-wrap"><table><thead><tr><th>اليوم</th><th>الحصص</th><th>العدد</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   el("back-teachers").onclick=()=>navigate("teacherSchedules");el("edit-current-teacher").onclick=()=>openTeacherForm(teacher);
+}
+
+function teacherScheduleSummary(teacherId) {
+  const lessons=Object.values(state.schedule).filter(item=>item.teacherId===teacherId);
+  const subjects=[...new Set(lessons.map(item=>item.subject).filter(Boolean))];
+  return {count:lessons.length,subjects:subjects.join("، ")};
 }
 
 function renderScheduleSettings() {
@@ -720,7 +762,8 @@ function openScheduleEditor(key) {
     <form id="schedule-form">
       <div class="notice">${classLabel(cls)} • ${DAYS[Number(day)]} • الحصة ${ordinal(Number(period))}</div>
       <div class="field"><label>المادة</label><select name="subject"><option value="">اختر المادة</option>${SUBJECTS.map(s=>`<option ${current.subject===s?"selected":""}>${s}</option>`).join("")}</select></div>
-      <div class="field"><label>المعلم</label><select name="teacherId"><option value="">دون تحديد</option>${state.teachers.map(t=>`<option value="${t.id}" ${current.teacherId===t.id?"selected":""}>${escapeHTML(t.name)} – ${escapeHTML(t.subject)}</option>`).join("")}</select></div>
+      <div class="field"><label>المعلم</label><select name="teacherId"><option value="">دون تحديد</option>${state.teachers.map(t=>`<option value="${t.id}" ${current.teacherId===t.id?"selected":""}>${escapeHTML(t.name)}</option>`).join("")}</select></div>
+      <p class="hint">تُسجَّل المادة وعدد حصص المعلم من الخانات المحفوظة في الجدول تلقائياً.</p>
       <div class="form-actions"><button class="btn primary" type="submit">حفظ الحصة</button>${current.subject?'<button class="btn danger" type="button" id="delete-cell">حذف</button>':""}</div>
     </form>`;
   openModal("تعديل الحصة", body, root => {
@@ -772,7 +815,7 @@ function generateClassSchedule(classId) {
   const cls=byId(state.classes,classId); if(!cls)return;
   const quotas=cls.subjectQuotas||{}; const total=Object.values(quotas).reduce((a,b)=>a+Number(b),0);
   if(!total){toast("حدد مواد وحصص الصف أولاً");openQuotaForm(classId);return;}
-  if(!state.teachers.length){toast("أضف المعلمين وموادهم أولاً");return;}
+  if(!state.teachers.length){toast("أضف أسماء المعلمين أولاً");return;}
   if(!confirm(`سيُعاد إنشاء جدول ${classLabel(cls)} مع الحفاظ على جداول الصفوف الأخرى. هل تتابع؟`))return;
   rememberSchedule("توليد جدول صف");
   Object.keys(state.schedule).filter(k=>k.split("|")[1]===classId).forEach(k=>delete state.schedule[k]);
@@ -780,16 +823,17 @@ function generateClassSchedule(classId) {
   tasks.sort((a,b)=>scheduleTaskPriority(cls,b.subject)-scheduleTaskPriority(cls,a.subject));
   const unresolved=[];
   for(const task of tasks){
-    const teacherCandidates=state.teachers.filter(t=>t.subject===task.subject);
+    const linkedTeachers=state.teachers.filter(t=>Object.values(state.schedule).some(item=>item.teacherId===t.id&&item.subject===task.subject));
+    const teacherCandidates=linkedTeachers.length?linkedTeachers:state.teachers;
     const candidates=[];
     for(let day=0;day<5;day++)for(let period=1;period<=Number(state.settings.periodsPerDay);period++)for(const teacher of teacherCandidates){
       const shift=schoolShiftForDay(day),key=`${shift}|${classId}|${day}|${period}|slot`; if(state.schedule[key])continue;
       const validation=validateScheduleAssignment({key,shift,classId,day,period,subject:task.subject,teacherId:teacher.id});if(validation.hard)continue;
-      const teacherUsed=Object.values(state.schedule).filter(v=>v.teacherId===teacher.id).length;if(teacher.quota&&teacherUsed>=teacher.quota)continue;
+      const teacherUsed=Object.values(state.schedule).filter(v=>v.teacherId===teacher.id).length;
       const sameSubjectDay=Object.entries(state.schedule).filter(([k,v])=>v.subject===task.subject&&k.split("|")[1]===classId&&Number(k.split("|")[2])===day).length;
       const classDay=Object.keys(state.schedule).filter(k=>{const p=k.split("|");return p.length===5&&p[1]===classId&&Number(p[2])===day;}).length;
       const teacherDay=Object.entries(state.schedule).filter(([k,v])=>v.teacherId===teacher.id&&Number(k.split("|")[2])===day).length;
-      let score=sameSubjectDay*18+classDay*3+teacherDay*2+period*.15;
+      let score=sameSubjectDay*18+classDay*3+teacherDay*2+teacherUsed*.12+period*.15;
       if(cls.grade==="الأول"&&task.subject==="اللغة العربية"){
         const firstKey=`${shift}|${classId}|${day}|1|slot`;
         if(period===2&&state.schedule[firstKey]?.subject==="اللغة العربية")score-=55;
@@ -832,8 +876,8 @@ function renderClasses() {
   const query = routeContext.query || "";
   if (!selectedClass) {
     const cards=GRADES.map((grade,index)=>{
-      const cls=state.classes.find(c=>c.grade===grade),count=state.students.filter(s=>s.classId===cls?.id).length;
-      return `<button class="class-card" data-open-class="${cls?.id||""}"><span class="class-number">${index+1}</span><span><strong>الصف ${grade} الابتدائي</strong><small>السجل والمتابعة اليومية</small></span><span class="class-card-tail"><b class="class-count">${count}</b><small>تلميذ</small><i>‹</i></span></button>`;
+      const cls=state.classes.find(c=>c.grade===grade),count=state.students.filter(s=>s.classId===cls?.id).length,subject=defaultSubjectForClass(cls?.id);
+      return `<button class="class-card" data-open-class="${cls?.id||""}"><span class="class-number">${index+1}</span><span><strong>الصف ${grade} الابتدائي</strong><small>المادة المثبتة: ${escapeHTML(subject)} • السجل والمتابعة اليومية</small></span><span class="class-card-tail"><b class="class-count">${count}</b><small>تلميذ</small><i>‹</i></span></button>`;
     }).join("");
     el("main-content").innerHTML=`${renderHeader("الصفوف", "اختر الصف لإدارة التلاميذ والمتابعة اليومية")}
       <section class="class-grid">${cards}</section>`;
@@ -852,6 +896,14 @@ function renderClasses() {
   const defaultSubject=defaultSubjectForClass(selectedClass);
   el("main-content").innerHTML = `${renderHeader(classLabel(cls), "إدارة التلاميذ والمتابعة اليومية")}
     <div class="toolbar no-print"><button id="back-classes" class="btn secondary">→ جميع الصفوف</button><button class="btn primary" data-add-student>＋ إضافة تلميذ</button><button class="btn secondary" id="import-students">⬆️ استيراد أسماء</button><button class="btn secondary" id="print-pupils">🖨️ طباعة الأسماء</button></div>
+    <section class="card class-subject-setting no-print">
+      <div><span class="pill">المادة المثبتة لهذا الصف</span><h2>${escapeHTML(defaultSubject)}</h2><p>تُستخدم تلقائياً في التفقد اليومي والتقييم والواجب وسجل الدرجات.</p></div>
+      <div class="subject-setting-controls">
+        <label class="check-line"><input id="allow-subject-change" type="checkbox"> تعليم صح لتغيير المادة</label>
+        <select id="class-primary-subject" disabled>${SUBJECTS.map(subject=>`<option ${subject===defaultSubject?"selected":""}>${subject}</option>`).join("")}</select>
+        <button id="save-class-subject" class="btn primary" disabled>تثبيت المادة الجديدة</button>
+      </div>
+    </section>
     <section class="grid two feature-grid class-sections">
       <button class="feature-card" data-class-section="attendance"><span class="emoji">✅</span><span><strong>الحضور</strong><small>الحضور والغياب والإجازة والاستئذان</small></span><span>‹</span></button>
       <button class="feature-card" data-class-section="grades"><span class="emoji">⭐</span><span><strong>التقييم اليومي</strong><small>درجة من 10 لجميع التلاميذ</small></span><span>‹</span></button>
@@ -867,6 +919,8 @@ function renderClasses() {
     ${pupils.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>ولي الأمر</th><th>الهاتف</th><th>المواليد</th><th class="no-print">إجراءات</th></tr></thead><tbody>${pupils.map((s,i)=>`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong>${s.notes?`<small class="hint"> • توجد ملاحظة</small>`:""}</td><td>${escapeHTML(s.guardianName)}</td><td>${escapeHTML(s.phone)}</td><td>${escapeHTML(s.birthDate||"—")}</td><td class="no-print"><button class="btn small primary" data-profile-student="${s.id}">الملف</button> <button class="btn small secondary" data-edit-student="${s.id}">تعديل</button> <button class="btn small secondary" data-whatsapp-student="${s.id}">WhatsApp</button> <button class="btn small secondary" data-message-student="${s.id}">Telegram</button></td></tr>`).join("")}</tbody></table></div>` : emptyState("👦🏻","لا يوجد تلاميذ","اضغط «إضافة تلميذ» لبدء سجل هذا الصف.")}
     <div class="bottom-add-student no-print"><button class="btn primary block" data-add-student>＋ إضافة تلميذ جديد إلى ${escapeHTML(classLabel(cls))}</button></div>`;
   el("back-classes").onclick=()=>navigate("classes");
+  el("allow-subject-change").onchange=event=>{el("class-primary-subject").disabled=!event.target.checked;el("save-class-subject").disabled=!event.target.checked;};
+  el("save-class-subject").onclick=()=>{const next=el("class-primary-subject").value;if(next===defaultSubject){toast("المادة مثبتة بالفعل");return;}cls.primarySubject=next;logOperation("تغيير المادة المثبتة للصف",`${classLabel(cls)}: ${next}`);toast(`تم تثبيت ${next} للصف`);renderClasses();};
   document.querySelectorAll("[data-class-section]").forEach(b=>b.onclick=()=>navigate(b.dataset.classSection,{classId:selectedClass,subject:defaultSubject,assessment:"يومي"}));
   el("sort-filter").onchange = e => {routeContext.sort=e.target.value; renderClasses();};
   el("student-search").oninput = e => {routeContext.query=e.target.value; renderClasses();};
@@ -1103,7 +1157,7 @@ function homeworkRates(studentId,classId,subject,date) {
 
 function renderHomework() {
   const classId=routeContext.classId||state.classes.find(c=>c.grade==="الأول")?.id||state.classes[0]?.id||"";
-  const subject=routeContext.subject||"الرياضيات",date=routeContext.date||todayISO();
+  const subject=routeContext.subject||defaultSubjectForClass(classId),date=routeContext.date||todayISO();
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   const key=`${date}|${classId}|${subject}`;state.homework[key]||={};
   el("main-content").innerHTML=`${renderHeader("متابعة الواجب البيتي", "تسجيل الكتابة في الدفتر وكتاب التمرينات باليوم والتاريخ")}
@@ -1111,7 +1165,7 @@ function renderHomework() {
     <div class="toolbar no-print"><button id="homework-all" class="btn success">✓ إنجاز الكل</button><button id="save-homework" class="btn primary">حفظ المتابعة</button><button id="print-homework" class="btn secondary">🖨️ طباعة</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>متابعة الواجب • ${subject} • ${fmtDate(date)} • ${classLabel(byId(state.classes,classId))}</p></div>
     ${!classId?emptyState("✍️","اختر الصف","اختر الصف لبدء متابعة الواجب."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الدفتر</th><th>كتاب التمرينات</th><th>التقييم</th><th>الأسبوع</th><th>الشهر</th><th>ملاحظة</th></tr></thead><tbody>${pupils.map((s,i)=>{const r=state.homework[key][s.id]||{};const rates=homeworkRates(s.id,classId,subject,date);return`<tr data-homework-row="${s.id}"><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td><input class="homework-notebook" type="checkbox" ${r.notebook?"checked":""}></td><td><input class="homework-workbook" type="checkbox" ${r.workbook?"checked":""}></td><td><select class="table-select homework-status">${["غير مسجل","ممتاز","جيد جداً","جيد","يحتاج متابعة","غائب"].map(v=>`<option ${v===(r.status||"غير مسجل")?"selected":""}>${v}</option>`).join("")}</select></td><td>${rates.week===null?"—":rates.week+"%"}</td><td>${rates.month===null?"—":rates.month+"%"}</td><td><input class="table-input homework-note" value="${escapeHTML(r.note||"")}"></td></tr>`}).join("")}</tbody></table></div>`}`;
-  el("homework-class").onchange=e=>{routeContext.classId=e.target.value;renderHomework();};el("homework-subject").onchange=e=>{routeContext.subject=e.target.value;renderHomework();};el("homework-date").onchange=e=>{routeContext.date=e.target.value;renderHomework();};
+  el("homework-class").onchange=e=>{routeContext.classId=e.target.value;routeContext.subject=defaultSubjectForClass(e.target.value);renderHomework();};el("homework-subject").onchange=e=>{routeContext.subject=e.target.value;renderHomework();};el("homework-date").onchange=e=>{routeContext.date=e.target.value;renderHomework();};
   el("homework-all").onclick=()=>{document.querySelectorAll("[data-homework-row]").forEach(row=>{row.querySelector(".homework-notebook").checked=true;row.querySelector(".homework-workbook").checked=true;row.querySelector(".homework-status").value="ممتاز";});saveHomeworkRows(key,pupils);renderHomework();};
   el("save-homework").onclick=()=>{saveHomeworkRows(key,pupils);toast("تم حفظ متابعة الواجب");renderHomework();};el("print-homework").onclick=()=>window.print();
 }
@@ -1182,7 +1236,7 @@ function gradeRecord(studentId,subject,assessment,date){return state.grades.find
 
 function renderGrades() {
   const classId=routeContext.classId||state.classes[0]?.id||"";
-  const subject=routeContext.subject||"الرياضيات";
+  const subject=routeContext.subject||defaultSubjectForClass(classId);
   const assessment=routeContext.assessment||"يومي";
   const date=routeContext.date||todayISO();
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
@@ -1193,7 +1247,7 @@ function renderGrades() {
     <div class="toolbar no-print" style="margin-top:14px"><button id="save-grades" class="btn primary">حفظ الدرجات</button><button id="print-grades" class="btn secondary">🖨️ طباعة السجل</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${subject} • ${assessment} • ${classLabel(byId(state.classes,classId))} • ${state.settings.academicYear}</p></div>
     ${!classId?emptyState("📚","اختر الصف","اختر الصف لعرض سجل الدرجات."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th>${islamic?"<th>حفظ /2</th><th>تلاوة /2</th><th>معاني /1</th><th>حديث /2</th><th>عقائد وعبادات /1</th><th>سيرة /1</th><th>آداب /1</th>":""}<th>الدرجة /10</th><th>كتابةً</th></tr></thead><tbody>${pupils.map((s,i)=>{const rec=gradeRecord(s.id,subject,assessment,date)||{};return`<tr data-grade-row="${s.id}"><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td>${islamic?[['memorization',2],['recitation',2],['meanings',1],['hadith',2],['beliefs',1],['sira',1],['adab',1]].map(([k,max])=>`<td><input class="table-input grade-part" data-part="${k}" type="number" min="0" max="${max}" step="0.5" value="${rec[k]??""}"></td>`).join(""):""}<td><input class="table-input grade-score" type="number" min="0" max="10" step="0.5" value="${rec.score??""}" ${islamic?"readonly":""}></td><td class="grade-words">${rec.score!==undefined?numberToArabicWords(rec.score):"—"}</td></tr>`}).join("")}</tbody></table></div>`}`;
-  el("grades-class").onchange=e=>{routeContext.classId=e.target.value;renderGrades();};
+  el("grades-class").onchange=e=>{routeContext.classId=e.target.value;routeContext.subject=defaultSubjectForClass(e.target.value);renderGrades();};
   el("grades-subject").onchange=e=>{routeContext.subject=e.target.value;renderGrades();};
   el("grades-assessment").onchange=e=>{routeContext.assessment=e.target.value;renderGrades();};
   el("grades-date").onchange=e=>{routeContext.date=e.target.value;renderGrades();};
@@ -1230,7 +1284,7 @@ function summaryForStudent(studentId, subject, month) {
 
 function renderGradebook() {
   const classId=routeContext.classId||state.classes[0]?.id||"";
-  const subject=routeContext.subject||"الرياضيات";
+  const subject=routeContext.subject||defaultSubjectForClass(classId);
   const month=routeContext.month||todayISO().slice(0,7);
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   el("main-content").innerHTML=`${renderHeader("سجل الدرجات", "اليومي والأسبوعي والشهري ونصف السنة ونهاية السنة")}
@@ -1239,7 +1293,7 @@ function renderGradebook() {
     <div class="toolbar no-print"><button id="print-book" class="btn secondary">🖨️ طباعة الصف كاملاً</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • سجل ${subject} • ${classLabel(byId(state.classes,classId))} • ${state.settings.academicYear}</p></div>
     ${!classId?emptyState("📚","اختر الصف","اختر الصف لعرض المستويات."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>صفحة</th><th>اسم التلميذ</th><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th><th>التقدير الشهري</th><th class="no-print">تقرير</th></tr></thead><tbody>${pupils.map((s,i)=>{const x=summaryForStudent(s.id,subject,month);return`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong></td><td>${displayGrade(x.daily)}</td><td>${displayGrade(x.weekly)}</td><td class="grade-value">${displayGrade(x.monthly)}</td><td>${displayGrade(x.half)}</td><td>${displayGrade(x.end)}</td><td>${x.monthly===null?"—":gradeLabel(x.monthly)}</td><td class="no-print"><button class="btn small secondary" data-pupil-report="${s.id}">عرض/طباعة</button></td></tr>`}).join("")}</tbody></table></div>`}`;
-  el("book-class").onchange=e=>{routeContext.classId=e.target.value;renderGradebook();};
+  el("book-class").onchange=e=>{routeContext.classId=e.target.value;routeContext.subject=defaultSubjectForClass(e.target.value);renderGradebook();};
   el("book-subject").onchange=e=>{routeContext.subject=e.target.value;renderGradebook();};
   el("book-month").onchange=e=>{routeContext.month=e.target.value;renderGradebook();};
   el("grade-entry").onclick=()=>navigate("grades",{classId,subject});
@@ -1404,7 +1458,7 @@ function renderReleases() {
   el("main-content").innerHTML=`${renderHeader("تفريغ المعلمين", "يوم واحد أو عدة أيام، صباحي أو مسائي أو اليوم كاملاً")}
     <div class="toolbar"><button class="btn secondary" data-go="schedule">→ الجدول الأسبوعي</button><button id="add-teacher" class="btn secondary">＋ إضافة معلم</button><button id="add-release" class="btn primary">＋ إعداد تفريغ</button></div>
     ${state.releases.length?`<div class="list">${state.releases.map(r=>{const t=byId(state.teachers,r.teacherId);return`<article class="list-item"><div><strong>${escapeHTML(t?.name||"معلم محذوف")}</strong><small>${r.days.map(i=>DAYS[i]).join("، ")} • ${escapeHTML(r.shift)}</small><div class="chip-row"><span class="pill warning">${r.days.length} يوم تفريغ</span></div></div><button class="btn small danger" data-delete-release="${r.id}">حذف</button></article>`}).join("")}</div>`:emptyState("🧑‍🏫","لا توجد أيام تفريغ","أضف المعلمين ثم حدد أيام التفريغ.")}
-    <h2 class="section-title">المعلمون</h2>${state.teachers.length?`<div class="list">${state.teachers.map(t=>`<div class="list-item"><div><strong>${escapeHTML(t.name)}</strong><small>${escapeHTML(t.subject||"")} • النصاب ${t.quota||0} • مراقبة: ${(t.monitorDays||[]).map(i=>DAYS[i]).join("، ")||"لا يوجد"}</small></div><div class="form-actions"><button class="btn small secondary" data-edit-teacher="${t.id}">تعديل</button><button class="btn small danger" data-delete-teacher="${t.id}">حذف</button></div></div>`).join("")}</div>`:'<p class="hint">لم تتم إضافة معلمين بعد.</p>'}`;
+    <h2 class="section-title">المعلمون</h2>${state.teachers.length?`<div class="list">${state.teachers.map(t=>{const summary=teacherScheduleSummary(t.id);return `<div class="list-item"><div><strong>${escapeHTML(t.name)}</strong><small>${summary.count} حصة في الجدول • مراقبة: ${(t.monitorDays||[]).map(i=>DAYS[i]).join("، ")||"لا يوجد"}</small></div><div class="form-actions"><button class="btn small secondary" data-edit-teacher="${t.id}">تعديل الاسم</button><button class="btn small danger" data-delete-teacher="${t.id}">حذف</button></div></div>`;}).join("")}</div>`:'<p class="hint">لم تتم إضافة معلمين بعد.</p>'}`;
   el("add-teacher").onclick=()=>openTeacherForm();
   el("add-release").onclick=openReleaseForm;
   document.querySelectorAll("[data-delete-release]").forEach(b=>b.onclick=()=>{const r=byId(state.releases,b.dataset.deleteRelease);state.releases=state.releases.filter(x=>x.id!==r.id);logOperation("حذف تفريغ معلم",byId(state.teachers,r.teacherId)?.name||"");renderReleases();});
@@ -1413,8 +1467,8 @@ function renderReleases() {
 }
 
 function openTeacherForm(teacher=null) {
-  const t=teacher||{id:"",name:"",subject:SUBJECTS[0],quota:20,monitorDays:[]};
-  openModal(teacher?"تعديل معلم":"إضافة معلم",`<form id="teacher-form"><div class="field"><label>اسم المعلم</label><input name="name" required value="${escapeHTML(t.name)}"></div><div class="field"><label>المادة</label><select name="subject">${SUBJECTS.map(s=>`<option ${s===t.subject?"selected":""}>${s}</option>`).join("")}</select></div><div class="field"><label>النصاب الأسبوعي</label><input name="quota" type="number" min="0" max="40" value="${t.quota}"></div><p class="hint">تُحدد أيام المراقبة من صفحة «جدول المراقبين» ويخفف التوزيع حصص المعلم فيها قدر الإمكان.</p><button class="btn primary" type="submit">حفظ</button></form>`,root=>{root.querySelector("#teacher-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const next={id:t.id||uid("teacher"),name:String(fd.get("name")),subject:String(fd.get("subject")),quota:Number(fd.get("quota")),monitorDays:t.monitorDays||[]};if(teacher){state.teachers[state.teachers.findIndex(x=>x.id===t.id)]=next;Object.values(state.schedule).filter(x=>x.teacherId===t.id).forEach(x=>x.teacher=next.name);}else state.teachers.push(next);logOperation(teacher?"تعديل معلم":"إضافة معلم",next.name);closeModal();navigate(currentRoute,routeContext);};});
+  const t=teacher||{id:"",name:"",monitorDays:[]};
+  openModal(teacher?"تعديل اسم المعلم":"إضافة معلم",`<form id="teacher-form"><div class="field"><label>اسم المعلم *</label><input name="name" required value="${escapeHTML(t.name)}" placeholder="اكتب اسم المعلم"></div><div class="notice">تُحدَّد المادة وعدد الحصص عند تعبئة الجدول المدرسي، ويُحسب مجموع حصص المعلم تلقائياً.</div><p class="hint">تُحدد أيام المراقبة من صفحة «جدول المراقبين» ويخفف التوزيع حصص المعلم فيها قدر الإمكان.</p><button class="btn primary" type="submit">حفظ الاسم</button></form>`,root=>{root.querySelector("#teacher-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),name=String(fd.get("name")||"").trim();if(!name){toast("اكتب اسم المعلم");return;}const next={id:t.id||uid("teacher"),name,monitorDays:t.monitorDays||[]};if(teacher){state.teachers[state.teachers.findIndex(x=>x.id===t.id)]=next;Object.values(state.schedule).filter(x=>x.teacherId===t.id).forEach(x=>x.teacher=next.name);}else state.teachers.push(next);logOperation(teacher?"تعديل اسم معلم":"إضافة معلم",next.name);closeModal();navigate(currentRoute,routeContext);};});
 }
 
 function deleteTeacher(id) {

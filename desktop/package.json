@@ -1,6 +1,6 @@
 {
   "name": "moalem-manager-desktop",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "description": "نسخة سطح المكتب من مساعد المعلم",
   "main": "main.cjs",
