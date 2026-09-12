@@ -55,7 +55,9 @@ export const config = Object.freeze({
   ocrMode: oneOf('OCR_MODE', 'auto', ['auto', 'always', 'never']),
   maxPdfBytes: integer('MAX_PDF_BYTES', 50 * 1024 * 1024),
   maxPdfPages: integer('MAX_PDF_PAGES', 500),
-  requestTimeoutMs: integer('REQUEST_TIMEOUT_MS', 120000)
+  requestTimeoutMs: integer('REQUEST_TIMEOUT_MS', 120000),
+  corsOrigins: (process.env.CORS_ORIGINS || 'null,http://localhost:4173,http://127.0.0.1:4173')
+    .split(',').map((value) => value.trim()).filter(Boolean)
 });
 
 export function assertRuntimeConfiguration({ requireAi = false } = {}) {

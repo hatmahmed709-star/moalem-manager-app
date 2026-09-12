@@ -1,8 +1,51 @@
-import { pool } from '../db.mjs';
+import { pool, withTransaction } from '../db.mjs';
 import { ACADEMIC_LEVELS, LEARNING_STYLES } from '../domain/enums.mjs';
 import { requireInteger, requireText, requireUuid } from './helpers.mjs';
 
 export async function schoolRoutes(app) {
+  app.post('/sync/classroom', async (request) => {
+    const body = request.body || {};
+    const schoolId = requireUuid(body.school_id, 'school_id');
+    const teachers = Array.isArray(body.teachers) ? body.teachers.slice(0, 150) : [];
+    const students = Array.isArray(body.students) ? body.students.slice(0, 1500) : [];
+    return withTransaction(async (client) => {
+      const classes = await client.query('SELECT class_id, grade_level FROM classes WHERE school_id = $1', [schoolId]);
+      const classByGrade = new Map(classes.rows.map((item) => [Number(item.grade_level), item.class_id]));
+      let teacherCount = 0;
+      for (const value of teachers) {
+        const fullName = requireText(value?.full_name, 'teacher.full_name', 240);
+        await client.query(
+          `INSERT INTO teachers (school_id, full_name) VALUES ($1, $2)
+           ON CONFLICT (school_id, full_name) DO NOTHING`,
+          [schoolId, fullName]
+        );
+        teacherCount += 1;
+      }
+      let studentCount = 0;
+      for (const value of students) {
+        const gradeLevel = requireInteger(value?.grade_level, 'student.grade_level', 1, 6);
+        const classId = classByGrade.get(gradeLevel);
+        if (!classId) throw Object.assign(new Error(`Class for grade ${gradeLevel} was not found`), { statusCode: 409 });
+        const fullName = requireText(value?.full_name, 'student.full_name', 240);
+        const academicLevel = value?.academic_level || 'AVERAGE';
+        const styles = Array.isArray(value?.learning_style_flags) ? value.learning_style_flags : [];
+        if (!ACADEMIC_LEVELS.includes(academicLevel) || styles.some((style) => !LEARNING_STYLES.includes(style))) {
+          throw Object.assign(new Error(`Invalid adaptive attributes for ${fullName}`), { statusCode: 400 });
+        }
+        await client.query(
+          `INSERT INTO students_master (class_id, full_name, academic_level, learning_style_flags)
+           VALUES ($1, $2, $3, $4::learning_style_enum[])
+           ON CONFLICT (class_id, full_name) DO UPDATE SET
+             academic_level = EXCLUDED.academic_level,
+             learning_style_flags = EXCLUDED.learning_style_flags`,
+          [classId, fullName, academicLevel, styles]
+        );
+        studentCount += 1;
+      }
+      return { synced: true, teachers: teacherCount, students: studentCount };
+    });
+  });
+
   app.get('/classes', async (request) => {
     const { school_id: schoolId } = request.query || {};
     requireUuid(schoolId, 'school_id');
@@ -92,6 +135,11 @@ export async function schoolRoutes(app) {
       `INSERT INTO daily_schedules
         (school_id, teacher_id, class_id, subject_name, school_date, lesson_number, starts_at, ends_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (class_id, school_date, lesson_number) DO UPDATE SET
+         teacher_id = EXCLUDED.teacher_id,
+         subject_name = EXCLUDED.subject_name,
+         starts_at = EXCLUDED.starts_at,
+         ends_at = EXCLUDED.ends_at
        RETURNING *`,
       [
         requireUuid(body.school_id, 'school_id'),
@@ -105,6 +153,24 @@ export async function schoolRoutes(app) {
       ]
     );
     return reply.code(201).send(result.rows[0]);
+  });
+
+  app.get('/schedules', async (request) => {
+    const classId = request.query?.class_id ? requireUuid(request.query.class_id, 'class_id') : null;
+    const schoolId = request.query?.school_id ? requireUuid(request.query.school_id, 'school_id') : null;
+    if (!classId && !schoolId) throw Object.assign(new Error('class_id or school_id is required'), { statusCode: 400 });
+    const result = await pool.query(
+      `SELECT ds.*, c.grade_level, c.display_name, t.full_name AS teacher_name
+       FROM daily_schedules ds
+       JOIN classes c ON c.class_id = ds.class_id
+       LEFT JOIN teachers t ON t.teacher_id = ds.teacher_id
+       WHERE ($1::uuid IS NULL OR ds.class_id = $1)
+         AND ($2::uuid IS NULL OR ds.school_id = $2)
+       ORDER BY ds.school_date DESC, ds.lesson_number
+       LIMIT 300`,
+      [classId, schoolId]
+    );
+    return { items: result.rows };
   });
 
   app.post('/evaluations', async (request, reply) => {

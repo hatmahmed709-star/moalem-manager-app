@@ -84,6 +84,16 @@ test('external search query follows the required Arabic template', () => {
   );
 });
 
+test('curriculum contract supports the four configured primary subjects', async () => {
+  const { SUBJECTS } = await import('../src/domain/enums.mjs');
+  assert.deepEqual(SUBJECTS, {
+    SCIENCE_GRADE_3: 3,
+    SCIENCE_GRADE_4: 4,
+    MATHEMATICS_GRADE_1: 1,
+    ISLAMIC_GRADE_2: 2
+  });
+});
+
 test('administrator password is salted and verified without storing plaintext', async () => {
   const encoded = await hashPassword('Example@1');
   assert.notEqual(encoded, 'Example@1');

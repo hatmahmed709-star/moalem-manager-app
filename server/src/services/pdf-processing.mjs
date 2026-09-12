@@ -80,8 +80,10 @@ export async function processCurriculumDocument(documentId, { ocrMode, documentR
   const document = found.rows[0];
   if (!document) throw Object.assign(new Error('Curriculum document not found'), { statusCode: 404 });
   await pool.query(
-    `UPDATE curriculum_documents SET status = 'PROCESSING', processing_error = NULL WHERE document_id = $1`,
-    [documentId]
+    `UPDATE curriculum_documents
+     SET status = 'PROCESSING', processing_error = NULL, document_role = $2
+     WHERE document_id = $1`,
+    [documentId, documentRole]
   );
   try {
     const extraction = await extractPdfPages(document.storage_path, ocrMode);
@@ -105,4 +107,20 @@ export async function processCurriculumDocument(documentId, { ocrMode, documentR
     );
     throw error;
   }
+}
+
+export async function deleteCurriculumDocument(documentId) {
+  const found = await pool.query(
+    'DELETE FROM curriculum_documents WHERE document_id = $1 RETURNING storage_path, title',
+    [documentId]
+  );
+  if (!found.rowCount) throw Object.assign(new Error('Curriculum document not found'), { statusCode: 404 });
+  const document = found.rows[0];
+  try {
+    const relative = path.relative(config.booksDirectory, document.storage_path);
+    if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) await fs.rm(document.storage_path, { force: true });
+  } catch {
+    // The database record is authoritative; a missing file must not block deletion.
+  }
+  return { deleted: true, title: document.title };
 }

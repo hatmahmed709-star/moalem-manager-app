@@ -4,7 +4,22 @@ const DB_KEY = "moalem_manager_v1";
 const SAFETY_KEY = "moalem_manager_safety_v2";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
-const SUBJECTS = ["الرياضيات", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية"];
+const SUBJECTS = ["الرياضيات", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
+const CURRICULUM_SUBJECTS = Object.freeze([
+  {key:"MATHEMATICS_GRADE_1",subject:"الرياضيات",grade:1,gradeName:"الأول",icon:"➗"},
+  {key:"ISLAMIC_GRADE_2",subject:"التربية الإسلامية",grade:2,gradeName:"الثاني",icon:"📖"},
+  {key:"SCIENCE_GRADE_3",subject:"العلوم",grade:3,gradeName:"الثالث",icon:"🔬"},
+  {key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"}
+]);
+const CURRICULUM_BOOK_CATALOG = Object.freeze([
+  {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK"},
+  {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK"},
+  {title:"كتاب التربية الإسلامية – الصف الثاني الابتدائي",subjectEnum:"ISLAMIC_GRADE_2",role:"TEXTBOOK"},
+  {title:"كتاب العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"TEXTBOOK"},
+  {title:"كتاب نشاط العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"ACTIVITY_BOOK"},
+  {title:"كتاب العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"TEXTBOOK"},
+  {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK"}
+]);
 const ATTENDANCE_STATUSES = ["غير مسجل", "حاضر", "غائب", "غائب بعذر", "إجازة", "استئذان", "متأخر", "مريض"];
 const THEMES = [
   {key:"default", name:"افتراضي", icon:"☀️", colors:["#123a6d","#1d5d96","#d8a31a","#208678"]},
@@ -26,7 +41,7 @@ const THEMES = [
 ];
 
 const DEFAULT_STATE = {
-  version: 6,
+  version: 7,
   security: {
     username: "akrama1992",
     passwordHash: "a498a71cb213bd50683d2233253551586f539f13b991d2f798094fc497784887",
@@ -72,7 +87,8 @@ const DEFAULT_STATE = {
     homeworkAlertCount: 3,
     behaviorAlertCount: 3,
     bellsEnabled: true,
-    lastFullScheduleSavedAt: ""
+    lastFullScheduleSavedAt: "",
+    backendUrl: ""
   },
   classes: [],
   students: [],
@@ -83,6 +99,9 @@ const DEFAULT_STATE = {
   parentContacts: [],
   homework: {},
   plans: [],
+  curriculumDocuments: [],
+  aiPlans: [],
+  interventionFeedback: [],
   schedule: {},
   scheduleHistory: [],
   savedFullSchedule: null,
@@ -103,6 +122,8 @@ let state = loadState();
 let currentRoute = "home";
 let routeContext = {};
 let nativeSaveResolver = null;
+let backendSession = (()=>{try{return JSON.parse(sessionStorage.getItem("moalem_backend_session")||"null");}catch{return null;}})();
+let aiPlannerCache = {nodes:[],classes:[],teachers:[],plans:[]};
 
 const el = id => document.getElementById(id);
 const uid = prefix => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -130,7 +151,7 @@ function loadState() {
 }
 
 function persist() {
-  state.version = 6;
+  state.version = 7;
   localStorage.setItem(DB_KEY, JSON.stringify(state));
   applySettings();
   refreshBadge();
@@ -405,9 +426,9 @@ function bindGlobalEvents() {
 function navigate(route, context = {}) {
   currentRoute = route;
   routeContext = context;
-  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","subjectsPeriods","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
+  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","curriculumDocuments","aiPlanner","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
   document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.route === rootRoute));
-  const renders = {home:renderHome, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
+  const renders = {home:renderHome, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, aiPlanner:renderAIPlanner, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
   (renders[route] || renderHome)();
   el("main-content").focus({preventScroll:true});
   window.scrollTo({top:0, behavior:"smooth"});
@@ -424,7 +445,7 @@ function classLabel(c) {
   return c ? `الصف ${c.grade}` : "غير محدد";
 }
 
-const MAX_CLASS_SUBJECTS = 8;
+const MAX_CLASS_SUBJECTS = 10;
 
 function teacherForLegacySubject(classId, subject) {
   const counts = new Map();
@@ -473,7 +494,7 @@ function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity
     weeklyCount:Math.max(0,Number(row.weeklyCount)||0)
   })).filter(row=>row.subject||row.weeklyCount||row.teacherId);
   if(!rows.length)return {error:"أضف مادة واحدة على الأقل"};
-  if(rows.length>MAX_CLASS_SUBJECTS)return {error:"الحد الأعلى ثماني مواد"};
+  if(rows.length>MAX_CLASS_SUBJECTS)return {error:"الحد الأعلى عشر مواد"};
   if(rows.some(row=>!row.subject))return {error:"اكتب اسم المادة في جميع الخانات المستخدمة"};
   if(rows.some(row=>row.weeklyCount>15))return {error:"الحد الأعلى للمادة الواحدة 15 حصة"};
   const names=rows.map(row=>row.subject.toLocaleLowerCase("ar"));
@@ -503,6 +524,7 @@ function ensurePrimaryClasses() {
     }
     cls.grade=grade;cls.section="";cls.shift="متناوب";cls.subjectQuotas=Object.keys(quotas).length?quotas:(cls.subjectQuotas||{});
     for(const [subject,count] of Object.entries(cls.subjectQuotas||{}))if(!assignmentMap.has(subject))assignmentMap.set(subject,{id:uid("subject"),subject,teacherId:teacherForLegacySubject(cls.id,subject),weeklyCount:Number(count)||0});
+    for(const subject of SUBJECTS)if(!assignmentMap.has(subject))assignmentMap.set(subject,{id:uid("subject"),subject,teacherId:"",weeklyCount:0});
     cls.subjectAssignments=[...assignmentMap.values()].slice(0,MAX_CLASS_SUBJECTS);
     cls.subjectQuotas=Object.fromEntries(cls.subjectAssignments.filter(row=>row.weeklyCount>0).map(row=>[row.subject,row.weeklyCount]));
     cls.weeklyTarget=classWeeklyTarget(cls);
@@ -586,6 +608,88 @@ function defaultSubjectForClass(classId) {
   return cls?.primarySubject||defaultSubjectForGrade(cls?.grade);
 }
 
+function curriculumSubjectMeta(subjectEnum) {
+  return CURRICULUM_SUBJECTS.find(item=>item.key===subjectEnum)||{key:subjectEnum,subject:subjectEnum,grade:0,gradeName:"غير محدد",icon:"📄"};
+}
+
+function backendIsConnected() {
+  return Boolean(state.settings.backendUrl&&backendSession?.token&&Date.parse(backendSession.expiresAt||0)>Date.now());
+}
+
+function normalizedBackendUrl(value=state.settings.backendUrl) {
+  return String(value||"").trim().replace(/\/+$/,"");
+}
+
+async function backendRequest(path,options={}) {
+  const base=normalizedBackendUrl();
+  if(!base)throw new Error("أدخل رابط خادم الذكاء الاصطناعي أولاً");
+  const headers=new Headers(options.headers||{});
+  if(backendSession?.token)headers.set("Authorization",`Bearer ${backendSession.token}`);
+  let body=options.body;
+  if(body&&!(body instanceof FormData)&&typeof body!=="string"){
+    headers.set("Content-Type","application/json");body=JSON.stringify(body);
+  }
+  const response=await fetch(`${base}${path}`,{...options,headers,body});
+  const text=await response.text();
+  let data=null;try{data=text?JSON.parse(text):null;}catch{data={message:text};}
+  if(!response.ok){
+    if(response.status===401){backendSession=null;sessionStorage.removeItem("moalem_backend_session");}
+    throw new Error(data?.message||`تعذر الاتصال بالخادم (${response.status})`);
+  }
+  return data;
+}
+
+function saveBackendSession(value) {
+  backendSession=value;
+  if(value)sessionStorage.setItem("moalem_backend_session",JSON.stringify(value));else sessionStorage.removeItem("moalem_backend_session");
+}
+
+function openBackendConnection() {
+  openModal("ربط محرك الذكاء الاصطناعي",`<form id="backend-connect-form">
+    <div class="notice">يُحفظ رابط الخادم في التطبيق، أما كلمة المرور فلا تُحفظ. يجب نشر مجلد الخادم وتأمينه باتصال HTTPS.</div>
+    <div class="field"><label>رابط الخادم الآمن</label><input name="url" type="url" required value="${escapeHTML(state.settings.backendUrl||"")}" placeholder="https://school-api.example.com"></div>
+    <div class="grid two"><div class="field"><label>اسم المستخدم</label><input name="username" required value="${escapeHTML(state.security.username||"")}" autocomplete="username"></div><div class="field"><label>كلمة المرور</label><input name="password" type="password" required autocomplete="current-password"></div></div>
+    <div class="form-actions"><button class="btn primary" type="submit">🔐 فحص الاتصال وتسجيل الدخول</button>${backendIsConnected()?'<button id="disconnect-backend" class="btn danger" type="button">قطع الاتصال</button>':""}</div>
+  </form>`,root=>{
+    root.querySelector("#backend-connect-form").onsubmit=async event=>{
+      event.preventDefault();const button=event.submitter,fd=new FormData(event.currentTarget),url=normalizedBackendUrl(fd.get("url"));
+      button.disabled=true;button.textContent="جارٍ الاتصال...";
+      try{
+        const health=await fetch(`${url}/healthz`);if(!health.ok)throw new Error("فشل فحص الخادم");
+        const response=await fetch(`${url}/api/v1/auth/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:String(fd.get("username")||""),password:String(fd.get("password")||"")})});
+        const result=await response.json().catch(()=>null);if(!response.ok)throw new Error(result?.message||"تعذر تسجيل الدخول");
+        state.settings.backendUrl=url;saveBackendSession({token:result.token,expiresAt:result.expires_at,user:result.user});
+        logOperation("ربط محرك الذكاء الاصطناعي",url);closeModal();toast("تم ربط الخادم بنجاح");navigate(currentRoute,routeContext);
+      }catch(error){toast(error.message);button.disabled=false;button.textContent="🔐 فحص الاتصال وتسجيل الدخول";}
+    };
+    root.querySelector("#disconnect-backend")?.addEventListener("click",()=>{saveBackendSession(null);closeModal();toast("تم قطع اتصال الخادم");navigate(currentRoute,routeContext);});
+  });
+}
+
+function openCurriculumDatabase() {
+  return new Promise((resolve,reject)=>{
+    if(!globalThis.indexedDB){reject(new Error("تخزين الملفات غير مدعوم على هذا الجهاز"));return;}
+    const request=indexedDB.open("moalem_curriculum_files",1);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("pdfs"))request.result.createObjectStore("pdfs");};
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("تعذر فتح مخزن الكتب"));
+  });
+}
+
+async function putCurriculumFile(id,file) {
+  const db=await openCurriculumDatabase();
+  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readwrite");tx.objectStore("pdfs").put(file,id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+
+async function getCurriculumFile(id) {
+  const db=await openCurriculumDatabase();
+  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readonly"),request=tx.objectStore("pdfs").get(id);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();});
+}
+
+async function removeCurriculumFile(id) {
+  const db=await openCurriculumDatabase();
+  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readwrite");tx.objectStore("pdfs").delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+
 function incompleteDailyClass() {
   return state.classes.find(c=>{
     const pupils=state.students.filter(s=>s.classId===c.id);
@@ -606,7 +710,7 @@ function renderHome() {
   }).length;
   const features = [
     ["📚","سجل الدرجات","يومي وأسبوعي وشهري ونصف السنة","gradebook"],
-    ["📝","الخطة الدراسية","خطة يومية وخماسية للعلوم","plans"],
+    ["🧠","المواد الدراسية","الكتب والخطة والذكاء الاصطناعي","materials"],
     ["🖨️","التقارير والطباعة","PDF وسجل الصف والتلميذ","reports"]
   ];
   const todayEvents=(state.calendar||[]).filter(x=>x.date===todayISO());
@@ -666,6 +770,209 @@ function renderHome() {
     if(!dailyPupils.length){toast("أضف تلاميذ إلى الصف أولاً");navigate("classes",{classId:dailyClass.id});return;}
     if(dailySession?.completed){navigate("dailyCheckin",{classId:dailyClass.id,date:todayISO(),summary:true});return;}
     navigate("dailyCheckin",{classId:dailyClass.id,date:todayISO(),index:Number(dailySession?.cursor||0)});
+  });
+}
+
+function renderMaterials() {
+  ensurePrimaryClasses();
+  const localBooks=(state.curriculumDocuments||[]).length,readyBooks=(state.curriculumDocuments||[]).filter(item=>["READY","LOCAL_READY"].includes(item.status)).length;
+  const aiPlans=(state.aiPlans||[]).length;
+  el("main-content").innerHTML=`${renderHeader("المواد الدراسية", "المناهج والكتب والخطط التدريسية المدعومة بالذكاء الاصطناعي")}
+    <section class="card materials-hero"><div><span class="pill success">PDF + RAG + تعليم متمايز</span><h2>مركز المواد والتخطيط الذكي</h2><p>ارفع الكتاب الرسمي، اختر المفهوم، ثم أنشئ عشر طرائق تدريسية وثلاثة مسارات تراعي الفروق الفردية.</p></div><span class="materials-hero-icon">🧠</span></section>
+    <section class="materials-stats"><article><strong>${SUBJECTS.length}</strong><span>مواد أساسية</span></article><article><strong>${readyBooks}/${Math.max(CURRICULUM_BOOK_CATALOG.length,localBooks)}</strong><span>كتب جاهزة</span></article><article><strong>${aiPlans}</strong><span>خطط ذكية</span></article></section>
+    <section class="materials-actions">
+      <button class="material-action-card" data-go="curriculumDocuments"><span>📚</span><div><strong>إدارة الكتب والمناهج</strong><small>رفع ملفات PDF وفهرستها إلى مفاهيم</small></div><b>‹</b></button>
+      <button class="material-action-card featured" data-go="aiPlanner"><span>✨</span><div><strong>توليد خطة بالذكاء الاصطناعي</strong><small>10 طرائق و3 مسارات متمايزة</small></div><b>‹</b></button>
+      <button class="material-action-card" data-go="plans"><span>📝</span><div><strong>الخطط الدراسية المحفوظة</strong><small>اليومية والخماسية والخطط الورقية</small></div><b>‹</b></button>
+      <button class="material-action-card" data-go="subjectsPeriods"><span>🔁</span><div><strong>مواد وحصص الصفوف</strong><small>عشر مواد مع النسخ إلى الصفوف الستة</small></div><b>‹</b></button>
+    </section>
+    <section class="card backend-status ${backendIsConnected()?"connected":""}"><div><strong>${backendIsConnected()?"المحرك متصل":"المحرك غير متصل"}</strong><small>${backendIsConnected()?escapeHTML(normalizedBackendUrl()):"يمكن إدارة المواد محلياً؛ التوليد والفهرسة يحتاجان خادماً منشوراً."}</small></div><button id="materials-connect" class="btn ${backendIsConnected()?"secondary":"primary"}">${backendIsConnected()?"إدارة الاتصال":"ربط الخادم"}</button></section>`;
+  el("materials-connect").onclick=openBackendConnection;
+}
+
+function curriculumStatusLabel(status) {
+  return ({UPLOADED:"مرفوع",PROCESSING:"قيد الفهرسة",READY:"جاهز للذكاء الاصطناعي",FAILED:"فشل",LOCAL_READY:"محفوظ على الجهاز",UPLOADING:"جارٍ الرفع"})[status]||status||"بانتظار الرفع";
+}
+
+function curriculumRoleLabel(role) {
+  return ({TEXTBOOK:"كتاب المنهج",ACTIVITY_BOOK:"كتاب النشاط",EXERCISE_BOOK:"كتاب التمرينات"})[role]||"كتاب المنهج";
+}
+
+function renderCurriculumDocuments() {
+  const documents=state.curriculumDocuments||[];
+  const rows=CURRICULUM_BOOK_CATALOG.map((catalog,index)=>{
+    const meta=curriculumSubjectMeta(catalog.subjectEnum),document=documents.find(item=>item.catalogTitle===catalog.title||item.title===catalog.title);
+    const status=document?.status||"PENDING";
+    return `<article class="curriculum-book ${status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(catalog.title)}</strong><small>${curriculumRoleLabel(catalog.role)} • الصف ${meta.gradeName}</small><span class="pill ${status==="READY"?"success":status==="FAILED"?"warning":""}">${curriculumStatusLabel(status)}</span>${document?.nodeCount?`<span class="pill">${document.nodeCount} مفهوم</span>`:""}${document?.error?`<p class="field-error">${escapeHTML(document.error)}</p>`:""}</div><div class="curriculum-book-actions">${document?`<button class="btn small secondary" data-book-open="${document.id}">فتح</button><button class="btn small danger" data-book-delete="${document.id}">حذف</button>`:`<button class="btn small primary" data-book-upload="${index}">رفع PDF</button>`}</div></article>`;
+  }).join("");
+  const extras=documents.filter(item=>!CURRICULUM_BOOK_CATALOG.some(book=>book.title===item.catalogTitle||book.title===item.title)).map(item=>{const meta=curriculumSubjectMeta(item.subjectEnum);return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.fileName||"")} • ${curriculumRoleLabel(item.role)}</small><span class="pill">${curriculumStatusLabel(item.status)}</span></div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button></div></article>`;}).join("");
+  el("main-content").innerHTML=`${renderHeader("الكتب والمناهج", "الكتب الرسمية وكتب النشاط والتمرينات")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button></div>
+    <div class="notice"><strong>الحفظ الآمن:</strong> يحفظ الملف المختار على الجهاز أولاً، ثم يرفعه إلى الخادم للفهرسة. لا تُرسل الكتب إلى الذكاء الاصطناعي كاملة؛ يُسترجع فقط المقطع المرتبط بالدرس.</div>
+    <section class="curriculum-book-list">${rows}${extras}</section>`;
+  el("upload-curriculum").onclick=()=>openCurriculumUpload();
+  el("sync-curriculum").onclick=syncCurriculumDocuments;
+  document.querySelectorAll("[data-book-upload]").forEach(button=>button.onclick=()=>openCurriculumUpload(CURRICULUM_BOOK_CATALOG[Number(button.dataset.bookUpload)]));
+  document.querySelectorAll("[data-book-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.bookOpen));
+  document.querySelectorAll("[data-book-delete]").forEach(button=>button.onclick=()=>deleteCurriculumDocument(button.dataset.bookDelete));
+}
+
+function openCurriculumUpload(catalog=null) {
+  const selected=catalog?.subjectEnum||CURRICULUM_SUBJECTS[0].key;
+  openModal("رفع كتاب أو نشاط PDF",`<form id="curriculum-upload-form">
+    <div class="grid two"><div class="field"><label>المادة والصف</label><select name="subjectEnum">${CURRICULUM_SUBJECTS.map(item=>`<option value="${item.key}" ${item.key===selected?"selected":""}>${item.subject} – الصف ${item.gradeName}</option>`).join("")}</select></div><div class="field"><label>نوع الكتاب</label><select name="role"><option value="TEXTBOOK" ${catalog?.role==="TEXTBOOK"?"selected":""}>كتاب المنهج</option><option value="ACTIVITY_BOOK" ${catalog?.role==="ACTIVITY_BOOK"?"selected":""}>كتاب النشاط</option><option value="EXERCISE_BOOK" ${catalog?.role==="EXERCISE_BOOK"?"selected":""}>كتاب التمرينات</option></select></div></div>
+    <div class="field"><label>عنوان الكتاب</label><input name="title" required value="${escapeHTML(catalog?.title||"")}" placeholder="مثال: كتاب العلوم – الصف الثالث"></div>
+    <div class="field"><label>ملف PDF</label><input name="file" type="file" accept="application/pdf,.pdf" required><span class="hint">الحد الأعلى 50 ميغابايت للملف الواحد.</span></div>
+    <div class="form-actions"><button class="btn primary" type="submit">حفظ${backendIsConnected()?" ورفع وفهرسة":" على الجهاز"}</button></div>
+  </form>`,root=>{
+    root.querySelector("#curriculum-upload-form").onsubmit=async event=>{
+      event.preventDefault();const button=event.submitter,fd=new FormData(event.currentTarget),file=fd.get("file");
+      if(!(file instanceof File)||!file.name.toLowerCase().endsWith(".pdf")){toast("اختر ملف PDF صحيحاً");return;}
+      if(file.size>50*1024*1024){toast("حجم الملف أكبر من 50 ميغابايت");return;}
+      const meta=curriculumSubjectMeta(String(fd.get("subjectEnum"))),id=uid("book");
+      const item={id,title:String(fd.get("title")||"").trim(),catalogTitle:catalog?.title||"",subjectEnum:meta.key,gradeLevel:meta.grade,role:String(fd.get("role")),fileName:file.name,sizeBytes:file.size,status:"LOCAL_READY",uploadedAt:new Date().toISOString(),serverDocumentId:"",nodeCount:0,error:""};
+      button.disabled=true;button.textContent="جارٍ حفظ الكتاب...";
+      try{await putCurriculumFile(id,file);state.curriculumDocuments.push(item);logOperation("حفظ كتاب منهجي",`${item.title} • ${item.fileName}`);closeModal();if(backendIsConnected())await uploadCurriculumDocument(item,file);else{notify("كتاب محفوظ",`${item.title} محفوظ على الجهاز وبانتظار ربط الخادم للفهرسة.`);renderCurriculumDocuments();}}
+      catch(error){toast(error.message);button.disabled=false;button.textContent="حفظ الكتاب";}
+    };
+  });
+}
+
+async function uploadCurriculumDocument(item,providedFile=null) {
+  let file=providedFile;try{
+    if(!backendIsConnected())throw new Error("اربط خادم الذكاء الاصطناعي أولاً");
+    file=file||await getCurriculumFile(item.id);if(!file)throw new Error("تعذر العثور على نسخة PDF المحفوظة");
+    item.status="UPLOADING";item.error="";persist();if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+    const query=new URLSearchParams({subject:item.subjectEnum,grade_level:String(item.gradeLevel),title:item.title}),body=new FormData();body.append("file",file,item.fileName||"curriculum.pdf");
+    const document=await backendRequest(`/api/v1/curriculum/documents?${query}`,{method:"POST",body});
+    item.serverDocumentId=document.document_id;item.status="PROCESSING";persist();if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+    const processed=await backendRequest(`/api/v1/curriculum/documents/${document.document_id}/process`,{method:"POST",body:{ocr_mode:"auto",document_role:item.role}});
+    item.status="READY";item.nodeCount=processed.nodeCount;item.ocrUsed=processed.ocrUsed;item.processedAt=new Date().toISOString();
+    logOperation("فهرسة كتاب منهجي",`${item.title}: ${processed.nodeCount} مفهوم`);notify("اكتملت فهرسة الكتاب",`${item.title} جاهز الآن لتوليد الخطط الذكية.`);if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+  }catch(error){item.status=item.serverDocumentId?"FAILED":"LOCAL_READY";item.error=error.message;persist();if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();toast(error.message);}
+}
+
+async function syncCurriculumDocuments() {
+  if(!backendIsConnected()){openBackendConnection();return;}
+  try{
+    const result=await backendRequest("/api/v1/curriculum/documents");
+    for(const serverItem of result.items||[]){
+      let item=state.curriculumDocuments.find(value=>value.serverDocumentId===serverItem.document_id||value.fileName===serverItem.original_filename);
+      if(!item){item={id:uid("book"),title:serverItem.title,subjectEnum:serverItem.subject,gradeLevel:serverItem.grade_level,role:serverItem.document_role||"TEXTBOOK",fileName:serverItem.original_filename,uploadedAt:serverItem.created_at};state.curriculumDocuments.push(item);}
+      Object.assign(item,{serverDocumentId:serverItem.document_id,status:serverItem.status,sizeBytes:Number(serverItem.size_bytes)||0,pageCount:serverItem.page_count,role:serverItem.document_role||item.role||"TEXTBOOK",ocrUsed:serverItem.ocr_used,error:serverItem.processing_error||"",processedAt:serverItem.processed_at||""});
+    }
+    persist();toast("تمت مزامنة قائمة الكتب");renderCurriculumDocuments();
+  }catch(error){toast(error.message);}
+}
+
+async function openStoredCurriculum(id) {
+  const item=byId(state.curriculumDocuments,id);if(!item)return;
+  if(item.status==="LOCAL_READY"&&backendIsConnected()){await uploadCurriculumDocument(item);return;}
+  try{const file=await getCurriculumFile(id);if(!file){toast(item.status==="READY"?"الكتاب محفوظ على الخادم ومفهرس":"نسخة الملف غير موجودة على هذا الجهاز");return;}const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=item.fileName||`${item.title}.pdf`;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}catch(error){toast(error.message);}
+}
+
+async function deleteCurriculumDocument(id) {
+  const item=byId(state.curriculumDocuments,id);if(!item||!confirm(`حذف ${item.title} من قائمة التطبيق؟`))return;
+  try{if(item.serverDocumentId&&backendIsConnected())await backendRequest(`/api/v1/curriculum/documents/${item.serverDocumentId}`,{method:"DELETE"});}catch(error){toast(`حُذف محلياً، وتعذر حذفه من الخادم: ${error.message}`);}
+  try{await removeCurriculumFile(id);}catch{/* قد يكون الكتاب موجوداً على الخادم فقط */}
+  state.curriculumDocuments=state.curriculumDocuments.filter(value=>value.id!==id);logOperation("حذف كتاب منهجي",item.title);renderCurriculumDocuments();
+}
+
+function formatServerPlanStatus(status) {
+  return ({DRAFT:"مسودة",APPROVED:"مُقرّة",EXECUTED:"منفذة"})[status]||status||"مسودة";
+}
+
+function renderAIPlanner() {
+  el("main-content").innerHTML=`${renderHeader("التخطيط الذكي", "خطة من الكتاب الرسمي والبحث التربوي والفروق الفردية")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="ai-connect" class="btn ${backendIsConnected()?"secondary":"primary"}">${backendIsConnected()?"إدارة الاتصال":"ربط الخادم"}</button></div>
+    <section class="card ai-contract"><span>10</span><div><strong>طرائق تدريس مختلفة</strong><small>محسوسة، بصرية، لعبية، قصصية، أقران، نمذجة، حركية، استقصاء، سقالات، وتكرار متباعد.</small></div></section>
+    <section id="ai-planner-workspace">${backendIsConnected()?'<div class="loading-state">جارٍ تحميل المفاهيم والصفوف...</div>':emptyState("🔐","اربط الخادم أولاً","تحتاج الفهرسة والبحث الخارجي والتوليد إلى خادم HTTPS ومفتاح ذكاء اصطناعي محفوظ في الخادم.")}</section>`;
+  el("ai-connect").onclick=openBackendConnection;
+  if(backendIsConnected())loadAIPlannerWorkspace();
+}
+
+function subjectNameForEnum(value) {return curriculumSubjectMeta(value).subject;}
+
+function lessonTimeForDate(dateValue,lessonNumber) {
+  const date=new Date(`${dateValue}T12:00:00`),jsDay=date.getDay(),dayIndex=jsDay>=0&&jsDay<=4?jsDay:-1;if(dayIndex<0)throw new Error("اختر يوماً دراسياً من الأحد إلى الخميس");
+  const shift=schoolShiftForDay(dayIndex),base=shift==="صباحي"?state.settings.morningStart:state.settings.eveningStart,[hour,minute]=String(base).split(":").map(Number);
+  const breakEnabled=shift==="صباحي"?state.settings.morningBreakEnabled:state.settings.eveningBreakEnabled;
+  let start=hour*60+minute+(lessonNumber-1)*(Number(state.settings.periodMinutes)+Number(state.settings.periodGapMinutes));
+  if(breakEnabled&&lessonNumber>Number(state.settings.breakAfter))start+=Number(state.settings.breakMinutes);
+  const encode=value=>`${String(Math.floor(value/60)%24).padStart(2,"0")}:${String(value%60).padStart(2,"0")}`;
+  return {start:encode(start),end:encode(start+Number(state.settings.periodMinutes))};
+}
+
+async function loadAIPlannerWorkspace() {
+  const root=el("ai-planner-workspace");if(!root)return;
+  try{
+    const schoolId=backendSession?.user?.school_id;if(!schoolId)throw new Error("أعد تسجيل الدخول إلى الخادم للحصول على بيانات المدرسة");
+    const [nodes,classes,teachers,plans]=await Promise.all([
+      backendRequest("/api/v1/curriculum/nodes?limit=100"),
+      backendRequest(`/api/v1/classes?school_id=${encodeURIComponent(schoolId)}`),
+      backendRequest(`/api/v1/teachers?school_id=${encodeURIComponent(schoolId)}`),
+      backendRequest("/api/v1/plans")
+    ]);
+    aiPlannerCache={nodes:nodes.items||[],classes:classes.items||[],teachers:teachers.items||[],plans:plans.items||[]};
+    const nodeOptions=aiPlannerCache.nodes.map(node=>`<option value="${node.node_id}">${subjectNameForEnum(node.subject)} • الصف ${node.grade_level} • ${escapeHTML(node.concept_title)}</option>`).join("");
+    const planRows=aiPlannerCache.plans.length?aiPlannerCache.plans.map(plan=>`<article class="ai-plan-row"><div><strong>${escapeHTML(plan.concept_title)}</strong><small>${subjectNameForEnum(plan.subject)} • ${escapeHTML(plan.school_date||"")} • الحصة ${plan.lesson_number||"—"}</small><span class="pill ${plan.status==="EXECUTED"?"success":""}">${formatServerPlanStatus(plan.status)}</span></div><button class="btn small secondary" data-ai-plan="${plan.plan_id}">عرض</button></article>`).join(""):emptyState("✨","لا توجد خطط ذكية","اختر مفهوماً من كتاب مفهرس ثم أنشئ الخطة الأولى.");
+    root.innerHTML=`<button id="sync-adaptive-roster" class="btn secondary block" type="button">🔄 مزامنة أسماء المعلمين وخصائص التلاميذ مع المحرك</button>${!aiPlannerCache.nodes.length?'<div class="notice warning">لا توجد مفاهيم مفهرسة. ارفع كتاباً من قسم الكتب واضغط فهرسة أولاً.</div>':`<form id="ai-generate-form" class="card ai-generate-form">
+      <h2>توليد خطة جديدة</h2>
+      <div class="field"><label>المفهوم المستخرج من الكتاب</label><select name="nodeId" required>${nodeOptions}</select></div>
+      <div class="grid two"><div class="field"><label>الصف</label><select name="classId" required>${aiPlannerCache.classes.map(item=>`<option value="${item.class_id}" data-grade="${item.grade_level}">${escapeHTML(item.display_name)}</option>`).join("")}</select></div><div class="field"><label>المعلم</label><select name="teacherId" required>${aiPlannerCache.teachers.map(item=>`<option value="${item.teacher_id}">${escapeHTML(item.full_name)}</option>`).join("")}</select></div></div>
+      <div class="grid two"><div class="field"><label>تاريخ الحصة</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>رقم الحصة</label><select name="lessonNumber">${Array.from({length:Number(state.settings.periodsPerDay)},(_,index)=>`<option value="${index+1}">${ordinal(index+1)}</option>`).join("")}</select></div></div>
+      <div class="notice compact-notice">يستخدم الخادم مقطع الكتاب المرتبط بالمفهوم، وخمسة مصادر تربوية، وخصائص التلاميذ الضعاف بعد إخفاء أسمائهم.</div>
+      <button class="btn primary block" type="submit">✨ توليد 10 طرائق و3 مسارات</button>
+    </form>`}
+    <h2 class="section-title">الخطط المولدة</h2><div class="ai-plan-list">${planRows}</div>`;
+    root.querySelector("#sync-adaptive-roster").onclick=syncAdaptiveRoster;
+    root.querySelector("#ai-generate-form")?.addEventListener("submit",generateAIPlanFromForm);
+    root.querySelectorAll("[data-ai-plan]").forEach(button=>button.onclick=()=>openAIPlanPreview(aiPlannerCache.plans.find(item=>item.plan_id===button.dataset.aiPlan)));
+  }catch(error){root.innerHTML=emptyState("⚠️","تعذر تحميل المحرك",escapeHTML(error.message));}
+}
+
+async function syncAdaptiveRoster() {
+  if(!backendIsConnected()){openBackendConnection();return;}
+  const button=el("sync-adaptive-roster");if(button){button.disabled=true;button.textContent="جارٍ مزامنة البيانات...";}
+  try{
+    const gradeNumber=grade=>GRADES.indexOf(grade)+1;
+    const students=state.students.map(student=>{const cls=byId(state.classes,student.classId);return{full_name:student.fullName,grade_level:gradeNumber(cls?.grade),academic_level:student.academicLevel||"AVERAGE",learning_style_flags:student.learningStyleFlags||[]};}).filter(item=>item.grade_level>0);
+    const result=await backendRequest("/api/v1/sync/classroom",{method:"POST",body:{school_id:backendSession.user.school_id,teachers:state.teachers.map(teacher=>({full_name:teacher.name})),students}});
+    logOperation("مزامنة بيانات التعلم التكيفي",`${result.students} تلميذ • ${result.teachers} معلم`);toast(`تمت مزامنة ${result.students} تلميذ و${result.teachers} معلم`);await loadAIPlannerWorkspace();
+  }catch(error){toast(error.message);if(button){button.disabled=false;button.textContent="🔄 مزامنة أسماء المعلمين وخصائص التلاميذ مع المحرك";}}
+}
+
+async function generateAIPlanFromForm(event) {
+  event.preventDefault();const button=event.submitter,fd=new FormData(event.currentTarget),node=aiPlannerCache.nodes.find(item=>item.node_id===fd.get("nodeId")),classItem=aiPlannerCache.classes.find(item=>item.class_id===fd.get("classId"));
+  if(!node||!classItem){toast("اختر المفهوم والصف");return;}if(Number(node.grade_level)!==Number(classItem.grade_level)){toast("يجب أن يطابق الصف مفهوم الكتاب المختار");return;}
+  const date=String(fd.get("date")),lessonNumber=Number(fd.get("lessonNumber"));
+  try{
+    button.disabled=true;button.textContent="يُراجع الكتاب ويبحث ويولد الخطة...";const times=lessonTimeForDate(date,lessonNumber);
+    const slot=await backendRequest("/api/v1/schedules",{method:"POST",body:{school_id:backendSession.user.school_id,teacher_id:String(fd.get("teacherId")),class_id:classItem.class_id,subject_name:subjectNameForEnum(node.subject),school_date:date,lesson_number:lessonNumber,starts_at:times.start,ends_at:times.end}});
+    const plan=await backendRequest("/api/v1/plans/generate",{method:"POST",body:{teacher_id:String(fd.get("teacherId")),class_id:classItem.class_id,node_id:node.node_id,schedule_slot_id:slot.slot_id}});
+    state.aiPlans.unshift({id:plan.plan_id,title:node.concept_title,subjectEnum:node.subject,gradeLevel:node.grade_level,status:plan.status,createdAt:new Date().toISOString()});logOperation("توليد خطة ذكية",node.concept_title);notify("خطة ذكية جديدة",`تم توليد عشر طرائق تدريسية لدرس ${node.concept_title}.`);aiPlannerCache.plans.unshift({...plan,concept_title:node.concept_title,subject:node.subject,school_date:date,lesson_number:lessonNumber});openAIPlanPreview(aiPlannerCache.plans[0]);
+  }catch(error){toast(error.message);}finally{button.disabled=false;button.textContent="✨ توليد 10 طرائق و3 مسارات";}
+}
+
+function openAIPlanPreview(plan) {
+  if(!plan)return;const generated=plan.generated_methods_json||{},tracks=plan.differentiated_tracks_json||{},weak=tracks.weak_intervention||{},average=tracks.core_average||{},advanced=tracks.advanced_enrichment||{};
+  const methods=(generated.pedagogical_methods||[]).map(method=>`<article class="ai-method"><span>${method.id}</span><div><strong>${escapeHTML(method.method_name)}</strong><small>${escapeHTML(method.type)}</small><ol>${(method.execution_steps||[]).map(step=>`<li>${escapeHTML(step)}</li>`).join("")}</ol></div></article>`).join("");
+  openModal("الخطة التدريسية الذكية",`<article class="ai-plan-preview"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(state.settings.teacherName)} • ${escapeHTML(state.settings.academicYear)}</p></div><span class="pill">${formatServerPlanStatus(plan.status)}</span><h2>${escapeHTML(plan.concept_title||generated.concept_title||"")}</h2><h3>طرائق التدريس العشر</h3><div class="ai-method-list">${methods}</div><h3>المسارات المتمايزة</h3><section class="differentiated-tracks"><article><strong>دعم التلميذ الضعيف</strong><p>${escapeHTML(weak.isolation_concept||"")}</p><p>${escapeHTML(weak.multisensory_activity||"")}</p><small>${weak.time_allocated_minutes||5} دقائق • ${escapeHTML(weak.cognitive_load_reduction_step||"")}</small></article><article><strong>المستوى المتوسط</strong><p>${escapeHTML(average.visual_representation||"")}</p><p>${escapeHTML(average.gamified_check||"")}</p></article><article><strong>الإثراء للمتقدم</strong><p>${escapeHTML(advanced.critical_inquiry_question||"")}</p><p>${escapeHTML(advanced.peer_leadership_task||"")}</p></article></section></article><div class="form-actions no-print"><button id="print-ai-plan" class="btn secondary">🖨️ طباعة</button>${plan.status==="DRAFT"?'<button id="approve-ai-plan" class="btn primary">إقرار الخطة وربطها</button>':""}${plan.status==="APPROVED"?'<button id="execute-ai-plan" class="btn primary">بدء تنفيذ الخطة</button>':""}${plan.status==="EXECUTED"?'<button id="feedback-ai-plan" class="btn primary">نتيجة التدخل العلاجي</button>':""}</div>`,root=>{
+    root.querySelector("#print-ai-plan").onclick=printModal;
+    root.querySelector("#approve-ai-plan")?.addEventListener("click",async event=>{event.target.disabled=true;try{const updated=await backendRequest(`/api/v1/plans/${plan.plan_id}/approve`,{method:"POST"});Object.assign(plan,updated);logOperation("إقرار خطة ذكية",plan.concept_title);closeModal();openAIPlanPreview(plan);}catch(error){toast(error.message);event.target.disabled=false;}});
+    root.querySelector("#execute-ai-plan")?.addEventListener("click",async event=>{event.target.disabled=true;try{const updated=await backendRequest(`/api/v1/plans/${plan.plan_id}/execute`,{method:"POST"});Object.assign(plan,updated);logOperation("تنفيذ خطة ذكية",plan.concept_title);closeModal();openAIPlanPreview(plan);}catch(error){toast(error.message);event.target.disabled=false;}});
+    root.querySelector("#feedback-ai-plan")?.addEventListener("click",()=>{closeModal();startInterventionFeedback(plan);});
+  });
+}
+
+async function startInterventionFeedback(plan) {
+  try{const result=await backendRequest(`/api/v1/plans/${plan.plan_id}/interventions/pending`),pending=(result.items||[]).filter(item=>!item.answered);if(!pending.length){toast("لا توجد تدخلات علاجية معلقة");return;}openInterventionFeedbackStep(plan,pending,0);}catch(error){toast(error.message);}
+}
+
+function openInterventionFeedbackStep(plan,pupils,index) {
+  const pupil=pupils[index];if(!pupil){toast("اكتمل تسجيل نتائج التدخلات");navigate("aiPlanner");return;}
+  openModal("التغذية الراجعة",`<section class="intervention-step"><span>${index+1} / ${pupils.length}</span><h2>هل نجح التدخل العلاجي للتلميذ<br>${escapeHTML(pupil.full_name)}؟</h2><div class="field"><label>ملاحظات اختيارية</label><textarea id="intervention-notes"></textarea></div><div class="intervention-actions"><button class="btn success" data-result="yes">نعم، نجح</button><button class="btn danger" data-result="no">لا، يحتاج دعماً أعمق</button></div></section>`,root=>{
+    root.querySelectorAll("[data-result]").forEach(button=>button.onclick=async()=>{root.querySelectorAll("button").forEach(value=>value.disabled=true);try{const succeeded=button.dataset.result==="yes",result=await backendRequest(`/api/v1/plans/${plan.plan_id}/interventions/${pupil.student_id}/feedback`,{method:"POST",body:{succeeded,notes:root.querySelector("#intervention-notes").value}});state.interventionFeedback.push({id:uid("feedback"),planId:plan.plan_id,studentId:pupil.student_id,succeeded,counterAfter:result.student?.intervention_counter||0,createdAt:new Date().toISOString()});if(result.notification)notify("ترقية مستوى التلميذ",result.notification,"improvement");else persist();closeModal();openInterventionFeedbackStep(plan,pupils,index+1);}catch(error){toast(error.message);root.querySelectorAll("button").forEach(value=>value.disabled=false);}});
   });
 }
 
@@ -1061,15 +1368,16 @@ function openQuotaForm(classId) {
   const cls=byId(state.classes,classId); if(!cls)return;
   const returnRoute=currentRoute,returnContext={...routeContext};
   const existing=classSubjectAssignments(cls);
-  const starterSubjects=["الرياضيات","التربية الإسلامية","العلوم","اللغة العربية","اللغة الإنجليزية"];
+  const starterSubjects=[...SUBJECTS];
   const draft=(existing.length?existing:starterSubjects.map(subject=>({id:uid("subject"),subject,teacherId:"",weeklyCount:0}))).map(row=>({...row}));
   const capacity=Number(state.settings.periodsPerDay)*DAYS.length;
   openModal(`مواد وحصص ${classLabel(cls)}`,`<form id="quota-form" class="quota-form">
+    <button id="copy-quota-to-all" class="btn copy-all-subjects" type="button"><span>🔁</span><strong>نسخ هذه المواد والمعلمين والحصص إلى جميع الصفوف</strong></button>
     <section class="quota-summary-card">
       <div class="field"><label for="quota-target">عدد حصص الصف في الأسبوع</label><input id="quota-target" name="weeklyTarget" type="number" min="1" max="${capacity}" value="${classWeeklyTarget(cls)}" inputmode="numeric"></div>
       <div class="quota-total"><span>مجموع المواد</span><strong id="quota-total-value">0</strong><small id="quota-total-status">من ${classWeeklyTarget(cls)} حصة</small></div>
     </section>
-    <div class="notice compact-notice">أدخل المادة كتابةً، اختر معلمها، ثم حدد عدد حصصها. يمكن حفظ ثماني مواد كحد أقصى.</div>
+    <div class="notice compact-notice">المواد العشر معبأة تلقائياً. اختر المعلم وحدد عدد الحصص، ويمكنك تعديل اسم «مادة إضافية» يدوياً.</div>
     <div class="quota-columns" aria-hidden="true"><span>اسم المادة</span><span>اسم المعلم</span><span>الحصص</span><span></span></div>
     <div id="quota-rows" class="quota-rows"></div>
     <datalist id="subject-suggestions">${SUBJECTS.map(subject=>`<option value="${escapeHTML(subject)}"></option>`).join("")}</datalist>
@@ -1102,7 +1410,18 @@ function openQuotaForm(classId) {
       });
       updateSummary();
     };
-    addButton.onclick=()=>{if(draft.length>=MAX_CLASS_SUBJECTS){toast("الحد الأعلى ثماني مواد");return;}draft.push({id:uid("subject"),subject:"",teacherId:"",weeklyCount:0});renderRows();rowsRoot.lastElementChild?.querySelector(".quota-subject")?.focus();};
+    addButton.onclick=()=>{if(draft.length>=MAX_CLASS_SUBJECTS){toast("الحد الأعلى عشر مواد");return;}draft.push({id:uid("subject"),subject:"",teacherId:"",weeklyCount:0});renderRows();rowsRoot.lastElementChild?.querySelector(".quota-subject")?.focus();};
+    root.querySelector("#copy-quota-to-all").onclick=()=>{
+      const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity);
+      if(result.error){toast(`أكمل بيانات الصف الحالي أولاً: ${result.error}`);return;}
+      if(!confirm(`نسخ مواد ومعلمي وحصص ${classLabel(cls)} إلى الصفوف الستة؟\nيمكن تعديل كل صف بعد النسخ.`))return;
+      for(const targetClass of state.classes){
+        targetClass.weeklyTarget=result.target;
+        targetClass.subjectAssignments=result.rows.map(row=>({...row,id:uid("subject")}));
+        targetClass.subjectQuotas=Object.fromEntries(result.activeRows.map(row=>[row.subject,row.weeklyCount]));
+      }
+      logOperation("نسخ مواد وحصص إلى جميع الصفوف",`${classLabel(cls)} ← الصفوف الستة`);closeModal();navigate(returnRoute,returnContext);toast("تم النسخ ويمكن تعديل كل صف بصورة مستقلة");
+    };
     targetInput.oninput=updateSummary;
     root.querySelector("#cancel-quota").onclick=closeModal;
     root.querySelector("#quota-form").onsubmit=e=>{
@@ -1257,7 +1576,7 @@ function guardianFromName(name) {
 function openStudentForm(student, defaultClassId="") {
   ensurePrimaryClasses();
   const initialClassId=defaultClassId||state.classes[0].id;
-  const s = student || {classId:initialClassId, fullName:"", phone:"", guardianName:"", birthDate:byId(state.classes,initialClassId)?.grade==="الأول"?"2020-01-01":"", orphan:"غير محدد", fatherJob:"", fatherIlliterate:false, studentNumber:"", repeated:false, previousGrade:"", previousYear:"", livesWithParents:"نعم", livesWith:"", notes:""};
+  const s = student || {classId:initialClassId, fullName:"", phone:"", guardianName:"", birthDate:byId(state.classes,initialClassId)?.grade==="الأول"?"2020-01-01":"", orphan:"غير محدد", fatherJob:"", fatherIlliterate:false, studentNumber:"", repeated:false, previousGrade:"", previousYear:"", livesWithParents:"نعم", livesWith:"", notes:"",academicLevel:"AVERAGE",learningStyleFlags:[],interventionCounter:0,needsDeeperMultisensory:false};
   const body = `<form id="student-form">
     <div class="field"><label>اسم التلميذ الثلاثي *</label><input id="full-name" name="fullName" required value="${escapeHTML(s.fullName)}" placeholder="الاسم واسم الأب واسم الجد"></div>
     <div class="grid two"><div class="field"><label>الصف *</label><select id="student-class" name="classId">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===s.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>رقم التلميذ (اختياري)</label><input name="studentNumber" value="${escapeHTML(s.studentNumber||"")}"></div></div>
@@ -1269,6 +1588,7 @@ function openStudentForm(student, defaultClassId="") {
     <div id="repeat-fields" class="grid two ${s.repeated?"":"hidden"}"><div class="field"><label>الصف السابق</label><input name="previousGrade" value="${escapeHTML(s.previousGrade)}"></div><div class="field"><label>العام السابق</label><input name="previousYear" value="${escapeHTML(s.previousYear)}"></div></div>
     <div class="field"><label>هل يعيش مع والديه؟</label><select id="lives-select" name="livesWithParents"><option ${s.livesWithParents==="نعم"?"selected":""}>نعم</option><option ${s.livesWithParents==="لا"?"selected":""}>لا</option></select></div>
     <div id="lives-field" class="field ${s.livesWithParents==="لا"?"":"hidden"}"><label>مع من يعيش؟ (اختياري)</label><input name="livesWith" value="${escapeHTML(s.livesWith)}"></div>
+    <details class="adaptive-student-fields"><summary>خصائص التعلم التكيفي</summary><div class="field"><label>المستوى الأكاديمي الحالي</label><select name="academicLevel"><option value="WEAK" ${s.academicLevel==="WEAK"?"selected":""}>يحتاج دعماً</option><option value="AVERAGE" ${s.academicLevel==="AVERAGE"?"selected":""}>متوسط</option><option value="ADVANCED" ${s.academicLevel==="ADVANCED"?"selected":""}>متقدم</option></select></div><div class="field"><label>أنماط التعلم الملحوظة</label><div class="chip-row">${[["VISUAL","بصري"],["KINESTHETIC","حركي"],["AUDITORY","سمعي"],["TACTILE","لمسي"]].map(([value,label])=>`<label class="chip"><input type="checkbox" name="learningStyleFlags" value="${value}" ${(s.learningStyleFlags||[]).includes(value)?"checked":""}> ${label}</label>`).join("")}</div></div><p class="hint">يحدث المستوى تلقائياً في الخادم وفق التقييمات، ويرتقي التلميذ بعد نجاح ثلاثة تدخلات علاجية متتالية.</p></details>
     <div class="field"><label>الملاحظات</label><textarea name="notes">${escapeHTML(s.notes)}</textarea></div>
     <div class="form-actions"><button class="btn primary" type="submit">${student?"حفظ التعديلات":"إضافة التلميذ"}</button>${student?'<button id="delete-student" class="btn danger" type="button">حذف</button>':""}</div>
   </form>`;
@@ -1285,7 +1605,7 @@ function openStudentForm(student, defaultClassId="") {
       const duplicate=state.students.find(x=>x.id!==s.id&&x.fullName===name&&x.classId===String(fd.get("classId")));
       if(duplicate&&!confirm("يوجد تلميذ بالاسم نفسه في الصف. هل تريد المتابعة؟"))return;
       const now=new Date().toISOString();
-      const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone:String(fd.get("phone")||""),guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate:String(fd.get("birthDate")||""),orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
+      const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone:String(fd.get("phone")||""),guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate:String(fd.get("birthDate")||""),orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
       if(student)state.students[state.students.findIndex(x=>x.id===s.id)]=item;else state.students.push(item);
       routeContext.classId=item.classId; logOperation(student?"تعديل تلميذ":"إضافة تلميذ",item.fullName); closeModal(); renderClasses();
     };
@@ -1712,7 +2032,7 @@ function renderPlans() {
   const subject=routeContext.subject||"";
   const plans=state.plans.filter(p=>!subject||p.subject===subject).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   el("main-content").innerHTML=`${renderHeader("الخطة الدراسية", "سنوية وشهرية وأسبوعية وتحضير يومي وخطة خماسية للعلوم")}
-    <div class="toolbar no-print"><button id="add-plan" class="btn primary">＋ خطة جديدة</button><div class="field"><label>تصفية حسب المادة</label><select id="plan-filter"><option value="">جميع المواد</option>${allSubjectOptions().map(s=>`<option ${s===subject?"selected":""}>${escapeHTML(s)}</option>`).join("")}</select></div></div>
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="add-plan" class="btn primary">＋ خطة جديدة</button><div class="field"><label>تصفية حسب المادة</label><select id="plan-filter"><option value="">جميع المواد</option>${allSubjectOptions().map(s=>`<option ${s===subject?"selected":""}>${escapeHTML(s)}</option>`).join("")}</select></div></div>
     ${plans.length?`<div class="list">${plans.map(p=>`<article class="list-item"><div><strong>${escapeHTML(p.title)}</strong><small>${escapeHTML(p.subject)} • الصف ${escapeHTML(p.grade)} • ${fmtDate(p.date)}</small><div class="chip-row"><span class="pill">${p.type==="five"?"الخطة الخماسية":"تحضير يومي"}</span>${p.status?`<span class="pill success">${escapeHTML(p.status)}</span>`:""}</div></div><div class="no-print"><button class="btn small secondary" data-view-plan="${p.id}">عرض</button> <button class="btn small secondary" data-edit-plan="${p.id}">تعديل</button></div></article>`).join("")}</div>`:emptyState("📝","لا توجد خطط محفوظة","أضف أول خطة دراسية.")}`;
   el("plan-filter").onchange=e=>{routeContext.subject=e.target.value;renderPlans();};
   el("add-plan").onclick=()=>openPlanForm();

@@ -6,14 +6,14 @@ import { config } from '../config.mjs';
 import { SUBJECTS } from '../domain/enums.mjs';
 import { pool } from '../db.mjs';
 import { searchCurriculum } from '../services/curriculum-retrieval.mjs';
-import { processCurriculumDocument, registerCurriculumDocument } from '../services/pdf-processing.mjs';
+import { deleteCurriculumDocument, processCurriculumDocument, registerCurriculumDocument } from '../services/pdf-processing.mjs';
 import { requireInteger, requireText, requireUuid } from './helpers.mjs';
 
 export async function curriculumRoutes(app) {
   app.get('/documents', async () => {
     const result = await pool.query(
       `SELECT document_id, subject, grade_level, title, original_filename, sha256, size_bytes,
-              page_count, ocr_used, status, processing_error, created_at, processed_at
+              page_count, document_role, ocr_used, status, processing_error, created_at, processed_at
        FROM curriculum_documents ORDER BY created_at DESC`
     );
     return { items: result.rows };
@@ -21,7 +21,7 @@ export async function curriculumRoutes(app) {
 
   app.post('/documents', async (request, reply) => {
     const subject = request.query?.subject;
-    const gradeLevel = requireInteger(request.query?.grade_level, 'grade_level', 1, 4);
+    const gradeLevel = requireInteger(request.query?.grade_level, 'grade_level', 1, 6);
     const title = requireText(request.query?.title, 'title', 240);
     if (!(subject in SUBJECTS)) throw Object.assign(new Error('Invalid subject'), { statusCode: 400 });
     const part = await request.file({ limits: { fileSize: config.maxPdfBytes, files: 1 } });
@@ -52,6 +52,10 @@ export async function curriculumRoutes(app) {
       documentRole: request.body?.document_role || 'TEXTBOOK'
     });
     return reply.code(200).send(result);
+  });
+
+  app.delete('/documents/:documentId', async (request) => {
+    return deleteCurriculumDocument(requireUuid(request.params.documentId, 'document_id'));
   });
 
   app.get('/nodes', async (request) => {

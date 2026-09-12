@@ -25,6 +25,15 @@ function isPublicRoute(request) {
   return request.url === '/healthz' || request.url.startsWith('/api/v1/auth/login');
 }
 
+function applyCors(request, reply) {
+  const origin = request.headers.origin;
+  if (!origin || !config.corsOrigins.includes(origin)) return;
+  reply.header('Access-Control-Allow-Origin', origin);
+  reply.header('Vary', 'Origin');
+  reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Server-API-Key');
+  reply.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+}
+
 export async function buildApp() {
   const app = Fastify({
     logger: {
@@ -39,6 +48,11 @@ export async function buildApp() {
   await app.register(rateLimit, { max: 180, timeWindow: '1 minute' });
   await app.register(multipart, {
     limits: { files: 1, fileSize: config.maxPdfBytes, fields: 10, parts: 12 }
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    applyCors(request, reply);
+    if (request.method === 'OPTIONS') return reply.code(204).send();
   });
 
   app.addHook('onRequest', async (request, reply) => {

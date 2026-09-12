@@ -25,7 +25,7 @@ function tokenHash(token) {
 
 export async function login(username, password) {
   const selected = await pool.query(
-    `SELECT user_id, username, password_hash, role
+    `SELECT user_id, school_id, username, password_hash, role
      FROM app_users
      WHERE lower(username) = lower($1) AND is_active = true`,
     [username]
@@ -43,7 +43,7 @@ export async function login(username, password) {
   return {
     token,
     expires_at: expiresAt.toISOString(),
-    user: { user_id: user.user_id, username: user.username, role: user.role }
+    user: { user_id: user.user_id, school_id: user.school_id, username: user.username, role: user.role }
   };
 }
 
