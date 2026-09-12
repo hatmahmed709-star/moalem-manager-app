@@ -14,6 +14,8 @@ if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route
 if(!applicationJS.includes('id="teacher-releases"')||!applicationJS.includes('assessment:"نصف السنة"')||!applicationJS.includes('assessment:"نهاية السنة"'))throw new Error("روابط الجدول أو الامتحانات النهائية");
 if(!indexHTML.includes('class="teacher-name-banner"')||!applicationJS.includes('id="home-start-daily"')||!applicationJS.includes('id="class-primary-subject"'))throw new Error("واجهة الاسم أو التفقد أو المادة المثبتة");
 if(!applicationJS.includes('id="quota-target"')||!applicationJS.includes('id="add-quota-row"')||!applicationJS.includes('class="quota-teacher"'))throw new Error("واجهة مواد وحصص الصف الجديدة");
+if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes('data-go="scheduleGenerator"')||!applicationJS.includes('data-school-settings-tab="schedule"'))throw new Error("تبويبات المواد أو التوليد أو دوام المدرسة");
+if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null},window:{},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
 vm.createContext(context);vm.runInContext(applicationJS,context);
@@ -23,9 +25,10 @@ const result=vm.runInContext(`(()=>{
   if(morning[0].start!=="8:00 ص"||morning[5].end!=="12:30 م")throw new Error("توقيت الصباحي");
   if(evening[0].start!=="1:00 م"||evening[5].end!=="5:25 م")throw new Error("توقيت المسائي");
   if(schoolShiftForDay(0)!=="مسائي"||schoolShiftForDay(2)!=="صباحي")throw new Error("نظام الدوام الأصلي");
-  state.settings.scheduleReversed=true;
+  state.schedule={"مسائي|phase-class|0|1|slot":{subject:"اللغة العربية"}};applySchedulePhase(true);
   if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(2)!=="مسائي")throw new Error("نظام ما بعد نصف السنة");
-  state.settings.scheduleReversed=false;
+  if(!state.schedule["صباحي|phase-class|0|1|slot"])throw new Error("نقل الجدول عند عكس الدوام");
+  applySchedulePhase(false);
   state.classes=[{id:"c1",grade:"الأول",section:"أ",shift:"صباحي",primarySubject:"العلوم"}];
   if(defaultSubjectForClass("c1")!=="العلوم")throw new Error("تثبيت مادة الصف");
   state.classes[0].primarySubject="الرياضيات";
@@ -61,6 +64,15 @@ const result=vm.runInContext(`(()=>{
   state.behavior=[];
   const primaryReport=primaryGradeRegister(state.students[0],"الرياضيات","2027-02",1);
   if(!primaryReport.includes("سجل الدرجات للصفوف الأولية")||!primaryReport.includes("رقم الصفحة")||!primaryReport.includes("حسن علي كريم"))throw new Error("نموذج طباعة الصف الأول");
+  state.settings.periodsPerDay=6;
+  const scheduleSubjects=["اللغة العربية","الرياضيات","العلوم","التربية الإسلامية","اللغة الإنجليزية"],scheduleCounts=[9,6,5,5,5];
+  state.classes=GRADES.map((grade,classIndex)=>{const subjectAssignments=scheduleSubjects.map((subject,subjectIndex)=>({id:"asg"+(classIndex+1)+"_"+(subjectIndex+1),subject,teacherId:"tg"+(((classIndex*5+subjectIndex)%10)+1),weeklyCount:scheduleCounts[subjectIndex]}));return{id:"cg"+(classIndex+1),grade,weeklyTarget:30,subjectAssignments,subjectQuotas:Object.fromEntries(subjectAssignments.map(row=>[row.subject,row.weeklyCount]))};});
+  state.teachers=Array.from({length:10},(_,index)=>({id:"tg"+(index+1),name:"معلم "+(index+1),monitorDays:index===1?[1]:[]}));
+  state.releases=[{teacherId:"tg3",days:[0],shift:"اليوم كاملاً"}];state.monitorSchedule={1:["tg2"]};state.schedule={};
+  const readiness=wholeScheduleReadiness();if(!readiness.ready||readiness.totalLessons!==180)throw new Error("جاهزية توليد الجدول الكامل");
+  const generated=buildWholeSchoolSchedule(90);if(!generated.schedule||generated.unresolved.length||Object.keys(generated.schedule).length!==180)throw new Error("توليد الجدول الكامل");
+  const releasedKeys=Object.entries(generated.schedule).filter(([,item])=>item.teacherId==="tg3").map(([key])=>key);if(releasedKeys.some(key=>Number(key.split("|")[2])===0))throw new Error("مراعاة تفريغ المعلم في التوليد");
+  state.schedule=generated.schedule;const printable=fullSchedulePrintMarkup();if(!printable.includes('colspan="2"')||!printable.includes("جدول يوم الأحد")||!printable.includes("المادة")||!printable.includes("المعلم")||!printable.includes("السادسة"))throw new Error("نموذج طباعة الجدول الكامل");
   return {morningEnd:morning[5].end,eveningEnd:evening[5].end,grade:9,homework:75,imported:imported.length};
 })()`,context);
 

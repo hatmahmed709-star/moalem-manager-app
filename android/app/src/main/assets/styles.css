@@ -498,6 +498,44 @@ tr:last-child td { border-bottom: 0; }
 .quota-footer .btn { padding:8px 12px; font-size:.74rem; }
 .quota-footer .btn:disabled { opacity:.45; cursor:not-allowed; }
 
+.settings-inner-tabs { position:sticky; top:0; z-index:1; padding:3px 0 8px; background:var(--surface); }
+.phase-selector { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 12px; }
+.phase-selector label { cursor:pointer; }
+.phase-selector input { position:absolute; opacity:0; pointer-events:none; }
+.phase-selector span { display:grid; min-height:46px; place-items:center; padding:8px; border:1px solid var(--border); border-radius:13px; background:var(--surface-2); color:var(--text); font-size:.76rem; font-weight:900; }
+.phase-selector input:checked + span { color:#fff; border-color:var(--primary-2); background:linear-gradient(135deg,var(--primary),var(--primary-2)); box-shadow:0 7px 16px color-mix(in srgb,var(--primary) 22%,transparent); }
+.shift-preview { display:grid; gap:10px; padding:12px; margin-bottom:16px; border:1px solid var(--border); border-radius:15px; background:linear-gradient(145deg,var(--surface-2),color-mix(in srgb,var(--primary-2) 12%,var(--surface))); }
+.shift-preview strong { font-size:.77rem; }
+.shift-preview .chip-row { margin-top:7px; }
+.shift-preview .chip { font-size:.63rem; }
+
+.subjects-overview-grid { display:grid; gap:10px; margin-top:13px; }
+.subjects-overview-card { display:grid; gap:10px; padding:12px; border-right:4px solid var(--warning); }
+.subjects-overview-card.complete { border-right-color:var(--success); }
+.subjects-overview-heading { display:grid; grid-template-columns:46px minmax(0,1fr) auto; gap:9px; align-items:center; }
+.subjects-overview-heading .class-number { width:43px; height:43px; font-size:1rem; }
+.subjects-overview-heading h2 { margin:0; font-size:.88rem; }
+.subjects-overview-heading p { margin:2px 0 0; color:var(--muted); font-size:.66rem; }
+.subject-period-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.subject-period-pill { min-width:0; padding:7px 8px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
+.subject-period-pill strong,.subject-period-pill small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.subject-period-pill strong { font-size:.68rem; color:var(--primary-2); }
+.subject-period-pill small { margin-top:2px; color:var(--muted); font-size:.58rem; }
+
+.generator-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; border-right:5px solid var(--accent); }
+.generator-hero h2 { margin:8px 0 4px; font-size:1.02rem; }
+.generator-hero p { margin:0; color:var(--muted); font-size:.72rem; line-height:1.75; }
+.generator-icon { width:62px; height:62px; display:grid; place-items:center; border-radius:19px; color:#fff; font-size:1.8rem; background:linear-gradient(145deg,var(--primary),var(--primary-2)); box-shadow:0 8px 18px color-mix(in srgb,var(--primary) 24%,transparent); }
+.generator-class-list { display:grid; gap:7px; }
+.generator-class-row { display:grid; grid-template-columns:40px minmax(0,1fr) auto; align-items:center; gap:9px; padding:9px 10px; border:1px solid var(--border); border-right:4px solid var(--warning); border-radius:13px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--primary-2) 10%,var(--surface))); }
+.generator-class-row.ready { border-right-color:var(--success); }
+.generator-class-row .class-number { width:38px; height:38px; border-radius:12px; font-size:.88rem; }
+.generator-class-row strong,.generator-class-row small { display:block; }
+.generator-class-row strong { font-size:.76rem; }
+.generator-class-row small { margin-top:2px; color:var(--muted); font-size:.61rem; line-height:1.5; }
+.generator-actions { display:grid; gap:9px; margin-top:14px; }
+.print-only { display:none; }
+
 @media (min-width: 760px) {
   .dashboard-grid { grid-template-columns: repeat(4, 1fr); }
   .feature-grid { grid-template-columns: repeat(2, 1fr); }
@@ -526,6 +564,10 @@ tr:last-child td { border-bottom: 0; }
   .quota-row label > span { display:block; }
   .quota-row input,.quota-row select { height:37px; padding:6px 5px; font-size:.64rem; }
   .quota-remove { width:30px; height:37px; }
+  .subject-period-list { grid-template-columns:1fr; }
+  .subjects-overview-heading { grid-template-columns:43px minmax(0,1fr); }
+  .subjects-overview-heading > .pill { grid-column:1 / -1; justify-self:start; }
+  .generator-icon { width:52px; height:52px; border-radius:16px; font-size:1.45rem; }
 }
 
 @media print {
@@ -547,5 +589,23 @@ tr:last-child td { border-bottom: 0; }
   .primary-student-info > div { min-height:25px; padding:4px 6px; }
   .register-signatures div,.register-notes { min-height:48px; }
   .parent-visits > div { min-height:58px; }
+  body.printing-full-schedule .main-content > *:not(.full-schedule-print) { display:none !important; }
+  body.printing-full-schedule .full-schedule-print { display:block !important; }
+  .full-schedule-print { direction:rtl; color:#000; page:schedule; font-family:"Noto Naskh Arabic","Traditional Arabic",Tahoma,sans-serif; }
+  .full-schedule-print header { text-align:center; margin:0 0 4px; line-height:1.25; }
+  .full-schedule-print header h1 { margin:0; font-size:13px; }
+  .full-schedule-print header h2 { margin:2px 0; font-size:12px; }
+  .full-schedule-print header p { margin:0; font-size:8px; }
+  .full-schedule-table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:6.7px; line-height:1.15; }
+  .full-schedule-table th,.full-schedule-table td { height:14px; padding:1px 2px; border:1px solid #444; text-align:center; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
+  .full-schedule-table thead th { background:#e8edf3; font-weight:900; }
+  .full-schedule-table .lesson-column { width:42px; background:#f1f3f5; }
+  .full-schedule-table .lesson-column strong,.full-schedule-table .lesson-column small { display:block; }
+  .full-schedule-table .lesson-column small { margin-top:1px; font-size:5.4px; font-weight:400; }
+  .full-schedule-table .print-subject { font-weight:800; }
+  .full-schedule-table .print-teacher { font-size:6.1px; }
+  .full-schedule-table .print-day-title th { height:15px; background:#d9dee5; font-size:8px; }
+  .full-schedule-print footer { margin-top:3px; text-align:center; font-size:6px; }
 }
+@page schedule { size:A4 landscape; margin:6mm; }
 .print-header { display:none; }
