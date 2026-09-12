@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "books": [
+    {
+      "filename": "كتاب العلوم الثالث الابتدائي.pdf",
+      "title": "كتاب العلوم - الصف الثالث الابتدائي",
+      "subject_enum": "SCIENCE_GRADE_3",
+      "grade_level": 3,
+      "sha256": "bc6a90ce8bba7f83a6773f9bb6fd7c9bc4dd25e5b814096510311073e0e16c69",
+      "size_bytes": 12280615,
+      "page_count": 196,
+      "ocr_mode": "auto"
+    },
+    {
+      "filename": "كتاب العلوم الرابع الابتدائي.pdf",
+      "title": "كتاب العلوم - الصف الرابع الابتدائي",
+      "subject_enum": "SCIENCE_GRADE_4",
+      "grade_level": 4,
+      "sha256": "4c1cdbc0617df549ea1f6117e1bb718192ac93811f831aa7d58291dbd518dd37",
+      "size_bytes": 14230070,
+      "page_count": 216,
+      "ocr_mode": "auto"
+    },
+    {
+      "filename": "كتاب_نشاط_العلوم_الثالث_الابتدائي.pdf",
+      "title": "كتاب نشاط العلوم - الصف الثالث الابتدائي",
+      "subject_enum": "SCIENCE_GRADE_3",
+      "grade_level": 3,
+      "sha256": "5de81bc196a1a962204f3b41d9f15162706ed219dbcb73067a5408b4de0de0be",
+      "size_bytes": 3023144,
+      "page_count": 68,
+      "ocr_mode": "auto",
+      "document_role": "ACTIVITY_BOOK"
+    },
+    {
+      "filename": "كتاب_نشاط_العلوم_الرابع_الابتدائي.pdf",
+      "title": "كتاب نشاط العلوم - الصف الرابع الابتدائي",
+      "subject_enum": "SCIENCE_GRADE_4",
+      "grade_level": 4,
+      "sha256": "0adee00203ccae88aa951dede88997929765adf39341a286d7089f52767e11a5",
+      "size_bytes": 17343250,
+      "page_count": 100,
+      "ocr_mode": "auto",
+      "document_role": "ACTIVITY_BOOK"
+    },
+    {
+      "filename": "كتاب الرياضيات الاول الابتدائي.pdf",
+      "title": "كتاب الرياضيات - الصف الأول الابتدائي",
+      "subject_enum": "MATHEMATICS_GRADE_1",
+      "grade_level": 1,
+      "sha256": "f333c34b912c1fe926ecd6f8f2ae144d1a1cfdae505e76846251af879199d5e1",
+      "size_bytes": 16576639,
+      "page_count": 188,
+      "ocr_mode": "auto"
+    },
+    {
+      "filename": "كتاب_تمرينات_الرياضيات_الاول_الابتدائي.pdf",
+      "title": "كتاب تمرينات الرياضيات - الصف الأول الابتدائي",
+      "subject_enum": "MATHEMATICS_GRADE_1",
+      "grade_level": 1,
+      "sha256": "0cd9aa0e381445508e2d8d8ee7912937d2dc0165e909b5c0a6b0950102a510e7",
+      "size_bytes": 1703112,
+      "page_count": 62,
+      "ocr_mode": "auto",
+      "document_role": "EXERCISE_BOOK"
+    },
+    {
+      "filename": "كتاب الاسلامية الثاني الابتدائي.pdf",
+      "title": "كتاب التربية الإسلامية - الصف الثاني الابتدائي",
+      "subject_enum": "ISLAMIC_GRADE_2",
+      "grade_level": 2,
+      "sha256": "2c0fa6bab2cc955245385904524f993700c69a461631e9f483e32b81dbd3cec2",
+      "size_bytes": 10693955,
+      "page_count": 64,
+      "ocr_mode": "always"
+    }
+  ]
+}

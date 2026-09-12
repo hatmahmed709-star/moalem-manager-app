@@ -24,4 +24,8 @@ Thumbs.db
 keystore.properties
 .env
 .env.*
-
+!.env.example
+!server/.env.example
+server/data/books/*
+!server/data/books/.gitkeep
+server/data/tmp/
