@@ -13,6 +13,7 @@ if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw n
 if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route="homework"')||indexHTML.includes('data-route="behavior"'))throw new Error("قسم متابعة ظاهر في التنقل الرئيسي");
 if(!applicationJS.includes('id="teacher-releases"')||!applicationJS.includes('assessment:"نصف السنة"')||!applicationJS.includes('assessment:"نهاية السنة"'))throw new Error("روابط الجدول أو الامتحانات النهائية");
 if(!indexHTML.includes('class="teacher-name-banner"')||!applicationJS.includes('id="home-start-daily"')||!applicationJS.includes('id="class-primary-subject"'))throw new Error("واجهة الاسم أو التفقد أو المادة المثبتة");
+if(!applicationJS.includes('id="quota-target"')||!applicationJS.includes('id="add-quota-row"')||!applicationJS.includes('class="quota-teacher"'))throw new Error("واجهة مواد وحصص الصف الجديدة");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null},window:{},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
 vm.createContext(context);vm.runInContext(applicationJS,context);
@@ -29,6 +30,18 @@ const result=vm.runInContext(`(()=>{
   if(defaultSubjectForClass("c1")!=="العلوم")throw new Error("تثبيت مادة الصف");
   state.classes[0].primarySubject="الرياضيات";
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
+  const subjectConfig=validateClassSubjectConfiguration([
+    {subject:"الرياضيات",teacherId:"t1",weeklyCount:6},
+    {subject:"اللغة العربية",teacherId:"t1",weeklyCount:9},
+    {subject:"العلوم",teacherId:"t1",weeklyCount:4},
+    {subject:"التربية الإسلامية",teacherId:"t1",weeklyCount:5},
+    {subject:"اللغة الإنجليزية",teacherId:"t1",weeklyCount:6}
+  ],30,30,state.teachers);
+  if(subjectConfig.error||subjectConfig.total!==30||subjectConfig.rows.length!==5)throw new Error("حفظ مواد وحصص الصف");
+  if(!validateClassSubjectConfiguration([...subjectConfig.rows,{subject:"الرياضيات",teacherId:"t1",weeklyCount:0}],30,30,state.teachers).error)throw new Error("منع تكرار المادة");
+  if(!validateClassSubjectConfiguration(subjectConfig.rows,29,30,state.teachers).error)throw new Error("مطابقة مجموع الحصص");
+  state.classes[0].subjectAssignments=subjectConfig.rows;
+  if(classSubjectAssignments(state.classes[0])[0].teacherId!=="t1"||!classSubjectOptions(state.classes[0]).includes("اللغة العربية"))throw new Error("ربط المادة بالمعلم");
   state.releases=[{teacherId:"t1",days:[2],shift:"اليوم كاملاً"}];
   state.schedule={"صباحي|c1|0|1|slot":{teacherId:"t1",subject:"الرياضيات"}};
   if(teacherScheduleSummary("t1").count!==1||teacherScheduleSummary("t1").subjects!=="الرياضيات")throw new Error("احتساب حصص المعلم من الجدول");

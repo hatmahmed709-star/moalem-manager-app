@@ -1,6 +1,6 @@
 {
   "name": "moalem-manager",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "private": true,
   "description": "مساعد المعلم - نسخة المدير لمدرسة القادسية الابتدائية للبنين",
   "scripts": {
