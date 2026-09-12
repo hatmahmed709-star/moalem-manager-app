@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { METHOD_TYPES } from '../src/domain/enums.mjs';
-import { validateGeneratedPlan } from '../src/domain/plan-schema.mjs';
+import { planOutputSchemaForSubject, validateGeneratedPlan } from '../src/domain/plan-schema.mjs';
 import { buildEducationSearchQuery } from '../src/services/external-search.mjs';
 import { segmentCurriculumPages } from '../src/services/pdf-extractor.mjs';
 import { calculateInterventionTransition } from '../src/services/intervention-service.mjs';
@@ -37,6 +37,38 @@ function validPlan() {
   };
 }
 
+function validFiveEPlan() {
+  const plan = validPlan();
+  plan.five_e_science_plan = {
+    basic_information: {
+      page: '12', unit: 'المادة', chapter: 'خصائص المادة', lesson: 'المواد من حولنا', day: 'الثلاثاء', date: '2026-09-15',
+      unit_general_idea: 'للمادة خصائص', chapter_general_idea: 'يمكن وصف المواد', lesson_main_idea: 'نميز المواد بخصائصها',
+      kwl: { what_i_know: ['أرى مواداً مختلفة'], what_i_want_to_know: ['كيف أميزها؟'], what_i_learned: ['أميزها باللون والملمس'] }
+    },
+    engage: {
+      learning_outcomes: ['يصف التلميذ مادة'], warmup_questions: ['ماذا تلاحظ؟'],
+      prior_vocabulary_connection: ['ربط كلمة صلب بخبرة سابقة'], interest_observe_question: ['لاحظ الجسم ثم اسأل']
+    },
+    explore: {
+      activity_goal: 'مقارنة مادتين', materials_tools: ['خشب', 'معدن'], prior_preparation: ['تجهيز الأدوات'],
+      work_steps: ['المس الجسمين', 'سجل الفرق'], inquiry_type: 'GUIDED', activity_book_reference: 'كتاب النشاط صفحة 6'
+    },
+    explain: {
+      main_idea: 'للمواد خصائص', textbook_page_reference: 'صفحة 12', textbook_guiding_questions: ['أي الجسمين أصلب؟'],
+      board_vocabulary: ['مادة', 'خاصية'], visual_questions: ['ماذا يظهر في الصورة؟'],
+      think_and_answer: { cause_and_effect: ['لماذا يختلف الملمس؟'], critical_thinking: ['كيف نختار مادة مناسبة؟'] }
+    },
+    evaluate: {
+      vocabulary_development: ['عرّف الخاصية'], scientific_background: 'المادة لها كتلة وتشغل حيزاً',
+      kwl_learned: ['تعلمت أن للمواد خصائص'], assessment_items: [{ question: 'اذكر خاصيتين', expected_answer: 'اللون والملمس', score: 10 }]
+    },
+    elaborate: {
+      lesson_questions: ['حل سؤال الدرس'], chapter_questions: ['حل سؤال الفصل'], enrichment_tasks: ['صنف أدوات الصف']
+    }
+  };
+  return plan;
+}
+
 test('strict plan accepts exactly ten unique teaching methods', () => {
   assert.equal(validateGeneratedPlan(validPlan()).pedagogical_methods.length, 10);
 });
@@ -51,6 +83,24 @@ test('strict plan rejects extra fields', () => {
   const plan = validPlan();
   plan.unrequested = true;
   assert.throws(() => validateGeneratedPlan(plan), /unsupported fields/);
+});
+
+test('science plan requires and validates the complete 5E structure', () => {
+  const plan = validFiveEPlan();
+  assert.equal(validateGeneratedPlan(plan, { requireFiveE: true }).five_e_science_plan.explore.inquiry_type, 'GUIDED');
+  assert.ok(planOutputSchemaForSubject('SCIENCE_GRADE_3').required.includes('five_e_science_plan'));
+});
+
+test('science plan rejects a missing 5E section', () => {
+  const plan = validFiveEPlan();
+  delete plan.five_e_science_plan.evaluate;
+  assert.throws(() => validateGeneratedPlan(plan, { requireFiveE: true }), /assessment_items|unsupported fields|must/);
+});
+
+test('science evaluation scores must total ten', () => {
+  const plan = validFiveEPlan();
+  plan.five_e_science_plan.evaluate.assessment_items[0].score = 9;
+  assert.throws(() => validateGeneratedPlan(plan, { requireFiveE: true }), /total exactly 10/);
 });
 
 test('three consecutive successful interventions promote and reset counter', () => {

@@ -38,12 +38,18 @@ async function request(pathname, body) {
   }
 }
 
-export async function createStructuredResponse({ system, input, schema, schemaName, tools, include }) {
+export async function createStructuredResponse({ system, input, images = [], schema, schemaName, tools, include }) {
+  const userContent = images.length
+    ? [
+        { type: 'input_text', text: input },
+        ...images.map((imageUrl) => ({ type: 'input_image', image_url: imageUrl, detail: 'high' }))
+      ]
+    : input;
   const payload = await request('/responses', {
     model: config.openAiModel,
     input: [
       { role: 'system', content: system },
-      { role: 'user', content: input }
+      { role: 'user', content: userContent }
     ],
     ...(tools ? { tools } : {}),
     ...(include ? { include } : {}),

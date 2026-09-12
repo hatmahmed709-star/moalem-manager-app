@@ -1,5 +1,5 @@
 import { pool, withTransaction } from '../db.mjs';
-import { planOutputSchema, validateGeneratedPlan } from '../domain/plan-schema.mjs';
+import { planOutputSchemaForSubject, validateGeneratedPlan } from '../domain/plan-schema.mjs';
 import { buildPlanInput, STRICT_SYSTEM_DIRECTIVE } from '../domain/strict-prompt.mjs';
 import { createStructuredResponse } from './openai-client.mjs';
 import { searchEducationalSources } from './external-search.mjs';
@@ -24,7 +24,7 @@ async function loadWeakStudents(client, classId) {
 
 async function assertScheduleBinding(client, { teacherId, classId, scheduleSlotId, gradeLevel }) {
   const result = await client.query(
-    `SELECT ds.slot_id
+    `SELECT ds.slot_id, ds.school_date, ds.lesson_number, ds.starts_at, ds.ends_at, ds.subject_name
      FROM daily_schedules ds
      JOIN classes c ON c.class_id = ds.class_id
      WHERE ds.slot_id = $1
@@ -34,14 +34,15 @@ async function assertScheduleBinding(client, { teacherId, classId, scheduleSlotI
     [scheduleSlotId, classId, teacherId, gradeLevel]
   );
   if (!result.rowCount) throw Object.assign(new Error('Schedule slot, class grade, and curriculum subject do not match'), { statusCode: 409 });
+  return result.rows[0];
 }
 
-export async function generateDailyPlan({ teacherId, classId, nodeId, scheduleSlotId }) {
+export async function generateDailyPlan({ teacherId, classId, nodeId, scheduleSlotId, referenceImages = [] }) {
   const [{ node, contexts }, weakStudents] = await Promise.all([
     getCurriculumContext(nodeId),
     loadWeakStudents(pool, classId)
   ]);
-  await assertScheduleBinding(pool, { teacherId, classId, scheduleSlotId, gradeLevel: node.grade_level });
+  const scheduleContext = await assertScheduleBinding(pool, { teacherId, classId, scheduleSlotId, gradeLevel: node.grade_level });
   const search = await searchEducationalSources({ conceptTitle: node.concept_title, gradeLevel: node.grade_level });
   const anonymizedWeakStudents = weakStudents.map((student, index) => ({
     reference: `TARGET_${index + 1}`,
@@ -55,15 +56,19 @@ export async function generateDailyPlan({ teacherId, classId, nodeId, scheduleSl
     conceptTitle: node.concept_title,
     pdfContext: contexts,
     webSearchResults: search.results,
-    weakStudentsAttributes: anonymizedWeakStudents
+    weakStudentsAttributes: anonymizedWeakStudents,
+    scheduleContext,
+    referenceImageCount: referenceImages.length
   });
+  const requiresFiveE = ['SCIENCE_GRADE_3', 'SCIENCE_GRADE_4'].includes(node.subject);
   const { data } = await createStructuredResponse({
     system: STRICT_SYSTEM_DIRECTIVE,
     input,
-    schema: planOutputSchema,
-    schemaName: 'differentiated_daily_plan'
+    images: referenceImages,
+    schema: planOutputSchemaForSubject(node.subject),
+    schemaName: requiresFiveE ? 'science_five_e_differentiated_plan' : 'differentiated_daily_plan'
   });
-  const plan = validateGeneratedPlan(data);
+  const plan = validateGeneratedPlan(data, { requireFiveE: requiresFiveE });
   plan.external_sources_used = search.results.map((source) => ({
     source_title: source.source_title,
     key_idea_extracted: source.key_idea_extracted
@@ -79,7 +84,8 @@ export async function generateDailyPlan({ teacherId, classId, nodeId, scheduleSl
     const generated = {
       concept_title: plan.concept_title,
       external_sources_used: plan.external_sources_used,
-      pedagogical_methods: plan.pedagogical_methods
+      pedagogical_methods: plan.pedagogical_methods,
+      ...(plan.five_e_science_plan ? { five_e_science_plan: plan.five_e_science_plan } : {})
     };
     const inserted = await client.query(
       `INSERT INTO daily_plans

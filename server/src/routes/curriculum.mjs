@@ -59,18 +59,30 @@ export async function curriculumRoutes(app) {
   });
 
   app.get('/nodes', async (request) => {
-    const { q, subject, limit } = request.query || {};
+    const { q, subject, grade_level: gradeLevelValue, limit, offset } = request.query || {};
     if (q) return { items: await searchCurriculum({ query: requireText(q, 'q', 500), subject, limit }) };
-    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
-    const result = await pool.query(
+    const safeLimit = Math.min(1000, Math.max(1, Number(limit) || 50));
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const gradeLevel = gradeLevelValue ? requireInteger(gradeLevelValue, 'grade_level', 1, 6) : null;
+    const [result, count] = await Promise.all([
+      pool.query(
       `SELECT node_id, document_id, subject, grade_level, chapter_title, concept_title,
               abstract_level, page_start, page_end, metadata_json
        FROM curriculum_nodes
        WHERE ($1::subject_enum IS NULL OR subject = $1)
+         AND ($2::smallint IS NULL OR grade_level = $2)
        ORDER BY subject, page_start, chunk_order
-       LIMIT $2`,
-      [subject || null, safeLimit]
-    );
-    return { items: result.rows };
+       LIMIT $3 OFFSET $4`,
+      [subject || null, gradeLevel, safeLimit, safeOffset]
+      ),
+      pool.query(
+        `SELECT count(*)::integer AS total FROM curriculum_nodes
+         WHERE ($1::subject_enum IS NULL OR subject = $1)
+           AND ($2::smallint IS NULL OR grade_level = $2)`,
+        [subject || null, gradeLevel]
+      )
+    ]);
+    const total = count.rows[0]?.total || 0;
+    return { items: result.rows, total, offset: safeOffset, has_more: safeOffset + result.rows.length < total };
   });
 }

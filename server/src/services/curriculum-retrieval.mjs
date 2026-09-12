@@ -13,7 +13,8 @@ export async function getCurriculumContext(nodeId) {
   const node = selected.rows[0];
   if (!node) throw Object.assign(new Error('Curriculum node not found'), { statusCode: 404 });
 
-  const related = await pool.query(
+  const [related, roleFallbacks] = await Promise.all([
+    pool.query(
     `SELECT cn.node_id, cn.concept_title, cn.raw_text_content, cn.metadata_json, cd.title AS document_title,
             ts_rank(cn.search_vector, websearch_to_tsquery('simple', $2)) AS rank
      FROM curriculum_nodes cn
@@ -22,13 +23,29 @@ export async function getCurriculumContext(nodeId) {
        AND cn.node_id <> $3
        AND cn.search_vector @@ websearch_to_tsquery('simple', $2)
      ORDER BY rank DESC
-     LIMIT 4`,
+     LIMIT 6`,
     [node.subject, node.concept_title, node.node_id]
-  );
+    ),
+    pool.query(
+      `SELECT DISTINCT ON (COALESCE(cn.metadata_json->>'document_role', 'TEXTBOOK'))
+              cn.node_id, cn.concept_title, cn.raw_text_content, cn.metadata_json, cd.title AS document_title
+       FROM curriculum_nodes cn
+       LEFT JOIN curriculum_documents cd ON cd.document_id = cn.document_id
+       WHERE cn.subject = $1
+         AND cn.grade_level = $2
+         AND cn.node_id <> $3
+       ORDER BY COALESCE(cn.metadata_json->>'document_role', 'TEXTBOOK'), abs(cn.page_start - $4), cn.chunk_order
+       LIMIT 3`,
+      [node.subject, node.grade_level, node.node_id, node.page_start]
+    )
+  ]);
+
+  const relatedById = new Map();
+  for (const item of [...related.rows, ...roleFallbacks.rows]) relatedById.set(item.node_id, item);
 
   const contexts = [
     { source: node.document_title, role: node.metadata_json?.document_role || 'TEXTBOOK', text: node.raw_text_content },
-    ...related.rows.map((item) => ({
+    ...[...relatedById.values()].slice(0, 8).map((item) => ({
       source: item.document_title,
       role: item.metadata_json?.document_role || 'TEXTBOOK',
       text: item.raw_text_content

@@ -4,6 +4,21 @@ import { approvePlan, executePlan } from '../services/plan-hooks.mjs';
 import { recordInterventionFeedback } from '../services/intervention-service.mjs';
 import { requireText, requireUuid } from './helpers.mjs';
 
+function requireReferenceImages(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 3) throw Object.assign(new Error('reference_images must contain at most 3 images'), { statusCode: 400 });
+  return value.map((image, index) => {
+    if (typeof image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) {
+      throw Object.assign(new Error(`reference_images[${index}] must be a JPEG, PNG, or WEBP data URL`), { statusCode: 400 });
+    }
+    const encoded = image.slice(image.indexOf(',') + 1);
+    if (Math.floor(encoded.length * 0.75) > 4 * 1024 * 1024) {
+      throw Object.assign(new Error(`reference_images[${index}] exceeds 4 MB`), { statusCode: 413 });
+    }
+    return image;
+  });
+}
+
 export async function planRoutes(app) {
   app.get('/', async (request) => {
     const classId = request.query?.class_id;
@@ -26,7 +41,8 @@ export async function planRoutes(app) {
       teacherId: requireUuid(body.teacher_id, 'teacher_id'),
       classId: requireUuid(body.class_id, 'class_id'),
       nodeId: requireUuid(body.node_id, 'node_id'),
-      scheduleSlotId: requireUuid(body.schedule_slot_id, 'schedule_slot_id')
+      scheduleSlotId: requireUuid(body.schedule_slot_id, 'schedule_slot_id'),
+      referenceImages: requireReferenceImages(body.reference_images)
     });
     return reply.code(201).send(plan);
   });

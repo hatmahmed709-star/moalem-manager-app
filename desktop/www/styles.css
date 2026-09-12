@@ -594,6 +594,72 @@ tr:last-child td { border-bottom: 0; }
 .adaptive-student-fields summary { cursor:pointer; color:var(--primary-2); font-size:.76rem; font-weight:900; }
 .adaptive-student-fields[open] summary { margin-bottom:10px; }
 
+.grade-material-grid { display:grid; gap:7px; }
+.grade-material-card { display:grid; grid-template-columns:42px minmax(0,1fr) 18px; align-items:center; gap:9px; min-height:59px; padding:8px 10px; border:1px solid color-mix(in srgb,var(--accent) 42%,var(--border)); border-right:4px solid var(--accent); border-radius:14px; color:var(--text); background:linear-gradient(130deg,var(--surface),color-mix(in srgb,var(--accent) 12%,var(--surface))); text-align:right; }
+.grade-material-card > span { width:38px; height:38px; display:grid; place-items:center; border:2px solid var(--accent); border-radius:12px; color:var(--text); background:color-mix(in srgb,var(--accent) 18%,var(--surface)); font-weight:900; }
+.grade-material-card strong,.grade-material-card small { display:block; }
+.grade-material-card strong { font-size:.74rem; }
+.grade-material-card small { margin-top:2px; color:var(--muted); font-size:.58rem; }
+.grade-material-card b { color:var(--primary-2); font-size:1rem; }
+.grade-tabs { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; margin:10px 0; overflow:auto; }
+.grade-tabs button { display:grid; place-items:center; min-width:45px; min-height:48px; padding:5px; border:1px solid var(--border); border-radius:11px; color:var(--text); background:var(--surface); font-weight:900; }
+.grade-tabs button small { color:var(--muted); font-size:.48rem; }
+.grade-tabs button.active { color:#fff; border-color:var(--primary-2); background:linear-gradient(145deg,var(--primary),var(--primary-2)); }
+.grade-tabs button.active small { color:#fff; }
+.grade-material-summary { display:grid; grid-template-columns:minmax(0,1fr) 52px; align-items:center; gap:12px; border-right:5px solid var(--accent); }
+.grade-material-summary h2 { margin:7px 0 3px; font-size:.88rem; }
+.grade-material-summary p { margin:0; color:var(--muted); font-size:.61rem; line-height:1.6; }
+.grade-material-summary > span { width:48px; height:48px; display:grid; place-items:center; border:2px solid var(--accent); border-radius:15px; color:#fff; background:var(--primary); font-size:1.2rem; font-weight:900; }
+.grade-integration-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+.grade-integration-actions .btn { min-height:40px; padding:7px 5px; font-size:.6rem; }
+.grade-subject-list { display:grid; gap:6px; }
+.grade-subject-row { display:grid; grid-template-columns:34px minmax(0,1fr) 32px; align-items:center; gap:8px; min-height:50px; padding:7px 9px; border:1px solid var(--border); border-radius:12px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--primary-2) 8%,var(--surface))); }
+.grade-subject-row > span { font-size:1rem; }
+.grade-subject-row strong,.grade-subject-row small { display:block; }
+.grade-subject-row strong { font-size:.69rem; }
+.grade-subject-row small { margin-top:2px; color:var(--muted); font-size:.55rem; }
+.grade-subject-row > b { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; color:#fff; background:var(--primary-2); font-size:.7rem; }
+.curriculum-outline-group { margin-bottom:8px; border:1px solid var(--border); border-radius:13px; background:var(--surface); overflow:hidden; }
+.curriculum-outline-group summary { display:flex; align-items:center; gap:7px; padding:10px; cursor:pointer; font-size:.71rem; font-weight:900; }
+.curriculum-outline-group summary span { margin-inline-start:auto; color:var(--muted); font-size:.56rem; }
+.curriculum-outline-group > div { display:grid; gap:1px; padding:0 7px 7px; }
+.curriculum-node-row { display:grid; gap:2px; padding:7px 8px; border:0; border-top:1px solid var(--border); color:var(--text); background:transparent; text-align:right; }
+.curriculum-node-row span { font-size:.64rem; font-weight:800; }
+.curriculum-node-row small { color:var(--muted); font-size:.52rem; }
+.five-e-contract { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:10px; margin:-4px 0 11px; border-right:4px solid var(--accent); }
+.five-e-contract > span { width:48px; height:48px; display:grid; place-items:center; border-radius:15px; color:#fff; background:linear-gradient(145deg,var(--accent),var(--primary)); font-size:1rem; font-weight:900; }
+.five-e-contract strong,.five-e-contract small { display:block; }
+.five-e-contract strong { font-size:.73rem; }
+.five-e-contract small { margin-top:3px; color:var(--muted); font-size:.57rem; line-height:1.55; }
+.five-e-form-section { margin:8px 0; padding:9px; border:1px solid var(--border); border-radius:13px; background:var(--surface-2); }
+.five-e-form-section summary { cursor:pointer; color:var(--primary-2); font-size:.72rem; font-weight:900; }
+.five-e-form-section[open] summary { margin-bottom:9px; }
+.five-e-plan { margin:12px 0; }
+.five-e-title { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:10px; padding:10px; border:2px solid var(--accent); border-radius:15px; background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 18%,var(--surface)),var(--surface)); }
+.five-e-title > span { width:48px; height:48px; display:grid; place-items:center; border-radius:14px; color:#fff; background:var(--primary); font-weight:900; }
+.five-e-title h2,.five-e-title p { margin:0; }
+.five-e-title h2 { font-size:.88rem; }
+.five-e-title p { margin-top:2px; color:var(--muted); font-size:.56rem; }
+.five-e-basics { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin:8px 0; }
+.five-e-basics div { display:grid; gap:2px; padding:6px; border:1px solid var(--border); border-radius:9px; background:var(--surface-2); }
+.five-e-basics strong { color:var(--muted); font-size:.5rem; }
+.five-e-basics span { font-size:.61rem; font-weight:800; }
+.five-e-ideas,.kwl-grid,.five-e-stage-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.five-e-ideas article,.kwl-grid article,.five-e-stage-grid section { padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
+.five-e-ideas strong,.kwl-grid strong,.five-e-stage-grid b { font-size:.6rem; }
+.five-e-ideas p,.five-e-stage p,.five-e-stage li,.kwl-grid li { font-size:.57rem; line-height:1.65; }
+.five-e-plan ul { margin:5px 0 0; padding-inline-start:15px; }
+.five-e-stage { margin-top:8px; padding:9px; border:1px solid var(--border); border-right:4px solid var(--primary-2); border-radius:13px; background:var(--surface); }
+.five-e-stage.explore { border-right-color:var(--teal); }
+.five-e-stage.explain { border-right-color:var(--accent); }
+.five-e-stage.evaluate { border-right-color:var(--success); }
+.five-e-stage.elaborate { border-right-color:var(--warning); }
+.five-e-stage header { display:flex; align-items:center; gap:8px; margin-bottom:7px; }
+.five-e-stage header > span { width:29px; height:29px; display:grid; place-items:center; border-radius:9px; color:#fff; background:var(--primary-2); font-weight:900; }
+.five-e-stage header strong,.five-e-stage header small { display:block; }
+.five-e-stage header strong { font-size:.7rem; }
+.five-e-stage header small { color:var(--muted); font-size:.52rem; }
+
 .generator-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; border-right:5px solid var(--accent); }
 .generator-hero h2 { margin:8px 0 4px; font-size:1.02rem; }
 .generator-hero p { margin:0; color:var(--muted); font-size:.72rem; line-height:1.75; }
@@ -640,6 +706,8 @@ tr:last-child td { border-bottom: 0; }
   .subjects-overview-heading { grid-template-columns:43px minmax(0,1fr); }
   .subjects-overview-heading > .pill { grid-column:1 / -1; justify-self:start; }
   .generator-icon { width:52px; height:52px; border-radius:16px; font-size:1.45rem; }
+  .grade-integration-actions { grid-template-columns:1fr; }
+  .five-e-ideas,.kwl-grid,.five-e-stage-grid { grid-template-columns:1fr; }
 }
 
 @media print {
@@ -678,6 +746,7 @@ tr:last-child td { border-bottom: 0; }
   .full-schedule-table .print-teacher { font-size:6.1px; }
   .full-schedule-table .print-day-title th { height:15px; background:#d9dee5; font-size:8px; }
   .full-schedule-print footer { margin-top:3px; text-align:center; font-size:6px; }
+  .five-e-stage,.five-e-title,.kwl-grid article,.five-e-ideas article { break-inside:avoid; box-shadow:none; }
 }
 @page schedule { size:A4 landscape; margin:6mm; }
 .print-header { display:none; }

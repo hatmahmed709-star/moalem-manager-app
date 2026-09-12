@@ -8,6 +8,7 @@ export async function approvePlan(planId, actorUserId = null) {
     if (plan.status !== 'DRAFT') throw Object.assign(new Error('Only draft plans can be approved'), { statusCode: 409 });
 
     const weak = plan.differentiated_tracks_json.weak_intervention;
+    const fiveE = plan.generated_methods_json?.five_e_science_plan;
     await client.query(
       `INSERT INTO plan_gradebook_criteria
         (plan_id, track_name, criterion_text, max_score, excluded_from_general_average)
@@ -15,6 +16,17 @@ export async function approvePlan(planId, actorUserId = null) {
        ON CONFLICT (plan_id, track_name) DO UPDATE SET criterion_text = EXCLUDED.criterion_text`,
       [planId, `يقيس إتقان المفهوم المعزول: ${weak.isolation_concept}`]
     );
+    if (fiveE) {
+      const assessmentSummary = (fiveE.evaluate?.assessment_items || []).map((item) => item.question).join(' | ');
+      await client.query(
+        `INSERT INTO plan_gradebook_criteria
+          (plan_id, track_name, criterion_text, max_score, excluded_from_general_average)
+         VALUES ($1, 'science_5e_evaluation', $2, 10, false)
+         ON CONFLICT (plan_id, track_name) DO UPDATE
+         SET criterion_text = EXCLUDED.criterion_text, max_score = 10, excluded_from_general_average = false`,
+        [planId, `تقويم دورة التعلم الخماسية من 10: ${assessmentSummary}`]
+      );
+    }
     await client.query('DELETE FROM plan_behavior_indicators WHERE plan_id = $1', [planId]);
     await client.query(
       `INSERT INTO plan_behavior_indicators (plan_id, indicator_text, activity_type)
@@ -27,6 +39,19 @@ export async function approvePlan(planId, actorUserId = null) {
         `يستخدم الأدوات اللمسية ويلتزم بالتعليمات: ${weak.multisensory_activity}`
       ]
     );
+    if (fiveE) {
+      await client.query(
+        `INSERT INTO plan_behavior_indicators (plan_id, indicator_text, activity_type)
+         VALUES
+           ($1, $2, 'AUDITORY'),
+           ($1, $3, 'KINESTHETIC')`,
+        [
+          planId,
+          `يشارك بالملاحظة والتساؤل في التهيئة: ${(fiveE.engage?.interest_observe_question || []).join('، ')}`,
+          `يتعاون ويلتزم بخطوات الاستكشاف: ${(fiveE.explore?.work_steps || []).join('، ')}`
+        ]
+      );
+    }
     const updated = await client.query(
       `UPDATE daily_plans SET status = 'APPROVED', approved_at = now() WHERE plan_id = $1 RETURNING *`,
       [planId]

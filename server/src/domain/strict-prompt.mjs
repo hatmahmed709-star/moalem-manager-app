@@ -8,7 +8,9 @@ export const STRICT_SYSTEM_DIRECTIVE = `أنت محرك تربوي متخصص ف
 3. ركز دعم التلاميذ الضعاف على التعديلات البصرية والحركية واللمسية وتقليل الحمل المعرفي.
 4. لا تخترع حقائق من المنهج؛ قدم النص الرسمي على نتائج البحث عند التعارض.
 5. مدة التدخل العلاجي في weak_intervention هي 5 دقائق حصراً.
-6. استخدم العربية الواضحة المناسبة لمعلم المرحلة الابتدائية.`;
+6. استخدم العربية الواضحة المناسبة لمعلم المرحلة الابتدائية.
+7. إذا كانت المادة SCIENCE_GRADE_3 أو SCIENCE_GRADE_4 فأضف five_e_science_plan كاملاً وفق دورة التعلم الخماسية الرسمية، واربط كل حقل بالنص المسترجع من كتاب العلوم وكتاب النشاط.
+8. في خطة العلوم افصل Engage وExplore وExplain وEvaluate وElaborate، واملأ جدول KWL، وأسئلة السبب والنتيجة والتفكير الناقد، واجعل مجموع درجات assessment_items يساوي 10 بالضبط.`;
 
 export function buildPlanInput({
   subject,
@@ -16,7 +18,9 @@ export function buildPlanInput({
   conceptTitle,
   pdfContext,
   webSearchResults,
-  weakStudentsAttributes
+  weakStudentsAttributes,
+  scheduleContext = null,
+  referenceImageCount = 0
 }) {
   return `بيانات المدخلات:
 - المادة: ${subject}
@@ -30,6 +34,17 @@ ${JSON.stringify(webSearchResults, null, 2)}
 
 - خصائص التلاميذ الضعاف المستهدفين:
 ${JSON.stringify(weakStudentsAttributes, null, 2)}
+
+- سياق الحصة والجدول اليومي:
+${JSON.stringify(scheduleContext, null, 2)}
+
+- عدد صور دفتر التحضير أو المرجع المرفقة: ${referenceImageCount}
+
+${['SCIENCE_GRADE_3', 'SCIENCE_GRADE_4'].includes(subject) ? `تعليمات العلوم الإلزامية:
+- أعد five_e_science_plan كاملاً: البيانات الأساسية، KWL، التهيئة، الاستكشاف، الشرح والتفسير، التقويم، ثم التوسع والإثراء.
+- استخرج الوحدة والفصل والصفحة والفكرة والمفردات والأسئلة من سياق الكتاب الرسمي قدر الإمكان.
+- استخدم سياق كتاب النشاط لتحديد هدف النشاط والأدوات والإعداد والخطوات ونوع الاستقصاء.
+- الصور المرفقة مرجع بصري مساعد، ولا تتجاوز نص الكتاب الرسمي عند التعارض.` : ''}
 
 أعد كائن JSON المطابق للمخطط المحدد حصراً.`;
 }
