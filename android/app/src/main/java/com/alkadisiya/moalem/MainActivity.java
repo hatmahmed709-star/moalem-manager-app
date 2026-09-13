@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -11,6 +12,9 @@ import android.os.Bundle;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.Settings;
+import android.speech.RecognizerIntent;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.widget.Toast;
 import android.webkit.JavascriptInterface;
@@ -24,14 +28,20 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -41,6 +51,9 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 901;
     private static final int BACKUP_CREATE_REQUEST = 903;
     private static final int SPREADSHEET_PICK_REQUEST = 904;
+    private static final int VOICE_NOTE_REQUEST = 905;
+    private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
+    private static final String SECRET_PREFS = "moalem_manager_private_values";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
@@ -114,6 +127,13 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == VOICE_NOTE_REQUEST) {
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                reportVoiceNote(matches != null && !matches.isEmpty() ? matches.get(0) : "", null);
+            } else reportVoiceNote("", "تم إلغاء الإملاء الصوتي");
+            return;
+        }
         if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) return;
         Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
         filePathCallback.onReceiveValue(result);
@@ -179,6 +199,75 @@ public class MainActivity extends Activity {
                 catch (Exception error) { reportSpreadsheetImport("", "تعذر فتح نافذة اختيار الملف"); }
             });
         }
+
+        @JavascriptInterface
+        public boolean saveSecret(String name, String value) {
+            try { return saveEncryptedSecret(name, value); }
+            catch (Exception error) { return false; }
+        }
+
+        @JavascriptInterface
+        public String readSecret(String name) {
+            try { return readEncryptedSecret(name); }
+            catch (Exception error) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void removeSecret(String name) {
+            getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().remove(name).apply();
+        }
+
+        @JavascriptInterface
+        public void pickVoiceNote() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-IQ");
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "تحدث بملاحظتك عن التلميذ");
+                try { startActivityForResult(intent, VOICE_NOTE_REQUEST); }
+                catch (Exception error) { reportVoiceNote("", "خدمة الإملاء الصوتي غير متوفرة على الهاتف"); }
+            });
+        }
+    }
+
+    private SecretKey getOrCreateSecretKey() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(SECRET_KEY_ALIAS)) return (SecretKey) store.getKey(SECRET_KEY_ALIAS, null);
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(SECRET_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build());
+        return generator.generateKey();
+    }
+
+    private boolean saveEncryptedSecret(String name, String value) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey());
+        byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        String packed = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" +
+                Base64.encodeToString(encrypted, Base64.NO_WRAP);
+        getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().putString(name, packed).apply();
+        return true;
+    }
+
+    private String readEncryptedSecret(String name) throws Exception {
+        String packed = getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).getString(name, "");
+        if (packed == null || !packed.contains(":")) return "";
+        String[] parts = packed.split(":", 2);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(),
+                new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+
+    private void reportVoiceNote(String text, String error) {
+        String value = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        String message = error == null ? "null" : "\"" + error.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        webView.post(() -> webView.evaluateJavascript("window.__voiceNoteResult(\"" + value + "\"," + message + ")", null));
     }
 
     private void reportBackupSave(boolean success) {
@@ -217,4 +306,3 @@ public class MainActivity extends Activity {
     private Document parseXml(byte[] xml) throws Exception {DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(false);return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));}
     private int columnIndex(String reference){int value=0;for(int i=0;i<reference.length();i++){char c=reference.charAt(i);if(c<'A'||c>'Z')break;value=value*26+(c-'A'+1);}return Math.max(0,value-1);}
 }
-

@@ -20,6 +20,24 @@ const CURRICULUM_BOOK_CATALOG = Object.freeze([
   {title:"كتاب العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"TEXTBOOK"},
   {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK"}
 ]);
+const GEMINI_MODELS = Object.freeze([
+  {key:"gemini-3-flash-preview",name:"Gemini 3 Flash — مجاني وسريع"},
+  {key:"gemini-3.5-flash-lite",name:"Gemini 3.5 Flash-Lite — اقتصادي"},
+  {key:"gemini-2.5-flash-lite",name:"Gemini 2.5 Flash-Lite — توافق احتياطي"}
+]);
+const SMART_TEACHER_TOOLS = Object.freeze([
+  {key:"visual",icon:"🖼️",title:"مولد الوسائل البصرية",description:"أوصاف صور وإنفوجرافيك للأرقام ودورات الحياة"},
+  {key:"worksheet",icon:"📝",title:"صانع أوراق العمل",description:"تمارين وأسئلة قابلة للطباعة ومتدرجة الصعوبة"},
+  {key:"islamic",icon:"📖",title:"مبسّط القرآن والحديث",description:"قصة وقيم وأنشطة ومواقف مناسبة للطفل"},
+  {key:"strategies",icon:"🔟",title:"عشر طرائق تدريس",description:"أساليب محسوسة وبصرية وحركية وغير تقليدية"},
+  {key:"differences",icon:"👥",title:"محلل الفروق الفردية",description:"مسارات للمتقدم والمتوسط ومن يحتاج دعماً"},
+  {key:"pdf-plan",icon:"📄",title:"تحويل PDF إلى خطة",description:"تحليل الصفحة الحالية وإنشاء خطة جاهزة"},
+  {key:"story",icon:"📚",title:"صانع القصة التعليمية",description:"تحويل المفهوم إلى رحلة قصصية مشوقة"},
+  {key:"game",icon:"🎲",title:"مصمم لعبة صفية",description:"لعبة سريعة من خمس دقائق بأدوات متاحة"},
+  {key:"voice",icon:"🎙️",title:"الملاحظات الصوتية",description:"تحويل كلام المعلم إلى تقرير تقييم منظم"},
+  {key:"abstract",icon:"📊",title:"مبسّط المفهوم المجرد",description:"تحويل الخط البياني والفكرة المجردة إلى محسوس"}
+]);
+const MASTER_AI_PROMPT = `أنت خبير تربوي متخصص في مناهج المرحلة الابتدائية العراقية للرياضيات والعلوم والتربية الإسلامية. حوّل الدرس إلى تجربة تفاعلية ممتعة، وابتعد عن التلقين والحفظ المباشر. اعتمد التعلم باللعب والقصص والتفكير البصري والأنشطة الحركية، وقسّم الدعم دائماً إلى ثلاثة مستويات: متقدم، متوسط، ويحتاج دعماً مكثفاً. استخدم لغة عربية مبسطة ومشجعة ومناسبة لعمر 6 إلى 10 سنوات، ولا تخترع معلومة غير موجودة في سياق الكتاب.`;
 const ATTENDANCE_STATUSES = ["غير مسجل", "حاضر", "غائب", "غائب بعذر", "إجازة", "استئذان", "متأخر", "مريض"];
 const THEMES = [
   {key:"default", name:"افتراضي", icon:"☀️", colors:["#123a6d","#1d5d96","#d8a31a","#208678"]},
@@ -41,7 +59,7 @@ const THEMES = [
 ];
 
 const DEFAULT_STATE = {
-  version: 8,
+  version: 9,
   security: {
     username: "akrama1992",
     passwordHash: "a498a71cb213bd50683d2233253551586f539f13b991d2f798094fc497784887",
@@ -88,7 +106,10 @@ const DEFAULT_STATE = {
     behaviorAlertCount: 3,
     bellsEnabled: true,
     lastFullScheduleSavedAt: "",
-    backendUrl: ""
+    backendUrl: "",
+    aiMode: "offline",
+    geminiModel: "gemini-3-flash-preview",
+    geminiRememberKey: true
   },
   classes: [],
   students: [],
@@ -100,7 +121,9 @@ const DEFAULT_STATE = {
   homework: {},
   plans: [],
   curriculumDocuments: [],
+  curriculumAnnotations: {},
   aiPlans: [],
+  aiToolHistory: [],
   interventionFeedback: [],
   schedule: {},
   scheduleHistory: [],
@@ -124,6 +147,9 @@ let routeContext = {};
 let nativeSaveResolver = null;
 let backendSession = (()=>{try{return JSON.parse(sessionStorage.getItem("moalem_backend_session")||"null");}catch{return null;}})();
 let aiPlannerCache = {nodes:[],classes:[],teachers:[],plans:[]};
+let pdfReaderSession = {documentId:"",pdf:null,page:1,pageCount:0,text:"",chunks:[],rendering:false};
+let pdfJsModule = null;
+let geminiSessionKey = sessionStorage.getItem("moalem_gemini_key")||"";
 
 const el = id => document.getElementById(id);
 const uid = prefix => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -151,7 +177,7 @@ function loadState() {
 }
 
 function persist() {
-  state.version = 8;
+  state.version = 9;
   localStorage.setItem(DB_KEY, JSON.stringify(state));
   applySettings();
   refreshBadge();
@@ -426,9 +452,9 @@ function bindGlobalEvents() {
 function navigate(route, context = {}) {
   currentRoute = route;
   routeContext = context;
-  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","curriculumDocuments","gradeMaterials","aiPlanner","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
+  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","curriculumDocuments","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
   document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.route === rootRoute));
-  const renders = {home:renderHome, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
+  const renders = {home:renderHome, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
   (renders[route] || renderHome)();
   el("main-content").focus({preventScroll:true});
   window.scrollTo({top:0, behavior:"smooth"});
@@ -666,11 +692,78 @@ function openBackendConnection() {
   });
 }
 
+function readGeminiKey() {
+  if(geminiSessionKey)return geminiSessionKey;
+  try{
+    const nativeKey=window.Android?.readSecret?.("gemini_api_key")||"";
+    if(nativeKey){geminiSessionKey=String(nativeKey);return geminiSessionKey;}
+  }catch{/* المتصفح لا يملك مخزن أسرار Android */}
+  return "";
+}
+
+function saveGeminiKey(value,remember=true) {
+  geminiSessionKey=String(value||"").trim();
+  sessionStorage.setItem("moalem_gemini_key",geminiSessionKey);
+  if(window.Android?.saveSecret){
+    try{if(remember)window.Android.saveSecret("gemini_api_key",geminiSessionKey);else window.Android.removeSecret("gemini_api_key");}catch{/* يبقى المفتاح للجلسة الحالية */}
+  }
+}
+
+function clearGeminiKey() {
+  geminiSessionKey="";sessionStorage.removeItem("moalem_gemini_key");
+  try{window.Android?.removeSecret?.("gemini_api_key");}catch{/* لا يوجد جسر Android */}
+}
+
+function geminiIsReady() {return Boolean(readGeminiKey());}
+
+function openAIProviderSettings() {
+  const ready=geminiIsReady(),model=state.settings.geminiModel||GEMINI_MODELS[0].key;
+  openModal("إعداد المساعد الذكي",`<form id="ai-provider-form">
+    <div class="ai-mode-choice"><label><input type="radio" name="aiMode" value="offline" ${state.settings.aiMode!=="gemini"?"checked":""}><span><strong>⚡ المساعد المحلي المجاني</strong><small>يعمل فوراً دون إنترنت أو خادم، ويولّد خططاً وقوالب تربوية من عنوان الدرس ونص الصفحة.</small></span></label><label><input type="radio" name="aiMode" value="gemini" ${state.settings.aiMode==="gemini"?"checked":""}><span><strong>✨ Gemini المجاني</strong><small>تحليل أعمق للنص والصور وصفحات الكتب، ويحتاج مفتاحاً مجانياً من Google AI Studio.</small></span></label></div>
+    <section id="gemini-settings" class="${state.settings.aiMode==="gemini"?"":"hidden"}">
+      <div class="notice"><strong>لا يوجد خادم مطلوب.</strong> يُرسل الطلب مباشرة إلى Gemini. لا يُضمّن المفتاح في التطبيق أو GitHub، وعلى Android يُحفظ مشفراً في مخزن النظام إذا اخترت تذكره.</div>
+      <div class="field"><label>نموذج Gemini</label><select name="geminiModel">${GEMINI_MODELS.map(item=>`<option value="${item.key}" ${item.key===model?"selected":""}>${item.name}</option>`).join("")}</select></div>
+      <div class="field"><label>مفتاح Gemini API</label><input name="geminiKey" type="password" value="${ready?"••••••••••••":""}" autocomplete="off" placeholder="ألصق المفتاح من Google AI Studio"><span class="hint">احصل عليه مجاناً من aistudio.google.com ثم API Keys. لا تشاركه مع أي شخص.</span></div>
+      <label class="check-line"><input name="rememberKey" type="checkbox" ${state.settings.geminiRememberKey!==false?"checked":""}> تذكّر المفتاح بأمان على هذا الهاتف</label>
+      <div class="form-actions"><button id="open-ai-studio" class="btn secondary" type="button">فتح Google AI Studio</button><button id="test-gemini" class="btn secondary" type="button">فحص Gemini</button>${ready?'<button id="remove-gemini" class="btn danger" type="button">حذف المفتاح</button>':""}</div>
+    </section>
+    <button class="btn primary block" type="submit">حفظ إعداد المساعد</button>
+  </form>`,root=>{
+    const form=root.querySelector("#ai-provider-form"),settings=root.querySelector("#gemini-settings");
+    form.querySelectorAll('[name="aiMode"]').forEach(input=>input.onchange=()=>settings.classList.toggle("hidden",form.querySelector('[name="aiMode"]:checked').value!=="gemini"));
+    root.querySelector("#open-ai-studio").onclick=()=>openExternal("https://aistudio.google.com/api-keys");
+    root.querySelector("#test-gemini").onclick=async event=>{const fd=new FormData(form),typed=String(fd.get("geminiKey")||"").trim(),key=typed&&!typed.startsWith("••")?typed:readGeminiKey();if(!key){toast("ألصق مفتاح Gemini أولاً");return;}event.target.disabled=true;event.target.textContent="جارٍ الفحص...";try{await requestGeminiJSON({prompt:'أعد كائن JSON فقط بالشكل {"ok":true,"message":"جاهز"}',apiKey:key,model:String(fd.get("geminiModel"))});toast("اتصال Gemini يعمل بنجاح");event.target.textContent="✓ Gemini جاهز";}catch(error){toast(error.message);event.target.disabled=false;event.target.textContent="فحص Gemini";}};
+    root.querySelector("#remove-gemini")?.addEventListener("click",()=>{clearGeminiKey();state.settings.aiMode="offline";persist();closeModal();toast("حُذف مفتاح Gemini وبقي المساعد المحلي فعالاً");navigate(currentRoute,routeContext);});
+    form.onsubmit=event=>{event.preventDefault();const fd=new FormData(form),mode=String(fd.get("aiMode")),typed=String(fd.get("geminiKey")||"").trim(),remember=fd.get("rememberKey")==="on";if(mode==="gemini"&&typed&&!typed.startsWith("••"))saveGeminiKey(typed,remember);if(mode==="gemini"&&!readGeminiKey()){toast("أدخل مفتاح Gemini أو اختر المساعد المحلي");return;}state.settings.aiMode=mode;state.settings.geminiModel=String(fd.get("geminiModel")||model);state.settings.geminiRememberKey=remember;logOperation("تغيير محرك المساعد الذكي",mode==="gemini"?state.settings.geminiModel:"المساعد المحلي");closeModal();navigate(currentRoute,routeContext);};
+  });
+}
+
+function decodeGeminiJson(text) {
+  const cleaned=String(text||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+  try{return JSON.parse(cleaned);}catch{
+    const start=cleaned.indexOf("{"),end=cleaned.lastIndexOf("}");
+    if(start>=0&&end>start)return JSON.parse(cleaned.slice(start,end+1));
+    throw new Error("أعاد Gemini نتيجة غير مكتملة؛ حاول مرة أخرى");
+  }
+}
+
+async function requestGeminiJSON({prompt,images=[],apiKey=readGeminiKey(),model=state.settings.geminiModel||GEMINI_MODELS[0].key}) {
+  if(!apiKey)throw new Error("أضف مفتاح Gemini المجاني من إعداد المساعد الذكي");
+  const parts=[{text:`${MASTER_AI_PROMPT}\n\n${prompt}\n\nأعد النتيجة بصيغة JSON صحيحة فقط دون Markdown.`}];
+  for(const image of images){const match=String(image).match(/^data:([^;]+);base64,(.+)$/);if(match)parts.push({inlineData:{mimeType:match[1],data:match[2]}});}
+  const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{temperature:.45,responseMimeType:"application/json",maxOutputTokens:8192}})});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(data?.error?.message||`تعذر الاتصال بـ Gemini (${response.status})`);
+  const text=(data?.candidates?.[0]?.content?.parts||[]).map(part=>part.text||"").join("");
+  if(!text)throw new Error("لم يُرجع Gemini محتوى؛ قد تكون الحصة المجانية انتهت مؤقتاً");
+  return decodeGeminiJson(text);
+}
+
 function openCurriculumDatabase() {
   return new Promise((resolve,reject)=>{
     if(!globalThis.indexedDB){reject(new Error("تخزين الملفات غير مدعوم على هذا الجهاز"));return;}
-    const request=indexedDB.open("moalem_curriculum_files",1);
-    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("pdfs"))request.result.createObjectStore("pdfs");};
+    const request=indexedDB.open("moalem_curriculum_files",2);
+    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains("pdfs"))request.result.createObjectStore("pdfs");if(!request.result.objectStoreNames.contains("pageText"))request.result.createObjectStore("pageText");};
     request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("تعذر فتح مخزن الكتب"));
   });
 }
@@ -688,6 +781,30 @@ async function getCurriculumFile(id) {
 async function removeCurriculumFile(id) {
   const db=await openCurriculumDatabase();
   return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readwrite");tx.objectStore("pdfs").delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+
+async function putCurriculumPageText(documentId,page,value) {
+  const db=await openCurriculumDatabase(),key=`${documentId}|${page}`;
+  return new Promise((resolve,reject)=>{const tx=db.transaction("pageText","readwrite");tx.objectStore("pageText").put(value,key);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+
+async function getCurriculumPageText(documentId,page) {
+  const db=await openCurriculumDatabase(),key=`${documentId}|${page}`;
+  return new Promise((resolve,reject)=>{const tx=db.transaction("pageText","readonly"),request=tx.objectStore("pageText").get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();});
+}
+
+function chunkEducationalText(value,maxLength=1800,overlap=180) {
+  const text=String(value||"").replace(/\s+/g," ").trim();if(!text)return [];
+  const chunks=[];let start=0;
+  while(start<text.length){let end=Math.min(text.length,start+maxLength);if(end<text.length){const stop=Math.max(text.lastIndexOf(". ",end),text.lastIndexOf("؟ ",end),text.lastIndexOf("\n",end));if(stop>start+Math.floor(maxLength*.55))end=stop+1;}chunks.push(text.slice(start,end).trim());if(end>=text.length)break;start=Math.max(start+1,end-overlap);}
+  return chunks.filter(Boolean);
+}
+
+async function loadPdfJs() {
+  if(pdfJsModule)return pdfJsModule;
+  pdfJsModule=await import("./vendor/pdf.mjs");
+  pdfJsModule.GlobalWorkerOptions.workerSrc="./vendor/pdf.worker.mjs";
+  return pdfJsModule;
 }
 
 function incompleteDailyClass() {
@@ -1654,8 +1771,10 @@ function openStudentForm(student, defaultClassId="") {
   const s = student || {classId:initialClassId, fullName:"", phone:"", guardianName:"", birthDate:byId(state.classes,initialClassId)?.grade==="الأول"?"2020-01-01":"", orphan:"غير محدد", fatherJob:"", fatherIlliterate:false, studentNumber:"", repeated:false, previousGrade:"", previousYear:"", livesWithParents:"نعم", livesWith:"", notes:"",academicLevel:"AVERAGE",learningStyleFlags:[],interventionCounter:0,needsDeeperMultisensory:false};
   const body = `<form id="student-form">
     <div class="field"><label>اسم التلميذ الثلاثي *</label><input id="full-name" name="fullName" required value="${escapeHTML(s.fullName)}" placeholder="الاسم واسم الأب واسم الجد"></div>
-    <div class="grid two"><div class="field"><label>الصف *</label><select id="student-class" name="classId">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===s.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>رقم التلميذ (اختياري)</label><input name="studentNumber" value="${escapeHTML(s.studentNumber||"")}"></div></div>
+    <div class="field"><label>الصف *</label><select id="student-class" name="classId">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===s.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div>
     <div class="grid two"><div class="field"><label>رقم هاتف ولي الأمر *</label><input name="phone" required inputmode="tel" value="${escapeHTML(s.phone)}"></div><div class="field"><label>اسم ولي الأمر</label><input id="guardian-name" name="guardianName" value="${escapeHTML(s.guardianName)}"></div></div>
+    <details class="optional-student-fields"><summary>＋ المعلومات الاختيارية</summary>
+    <div class="field"><label>رقم التلميذ</label><input name="studentNumber" value="${escapeHTML(s.studentNumber||"")}"></div>
     <div class="field"><label>تاريخ الميلاد (مقترح للصف الأول: 2020 أو كانون الثاني 2021)</label><input id="student-birth" name="birthDate" type="date" value="${escapeHTML(s.birthDate)}"></div>
     <div class="grid two"><div class="field"><label>حالة اليُتم (اختياري)</label><select name="orphan">${["غير محدد","غير يتيم","يتيم الأب","يتيم الأم","يتيم الأب والأم"].map(v=>`<option ${v===s.orphan?"selected":""}>${v}</option>`).join("")}</select></div><div class="field"><label>مهنة الأب (اختياري)</label><input name="fatherJob" value="${escapeHTML(s.fatherJob)}"></div></div>
     <label class="check-line"><input name="fatherIlliterate" type="checkbox" ${s.fatherIlliterate?"checked":""}> الأب أميّ/غير متعلم</label>
@@ -1663,7 +1782,8 @@ function openStudentForm(student, defaultClassId="") {
     <div id="repeat-fields" class="grid two ${s.repeated?"":"hidden"}"><div class="field"><label>الصف السابق</label><input name="previousGrade" value="${escapeHTML(s.previousGrade)}"></div><div class="field"><label>العام السابق</label><input name="previousYear" value="${escapeHTML(s.previousYear)}"></div></div>
     <div class="field"><label>هل يعيش مع والديه؟</label><select id="lives-select" name="livesWithParents"><option ${s.livesWithParents==="نعم"?"selected":""}>نعم</option><option ${s.livesWithParents==="لا"?"selected":""}>لا</option></select></div>
     <div id="lives-field" class="field ${s.livesWithParents==="لا"?"":"hidden"}"><label>مع من يعيش؟ (اختياري)</label><input name="livesWith" value="${escapeHTML(s.livesWith)}"></div>
-    <details class="adaptive-student-fields"><summary>خصائص التعلم التكيفي</summary><div class="field"><label>المستوى الأكاديمي الحالي</label><select name="academicLevel"><option value="WEAK" ${s.academicLevel==="WEAK"?"selected":""}>يحتاج دعماً</option><option value="AVERAGE" ${s.academicLevel==="AVERAGE"?"selected":""}>متوسط</option><option value="ADVANCED" ${s.academicLevel==="ADVANCED"?"selected":""}>متقدم</option></select></div><div class="field"><label>أنماط التعلم الملحوظة</label><div class="chip-row">${[["VISUAL","بصري"],["KINESTHETIC","حركي"],["AUDITORY","سمعي"],["TACTILE","لمسي"]].map(([value,label])=>`<label class="chip"><input type="checkbox" name="learningStyleFlags" value="${value}" ${(s.learningStyleFlags||[]).includes(value)?"checked":""}> ${label}</label>`).join("")}</div></div><p class="hint">يحدث المستوى تلقائياً في الخادم وفق التقييمات، ويرتقي التلميذ بعد نجاح ثلاثة تدخلات علاجية متتالية.</p></details>
+    <details class="adaptive-student-fields"><summary>خصائص التعلم التكيفي</summary><div class="field"><label>المستوى الأكاديمي الحالي</label><select name="academicLevel"><option value="WEAK" ${s.academicLevel==="WEAK"?"selected":""}>يحتاج دعماً</option><option value="AVERAGE" ${s.academicLevel==="AVERAGE"?"selected":""}>متوسط</option><option value="ADVANCED" ${s.academicLevel==="ADVANCED"?"selected":""}>متقدم</option></select></div><div class="field"><label>أنماط التعلم الملحوظة</label><div class="chip-row">${[["VISUAL","بصري"],["KINESTHETIC","حركي"],["AUDITORY","سمعي"],["TACTILE","لمسي"]].map(([value,label])=>`<label class="chip"><input type="checkbox" name="learningStyleFlags" value="${value}" ${(s.learningStyleFlags||[]).includes(value)?"checked":""}> ${label}</label>`).join("")}</div></div><p class="hint">يحدث المستوى تلقائياً من التقييمات، ويرتقي التلميذ بعد نجاح ثلاثة تدخلات علاجية متتالية.</p></details>
+    </details>
     <div class="field"><label>الملاحظات</label><textarea name="notes">${escapeHTML(s.notes)}</textarea></div>
     <div class="form-actions"><button class="btn primary" type="submit">${student?"حفظ التعديلات":"إضافة التلميذ"}</button>${student?'<button id="delete-student" class="btn danger" type="button">حذف</button>':""}</div>
   </form>`;

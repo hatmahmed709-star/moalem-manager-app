@@ -1,6 +1,6 @@
 {
   "name": "moalem-manager",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "private": true,
   "description": "مساعد المعلم - نسخة المدير لمدرسة القادسية الابتدائية للبنين",
   "scripts": {
@@ -9,5 +9,8 @@
     "test": "node --check app.js && node tools/test-logic.mjs",
     "test:server": "npm --prefix server test",
     "check:server": "npm --prefix server run check"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.3.289"
   }
 }
