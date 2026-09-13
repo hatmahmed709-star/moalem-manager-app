@@ -21,8 +21,8 @@ const CURRICULUM_BOOK_CATALOG = Object.freeze([
   {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK"}
 ]);
 const GEMINI_MODELS = Object.freeze([
-  {key:"gemini-3-flash-preview",name:"Gemini 3 Flash — مجاني وسريع"},
-  {key:"gemini-3.5-flash-lite",name:"Gemini 3.5 Flash-Lite — اقتصادي"},
+  {key:"gemini-3.5-flash-lite",name:"Gemini 3.5 Flash-Lite — مجاني وسريع"},
+  {key:"gemini-3.1-flash-lite",name:"Gemini 3.1 Flash-Lite — توافق حديث"},
   {key:"gemini-2.5-flash-lite",name:"Gemini 2.5 Flash-Lite — توافق احتياطي"}
 ]);
 const SMART_TEACHER_TOOLS = Object.freeze([
@@ -108,7 +108,7 @@ const DEFAULT_STATE = {
     lastFullScheduleSavedAt: "",
     backendUrl: "",
     aiMode: "offline",
-    geminiModel: "gemini-3-flash-preview",
+    geminiModel: "gemini-3.5-flash-lite",
     geminiRememberKey: true
   },
   classes: [],
