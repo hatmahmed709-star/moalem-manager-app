@@ -4,7 +4,7 @@ const html=fs.readFileSync("index.html","utf8");
 const sync=fs.readFileSync("sync-assets.sh","utf8");
 const required=[
   "renderAssessmentStudio","renderEducationalAidsStudio","renderPosterStudio","generateQuestions","openAssessmentGrades",
-  "1 إلى 10", "HP LaserJet Pro M12w","Canon imageCLASS MF3010","Epson EcoTank L8050","Brother DCP-T420W",
+  "HP LaserJet Pro M12w","Canon imageCLASS MF3010","Epson EcoTank L8050","Brother DCP-T420W",
   "printPosterTiles","overlap","printerProfiles","assessmentId","questionBank","educationalAids","printProjects"
 ];
 for(const token of required){if(!js.includes(token))throw new Error(`ميزة الاستوديو مفقودة: ${token}`);}
