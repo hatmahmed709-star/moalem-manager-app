@@ -12,21 +12,13 @@
 </head>
 <body>
   <div id="auth-screen" class="auth-screen hidden" aria-live="polite"></div>
-
   <div id="app" class="app-shell hidden">
     <header class="app-header">
       <button id="settings-button" class="icon-button" aria-label="الإعدادات" title="الإعدادات">⚙️</button>
-      <div class="school-brand">
-        <img class="teacher-name-banner" src="assets/name-bg.jpg" alt="الأستاذ أكرم حاتم الغزالي">
-        <small><span id="school-name">مدرسة القادسية الابتدائية للبنين</span> • <span id="academic-year">العام الدراسي</span></small>
-      </div>
-      <button id="alerts-button" class="icon-button alerts-button" aria-label="التنبيهات" title="التنبيهات">
-        🔔<span id="alerts-badge" class="badge hidden">0</span>
-      </button>
+      <div class="school-brand"><img class="teacher-name-banner" src="assets/name-bg.jpg" alt="الأستاذ أكرم حاتم الغزالي"><small><span id="school-name">مدرسة القادسية الابتدائية للبنين</span> • <span id="academic-year">العام الدراسي</span></small></div>
+      <button id="alerts-button" class="icon-button alerts-button" aria-label="التنبيهات" title="التنبيهات">🔔<span id="alerts-badge" class="badge hidden">0</span></button>
     </header>
-
     <main id="main-content" class="main-content" tabindex="-1"></main>
-
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
       <button data-route="home" class="nav-item active"><span>🏠</span><small>الرئيسية</small></button>
       <button data-route="classes" class="nav-item"><span>👦🏻</span><small>الصفوف</small></button>
@@ -35,23 +27,10 @@
       <button data-route="timetable" class="nav-item"><span>🗓️</span><small>الجدول</small></button>
     </nav>
   </div>
-
-  <div id="modal-root"></div>
-  <div id="toast-root" class="toast-root" aria-live="assertive"></div>
-
-  <template id="modal-template">
-    <div class="modal-backdrop" role="presentation">
-      <section class="modal-card" role="dialog" aria-modal="true">
-        <header class="modal-header">
-          <h2 class="modal-title"></h2>
-          <button class="modal-close icon-button" aria-label="إغلاق">✕</button>
-        </header>
-        <div class="modal-body"></div>
-      </section>
-    </div>
-  </template>
-
+  <div id="modal-root"></div><div id="toast-root" class="toast-root" aria-live="assertive"></div>
+  <template id="modal-template"><div class="modal-backdrop" role="presentation"><section class="modal-card" role="dialog" aria-modal="true"><header class="modal-header"><h2 class="modal-title"></h2><button class="modal-close icon-button" aria-label="إغلاق">✕</button></header><div class="modal-body"></div></section></div></template>
   <script src="app.js" defer></script>
   <script src="smart-tools.js" defer></script>
+  <script src="assessment-print-studio.js" defer></script>
 </body>
 </html>
