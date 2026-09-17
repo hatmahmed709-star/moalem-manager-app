@@ -1,12 +1,12 @@
 {
   "name": "moalem-manager",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "private": true,
   "description": "مساعد المعلم - نسخة المدير لمدرسة القادسية الابتدائية للبنين",
   "scripts": {
     "serve": "node tools/serve.mjs",
-    "check": "node --check app.js",
-    "test": "node --check app.js && node tools/test-logic.mjs",
+    "check": "node --check app.js && node --check smart-tools.js && node --check assessment-print-studio.js",
+    "test": "node --check app.js && node --check smart-tools.js && node --check assessment-print-studio.js && node tools/test-logic.mjs && node tools/test-studios.mjs",
     "test:server": "npm --prefix server test",
     "check:server": "npm --prefix server run check"
   },
