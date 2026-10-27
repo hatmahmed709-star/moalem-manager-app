@@ -59,18 +59,20 @@ const THEMES = [
 ];
 
 const DEFAULT_STATE = {
-  version: 9,
+  version: 10,
   security: {
     username: "akrama1992",
-    passwordHash: "a498a71cb213bd50683d2233253551586f539f13b991d2f798094fc497784887",
-    passwordSalt: "9nJCWG6b9kH1DwphNMOhzg==",
+    passwordHash: "",
+    passwordSalt: "",
     passwordIterations: 310000,
     recoveryHash: "",
     recoverySalt: "",
     recoveryIterations: 310000,
     hashAlgorithm: "PBKDF2-SHA256",
-    configured: true,
+    configured: false,
+    mustChangePassword: false,
     failedAttempts: 0,
+    lockoutLevel: 0,
     lockedUntil: 0
   },
   settings: {
@@ -109,7 +111,10 @@ const DEFAULT_STATE = {
     backendUrl: "",
     aiMode: "offline",
     geminiModel: "gemini-3.5-flash-lite",
-    geminiRememberKey: true
+    geminiRememberKey: true,
+    sessionTimeoutMinutes: 10,
+    screenProtectionEnabled: false,
+    biometricEnabled: false
   },
   classes: [],
   students: [],
@@ -150,6 +155,8 @@ let aiPlannerCache = {nodes:[],classes:[],teachers:[],plans:[]};
 let pdfReaderSession = {documentId:"",pdf:null,page:1,pageCount:0,text:"",chunks:[],rendering:false};
 let pdfJsModule = null;
 let geminiSessionKey = sessionStorage.getItem("moalem_gemini_key")||"";
+let sessionGuardTimer = null;
+let sessionGuardBound = false;
 
 const el = id => document.getElementById(id);
 const uid = prefix => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -163,33 +170,49 @@ const byId = (items, id) => items.find(item => item.id === id);
 
 function loadState() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "null");
+    const encrypted = window.Android?.readEncryptedDocument?.("state") || "";
+    const legacy = localStorage.getItem(DB_KEY) || "";
+    const parsed = JSON.parse(encrypted || legacy || "null");
     if (!parsed) return structuredClone(DEFAULT_STATE);
-    return {
+    const sourceVersion = Number(parsed.version || 0);
+    const next = {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
       security: {...DEFAULT_STATE.security, ...(parsed.security || {})},
       settings: {...DEFAULT_STATE.settings, ...(parsed.settings || {})}
     };
+    if (sourceVersion < 10 && next.security.configured) next.security.mustChangePassword = true;
+    next.version = 10;
+    return next;
   } catch {
     return structuredClone(DEFAULT_STATE);
   }
 }
 
 function persist() {
-  state.version = 9;
-  localStorage.setItem(DB_KEY, JSON.stringify(state));
+  state.version = 10;
+  const payload = JSON.stringify(state);
+  let secured = false;
+  try { secured = window.Android?.saveEncryptedDocument?.("state", payload) === true; } catch { secured = false; }
+  if (secured) localStorage.removeItem(DB_KEY);
+  else localStorage.setItem(DB_KEY, payload);
   applySettings();
   refreshBadge();
+  resetSessionGuard();
 }
 
 function safetySnapshot(reason = "حفظ تلقائي") {
   try {
-    const previous = JSON.parse(localStorage.getItem(SAFETY_KEY) || "[]");
+    const encrypted = window.Android?.readEncryptedDocument?.("safety") || "";
+    const previous = JSON.parse(encrypted || localStorage.getItem(SAFETY_KEY) || "[]");
     const copy = structuredClone(state);
     copy.security = {...copy.security, passwordHash:"", passwordSalt:"", recoveryHash:"", recoverySalt:""};
     previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
-    localStorage.setItem(SAFETY_KEY, JSON.stringify(previous.slice(0,5)));
+    const payload = JSON.stringify(previous.slice(0,5));
+    let secured = false;
+    try { secured = window.Android?.saveEncryptedDocument?.("safety", payload) === true; } catch { secured = false; }
+    if (secured) localStorage.removeItem(SAFETY_KEY);
+    else localStorage.setItem(SAFETY_KEY, payload);
   } catch { /* لا توقف العمل إذا امتلأت مساحة التخزين */ }
 }
 
@@ -271,6 +294,7 @@ function applySettings() {
   const banner=document.querySelector(".teacher-name-banner");
   if(banner)banner.alt=state.settings.teacherName||"الأستاذ أكرم حاتم الغزالي";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.settings.darkMode ? "#0e1723" : primary);
+  try { window.Android?.setScreenProtection?.(Boolean(state.settings.screenProtectionEnabled)); } catch { /* المتصفح لا يملك حماية شاشة Android */ }
 }
 
 function planFontValue(key) {
@@ -294,12 +318,13 @@ async function showAuth() {
       <h1>مساعد المعلم</h1>
       <p>${first ? "تهيئة حساب المدير لأول مرة" : "تسجيل دخول المدير"}</p>
       <form id="auth-form">
-        <div class="field"><label>اسم المستخدم</label><input name="username" required readonly value="${escapeHTML(state.security.username)}" autocomplete="username"></div>
+        <div class="field"><label>اسم المستخدم</label><input name="username" required ${first ? "" : "readonly"} value="${escapeHTML(state.security.username)}" autocomplete="username"></div>
         <div class="field"><label>${first ? "أنشئ كلمة مرور جديدة" : "كلمة المرور"}</label><input name="password" type="password" required minlength="${first?8:6}" autocomplete="${first ? "new-password" : "current-password"}"></div>
         ${first ? '<div class="field"><label>تأكيد كلمة المرور</label><input name="confirm" type="password" required minlength="8" autocomplete="new-password"></div>' : ""}
         <p id="auth-error" class="error-text">${lockedMs > 0 ? `الدخول مقفل مؤقتاً. حاول بعد ${Math.ceil(lockedMs/60000)} دقيقة.` : ""}</p>
         <button class="btn primary block" type="submit" ${lockedMs > 0 ? "disabled" : ""}>${first ? "حفظ وبدء الاستخدام" : "دخول"}</button>
       </form>
+      ${!first && state.settings.biometricEnabled && window.Android?.requestBiometricUnlock ? '<button id="biometric-login" class="btn secondary block" style="margin-top:9px">🔏 الدخول بالبصمة</button>' : ""}
       ${!first ? '<button id="recover-account" class="btn secondary block" style="margin-top:9px">استعادة الدخول برمز الطوارئ</button>' : ""}
       <p class="hint">لا تُحفظ كلمة المرور كنص مقروء. احتفظ بنسخة احتياطية من بياناتك بصورة دورية.</p>
     </section>`;
@@ -317,9 +342,11 @@ async function showAuth() {
       state.security.failedAttempts = Number(state.security.failedAttempts || 0) + 1;
       if (state.security.failedAttempts >= 5) {
         state.security.failedAttempts = 0;
-        state.security.lockedUntil = Date.now() + 5 * 60 * 1000;
+        state.security.lockoutLevel = Math.min(3, Number(state.security.lockoutLevel || 0) + 1);
+        const minutes = [5, 15, 30][state.security.lockoutLevel - 1];
+        state.security.lockedUntil = Date.now() + minutes * 60 * 1000;
         persist();
-        el("auth-error").textContent = "تم قفل الدخول لخمس دقائق بعد خمس محاولات خاطئة.";
+        el("auth-error").textContent = `تم قفل الدخول لمدة ${minutes} دقيقة بعد المحاولات الخاطئة.`;
         event.currentTarget.querySelector("button[type=submit]").disabled = true;
       } else {
         persist();
@@ -340,7 +367,9 @@ async function showAuth() {
         recoveryIterations:recoveryRecord.iterations,
         hashAlgorithm:"PBKDF2-SHA256",
         configured:true,
+        mustChangePassword:false,
         failedAttempts:0,
+        lockoutLevel:0,
         lockedUntil:0
       };
       logOperation("تهيئة حساب المدير", `اسم المستخدم: ${username}`);
@@ -355,12 +384,22 @@ async function showAuth() {
     }
     if(!first&&!state.security.recoveryHash){const recoveryCode=createRecoveryCode(),recoveryRecord=await createSecretRecord(recoveryCode.replaceAll("-",""));state.security.recoveryHash=recoveryRecord.hash;state.security.recoverySalt=recoveryRecord.salt;state.security.recoveryIterations=recoveryRecord.iterations;alert(`رمز استرداد الحساب:\n${recoveryCode}\n\nاكتبه في مكان آمن؛ لن يظهر مرة أخرى.`);}
     state.security.failedAttempts = 0;
+    state.security.lockoutLevel = 0;
     state.security.lockedUntil = 0;
+    if (!first && state.security.mustChangePassword) {
+      persist();
+      showMandatoryPasswordChange(password);
+      return;
+    }
     persist();
     sessionStorage.setItem("moalem_session", "1");
     startApp();
   });
   el("recover-account")?.addEventListener("click", showRecoveryForm);
+  el("biometric-login")?.addEventListener("click", () => {
+    try { window.Android?.requestBiometricUnlock?.(); }
+    catch { toast("تعذر تشغيل البصمة؛ استخدم كلمة المرور"); }
+  });
 }
 
 function createRecoveryCode() {
@@ -389,6 +428,84 @@ function showRecoveryForm() {
   };
 }
 
+function showMandatoryPasswordChange(currentPassword) {
+  const screen = el("auth-screen");
+  screen.classList.remove("hidden");
+  screen.innerHTML = `<section class="auth-card"><div class="auth-logo">🛡️</div><h1>ترقية حماية الحساب</h1><p>يجب إنشاء كلمة مرور جديدة قبل متابعة استخدام البيانات القديمة.</p><form id="mandatory-password-form"><div class="field"><label>اسم المستخدم</label><input name="username" required minlength="4" value="${escapeHTML(state.security.username)}"></div><div class="field"><label>كلمة المرور الجديدة</label><input name="password" type="password" minlength="8" required></div><div class="field"><label>تأكيد كلمة المرور</label><input name="confirm" type="password" minlength="8" required></div><p id="mandatory-error" class="error-text"></p><button class="btn primary block">حفظ الحماية الجديدة</button></form></section>`;
+  el("mandatory-password-form").onsubmit = async event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    const username = String(fd.get("username") || "").trim();
+    const password = String(fd.get("password") || "");
+    if (username.length < 4) { el("mandatory-error").textContent = "اسم المستخدم قصير جداً."; return; }
+    if (password === currentPassword) { el("mandatory-error").textContent = "اختر كلمة مرور مختلفة عن كلمة المرور القديمة."; return; }
+    if (password !== String(fd.get("confirm") || "")) { el("mandatory-error").textContent = "كلمتا المرور غير متطابقتين."; return; }
+    const passwordRecord = await createSecretRecord(password);
+    const recoveryCode = createRecoveryCode();
+    const recoveryRecord = await createSecretRecord(recoveryCode.replaceAll("-",""));
+    Object.assign(state.security, {
+      username,
+      passwordHash:passwordRecord.hash,
+      passwordSalt:passwordRecord.salt,
+      passwordIterations:passwordRecord.iterations,
+      recoveryHash:recoveryRecord.hash,
+      recoverySalt:recoveryRecord.salt,
+      recoveryIterations:recoveryRecord.iterations,
+      mustChangePassword:false,
+      failedAttempts:0,
+      lockoutLevel:0,
+      lockedUntil:0
+    });
+    logOperation("ترقية حماية الحساب", "تغيير بيانات الدخول القديمة وإنشاء رمز استرداد جديد");
+    alert(`رمز استرداد الحساب الجديد:\n${recoveryCode}\n\nاكتبه في مكان آمن؛ لن يظهر مرة أخرى.`);
+    sessionStorage.setItem("moalem_session", "1");
+    startApp();
+  };
+}
+
+function lockSession(reason = "انتهت مهلة الجلسة") {
+  clearTimeout(sessionGuardTimer);
+  sessionGuardTimer = null;
+  sessionStorage.removeItem("moalem_session");
+  sessionStorage.removeItem("moalem_background_at");
+  if (!el("app")?.classList.contains("hidden")) {
+    showAuth();
+    toast(reason);
+  }
+}
+
+function resetSessionGuard() {
+  clearTimeout(sessionGuardTimer);
+  if (sessionStorage.getItem("moalem_session") !== "1") return;
+  const minutes = Number(state.settings.sessionTimeoutMinutes || 0);
+  if (minutes <= 0) return;
+  sessionGuardTimer = setTimeout(() => lockSession(), minutes * 60 * 1000);
+}
+
+function bindSessionGuard() {
+  if (sessionGuardBound) { resetSessionGuard(); return; }
+  sessionGuardBound = true;
+  ["pointerdown","keydown","touchstart"].forEach(type => document.addEventListener(type, resetSessionGuard, {passive:true}));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      sessionStorage.setItem("moalem_background_at", String(Date.now()));
+      return;
+    }
+    const backgroundAt = Number(sessionStorage.getItem("moalem_background_at") || 0);
+    const minutes = Number(state.settings.sessionTimeoutMinutes || 0);
+    sessionStorage.removeItem("moalem_background_at");
+    if (minutes > 0 && backgroundAt && Date.now() - backgroundAt >= minutes * 60 * 1000) lockSession();
+    else resetSessionGuard();
+  });
+  resetSessionGuard();
+}
+
+window.__biometricResult = success => {
+  if (!success) { toast("لم يتم التحقق بالبصمة؛ استخدم كلمة المرور"); return; }
+  sessionStorage.setItem("moalem_session", "1");
+  startApp();
+};
+
 function startApp() {
   el("auth-screen").classList.add("hidden");
   el("app").classList.remove("hidden");
@@ -396,6 +513,7 @@ function startApp() {
   ensurePrimaryClasses();
   ensureAutomaticSafetySnapshot();
   bindGlobalEvents();
+  bindSessionGuard();
   generateAbsenceAlerts(false);
   generateSmartAlerts(false);
   ensureDailyAttendanceReminder();
@@ -2506,7 +2624,7 @@ function renderOperations() {
 }
 
 function openSettings() {
-  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","تغيير كلمة المرور","تحديث كلمة مرور المدير","password"]];
+  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","حساب الدخول والحماية","المستخدم وكلمة المرور والقفل والبصمة","password"]];
   openModal("الإعدادات",`<div class="settings-menu">${items.map(([e,t,s,a])=>`<button class="feature-card" data-settings-action="${a}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</div><div class="form-actions"><button id="logout" class="btn danger">تسجيل الخروج</button></div><p class="hint">نظام الدوام وأوقات الحصص والاستراحة داخل «معلومات المدرسة» في تبويب مستقل.</p>`,root=>{
     root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else if(a==="password")openPasswordChange();else navigate(a);});
     root.querySelector("#logout").onclick=()=>{if(!confirm("تسجيل الخروج من التطبيق؟"))return;sessionStorage.removeItem("moalem_session");closeModal();showAuth();};
@@ -2555,12 +2673,51 @@ function openSocialSettings() {
 }
 
 function openPasswordChange() {
-  openModal("تغيير كلمة المرور", `<form id="password-form"><div class="field"><label>كلمة المرور الحالية</label><input name="current" type="password" required></div><div class="field"><label>كلمة المرور الجديدة</label><input name="next" type="password" minlength="8" required></div><div class="field"><label>تأكيد كلمة المرور الجديدة</label><input name="confirm" type="password" minlength="8" required></div><p id="password-error" class="error-text"></p><button class="btn primary">حفظ كلمة المرور</button></form>`, root => {
+  const biometricAvailable = Boolean(window.Android?.requestBiometricUnlock);
+  openModal("حساب الدخول والحماية", `<form id="password-form">
+    <div class="field"><label>اسم المستخدم</label><input name="username" required minlength="4" value="${escapeHTML(state.security.username)}"></div>
+    <div class="field"><label>كلمة المرور الحالية</label><input name="current" type="password" required></div>
+    <div class="field"><label>كلمة مرور جديدة (اتركها فارغة إذا لم ترد تغييرها)</label><input name="next" type="password" minlength="8"></div>
+    <div class="field"><label>تأكيد كلمة المرور الجديدة</label><input name="confirm" type="password"></div>
+    <label class="check-line"><input id="show-security-passwords" type="checkbox"> إظهار كلمات المرور أثناء الكتابة</label>
+    <div class="field"><label>قفل التطبيق بعد عدم الاستخدام</label><select name="sessionTimeoutMinutes">${[[1,"دقيقة"],[5,"٥ دقائق"],[10,"١٠ دقائق"],[30,"٣٠ دقيقة"],[0,"عدم القفل تلقائياً"]].map(([value,label])=>`<option value="${value}" ${Number(state.settings.sessionTimeoutMinutes)===value?"selected":""}>${label}</option>`).join("")}</select></div>
+    <label class="check-line"><input name="screenProtectionEnabled" type="checkbox" ${state.settings.screenProtectionEnabled?"checked":""}> منع تصوير الشاشة وإخفاء التطبيق من شاشة التطبيقات الأخيرة</label>
+    ${biometricAvailable?`<label class="check-line"><input name="biometricEnabled" type="checkbox" ${state.settings.biometricEnabled?"checked":""}> السماح بالدخول ببصمة الجهاز</label>`:""}
+    <label class="check-line"><input name="regenerateRecovery" type="checkbox"> إنشاء رمز استرداد جديد وإبطال الرمز السابق</label>
+    <p id="password-error" class="error-text"></p>
+    <div class="form-actions"><button class="btn primary">حفظ إعدادات الحماية</button><button id="lock-app-now" class="btn secondary" type="button">قفل التطبيق الآن</button></div>
+  </form>`, root => {
+    root.querySelector("#show-security-passwords").onchange = event => root.querySelectorAll('input[name="current"],input[name="next"],input[name="confirm"]').forEach(input => input.type = event.target.checked ? "text" : "password");
+    root.querySelector("#lock-app-now").onclick = () => { closeModal(); lockSession("تم قفل التطبيق"); };
     root.querySelector("#password-form").onsubmit = async event => {
-      event.preventDefault(); const fd = new FormData(event.currentTarget);
-      if (!await verifySecret(String(fd.get("current")||""),state.security.passwordHash,state.security.passwordSalt,state.security.passwordIterations)) { root.querySelector("#password-error").textContent = "كلمة المرور الحالية غير صحيحة."; return; }
-      if (String(fd.get("next") || "") !== String(fd.get("confirm") || "")) { root.querySelector("#password-error").textContent = "كلمتا المرور الجديدتان غير متطابقتين."; return; }
-      const record=await createSecretRecord(String(fd.get("next")));state.security.passwordHash=record.hash;state.security.passwordSalt=record.salt;state.security.passwordIterations=record.iterations;state.security.hashAlgorithm="PBKDF2-SHA256";logOperation("تغيير كلمة المرور", "تمت من داخل الإعدادات"); closeModal(); toast("تم تغيير كلمة المرور");
+      event.preventDefault();
+      const fd = new FormData(event.currentTarget);
+      const current = String(fd.get("current") || "");
+      if (!await verifySecret(current,state.security.passwordHash,state.security.passwordSalt,state.security.passwordIterations)) { root.querySelector("#password-error").textContent = "كلمة المرور الحالية غير صحيحة."; return; }
+      const username = String(fd.get("username") || "").trim();
+      if (username.length < 4) { root.querySelector("#password-error").textContent = "اسم المستخدم قصير جداً."; return; }
+      const next = String(fd.get("next") || "");
+      if (next && next === current) { root.querySelector("#password-error").textContent = "كلمة المرور الجديدة مطابقة للحالية."; return; }
+      if (next && next !== String(fd.get("confirm") || "")) { root.querySelector("#password-error").textContent = "كلمتا المرور الجديدتان غير متطابقتين."; return; }
+      if (next) {
+        const record = await createSecretRecord(next);
+        state.security.passwordHash=record.hash;state.security.passwordSalt=record.salt;state.security.passwordIterations=record.iterations;state.security.hashAlgorithm="PBKDF2-SHA256";
+      }
+      state.security.username = username;
+      state.settings.sessionTimeoutMinutes = Number(fd.get("sessionTimeoutMinutes") || 0);
+      state.settings.screenProtectionEnabled = fd.get("screenProtectionEnabled") === "on";
+      state.settings.biometricEnabled = biometricAvailable && fd.get("biometricEnabled") === "on";
+      let recoveryCode = "";
+      if (fd.get("regenerateRecovery") === "on") {
+        recoveryCode = createRecoveryCode();
+        const recoveryRecord = await createSecretRecord(recoveryCode.replaceAll("-",""));
+        state.security.recoveryHash=recoveryRecord.hash;state.security.recoverySalt=recoveryRecord.salt;state.security.recoveryIterations=recoveryRecord.iterations;
+      }
+      logOperation("تحديث حساب الدخول والحماية", `المستخدم: ${username}`);
+      resetSessionGuard();
+      closeModal();
+      if (recoveryCode) alert(`رمز الاسترداد الجديد:\n${recoveryCode}\n\nتم إبطال الرمز السابق. احتفظ به في مكان آمن.`);
+      toast("تم حفظ إعدادات الحماية");
     };
   });
 }

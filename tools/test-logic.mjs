@@ -9,6 +9,10 @@ const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
+if(/passwordHash:\s*"[a-f0-9]{64}"/i.test(applicationJS))throw new Error("توجد بصمة كلمة مرور افتراضية ثابتة داخل التطبيق");
+if(!applicationJS.includes("configured: false")||!applicationJS.includes("showMandatoryPasswordChange")||!applicationJS.includes("saveEncryptedDocument")||!applicationJS.includes("bindSessionGuard"))throw new Error("حماية الحساب أو التخزين المشفر أو مهلة الجلسة غير مكتملة");
+if(!applicationJS.includes("requestBiometricUnlock")||!applicationJS.includes("screenProtectionEnabled"))throw new Error("البصمة أو حماية الشاشة غير موصولة");
+
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
 if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route="homework"')||indexHTML.includes('data-route="behavior"'))throw new Error("قسم متابعة ظاهر في التنقل الرئيسي");

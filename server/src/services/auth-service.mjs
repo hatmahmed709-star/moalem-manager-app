@@ -35,11 +35,14 @@ export async function login(username, password) {
     throw Object.assign(new Error('اسم المستخدم أو كلمة المرور غير صحيحة'), { statusCode: 401 });
   }
   const token = crypto.randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
-  await pool.query(
-    `INSERT INTO auth_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-    [user.user_id, tokenHash(token), expiresAt]
-  );
+  const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  await withTransaction(async client => {
+    await client.query('DELETE FROM auth_sessions WHERE expires_at <= now() OR user_id = $1', [user.user_id]);
+    await client.query(
+      `INSERT INTO auth_sessions (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
+      [user.user_id, tokenHash(token), expiresAt]
+    );
+  });
   return {
     token,
     expires_at: expiresAt.toISOString(),

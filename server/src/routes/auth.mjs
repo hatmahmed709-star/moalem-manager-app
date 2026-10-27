@@ -6,7 +6,7 @@ function bearerToken(request) {
 }
 
 export async function authRoutes(app) {
-  app.post('/login', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+  app.post('/login', { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } }, async (request, reply) => {
     const { username, password } = request.body || {};
     if (typeof username !== 'string' || typeof password !== 'string') {
       return reply.code(400).send({ error: 'username and password are required' });
