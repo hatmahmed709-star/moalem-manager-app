@@ -34,6 +34,8 @@ if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includ
 if(!smartToolsJS.includes('function renderMaterials()')||!smartToolsJS.includes('id="upload-curriculum"')||!smartToolsJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
 if(!applicationJS.includes('id="copy-quota-to-all"')||!applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('startInterventionFeedback'))throw new Error("نسخ المواد أو سجل الكتب أو حلقة التدخل");
 if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
+if(!applicationJS.includes("data-grade-book-read")||!applicationJS.includes("data-grade-book-index")||!applicationJS.includes("data-grade-book-plan"))throw new Error("ربط كتب الصف بالقراءة والفهرسة والخطة غير مكتمل");
+if(!smartToolsJS.includes("function manualFiveEFields")||!smartToolsJS.includes("fiveE:manualFiveE"))throw new Error("نقل الخطة الخماسية إلى الخطط المحفوظة غير مكتمل");
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
@@ -91,6 +93,8 @@ const result=vm.runInContext(`(()=>{
   const chunks=chunkEducationalText("أ".repeat(2200),1000,100);if(chunks.length<2||chunks.some(chunk=>chunk.length>1000))throw new Error("تقطيع نص PDF");
   const localPlan=buildOfflineTeachingPlan({subjectEnum:"SCIENCE_GRADE_3",gradeLevel:3,conceptTitle:"دورة حياة النبات",date:"2026-09-10"});
   if(localPlan.generated_methods_json.pedagogical_methods.length!==10||!localPlan.generated_methods_json.five_e_science_plan?.engage||!localPlan.differentiated_tracks_json?.weak_intervention)throw new Error("الخطة المحلية والخماسية");
+  state.plans=[];saveAIPlanToManualPlans(localPlan);
+  if(state.plans.length!==1||state.plans[0].type!=="five"||!state.plans[0].fiveE?.exploreSteps||!state.plans[0].fiveE?.kwlKnow)throw new Error("حفظ حقول خطة العلوم الخماسية كاملة");
   state.students=[{id:"s1",classId:"c1",fullName:"حسن علي كريم",phone:"07800000000",guardianName:"علي كريم",birthDate:"2020-01-01",studentNumber:"1",repeated:false,livesWithParents:"نعم",orphan:"غير يتيم",notes:""}];
   state.behavior=[];state.attendance={};state.grades=[];state.homework={};state.operations=[];state.notifications=[];
   navigate=()=>{};
