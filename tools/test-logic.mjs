@@ -7,11 +7,16 @@ import path from "node:path";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const stylesCSS=fs.readFileSync(path.join(root,"styles.css"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 if(/passwordHash:\s*"[a-f0-9]{64}"/i.test(applicationJS))throw new Error("توجد بصمة كلمة مرور افتراضية ثابتة داخل التطبيق");
 if(!applicationJS.includes("configured: false")||!applicationJS.includes("showMandatoryPasswordChange")||!applicationJS.includes("saveEncryptedDocument")||!applicationJS.includes("bindSessionGuard"))throw new Error("حماية الحساب أو التخزين المشفر أو مهلة الجلسة غير مكتملة");
 if(!applicationJS.includes("requestBiometricUnlock")||!applicationJS.includes("screenProtectionEnabled"))throw new Error("البصمة أو حماية الشاشة غير موصولة");
+if(!applicationJS.includes("const concurrentLessons=")||!applicationJS.includes("homeSubjectGrades")||!applicationJS.includes("period-time-large"))throw new Error("موجز الحصص المتزامنة أو تخصيص مواد الصفحة الرئيسية غير مكتمل");
+if(!applicationJS.includes("optimizeBrandImage")||!applicationJS.includes("brandImageData")||!stylesCSS.includes("--brand-image"))throw new Error("رفع صورة الهوية أو استعمالها في الترويسة والخلفية غير مكتمل");
+if(!applicationJS.includes("applyAppearance")||!applicationJS.includes('id="theme-defaults"')||!applicationJS.includes("themeIntensity"))throw new Error("معاينة الثيم أو قوة اللون أو الاستعادة الافتراضية غير مكتملة");
+if(applicationJS.includes("openLegacySchoolInfoSettings"))throw new Error("توجد نسخة مكررة قديمة من إعدادات المدرسة");
 
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
@@ -101,3 +106,4 @@ context.accountRecord=accountRecord;
 if(!await vm.runInContext(`verifySecret("test-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("حماية كلمة المرور");
 if(await vm.runInContext(`verifySecret("wrong-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("رفض كلمة المرور الخاطئة");
 console.log("تم اجتياز اختبارات المنطق والتشفير",result);
+
