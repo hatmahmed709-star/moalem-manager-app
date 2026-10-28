@@ -119,7 +119,8 @@ const DEFAULT_STATE = {
     homeSubjectGrades: ["الأول","الثاني","الثالث","الرابع"],
     homeLessonScope: "school",
     uiFont: "modern",
-    themeIntensity: 20
+    themeIntensity: 20,
+    classSortPreferences: {}
   },
   classes: [],
   students: [],
@@ -162,6 +163,7 @@ let pdfJsModule = null;
 let geminiSessionKey = sessionStorage.getItem("moalem_gemini_key")||"";
 let sessionGuardTimer = null;
 let sessionGuardBound = false;
+let studentSearchTimer = null;
 
 const el = id => document.getElementById(id);
 const uid = prefix => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -1899,8 +1901,8 @@ function scheduleTaskPriority(cls,subject){if(cls.grade==="الأول"&&subject=
 function renderClasses() {
   ensurePrimaryClasses();
   const selectedClass = routeContext.classId || "";
-  const sort = routeContext.sort || "alpha";
-  const query = routeContext.query || "";
+  const sort = routeContext.sort || state.settings.classSortPreferences?.[selectedClass] || "alpha";
+  const query = String(routeContext.query || "").trim();
   if (!selectedClass) {
     const cards=GRADES.map((grade,index)=>{
       const cls=state.classes.find(c=>c.grade===grade),count=state.students.filter(s=>s.classId===cls?.id).length,subject=defaultSubjectForClass(cls?.id);
@@ -1915,9 +1917,12 @@ function renderClasses() {
   if (query) pupils = pupils.filter(s => s.fullName.includes(query) || s.phone.includes(query) || String(s.guardianName||"").includes(query));
   pupils.sort((a,b) => {
     if (sort === "modified") return (b.updatedAt||"").localeCompare(a.updatedAt||"");
-    if (sort === "age") return (a.birthDate||"9999").localeCompare(b.birthDate||"9999");
+    if (sort === "age-oldest") return (a.birthDate||"9999").localeCompare(b.birthDate||"9999");
+    if (sort === "age-youngest") return (b.birthDate||"").localeCompare(a.birthDate||"");
     if (sort === "created") return (b.createdAt||"").localeCompare(a.createdAt||"");
-    return a.fullName.localeCompare(b.fullName, "ar");
+    if (sort === "number") return String(a.studentNumber||"999999").localeCompare(String(b.studentNumber||"999999"),"ar",{numeric:true});
+    if (sort === "alpha-desc") return b.fullName.localeCompare(a.fullName,"ar");
+    return a.fullName.localeCompare(b.fullName,"ar");
   });
   const cls = byId(state.classes, selectedClass);
   const defaultSubject=defaultSubjectForClass(selectedClass);
@@ -1937,20 +1942,20 @@ function renderClasses() {
       <button class="feature-card" data-class-section="homework"><span class="emoji">✍️</span><span><strong>متابعة الواجب</strong><small>الدفتر وكتاب التمرينات</small></span><span>‹</span></button>
       <button class="feature-card" data-class-section="behavior"><span class="emoji">🌟</span><span><strong>السلوك</strong><small>الإشادات والحالات التي تحتاج متابعة</small></span><span>‹</span></button>
     </section>
-    <h2 class="section-title">أسماء التلاميذ</h2>
+    <h2 class="section-title">أسماء التلاميذ <small class="pupil-count-label">${pupils.length} من ${state.students.filter(s=>s.classId===selectedClass).length}</small></h2>
     <div class="toolbar no-print">
-      <div class="field"><label>الترتيب</label><select id="sort-filter"><option value="alpha">أبجدياً</option><option value="modified" ${sort==="modified"?"selected":""}>آخر تعديل</option><option value="age" ${sort==="age"?"selected":""}>العمر</option><option value="created" ${sort==="created"?"selected":""}>تاريخ الإضافة</option></select></div>
+      <div class="field"><label>الترتيب</label><select id="sort-filter"><option value="alpha">أبجدياً: أ ← ي</option><option value="alpha-desc" ${sort==="alpha-desc"?"selected":""}>أبجدياً: ي ← أ</option><option value="modified" ${sort==="modified"?"selected":""}>آخر تعديل</option><option value="age-oldest" ${sort==="age-oldest"?"selected":""}>العمر: الأكبر أولاً</option><option value="age-youngest" ${sort==="age-youngest"?"selected":""}>العمر: الأصغر أولاً</option><option value="created" ${sort==="created"?"selected":""}>تاريخ الإضافة</option><option value="number" ${sort==="number"?"selected":""}>رقم التلميذ</option></select></div>
       <div class="field"><label>بحث</label><input id="student-search" value="${escapeHTML(query)}" placeholder="التلميذ أو ولي الأمر أو الهاتف"></div>
     </div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${cls?classLabel(cls):"قائمة التلاميذ"} • ${state.settings.academicYear}</p></div>
-    ${pupils.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>ولي الأمر</th><th>الهاتف</th><th>المواليد</th><th class="no-print">إجراءات</th></tr></thead><tbody>${pupils.map((s,i)=>`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong>${s.notes?`<small class="hint"> • توجد ملاحظة</small>`:""}</td><td>${escapeHTML(s.guardianName)}</td><td>${escapeHTML(s.phone)}</td><td>${escapeHTML(s.birthDate||"—")}</td><td class="no-print"><button class="btn small primary" data-profile-student="${s.id}">الملف</button> <button class="btn small secondary" data-edit-student="${s.id}">تعديل</button> <button class="btn small secondary" data-whatsapp-student="${s.id}">WhatsApp</button> <button class="btn small secondary" data-message-student="${s.id}">Telegram</button></td></tr>`).join("")}</tbody></table></div>` : emptyState("👦🏻","لا يوجد تلاميذ","اضغط «إضافة تلميذ» لبدء سجل هذا الصف.")}
+    ${pupils.length ? `<div class="student-mobile-list no-print">${pupils.map((s,i)=>`<article class="student-list-card"><span class="pupil-order">${i+1}</span><button class="student-name-link" data-profile-student="${s.id}"><strong>${escapeHTML(s.fullName)}</strong><small>ولي الأمر: ${escapeHTML(s.guardianName||"—")} • ${escapeHTML(s.phone||"—")}</small><small>${studentAgeLabel(s.birthDate)}${s.notes?" • توجد ملاحظة":""}</small></button><div class="student-card-actions"><button class="btn small secondary" data-edit-student="${s.id}">تعديل</button><button class="btn small success" data-whatsapp-student="${s.id}">واتساب</button></div></article>`).join("")}</div><div class="table-wrap student-desktop-table"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>ولي الأمر</th><th>الهاتف</th><th>المواليد</th><th class="no-print">إجراءات</th></tr></thead><tbody>${pupils.map((s,i)=>`<tr><td>${i+1}</td><td><button class="student-name-link table-name-link" data-profile-student="${s.id}"><strong>${escapeHTML(s.fullName)}</strong></button>${s.notes?`<small class="hint"> • توجد ملاحظة</small>`:""}</td><td>${escapeHTML(s.guardianName||"—")}</td><td>${escapeHTML(s.phone||"—")}</td><td>${escapeHTML(s.birthDate||"—")}</td><td class="no-print"><button class="btn small primary" data-profile-student="${s.id}">الملف</button> <button class="btn small secondary" data-edit-student="${s.id}">تعديل</button> <button class="btn small secondary" data-whatsapp-student="${s.id}">WhatsApp</button> <button class="btn small secondary" data-message-student="${s.id}">Telegram</button></td></tr>`).join("")}</tbody></table></div>` : emptyState("👦🏻","لا يوجد تلاميذ","اضغط «إضافة تلميذ» لبدء سجل هذا الصف.")}
     <div class="bottom-add-student no-print"><button class="btn primary block" data-add-student>＋ إضافة تلميذ جديد إلى ${escapeHTML(classLabel(cls))}</button></div>`;
   el("back-classes").onclick=()=>navigate("classes");
   el("allow-subject-change").onchange=event=>{el("class-primary-subject").disabled=!event.target.checked;el("save-class-subject").disabled=!event.target.checked;};
   el("save-class-subject").onclick=()=>{const next=el("class-primary-subject").value;if(next===defaultSubject){toast("المادة مثبتة بالفعل");return;}cls.primarySubject=next;logOperation("تغيير المادة المثبتة للصف",`${classLabel(cls)}: ${next}`);toast(`تم تثبيت ${next} للصف`);renderClasses();};
   document.querySelectorAll("[data-class-section]").forEach(b=>b.onclick=()=>navigate(b.dataset.classSection,{classId:selectedClass,subject:defaultSubject,assessment:"يومي"}));
-  el("sort-filter").onchange = e => {routeContext.sort=e.target.value; renderClasses();};
-  el("student-search").oninput = e => {routeContext.query=e.target.value; renderClasses();};
+  el("sort-filter").onchange=e=>{routeContext.sort=e.target.value;state.settings.classSortPreferences||={};state.settings.classSortPreferences[selectedClass]=e.target.value;persist();renderClasses();};
+  el("student-search").oninput=e=>{routeContext.query=e.target.value;clearTimeout(studentSearchTimer);studentSearchTimer=setTimeout(()=>{renderClasses();requestAnimationFrame(()=>{const input=el("student-search");if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}});},160);};
   document.querySelectorAll("[data-add-student]").forEach(button=>button.onclick=()=>openStudentForm(null,selectedClass));
   el("import-students").onclick = () => navigate("importStudents",{classId:selectedClass});
   el("print-pupils").onclick = () => window.print();
@@ -1969,6 +1974,29 @@ function guardianFromName(name) {
   return parts.length >= 3 ? `${parts[1]} ${parts[2]}` : parts.slice(1).join(" ");
 }
 
+function normalizeStudentNameKey(value) {
+  return String(value||"").normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/gu,"").replace(/\s+/gu," ").trim().toLocaleLowerCase("ar");
+}
+
+function normalizeGuardianPhone(value) {
+  const arabic="٠١٢٣٤٥٦٧٨٩",eastern="۰۱۲۳۴۵۶۷۸۹";
+  let phone=String(value||"").replace(/[٠-٩]/g,d=>String(arabic.indexOf(d))).replace(/[۰-۹]/g,d=>String(eastern.indexOf(d))).replace(/[^\d+]/g,"");
+  if(phone.startsWith("+"))phone=phone.slice(1);
+  if(/^9647\d{9}$/.test(phone))phone=`0${phone.slice(3)}`;
+  if(/^7\d{9}$/.test(phone))phone=`0${phone}`;
+  return phone;
+}
+
+function studentAgeLabel(birthDate) {
+  if(!birthDate)return "المواليد غير مسجلة";
+  const birth=new Date(`${birthDate}T12:00:00`);
+  if(Number.isNaN(birth.getTime()))return `المواليد: ${birthDate}`;
+  let years=new Date().getFullYear()-birth.getFullYear();
+  const now=new Date();
+  if(now.getMonth()<birth.getMonth()||(now.getMonth()===birth.getMonth()&&now.getDate()<birth.getDate()))years--;
+  return `${Math.max(0,years)} سنوات • ${birthDate}`;
+}
+
 function openStudentForm(student, defaultClassId="") {
   ensurePrimaryClasses();
   const initialClassId=defaultClassId||state.classes[0].id;
@@ -1979,7 +2007,7 @@ function openStudentForm(student, defaultClassId="") {
     <div class="grid two"><div class="field"><label>رقم هاتف ولي الأمر *</label><input name="phone" required inputmode="tel" value="${escapeHTML(s.phone)}"></div><div class="field"><label>اسم ولي الأمر</label><input id="guardian-name" name="guardianName" value="${escapeHTML(s.guardianName)}"></div></div>
     <details class="optional-student-fields"><summary>＋ المعلومات الاختيارية</summary>
     <div class="field"><label>رقم التلميذ</label><input name="studentNumber" value="${escapeHTML(s.studentNumber||"")}"></div>
-    <div class="field"><label>تاريخ الميلاد (مقترح للصف الأول: 2020 أو كانون الثاني 2021)</label><input id="student-birth" name="birthDate" type="date" value="${escapeHTML(s.birthDate)}"></div>
+    <div class="field"><label>تاريخ الميلاد (مقترح للصف الأول: 2020 أو كانون الثاني 2021)</label><input id="student-birth" name="birthDate" type="date" value="${escapeHTML(s.birthDate)}"><div class="birth-suggestions"><button type="button" data-birth-suggestion="2020-01-01">مواليد 2020</button><button type="button" data-birth-suggestion="2021-01-01">كانون الثاني 2021</button><button type="button" data-birth-suggestion="">مسح التاريخ</button></div></div>
     <div class="grid two"><div class="field"><label>حالة اليُتم (اختياري)</label><select name="orphan">${["غير محدد","غير يتيم","يتيم الأب","يتيم الأم","يتيم الأب والأم"].map(v=>`<option ${v===s.orphan?"selected":""}>${v}</option>`).join("")}</select></div><div class="field"><label>مهنة الأب (اختياري)</label><input name="fatherJob" value="${escapeHTML(s.fatherJob)}"></div></div>
     <label class="check-line"><input name="fatherIlliterate" type="checkbox" ${s.fatherIlliterate?"checked":""}> الأب أميّ/غير متعلم</label>
     <label class="check-line"><input id="repeated-check" name="repeated" type="checkbox" ${s.repeated?"checked":""}> راسب من العام الماضي</label>
@@ -1993,18 +2021,23 @@ function openStudentForm(student, defaultClassId="") {
   </form>`;
   openModal(student?"تعديل معلومات التلميذ":"إضافة تلميذ",body,root=>{
     const full=root.querySelector("#full-name"), guardian=root.querySelector("#guardian-name");
+    if(student&&guardian.value)guardian.dataset.manual="1";
     full.oninput=()=>{if(!guardian.dataset.manual){guardian.value=guardianFromName(full.value);}};
     guardian.oninput=()=>guardian.dataset.manual="1";
+    root.querySelectorAll("[data-birth-suggestion]").forEach(button=>button.onclick=()=>{root.querySelector("#student-birth").value=button.dataset.birthSuggestion;});
     if(!student)root.querySelector("#student-class").onchange=e=>{const birth=root.querySelector("#student-birth");if(!birth.value&&byId(state.classes,e.target.value)?.grade==="الأول")birth.value="2020-01-01";};
     root.querySelector("#repeated-check").onchange=e=>root.querySelector("#repeat-fields").classList.toggle("hidden",!e.target.checked);
     root.querySelector("#lives-select").onchange=e=>root.querySelector("#lives-field").classList.toggle("hidden",e.target.value!=="لا");
     root.querySelector("#student-form").onsubmit=event=>{
-      event.preventDefault(); const fd=new FormData(event.currentTarget); const name=String(fd.get("fullName")||"").trim();
+      event.preventDefault(); const fd=new FormData(event.currentTarget); const name=String(fd.get("fullName")||"").trim().replace(/\s+/g," "),phone=normalizeGuardianPhone(fd.get("phone"));
       if(name.split(/\s+/).length<3){toast("اكتب اسم التلميذ الثلاثي");return;}
-      const duplicate=state.students.find(x=>x.id!==s.id&&x.fullName===name&&x.classId===String(fd.get("classId")));
+      if(!/^07\d{9}$/.test(phone)){toast("اكتب رقم هاتف ولي الأمر بصيغة عراقية صحيحة مثل 07xxxxxxxxx");return;}
+      const selectedClass=byId(state.classes,String(fd.get("classId"))),birthDate=String(fd.get("birthDate")||"");
+      if(selectedClass?.grade==="الأول"&&birthDate&&!(/^2020-\d{2}-\d{2}$/.test(birthDate)||/^2021-01-\d{2}$/.test(birthDate))&&!confirm("تاريخ الميلاد خارج المقترح للصف الأول (2020 أو كانون الثاني 2021). هل تريد حفظه كما هو؟"))return;
+      const duplicate=state.students.find(x=>x.id!==s.id&&normalizeStudentNameKey(x.fullName)===normalizeStudentNameKey(name)&&x.classId===String(fd.get("classId")));
       if(duplicate&&!confirm("يوجد تلميذ بالاسم نفسه في الصف. هل تريد المتابعة؟"))return;
       const now=new Date().toISOString();
-      const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone:String(fd.get("phone")||""),guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate:String(fd.get("birthDate")||""),orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
+      const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone,guardianName:String(fd.get("guardianName")||guardianFromName(name)).trim(),birthDate,orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
       if(student)state.students[state.students.findIndex(x=>x.id===s.id)]=item;else state.students.push(item);
       routeContext.classId=item.classId; logOperation(student?"تعديل تلميذ":"إضافة تلميذ",item.fullName); closeModal(); renderClasses();
     };
@@ -2209,7 +2242,7 @@ function saveHomeworkRows(key,pupils) {
 function renderStudentProfile() {
   const student=byId(state.students,routeContext.studentId);if(!student){navigate("classes");return;}
   const cls=byId(state.classes,student.classId),subject=defaultSubjectForClass(student.classId),month=routeContext.month||todayISO().slice(0,7);
-  const attendance=Object.entries(state.attendance).filter(([k,v])=>k.split("|")[1]===student.classId&&v[student.id]).map(([k,v])=>({date:k.split("|")[0],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const attendance=Object.entries(state.attendance).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],classId:k.split("|")[1],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
   const present=attendance.filter(x=>["حاضر","متأخر"].includes(x.status)).length,absent=attendance.filter(x=>["غائب","غائب بعذر"].includes(x.status)).length,attendanceRate=attendance.length?Math.round(present/attendance.length*100):null;
   const grades=state.grades.filter(g=>g.studentId===student.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))),summary=summaryForStudent(student.id,subject,month);
   const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],subject:k.split("|")[2],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
@@ -2234,12 +2267,12 @@ function renderImportStudents() {
   el("main-content").innerHTML=`${renderHeader("استيراد التلاميذ",`${classLabel(cls)} • إدخال جماعي مع كشف التكرار`)}
     <div class="toolbar"><button class="btn secondary" id="back-import">→ العودة إلى الصف</button></div>
     <section class="card"><div class="field"><label>الصق الأسماء — كل تلميذ في سطر</label><textarea id="import-text" placeholder="الاسم الثلاثي، رقم الهاتف، اسم ولي الأمر، تاريخ الميلاد، ملاحظات"></textarea></div><div class="form-actions"><button id="parse-import" class="btn primary">معاينة الأسماء</button><button id="native-spreadsheet" class="btn secondary ${window.Android?.pickStudentSpreadsheet?"":"hidden"}">اختيار Excel أو CSV</button><label class="btn secondary ${window.Android?.pickStudentSpreadsheet?"hidden":""}">اختيار CSV<input id="import-file" type="file" accept=".csv,.txt,text/csv" class="hidden"></label></div><p class="hint">على الهاتف يقرأ التطبيق ملف Excel بصيغة XLSX أو CSV مباشرة. ترتيب الأعمدة: الاسم، الهاتف، ولي الأمر، الميلاد، الملاحظات.</p></section>
-    ${rows.length?`<section class="card" style="margin-top:14px"><h2>المعاينة (${rows.length})</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>ولي الأمر</th><th>الحالة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.fullName)}</td><td>${escapeHTML(r.phone)}</td><td>${escapeHTML(r.guardianName)}</td><td><span class="pill ${r.valid&&!r.duplicate?"success":"danger"}">${r.duplicate?"مكرر":r.valid?"جاهز":"الاسم غير ثلاثي"}</span></td></tr>`).join("")}</tbody></table></div><button id="confirm-import" class="btn success" style="margin-top:12px">إضافة الأسماء السليمة</button></section>`:""}`;
+    ${rows.length?`<section class="card" style="margin-top:14px"><h2>المعاينة (${rows.length})</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>ولي الأمر</th><th>الحالة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.fullName)}</td><td>${escapeHTML(r.phone)}</td><td>${escapeHTML(r.guardianName)}</td><td><span class="pill ${r.valid&&!r.duplicate?"success":"danger"}">${r.duplicate?"مكرر":r.valid?"جاهز":escapeHTML(r.issue||"بيانات غير مكتملة")}</span></td></tr>`).join("")}</tbody></table></div><button id="confirm-import" class="btn success" style="margin-top:12px">إضافة الأسماء السليمة</button></section>`:""}`;
   el("back-import").onclick=()=>navigate("classes",{classId});
   const process=text=>{routeContext.importRows=parseStudentImport(text,classId);renderImportStudents();};
   el("parse-import").onclick=()=>process(el("import-text").value);el("import-file").onchange=e=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>process(String(reader.result||""));reader.readAsText(file,"UTF-8");};
   el("native-spreadsheet").onclick=()=>window.Android.pickStudentSpreadsheet();
-  el("confirm-import")?.addEventListener("click",()=>{const ready=rows.filter(r=>r.valid&&!r.duplicate);if(!ready.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString();ready.forEach(r=>state.students.push({...r,id:uid("student"),classId,orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",createdAt:now,updatedAt:now}));logOperation("استيراد تلاميذ",`${ready.length} تلميذاً إلى ${classLabel(cls)}`);toast(`تمت إضافة ${ready.length} تلميذاً`);navigate("classes",{classId});});
+  el("confirm-import")?.addEventListener("click",()=>{const ready=rows.filter(r=>r.valid&&!r.duplicate);if(!ready.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString();ready.forEach(r=>state.students.push({...r,id:uid("student"),classId,orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",academicLevel:"AVERAGE",learningStyleFlags:[],interventionCounter:0,needsDeeperMultisensory:false,createdAt:now,updatedAt:now}));logOperation("استيراد تلاميذ",`${ready.length} تلميذاً إلى ${classLabel(cls)}`);toast(`تمت إضافة ${ready.length} تلميذاً`);navigate("classes",{classId});});
 }
 
 window.__spreadsheetImportResult=(encoded,error)=>{if(error){toast(error);return;}try{routeContext.importRows=parseStudentImport(new TextDecoder().decode(base64ToBytes(encoded)),routeContext.classId);renderImportStudents();}catch{toast("تعذر تحليل الملف");}};
@@ -2247,11 +2280,11 @@ window.__spreadsheetImportResult=(encoded,error)=>{if(error){toast(error);return
 function parseStudentImport(text,classId) {
   const lines=String(text||"").replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const normalized=value=>String(value||"").trim().replace(/\s+/g," ");
-  return lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",";const parts=splitDelimitedLine(line,delimiter).map(normalized),fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، ");const duplicate=state.students.some(s=>s.classId===classId&&(normalized(s.fullName)===fullName||(phone&&String(s.phone).replace(/\D/g,"")===phone.replace(/\D/g,""))));return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:fullName.split(/\s+/).length>=3,duplicate};});
+  return lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",";const parts=splitDelimitedLine(line,delimiter).map(normalized),fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، ");const validName=fullName.split(/\s+/).length>=3,validPhone=/^07\d{9}$/.test(phone),duplicate=state.students.some(s=>s.classId===classId&&normalizeStudentNameKey(s.fullName)===normalizeStudentNameKey(fullName)),issue=!validName?"الاسم غير ثلاثي":!validPhone?"الهاتف غير صحيح":"";return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:validName&&validPhone,duplicate,issue};});
 }
 
 function normalizeImportedDate(value){if(!/^\d{4,5}$/.test(value))return value;const date=new Date(Date.UTC(1899,11,30)+Number(value)*86400000);return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,"0")}-${String(date.getUTCDate()).padStart(2,"0")}`;}
-function normalizeImportedPhone(value){let phone=String(value||"").trim();if(/[eE][+-]?\d+/.test(phone))phone=String(Math.round(Number(phone)));phone=phone.replace(/\.0+$/,"");if(/^7\d{9}$/.test(phone))phone=`0${phone}`;return phone;}
+function normalizeImportedPhone(value){let phone=String(value||"").trim();if(/[eE][+-]?\d+/.test(phone))phone=String(Math.round(Number(phone)));phone=phone.replace(/\.0+$/,"");return normalizeGuardianPhone(phone);}
 function splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(value);value="";}else value+=ch;}out.push(value);return out;}
 
 function numberToArabicWords(score) {
