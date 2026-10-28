@@ -193,6 +193,7 @@
 
     const originalPrefs = { ...prefs };
     let saved = false;
+    let busy = false;
     const close = () => {
       if (!saved) { prefs = originalPrefs; apply(); }
       backdrop.remove();
@@ -231,12 +232,17 @@
 
     form.onsubmit = async (event) => {
       event.preventDefault();
+      if (busy) return;
+      busy = true;
+      save.disabled = true;
       const fd = new FormData(form);
       let logoData = prefs.logoData;
       const file = logoInput.files?.[0];
       if (file) {
         if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 250000) {
           saveStatus.textContent = "صيغة الشعار غير مدعومة أو حجمه أكبر من المسموح.";
+          busy = false;
+          save.disabled = false;
           return;
         }
         try {
@@ -248,6 +254,8 @@
           });
         } catch (_error) {
           saveStatus.textContent = "تعذر قراءة صورة الشعار.";
+          busy = false;
+          save.disabled = false;
           return;
         }
       }
@@ -264,20 +272,27 @@
       const previous = prefs;
       prefs = next;
       if (!persist()) {
-        prefs = previous;
+        prefs = originalPrefs;
+        apply();
         saveStatus.textContent = "فشل حفظ الإعدادات؛ لم تُعتمد التغييرات.";
+        busy = false;
+        save.disabled = false;
         return;
       }
       saved = true;
       apply();
       close();
+      const status = document.getElementById("toast-root");
+      if (status) status.textContent = "تم حفظ إعدادات الشريط العلوي بنجاح";
     };
 
     reset.onclick = () => {
+      if (busy) return;
       const previous = prefs;
       prefs = { ...defaults };
       if (!persist()) {
         prefs = previous;
+        apply();
         saveStatus.textContent = "فشل استعادة الإعدادات الافتراضية.";
         return;
       }
