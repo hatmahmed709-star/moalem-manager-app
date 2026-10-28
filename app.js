@@ -1914,7 +1914,7 @@ function renderClasses() {
     return;
   }
   let pupils = state.students.filter(s => s.classId === selectedClass);
-  if (query) pupils = pupils.filter(s => s.fullName.includes(query) || s.phone.includes(query) || String(s.guardianName||"").includes(query));
+  if (query) pupils = pupils.filter(s => String(s.fullName||"").includes(query) || String(s.phone||"").includes(query) || String(s.guardianName||"").includes(query));
   pupils.sort((a,b) => {
     if (sort === "modified") return (b.updatedAt||"").localeCompare(a.updatedAt||"");
     if (sort === "age-oldest") return (a.birthDate||"9999").localeCompare(b.birthDate||"9999");
