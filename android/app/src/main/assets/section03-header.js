@@ -191,7 +191,10 @@
     backdrop.append(panel);
     root.replaceChildren(backdrop);
 
+    const originalPrefs = { ...prefs };
+    let saved = false;
     const close = () => {
+      if (!saved) { prefs = originalPrefs; apply(); }
       backdrop.remove();
       document.removeEventListener("keydown", onKeyDown);
     };
@@ -207,6 +210,24 @@
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop) close();
     });
+
+    const preview = () => {
+      const fd = new FormData(form);
+      prefs = {
+        ...prefs,
+        size: String(fd.get("size") || defaults.size),
+        showBanner: fd.get("showBanner") === "on",
+        showTeacher: fd.get("showTeacher") === "on",
+        showYear: fd.get("showYear") === "on",
+        primary: validColor(fd.get("primary")) ? String(fd.get("primary")) : "",
+        secondary: validColor(fd.get("secondary")) ? String(fd.get("secondary")) : "",
+        iconColor: validColor(fd.get("iconColor")) ? String(fd.get("iconColor")) : "#ffffff",
+      };
+      apply();
+      saveStatus.textContent = "معاينة مؤقتة — لم تُحفظ التغييرات";
+    };
+    form.addEventListener("input", preview);
+    form.addEventListener("change", (event) => { if (event.target !== logoInput) preview(); });
 
     form.onsubmit = async (event) => {
       event.preventDefault();
@@ -247,6 +268,7 @@
         saveStatus.textContent = "فشل حفظ الإعدادات؛ لم تُعتمد التغييرات.";
         return;
       }
+      saved = true;
       apply();
       close();
     };
@@ -259,6 +281,7 @@
         saveStatus.textContent = "فشل استعادة الإعدادات الافتراضية.";
         return;
       }
+      saved = true;
       apply();
       close();
     };
