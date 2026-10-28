@@ -198,7 +198,12 @@
       if (!saved) { prefs = originalPrefs; apply(); }
       backdrop.remove();
       document.removeEventListener("keydown", onKeyDown);
+      if (dialogObserver) dialogObserver.disconnect();
     };
+    const dialogObserver = new MutationObserver(() => {
+      if (!backdrop.isConnected) close();
+    });
+    dialogObserver.observe(root, { childList: true });
     const onKeyDown = (event) => {
       if (event.key === "Escape" && backdrop.isConnected) {
         event.preventDefault();
@@ -269,7 +274,6 @@
         iconColor: validColor(fd.get("iconColor")) ? String(fd.get("iconColor")) : "#ffffff",
         logoData,
       };
-      const previous = prefs;
       prefs = next;
       if (!persist()) {
         prefs = originalPrefs;
