@@ -689,7 +689,7 @@ tr:last-child td { border-bottom: 0; }
 .grade-integration-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
 .grade-integration-actions .btn { min-height:40px; padding:7px 5px; font-size:.6rem; }
 .grade-subject-list { display:grid; gap:6px; }
-.grade-subject-row { display:grid; grid-template-columns:34px minmax(0,1fr) 32px; align-items:center; gap:8px; min-height:50px; padding:7px 9px; border:1px solid var(--border); border-radius:12px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--primary-2) 8%,var(--surface))); }
+.grade-subject-row { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:8px; min-height:50px; padding:7px 9px; border:1px solid var(--border); border-radius:12px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--primary-2) 8%,var(--surface))); }
 .grade-subject-row > span { font-size:1rem; }
 .grade-subject-row strong,.grade-subject-row small { display:block; }
 .grade-subject-row strong { font-size:.69rem; }
@@ -743,7 +743,8 @@ tr:last-child td { border-bottom: 0; }
   .pdf-actions { grid-template-columns:1fr; }
   .smart-tool-grid { grid-template-columns:1fr 1fr; }
 }
-.grade-subject-row > b { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; color:#fff; background:var(--primary-2); font-size:.7rem; }
+.grade-subject-tail { display:flex; align-items:center; gap:5px; }
+.grade-subject-tail > b { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; color:#fff; background:var(--primary-2); font-size:.7rem; }
 .curriculum-outline-group { margin-bottom:8px; border:1px solid var(--border); border-radius:13px; background:var(--surface); overflow:hidden; }
 .curriculum-outline-group summary { display:flex; align-items:center; gap:7px; padding:10px; cursor:pointer; font-size:.71rem; font-weight:900; }
 .curriculum-outline-group summary span { margin-inline-start:auto; color:var(--muted); font-size:.56rem; }
