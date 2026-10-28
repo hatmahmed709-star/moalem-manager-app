@@ -1119,22 +1119,27 @@ function renderMaterials() {
 function gradeLabelFromNumber(gradeLevel) {return GRADES[Math.max(1,Math.min(6,Number(gradeLevel)||1))-1];}
 
 function renderGradeMaterials() {
-  const gradeLevel=Math.max(1,Math.min(6,Number(routeContext.gradeLevel)||1)),grade=gradeLabelFromNumber(gradeLevel),cls=state.classes[gradeLevel-1];
+  const gradeLevel=Math.max(1,Math.min(6,Number(routeContext.gradeLevel)||1)),grade=gradeLabelFromNumber(gradeLevel),cls=state.classes.find(item=>item.grade===grade)||state.classes[gradeLevel-1];
   const assignments=classSubjectAssignments(cls),localDocuments=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===gradeLevel);
-  const subjectRows=SUBJECTS.map(subject=>{const row=assignments.find(item=>item.subject===subject),teacher=byId(state.teachers,row?.teacherId);return `<article class="grade-subject-row"><span>${subjectEmoji(subject)}</span><div><strong>${escapeHTML(subject)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row?.weeklyCount)||0} حصة أسبوعية</small></div><b>${Number(row?.weeklyCount)||0}</b></article>`;}).join("");
+  const subjectRows=SUBJECTS.map(subject=>{const row=assignments.find(item=>item.subject===subject),teacher=byId(state.teachers,row?.teacherId),curriculum=CURRICULUM_SUBJECTS.find(item=>item.grade===gradeLevel&&item.subject===subject);return `<article class="grade-subject-row"><span>${subjectEmoji(subject)}</span><div><strong>${escapeHTML(subject)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row?.weeklyCount)||0} حصة أسبوعية</small></div><div class="grade-subject-tail"><b>${Number(row?.weeklyCount)||0}</b>${curriculum?`<button class="btn small secondary no-print" data-grade-subject-plan="${curriculum.key}">خطة</button>`:""}</div></article>`;}).join("");
+  const bookRows=localDocuments.map(item=>`<article class="curriculum-book ${item.status==="LOCAL_INDEXED"?"ready":""}"><span class="curriculum-book-icon">${curriculumSubjectMeta(item.subjectEnum).icon}</span><div><strong>${escapeHTML(item.title)}</strong><small>${curriculumRoleLabel(item.role)} • ${curriculumStatusLabel(item.status)}</small><span class="pill">${Number(item.pageCount)||0} صفحة</span><span class="pill">${Number(item.nodeCount)||0} مقطع</span></div><div class="curriculum-book-actions no-print"><button class="btn small primary" data-grade-book-read="${item.id}">قراءة</button><button class="btn small secondary" data-grade-book-index="${item.id}">فهرسة</button><button class="btn small secondary" data-grade-book-plan="${item.id}">خطة</button></div></article>`).join("");
   el("main-content").innerHTML=`${renderHeader(`مواد الصف ${grade}`, "المناهج والمفاهيم وربط الصف والخطة والجدول")}
-    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="grade-material-settings" class="btn primary">⚙️ مواد وحصص هذا الصف</button></div>
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="grade-material-settings" class="btn primary">⚙️ مواد وحصص هذا الصف</button><button id="grade-open-books" class="btn secondary">📚 إدارة الكتب</button></div>
     <nav class="grade-tabs" aria-label="اختيار الصف">${GRADES.map((name,index)=>`<button class="${index+1===gradeLevel?"active":""}" data-grade-tab="${index+1}">${index+1}<small>${name}</small></button>`).join("")}</nav>
     <section class="card grade-material-summary"><div><span class="pill success">الصف ${grade}</span><h2>${assignments.length} مواد مرتبطة</h2><p>${localDocuments.length} كتاب محفوظ • ترتبط هذه الصفحة بسجل الصف والخطة اليومية والحصة في الجدول.</p></div><span>${gradeLevel}</span></section>
     <section class="grade-integration-actions no-print"><button id="grade-open-class" class="btn secondary">👦🏻 التلاميذ والمتابعة</button><button id="grade-open-plans" class="btn secondary">📝 الخطط الدراسية</button><button id="grade-open-schedule" class="btn secondary">🗓️ الجدول اليومي</button></section>
     <h2 class="section-title">مواد الصف</h2><section class="grade-subject-list">${subjectRows}</section>
-    <h2 class="section-title">الكتب والمفاهيم المستخرجة</h2><section id="grade-curriculum-outline">${backendIsConnected()?'<div class="loading-state">جارٍ تحميل فهرس الصف الكامل...</div>':localDocuments.length?localDocuments.map(item=>`<article class="curriculum-book"><span class="curriculum-book-icon">📚</span><div><strong>${escapeHTML(item.title)}</strong><small>${curriculumStatusLabel(item.status)}</small></div></article>`).join(""):emptyState("📖","لا توجد كتب مفهرسة لهذا الصف","يمكن رفع الكتب المتاحة، وتبقى المواد العشر قابلة للإدارة حتى للصفين الخامس والسادس.")}</section>`;
+    <h2 class="section-title">الكتب والفهرسة المحلية</h2><section id="grade-curriculum-outline">${localDocuments.length?bookRows:emptyState("📖","لا توجد كتب محفوظة لهذا الصف","ارفع الكتاب من إدارة الكتب. تعمل المواد العشر حتى عند عدم توفر كتاب PDF.")}</section>`;
   document.querySelectorAll("[data-grade-tab]").forEach(button=>button.onclick=()=>navigate("gradeMaterials",{gradeLevel:Number(button.dataset.gradeTab)}));
-  el("grade-material-settings").onclick=()=>openClassQuota(cls);
-  el("grade-open-class").onclick=()=>navigate("classes",{classId:cls.id});
-  el("grade-open-plans").onclick=()=>navigate("plans",{subject:cls.primarySubject||defaultSubjectForGrade(grade)});
+  el("grade-material-settings").onclick=()=>cls?openClassQuota(cls):toast("تعذر العثور على الصف");
+  el("grade-open-books").onclick=()=>navigate("curriculumDocuments");
+  el("grade-open-class").onclick=()=>cls?navigate("classes",{classId:cls.id}):toast("تعذر العثور على الصف");
+  el("grade-open-plans").onclick=()=>navigate("plans",{subject:cls?.primarySubject||defaultSubjectForGrade(grade)});
   el("grade-open-schedule").onclick=()=>navigate("todaySchedule");
-  if(backendIsConnected())loadGradeCurriculumOutline(gradeLevel);
+  document.querySelectorAll("[data-grade-subject-plan]").forEach(button=>button.onclick=()=>navigate("aiPlanner",{subjectEnum:button.dataset.gradeSubjectPlan}));
+  document.querySelectorAll("[data-grade-book-read]").forEach(button=>button.onclick=()=>navigate("pdfReader",{documentId:button.dataset.gradeBookRead,page:1}));
+  document.querySelectorAll("[data-grade-book-index]").forEach(button=>button.onclick=()=>indexCurriculumDocument(button.dataset.gradeBookIndex,button));
+  document.querySelectorAll("[data-grade-book-plan]").forEach(button=>{button.onclick=()=>{const book=byId(state.curriculumDocuments,button.dataset.gradeBookPlan);navigate("aiPlanner",{subjectEnum:book?.subjectEnum||"",gradeLevel:book?.gradeLevel||gradeLevel});};});
 }
 
 async function loadGradeCurriculumOutline(gradeLevel) {
