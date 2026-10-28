@@ -17,6 +17,8 @@ if(!applicationJS.includes("const concurrentLessons=")||!applicationJS.includes(
 if(!applicationJS.includes("optimizeBrandImage")||!applicationJS.includes("brandImageData")||!stylesCSS.includes("--brand-image"))throw new Error("رفع صورة الهوية أو استعمالها في الترويسة والخلفية غير مكتمل");
 if(!applicationJS.includes("applyAppearance")||!applicationJS.includes('id="theme-defaults"')||!applicationJS.includes("themeIntensity"))throw new Error("معاينة الثيم أو قوة اللون أو الاستعادة الافتراضية غير مكتملة");
 if(applicationJS.includes("openLegacySchoolInfoSettings"))throw new Error("توجد نسخة مكررة قديمة من إعدادات المدرسة");
+if(!applicationJS.includes("student-mobile-list")||!applicationJS.includes("data-birth-suggestion")||!applicationJS.includes("classSortPreferences"))throw new Error("قائمة التلاميذ للهاتف أو اقتراح المواليد أو حفظ الترتيب غير مكتمل");
+if(!applicationJS.includes("normalizeStudentNameKey")||!applicationJS.includes("normalizeGuardianPhone")||!applicationJS.includes('data-profile-student'))throw new Error("تطبيع بيانات التلميذ أو فتح ملفه بالاسم غير مكتمل");
 
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
@@ -74,6 +76,11 @@ const result=vm.runInContext(`(()=>{
   if(homeworkRates("s1","c1","الرياضيات","2026-09-02").month!==75)throw new Error("نسبة الواجب");
   const imported=parseStudentImport("الاسم,الهاتف,ولي الأمر,الميلاد\\nحسن علي كريم,07800000000,علي كريم,2020-01-01","c1");
   if(imported.length!==1||!imported[0].valid||imported[0].fullName!=="حسن علي كريم")throw new Error("استيراد التلاميذ");
+  if(normalizeGuardianPhone("+964 780 000 0000")!=="07800000000")throw new Error("توحيد رقم هاتف ولي الأمر");
+  if(normalizeStudentNameKey("حَسَن ـ علي كريم")!==normalizeStudentNameKey("حسن علي كريم"))throw new Error("توحيد الاسم العربي");
+  state.students=[{id:"existing",classId:"c1",fullName:"حسن علي كريم",phone:"07800000000"}];
+  const sibling=parseStudentImport("حسين علي كريم,07800000000,علي كريم,2020-01-01","c1")[0];
+  if(!sibling.valid||sibling.duplicate)throw new Error("السماح باشتراك الإخوة في هاتف ولي الأمر");
   if(splitDelimitedLine('"حسن علي كريم","0780,000"',",")[1]!=="0780,000")throw new Error("CSV مقتبس");
   if(normalizeImportedDate("43831")!=="2020-01-01")throw new Error("تاريخ Excel");
   const registerMonths=schoolYearMonthRows("2027-02");
