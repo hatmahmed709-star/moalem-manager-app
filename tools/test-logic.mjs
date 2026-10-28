@@ -19,6 +19,9 @@ if(!applicationJS.includes("applyAppearance")||!applicationJS.includes('id="them
 if(applicationJS.includes("openLegacySchoolInfoSettings"))throw new Error("توجد نسخة مكررة قديمة من إعدادات المدرسة");
 if(!applicationJS.includes("student-mobile-list")||!applicationJS.includes("data-birth-suggestion")||!applicationJS.includes("classSortPreferences"))throw new Error("قائمة التلاميذ للهاتف أو اقتراح المواليد أو حفظ الترتيب غير مكتمل");
 if(!applicationJS.includes("normalizeStudentNameKey")||!applicationJS.includes("normalizeGuardianPhone")||!applicationJS.includes('data-profile-student'))throw new Error("تطبيع بيانات التلميذ أو فتح ملفه بالاسم غير مكتمل");
+if(!applicationJS.includes('id="daily-setup-form"')||!applicationJS.includes('question("hasPreparation"')||!applicationJS.includes('question("hasActivityBook"'))throw new Error("أسئلة ما قبل التفقد غير مكتملة");
+if(!applicationJS.includes("Array.from({length:11}")||!applicationJS.includes('class="attendance-actions daily-attendance-top"')||!applicationJS.includes('id="open-current-student"'))throw new Error("تقييم 0–10 أو أزرار الحضور العلوية أو ملف التلميذ غير مكتمل");
+if(!applicationJS.includes("قائمة الغياب وعدم الحضور")||!applicationJS.includes("data-summary-profile")||!stylesCSS.includes(".absence-name-list"))throw new Error("قائمة الغياب أو فتح ملف الغائب غير مكتمل");
 
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
@@ -72,7 +75,7 @@ const result=vm.runInContext(`(()=>{
   if(!validateScheduleAssignment({key:"صباحي|c1|2|2|slot",shift:"صباحي",classId:"c1",day:2,period:2,subject:"الرياضيات",teacherId:"t1"}).hard)throw new Error("التفريغ");
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
   if(summaryForStudent("s1","الرياضيات","2026-09").monthly!==9)throw new Error("متوسط الدرجات");
-  state.homework={"2026-09-01|c1|الرياضيات":{s1:{notebook:true,workbook:true}},"2026-09-02|c1|الرياضيات":{s1:{notebook:true,workbook:false}}};
+  state.homework={"2026-09-01|c1|الرياضيات":{s1:{notebook:true,workbook:true}},"2026-09-02|c1|الرياضيات":{s1:{notebook:true,workbook:false}},"2026-09-03|c1|الرياضيات":{s1:{notebook:false,workbook:false,status:"لا يوجد واجب"}}};
   if(homeworkRates("s1","c1","الرياضيات","2026-09-02").month!==75)throw new Error("نسبة الواجب");
   const imported=parseStudentImport("الاسم,الهاتف,ولي الأمر,الميلاد\\nحسن علي كريم,07800000000,علي كريم,2020-01-01","c1");
   if(imported.length!==1||!imported[0].valid||imported[0].fullName!=="حسن علي كريم")throw new Error("استيراد التلاميذ");
@@ -89,7 +92,11 @@ const result=vm.runInContext(`(()=>{
   const localPlan=buildOfflineTeachingPlan({subjectEnum:"SCIENCE_GRADE_3",gradeLevel:3,conceptTitle:"دورة حياة النبات",date:"2026-09-10"});
   if(localPlan.generated_methods_json.pedagogical_methods.length!==10||!localPlan.generated_methods_json.five_e_science_plan?.engage||!localPlan.differentiated_tracks_json?.weak_intervention)throw new Error("الخطة المحلية والخماسية");
   state.students=[{id:"s1",classId:"c1",fullName:"حسن علي كريم",phone:"07800000000",guardianName:"علي كريم",birthDate:"2020-01-01",studentNumber:"1",repeated:false,livesWithParents:"نعم",orphan:"غير يتيم",notes:""}];
-  state.behavior=[];
+  state.behavior=[];state.attendance={};state.grades=[];state.homework={};state.operations=[];state.notifications=[];
+  navigate=()=>{};
+  const dailySession={date:"2026-09-03",classId:"c1",records:{},cursor:0,completed:false};
+  saveDailyInspection({session:dailySession,pupils:state.students,index:0,student:state.students[0],cls:{id:"c1",grade:"الأول"},subject:"الرياضيات",status:"حاضر",score:0,skill:"عام",homework:"لا يوجد واجب",behavior:"طبيعي",note:""});
+  if(state.attendance["2026-09-03|c1"].s1.status!=="حاضر"||state.grades[0]?.score!==0||dailySession.cursor!==1)throw new Error("الحفظ الفوري للتفقد أو قبول درجة صفر");
   const primaryReport=primaryGradeRegister(state.students[0],"الرياضيات","2027-02",1);
   if(!primaryReport.includes("سجل الدرجات للصفوف الأولية")||!primaryReport.includes("رقم الصفحة")||!primaryReport.includes("حسن علي كريم"))throw new Error("نموذج طباعة الصف الأول");
   state.settings.periodsPerDay=6;
