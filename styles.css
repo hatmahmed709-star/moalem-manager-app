@@ -261,6 +261,19 @@ body.dark .nav-item.active { color:#fff; }
 .class-card:active { transform:translateY(1px); }
 .bottom-add-student { margin-top:16px; padding:14px; border:1px dashed color-mix(in srgb,var(--accent) 70%,var(--border)); border-radius:16px; background:color-mix(in srgb,var(--accent) 7%,var(--surface)); }
 body.dark .class-card { color:#15243a; border-color:#f4cc64; }
+.pupil-count-label { display:inline-block; margin-inline-start:6px; color:var(--muted); font-size:.62rem; font-weight:700; }
+.student-mobile-list { display:none; gap:7px; }
+.student-list-card { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:8px; align-items:center; padding:9px; border:1px solid var(--border); border-right:4px solid var(--accent); border-radius:13px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--primary-2) 10%,var(--surface))); }
+.student-name-link { min-width:0; padding:0; border:0; color:inherit; background:transparent; text-align:right; }
+.student-name-link strong,.student-name-link small { display:block; }
+.student-name-link strong { color:var(--primary-2); font-size:.72rem; }
+.student-name-link small { margin-top:2px; color:var(--muted); font-size:.57rem; line-height:1.5; white-space:normal; }
+.student-name-link:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:5px; }
+.table-name-link strong { font-size:inherit; }
+.student-card-actions { display:grid; gap:4px; }
+.student-card-actions .btn { min-width:58px; padding:6px; font-size:.58rem; }
+.birth-suggestions { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+.birth-suggestions button { padding:5px 8px; border:1px solid var(--border); border-radius:999px; color:var(--primary-2); background:var(--surface-2); font-size:.58rem; font-weight:800; }
 .hero {
   position: relative;
   overflow: hidden;
@@ -777,6 +790,8 @@ tr:last-child td { border-bottom: 0; }
   .teacher-name-banner { width:min(100%,190px); }
   .school-brand small { font-size:.54rem; }
   .class-subject-setting { grid-template-columns:1fr; }
+  .student-mobile-list { display:grid; }
+  .student-desktop-table { display:none; }
   .home-check-controls { grid-template-columns:1fr; }
   .home-check-progress { min-height:54px; }
   .home-daily-check .home-check-controls { grid-template-columns:minmax(0,1fr) 72px; }
