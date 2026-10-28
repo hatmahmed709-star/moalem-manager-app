@@ -114,7 +114,12 @@ const DEFAULT_STATE = {
     geminiRememberKey: true,
     sessionTimeoutMinutes: 10,
     screenProtectionEnabled: false,
-    biometricEnabled: false
+    biometricEnabled: false,
+    brandImageData: "",
+    homeSubjectGrades: ["الأول","الثاني","الثالث","الرابع"],
+    homeLessonScope: "school",
+    uiFont: "modern",
+    themeIntensity: 20
   },
   classes: [],
   students: [],
@@ -278,32 +283,96 @@ async function verifySecret(value, hash, salt, iterations) {
   return await legacyHashPassword(value) === hash;
 }
 
-function applySettings() {
-  document.body.classList.toggle("dark", !!state.settings.darkMode);
-  const theme = THEMES.find(item => item.key === state.settings.themeKey) || THEMES[0];
-  const [primary, primary2, accent, teal] = theme.colors;
-  document.documentElement.style.setProperty("--primary", primary);
-  document.documentElement.style.setProperty("--primary-2", primary2);
-  document.documentElement.style.setProperty("--accent", accent);
-  document.documentElement.style.setProperty("--teal", teal);
-  document.documentElement.style.setProperty("--plan-font", planFontValue(state.settings.planFont));
-  const shell = document.querySelector(".app-shell");
-  if (shell) shell.classList.toggle("no-watermark", !state.settings.backgroundEnabled);
-  if (el("school-name")) el("school-name").textContent = state.settings.schoolName;
-  if (el("academic-year")) el("academic-year").textContent = state.settings.academicYear;
-  const banner=document.querySelector(".teacher-name-banner");
-  if(banner)banner.alt=state.settings.teacherName||"الأستاذ أكرم حاتم الغزالي";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.settings.darkMode ? "#0e1723" : primary);
-  try { window.Android?.setScreenProtection?.(Boolean(state.settings.screenProtectionEnabled)); } catch { /* المتصفح لا يملك حماية شاشة Android */ }
+function interfaceFontValue(key) {
+  return ({
+    modern: '"Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif',
+    naskh: '"Noto Naskh Arabic", "Traditional Arabic", Tahoma, sans-serif',
+    system: 'system-ui, "Noto Sans Arabic", Tahoma, Arial, sans-serif'
+  })[key] || 'system-ui, Tahoma, Arial, sans-serif';
 }
 
 function planFontValue(key) {
   return ({
-    school: '"Lateef", "Noto Naskh Arabic", Tahoma, sans-serif',
-    ruqaa: '"Aref Ruqaa", "Noto Naskh Arabic", Tahoma, sans-serif',
+    school: '"Lateef", "Noto Naskh Arabic", "Traditional Arabic", Tahoma, sans-serif',
+    ruqaa: '"Aref Ruqaa", "Noto Naskh Arabic", "Traditional Arabic", Tahoma, sans-serif',
     naskh: '"Noto Naskh Arabic", "Traditional Arabic", Tahoma, sans-serif',
-    formal: '"Noto Kufi Arabic", Tahoma, Arial, sans-serif'
+    formal: '"Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif'
   })[key] || 'Tahoma, Arial, sans-serif';
+}
+
+function brandImageSource(settings=state.settings) {
+  return settings.brandImageData || "assets/name-bg.jpg";
+}
+
+function applyAppearance(settings=state.settings) {
+  const dark=Boolean(settings.darkMode);
+  const theme=THEMES.find(item=>item.key===settings.themeKey)||THEMES[0];
+  const [primary,primary2,accent,teal]=theme.colors;
+  const intensity=Math.min(34,Math.max(12,Number(settings.themeIntensity)||20));
+  const root=document.documentElement.style;
+  document.body.classList.toggle("dark",dark);
+  document.body.dataset.theme=theme.key;
+  root.setProperty("--primary",primary);
+  root.setProperty("--primary-2",primary2);
+  root.setProperty("--accent",accent);
+  root.setProperty("--teal",teal);
+  root.setProperty("--font",interfaceFontValue(settings.uiFont));
+  root.setProperty("--plan-font",planFontValue(settings.planFont));
+  root.setProperty("--theme-intensity",`${intensity}%`);
+  if(dark){
+    root.setProperty("--bg",`color-mix(in srgb, ${primary} ${Math.min(38,intensity+9)}%, #07101b)`);
+    root.setProperty("--surface",`color-mix(in srgb, ${primary2} ${Math.min(40,intensity+8)}%, #121b27)`);
+    root.setProperty("--surface-2",`color-mix(in srgb, ${primary2} ${Math.min(52,intensity+18)}%, #152232)`);
+    root.setProperty("--surface-strong",`color-mix(in srgb, ${primary2} ${Math.min(62,intensity+26)}%, #18283a)`);
+    root.setProperty("--text","#f1f5f9");
+    root.setProperty("--muted",`color-mix(in srgb, ${primary2} 24%, #c7d2df)`);
+    root.setProperty("--border",`color-mix(in srgb, ${primary2} 48%, #344759)`);
+  }else{
+    root.setProperty("--bg",`color-mix(in srgb, ${primary} ${intensity}%, #f2f6fa)`);
+    root.setProperty("--surface",`color-mix(in srgb, ${primary2} ${Math.max(10,intensity-7)}%, #ffffff)`);
+    root.setProperty("--surface-2",`color-mix(in srgb, ${primary2} ${Math.min(38,intensity+3)}%, #ffffff)`);
+    root.setProperty("--surface-strong",`color-mix(in srgb, ${primary2} ${Math.min(48,intensity+11)}%, #ffffff)`);
+    root.setProperty("--text","#172332");
+    root.setProperty("--muted",`color-mix(in srgb, ${primary} 64%, #788696)`);
+    root.setProperty("--border",`color-mix(in srgb, ${primary2} ${Math.min(44,intensity+14)}%, #dce4ec)`);
+  }
+  const brand=brandImageSource(settings);
+  root.setProperty("--brand-image",`url("${brand.replaceAll('"',"%22")}")`);
+  const shell=document.querySelector(".app-shell");
+  if(shell)shell.classList.toggle("no-watermark",!settings.backgroundEnabled);
+  const banner=document.querySelector(".teacher-name-banner");
+  if(banner){banner.src=brand;banner.alt=settings.teacherName||"هوية المدرسة";}
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#0e1723":primary);
+}
+
+function applySettings() {
+  applyAppearance(state.settings);
+  if(el("school-name"))el("school-name").textContent=state.settings.schoolName;
+  if(el("academic-year"))el("academic-year").textContent=state.settings.academicYear;
+  try { window.Android?.setScreenProtection?.(Boolean(state.settings.screenProtectionEnabled)); } catch { /* المتصفح لا يملك حماية شاشة Android */ }
+}
+
+function fileAsDataURL(file) {
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result||""));
+    reader.onerror=()=>reject(new Error("تعذر قراءة الصورة"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function optimizeBrandImage(file) {
+  if(!file?.type?.startsWith("image/"))throw new Error("اختر ملف صورة صالحاً");
+  if(file.size>8*1024*1024)throw new Error("حجم الصورة أكبر من 8 ميغابايت");
+  const source=await fileAsDataURL(file);
+  const image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("تعذر فتح الصورة"));image.src=source;});
+  const maxWidth=1400,maxHeight=600,scale=Math.min(1,maxWidth/image.naturalWidth,maxHeight/image.naturalHeight);
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+  return canvas.toDataURL("image/jpeg",.86);
 }
 
 async function showAuth() {
@@ -933,11 +1002,20 @@ function incompleteDailyClass() {
   })||state.classes.find(c=>state.students.some(s=>s.classId===c.id));
 }
 
+function normalizedTeacherName(value) {
+  return String(value||"").replace(/الأستاذ|الاستاذ|المعلم|المدرس/gu,"").replace(/[\sـ]+/gu,"").trim();
+}
+
 function renderHome() {
+  ensurePrimaryClasses();
   const period = getCurrentPeriod();
   const todayDay = new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(new Date());
   const dayIndex = DAYS.indexOf(todayDay);
-  const scheduleEntry = period && dayIndex >= 0 ? Object.entries(state.schedule).find(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===period.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===period.number;})?.[1] : null;
+  const concurrentLessons=period&&dayIndex>=0?Object.entries(state.schedule).filter(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===period.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===period.number;}):[];
+  const ownName=normalizedTeacherName(state.settings.teacherName);
+  const ownTeacherIds=new Set(state.teachers.filter(teacher=>normalizedTeacherName(teacher.name)===ownName).map(teacher=>teacher.id));
+  const lessonScope=state.settings.homeLessonScope==="mine"?"mine":"school";
+  const visibleLessons=lessonScope==="mine"?concurrentLessons.filter(([,item])=>ownTeacherIds.has(item.teacherId)||normalizedTeacherName(item.teacher)===ownName):concurrentLessons;
   const incompleteClasses = state.classes.filter(c => {
     const key = `${todayISO()}|${c.id}`;
     const pupils = state.students.filter(s => s.classId === c.id);
@@ -957,15 +1035,23 @@ function renderHome() {
   const dailyPupils=state.students.filter(s=>s.classId===dailyClass?.id);
   const dailySession=state.dailySessions?.[`${todayISO()}|${dailyClass?.id}`];
   const checkedCount=dailySession?Object.keys(dailySession.records||{}).filter(id=>dailyPupils.some(s=>s.id===id)).length:0;
-  const homeSubjects=["الأول","الثاني","الثالث","الرابع"].map((grade,index)=>{
+  const selectedGrades=(Array.isArray(state.settings.homeSubjectGrades)&&state.settings.homeSubjectGrades.length?state.settings.homeSubjectGrades:["الأول","الثاني","الثالث","الرابع"]).filter(grade=>GRADES.includes(grade));
+  const homeSubjects=selectedGrades.map(grade=>{
     const cls=state.classes.find(c=>c.grade===grade);
-    return {grade,cls,subject:defaultSubjectForClass(cls?.id),emoji:["🔢","📖","🔬","🌱"][index]};
+    const subject=defaultSubjectForClass(cls?.id);
+    return {grade,cls,subject,emoji:subjectEmoji(subject)};
   });
+  const lessonMarkup=visibleLessons.length?visibleLessons.map(([key,item])=>{
+    const classId=key.split("|")[1],cls=byId(state.classes,classId);
+    return `<article class="current-lesson-card"><strong>${escapeHTML(item.subject||"مادة غير محددة")}</strong><span>${escapeHTML(item.className||classLabel(cls)||"صف غير محدد")}</span><small>${escapeHTML(item.teacher||byId(state.teachers,item.teacherId)?.name||"لم يحدد المعلم")}</small></article>`;
+  }).join(""):`<div class="current-lesson-empty">${period?(lessonScope==="mine"?"لا توجد حصة مسجلة باسمك في هذا الوقت.":"لم تُسجل حصص لهذا الوقت."):"راجع جدول اليوم أو أضف خطة جديدة."}</div>`;
   el("main-content").innerHTML = `
     <section class="hero">
       <div class="today">${fmtDate()}</div>
       <h1>${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : "لا توجد حصة جارية الآن"}</h1>
-      <p>${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")}` : period ? `${period.start} – ${period.end}` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
+      ${period?`<div class="period-time-large"><span>البداية</span><strong>${period.start}</strong><i>—</i><span>النهاية</span><strong>${period.end}</strong></div>`:""}
+      <div class="current-lesson-heading"><strong>${lessonScope==="mine"?"حصصي الآن":"حصص المدرسة الآن"}</strong><span>${visibleLessons.length} حصة</span></div>
+      <div class="current-lesson-list">${lessonMarkup}</div>
       <div class="chip-row"><span class="chip">⏱️ مدة الحصة ${state.settings.periodMinutes} دقيقة</span><span class="chip">📅 ${state.settings.academicYear}</span></div>
     </section>
 
@@ -2638,6 +2724,11 @@ function openSchoolInfoSettings(initialTab="identity") {
       <section data-school-settings-panel="identity">
         <div class="field"><label>اسم المدرسة</label><input name="schoolName" required value="${escapeHTML(s.schoolName)}"></div><div class="field"><label>اسم المعلم/المدير</label><input name="teacherName" required value="${escapeHTML(s.teacherName)}"></div>
         <div class="grid two"><div class="field"><label>السنة الدراسية</label><input name="academicYear" required value="${escapeHTML(s.academicYear)}"></div><div class="field"><label>نوع المدرسة</label><select name="schoolGender"><option ${s.schoolGender==="بنين"?"selected":""}>بنين</option><option ${s.schoolGender==="بنات"?"selected":""}>بنات</option><option ${s.schoolGender==="مختلطة"?"selected":""}>مختلطة</option></select></div></div>
+        <h3>صورة الهوية في أعلى التطبيق</h3>
+        <div class="brand-image-editor"><img id="brand-image-preview" src="${escapeHTML(brandImageSource(s))}" alt="معاينة صورة الهوية"><div><input id="brand-image-input" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">تُصغّر الصورة تلقائياً وتحفظ داخل التطبيق. الحد الأعلى 8 ميغابايت.</p><button id="reset-brand-image" class="btn small secondary" type="button">استعادة الصورة الأصلية</button></div></div>
+        <h3>إعداد الصفحة الرئيسية</h3>
+        <div class="grid two"><div class="field"><label>الحصص الظاهرة في موجز الوقت</label><select name="homeLessonScope"><option value="school" ${s.homeLessonScope!=="mine"?"selected":""}>كل حصص المدرسة</option><option value="mine" ${s.homeLessonScope==="mine"?"selected":""}>حصص المعلم/المدير فقط</option></select></div><div class="field"><label>خط واجهة التطبيق</label><select name="uiFont"><option value="modern" ${s.uiFont==="modern"?"selected":""}>عصري واضح</option><option value="naskh" ${s.uiFont==="naskh"?"selected":""}>نسخ عربي</option><option value="system" ${s.uiFont==="system"?"selected":""}>خط الجهاز</option></select></div></div>
+        <div class="home-grade-options"><strong>الصفوف الظاهرة في «موادي وتلاميذي»</strong><div class="chip-checks">${GRADES.map(grade=>`<label><input type="checkbox" name="homeSubjectGrades" value="${grade}" ${(s.homeSubjectGrades||["الأول","الثاني","الثالث","الرابع"]).includes(grade)?"checked":""}><span>الصف ${grade}</span></label>`).join("")}</div></div>
         <h3>حدود التنبيهات الذكية</h3><div class="grid two"><div class="field"><label>تنبيه الغياب بعد عدد أيام</label><input name="absenceAlertDays" type="number" min="1" max="30" value="${s.absenceAlertDays}"></div><div class="field"><label>درجة انخفاض المستوى</label><input name="lowScoreThreshold" type="number" min="1" max="10" value="${s.lowScoreThreshold}"></div><div class="field"><label>عدد التقييمات المنخفضة</label><input name="lowScoreAlertCount" type="number" min="2" max="10" value="${s.lowScoreAlertCount}"></div><div class="field"><label>مرات عدم إنجاز الواجب</label><input name="homeworkAlertCount" type="number" min="2" max="10" value="${s.homeworkAlertCount}"></div><div class="field"><label>مرات تكرار السلوك</label><input name="behaviorAlertCount" type="number" min="2" max="10" value="${s.behaviorAlertCount}"></div></div>
       </section>
       <section data-school-settings-panel="schedule" class="hidden">
@@ -2649,22 +2740,38 @@ function openSchoolInfoSettings(initialTab="identity") {
       </section>
       <div class="form-actions"><button class="btn primary">حفظ جميع المعلومات</button><button id="manage-school-year" class="btn secondary" type="button">إدارة السنة الدراسية</button><button id="open-data-safety" class="btn secondary" type="button">سلة المحذوفات</button></div>
     </form>`,root=>{
+      let pendingBrandImage=s.brandImageData||"";
+      const brandPreview=root.querySelector("#brand-image-preview"),brandInput=root.querySelector("#brand-image-input");
+      brandInput.onchange=async()=>{const file=brandInput.files?.[0];if(!file)return;try{brandInput.disabled=true;pendingBrandImage=await optimizeBrandImage(file);brandPreview.src=pendingBrandImage;toast("تم تجهيز صورة الهوية؛ اضغط حفظ لاعتمادها");}catch(error){toast(error.message);}finally{brandInput.disabled=false;}};
+      root.querySelector("#reset-brand-image").onclick=()=>{pendingBrandImage="";brandPreview.src="assets/name-bg.jpg";brandInput.value="";};
       const selectTab=tab=>{root.querySelectorAll("[data-school-settings-tab]").forEach(button=>button.classList.toggle("active",button.dataset.schoolSettingsTab===tab));root.querySelectorAll("[data-school-settings-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.schoolSettingsPanel!==tab));};
       const updateShiftPreview=()=>{const reversed=root.querySelector('[name="schedulePhase"]:checked')?.value==="after";root.querySelector("#school-shift-preview").innerHTML=`<div><strong>المدرسة الأصلية</strong><div class="chip-row">${DAYS.map((day,index)=>`<span class="chip">${day}: ${shiftForSchedulePhase(index,reversed)}</span>`).join("")}</div></div><div><strong>المدرسة الفرعية — دوام معاكس</strong><div class="chip-row">${DAYS.map((day,index)=>`<span class="chip">${day}: ${shiftForSchedulePhase(index,reversed,"secondary")}</span>`).join("")}</div></div>`;};
       root.querySelectorAll("[data-school-settings-tab]").forEach(button=>button.onclick=()=>selectTab(button.dataset.schoolSettingsTab));root.querySelectorAll('[name="schedulePhase"]').forEach(input=>input.onchange=updateShiftPreview);selectTab(initialTab);updateShiftPreview();
-      root.querySelector("#school-info-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),periodsPerDay=Number(fd.get("periodsPerDay")),breakAfter=Number(fd.get("breakAfter"));if(breakAfter>=periodsPerDay){toast("يجب أن تكون الاستراحة قبل الحصة الأخيرة");selectTab("schedule");return;}const phaseChanged=applySchedulePhase(fd.get("schedulePhase")==="after");Object.assign(state.settings,{schoolName:String(fd.get("schoolName")),teacherName:String(fd.get("teacherName")),academicYear:String(fd.get("academicYear")),schoolGender:String(fd.get("schoolGender")),absenceAlertDays:Number(fd.get("absenceAlertDays")),lowScoreThreshold:Number(fd.get("lowScoreThreshold")),lowScoreAlertCount:Number(fd.get("lowScoreAlertCount")),homeworkAlertCount:Number(fd.get("homeworkAlertCount")),behaviorAlertCount:Number(fd.get("behaviorAlertCount")),morningStart:String(fd.get("morningStart")),eveningStart:String(fd.get("eveningStart")),periodMinutes:Number(fd.get("periodMinutes")),periodGapMinutes:Number(fd.get("periodGapMinutes")),periodsPerDay,breakAfter,breakMinutes:Number(fd.get("breakMinutes")),morningBreakEnabled:fd.get("morningBreakEnabled")==="on",eveningBreakEnabled:fd.get("eveningBreakEnabled")==="on",bellsEnabled:fd.get("bellsEnabled")==="on"});logOperation("تعديل معلومات المدرسة والدوام",`${state.settings.schoolName} • ${phaseChanged?(state.settings.scheduleReversed?"بعد نصف السنة":"قبل نصف السنة"):"دون تغيير مرحلة الدوام"}`);if(phaseChanged)notify("تم تغيير نظام الدوام","تم عكس أيام الدوام وتحديث الجدول والتنبيهات وفق مرحلة السنة.","warning");syncNativeBellSchedule();closeModal();navigate(currentRoute,routeContext);};
+      root.querySelector("#school-info-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),periodsPerDay=Number(fd.get("periodsPerDay")),breakAfter=Number(fd.get("breakAfter")),homeSubjectGrades=fd.getAll("homeSubjectGrades").map(String).filter(grade=>GRADES.includes(grade));if(breakAfter>=periodsPerDay){toast("يجب أن تكون الاستراحة قبل الحصة الأخيرة");selectTab("schedule");return;}if(!homeSubjectGrades.length){toast("اختر صفاً واحداً على الأقل للصفحة الرئيسية");selectTab("identity");return;}const phaseChanged=applySchedulePhase(fd.get("schedulePhase")==="after");Object.assign(state.settings,{schoolName:String(fd.get("schoolName")),teacherName:String(fd.get("teacherName")),academicYear:String(fd.get("academicYear")),schoolGender:String(fd.get("schoolGender")),brandImageData:pendingBrandImage,homeLessonScope:String(fd.get("homeLessonScope")||"school"),homeSubjectGrades,uiFont:String(fd.get("uiFont")||"modern"),absenceAlertDays:Number(fd.get("absenceAlertDays")),lowScoreThreshold:Number(fd.get("lowScoreThreshold")),lowScoreAlertCount:Number(fd.get("lowScoreAlertCount")),homeworkAlertCount:Number(fd.get("homeworkAlertCount")),behaviorAlertCount:Number(fd.get("behaviorAlertCount")),morningStart:String(fd.get("morningStart")),eveningStart:String(fd.get("eveningStart")),periodMinutes:Number(fd.get("periodMinutes")),periodGapMinutes:Number(fd.get("periodGapMinutes")),periodsPerDay,breakAfter,breakMinutes:Number(fd.get("breakMinutes")),morningBreakEnabled:fd.get("morningBreakEnabled")==="on",eveningBreakEnabled:fd.get("eveningBreakEnabled")==="on",bellsEnabled:fd.get("bellsEnabled")==="on"});logOperation("تعديل معلومات المدرسة والدوام",`${state.settings.schoolName} • ${phaseChanged?(state.settings.scheduleReversed?"بعد نصف السنة":"قبل نصف السنة"):"دون تغيير مرحلة الدوام"}`);if(phaseChanged)notify("تم تغيير نظام الدوام","تم عكس أيام الدوام وتحديث الجدول والتنبيهات وفق مرحلة السنة.","warning");syncNativeBellSchedule();closeModal();navigate(currentRoute,routeContext);};
       root.querySelector("#manage-school-year").onclick=()=>{closeModal();navigate("schoolYear");};root.querySelector("#open-data-safety").onclick=()=>{closeModal();navigate("dataSafety");};
     });
 }
 
-function openLegacySchoolInfoSettings() {
-  const s=state.settings;
-  openModal("معلومات المدرسة",`<form id="school-info-form"><div class="field"><label>اسم المدرسة</label><input name="schoolName" required value="${escapeHTML(s.schoolName)}"></div><div class="field"><label>اسم المعلم/المدير</label><input name="teacherName" required value="${escapeHTML(s.teacherName)}"></div><div class="grid two"><div class="field"><label>السنة الدراسية</label><input name="academicYear" required value="${escapeHTML(s.academicYear)}"></div><div class="field"><label>نوع المدرسة</label><select name="schoolGender"><option ${s.schoolGender==="بنين"?"selected":""}>بنين</option><option ${s.schoolGender==="بنات"?"selected":""}>بنات</option><option ${s.schoolGender==="مختلطة"?"selected":""}>مختلطة</option></select></div></div><h3>حدود التنبيهات الذكية</h3><div class="grid two"><div class="field"><label>تنبيه الغياب بعد عدد أيام</label><input name="absenceAlertDays" type="number" min="1" max="30" value="${s.absenceAlertDays}"></div><div class="field"><label>درجة انخفاض المستوى</label><input name="lowScoreThreshold" type="number" min="1" max="10" value="${s.lowScoreThreshold}"></div><div class="field"><label>عدد التقييمات المنخفضة</label><input name="lowScoreAlertCount" type="number" min="2" max="10" value="${s.lowScoreAlertCount}"></div><div class="field"><label>مرات عدم إنجاز الواجب</label><input name="homeworkAlertCount" type="number" min="2" max="10" value="${s.homeworkAlertCount}"></div><div class="field"><label>مرات تكرار السلوك</label><input name="behaviorAlertCount" type="number" min="2" max="10" value="${s.behaviorAlertCount}"></div></div><div class="form-actions"><button class="btn primary">حفظ المعلومات</button><button id="manage-school-year" class="btn secondary" type="button">إدارة السنة الدراسية</button><button id="open-data-safety" class="btn secondary" type="button">سلة المحذوفات</button></div></form>`,root=>{root.querySelector("#school-info-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{schoolName:String(fd.get("schoolName")),teacherName:String(fd.get("teacherName")),academicYear:String(fd.get("academicYear")),schoolGender:String(fd.get("schoolGender")),absenceAlertDays:Number(fd.get("absenceAlertDays")),lowScoreThreshold:Number(fd.get("lowScoreThreshold")),lowScoreAlertCount:Number(fd.get("lowScoreAlertCount")),homeworkAlertCount:Number(fd.get("homeworkAlertCount")),behaviorAlertCount:Number(fd.get("behaviorAlertCount"))});logOperation("تعديل معلومات المدرسة",state.settings.schoolName);closeModal();navigate(currentRoute,routeContext);};root.querySelector("#manage-school-year").onclick=()=>{closeModal();navigate("schoolYear");};root.querySelector("#open-data-safety").onclick=()=>{closeModal();navigate("dataSafety");};});
-}
-
 function openThemeSettings() {
   const s=state.settings;
-  openModal("الثيمات والألوان",`<form id="theme-form"><label class="check-line"><input name="darkMode" type="checkbox" ${s.darkMode?"checked":""}> الوضع الداكن</label><div class="theme-picker">${THEMES.map(theme=>`<label class="theme-option"><input type="radio" name="themeKey" value="${theme.key}" ${(s.themeKey||"default")===theme.key?"checked":""}><span class="theme-swatch" style="--swatch-1:${theme.colors[0]};--swatch-2:${theme.colors[1]};--swatch-3:${theme.colors[2]}"><span>${theme.icon}</span><strong>${theme.name}</strong><small><i></i><i></i><i></i></small></span></label>`).join("")}</div><label class="check-line"><input name="backgroundEnabled" type="checkbox" ${s.backgroundEnabled?"checked":""}> إظهار صورة الاسم كخلفية</label><div class="field"><label>الخط الافتراضي للخطة</label><select name="planFont"><option value="school" ${s.planFont==="school"?"selected":""}>يدوي مدرسي</option><option value="ruqaa" ${s.planFont==="ruqaa"?"selected":""}>الرقعة</option><option value="naskh" ${s.planFont==="naskh"?"selected":""}>النسخ</option><option value="formal" ${s.planFont==="formal"?"selected":""}>رسمي</option></select></div><button class="btn primary">حفظ المظهر</button></form>`,root=>{root.querySelector("#theme-form").onchange=e=>{if(["darkMode","themeKey"].includes(e.target.name)){const fd=new FormData(e.currentTarget);state.settings.darkMode=fd.get("darkMode")==="on";state.settings.themeKey=String(fd.get("themeKey")||"default");persist();}};root.querySelector("#theme-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{darkMode:fd.get("darkMode")==="on",themeKey:String(fd.get("themeKey")||"default"),backgroundEnabled:fd.get("backgroundEnabled")==="on",planFont:String(fd.get("planFont"))});logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");closeModal();navigate(currentRoute,routeContext);};});
+  openModal("الثيمات والألوان",`<form id="theme-form">
+    <div class="theme-preview-card"><span>معاينة مباشرة</span><strong id="theme-preview-name">${escapeHTML(THEMES.find(theme=>theme.key===s.themeKey)?.name||"افتراضي")}</strong><small>لن تُحفظ التغييرات إلا بعد الضغط على «حفظ المظهر».</small></div>
+    <label class="check-line"><input name="darkMode" type="checkbox" ${s.darkMode?"checked":""}> الوضع الداكن</label>
+    <div class="field"><label>قوة ظهور لون الثيم: <output id="theme-intensity-output">${Number(s.themeIntensity)||20}%</output></label><input name="themeIntensity" type="range" min="12" max="34" step="1" value="${Number(s.themeIntensity)||20}"></div>
+    <div class="theme-picker">${THEMES.map(theme=>`<label class="theme-option"><input type="radio" name="themeKey" value="${theme.key}" ${(s.themeKey||"default")===theme.key?"checked":""}><span class="theme-swatch" style="--swatch-1:${theme.colors[0]};--swatch-2:${theme.colors[1]};--swatch-3:${theme.colors[2]}"><span>${theme.icon}</span><strong>${theme.name}</strong><small><i></i><i></i><i></i></small></span></label>`).join("")}</div>
+    <label class="check-line"><input name="backgroundEnabled" type="checkbox" ${s.backgroundEnabled?"checked":""}> إظهار صورة الهوية كخلفية داخل الصفحات</label>
+    <div class="grid two"><div class="field"><label>خط واجهة التطبيق</label><select name="uiFont"><option value="modern" ${s.uiFont==="modern"?"selected":""}>عصري واضح</option><option value="naskh" ${s.uiFont==="naskh"?"selected":""}>نسخ عربي</option><option value="system" ${s.uiFont==="system"?"selected":""}>خط الجهاز</option></select></div><div class="field"><label>الخط الافتراضي للخطة</label><select name="planFont"><option value="school" ${s.planFont==="school"?"selected":""}>يدوي مدرسي</option><option value="ruqaa" ${s.planFont==="ruqaa"?"selected":""}>الرقعة</option><option value="naskh" ${s.planFont==="naskh"?"selected":""}>النسخ</option><option value="formal" ${s.planFont==="formal"?"selected":""}>رسمي</option></select></div></div>
+    <div class="form-actions"><button class="btn primary">حفظ المظهر</button><button id="theme-defaults" class="btn secondary" type="button">استعادة المظهر الافتراضي</button><button id="theme-cancel" class="btn secondary" type="button">إلغاء</button></div>
+  </form>`,root=>{
+    const form=root.querySelector("#theme-form");
+    const preview=()=>{const fd=new FormData(form),themeKey=String(fd.get("themeKey")||"default"),intensity=Number(fd.get("themeIntensity"))||20;root.querySelector("#theme-intensity-output").textContent=`${intensity}%`;root.querySelector("#theme-preview-name").textContent=THEMES.find(theme=>theme.key===themeKey)?.name||"افتراضي";applyAppearance({...state.settings,darkMode:fd.get("darkMode")==="on",themeKey,themeIntensity:intensity,backgroundEnabled:fd.get("backgroundEnabled")==="on",uiFont:String(fd.get("uiFont")||"modern"),planFont:String(fd.get("planFont")||"school")});};
+    form.oninput=preview;
+    form.onchange=preview;
+    root.querySelector("#theme-defaults").onclick=()=>{form.elements.darkMode.checked=false;form.elements.themeIntensity.value=20;form.elements.themeKey.value="default";form.elements.backgroundEnabled.checked=true;form.elements.uiFont.value="modern";form.elements.planFont.value="school";preview();};
+    root.querySelector("#theme-cancel").onclick=closeModal;
+    form.onsubmit=e=>{e.preventDefault();const fd=new FormData(form);Object.assign(state.settings,{darkMode:fd.get("darkMode")==="on",themeKey:String(fd.get("themeKey")||"default"),themeIntensity:Number(fd.get("themeIntensity"))||20,backgroundEnabled:fd.get("backgroundEnabled")==="on",uiFont:String(fd.get("uiFont")||"modern"),planFont:String(fd.get("planFont")||"school")});logOperation("تغيير مظهر التطبيق",`${THEMES.find(t=>t.key===state.settings.themeKey)?.name||""} • قوة اللون ${state.settings.themeIntensity}%`);closeModal();navigate(currentRoute,routeContext);};
+    preview();
+  });
 }
 
 function openSocialSettings() {
@@ -2730,7 +2837,7 @@ function openAlerts() {
 function openModal(title, body, onReady) {
   closeModal();const tpl=el("modal-template").content.cloneNode(true);tpl.querySelector(".modal-title").textContent=title;tpl.querySelector(".modal-body").innerHTML=body;el("modal-root").appendChild(tpl);const root=el("modal-root").firstElementChild;root.querySelector(".modal-close").onclick=closeModal;root.addEventListener("click",e=>{if(e.target===root)closeModal();});onReady?.(root);
 }
-function closeModal(){el("modal-root").innerHTML="";}
+function closeModal(){el("modal-root").innerHTML="";if(typeof state!=="undefined")applySettings();}
 function printModal(){document.body.classList.add("printing-modal");window.print();setTimeout(()=>document.body.classList.remove("printing-modal"),700);}
 
 document.addEventListener("DOMContentLoaded",()=>{
@@ -2738,3 +2845,4 @@ document.addEventListener("DOMContentLoaded",()=>{
   applySettings();
   if(state.security.configured&&sessionStorage.getItem("moalem_session")==="1")startApp();else showAuth();
 });
+
