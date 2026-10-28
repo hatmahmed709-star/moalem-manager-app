@@ -1746,7 +1746,13 @@ function renderClasses() {
   el("save-class-subject").onclick=()=>{const next=el("class-primary-subject").value;if(next===defaultSubject){toast("المادة مثبتة بالفعل");return;}cls.primarySubject=next;logOperation("تغيير المادة المثبتة للصف",`${classLabel(cls)}: ${next}`);toast(`تم تثبيت ${next} للصف`);renderClasses();};
   document.querySelectorAll("[data-class-section]").forEach(b=>b.onclick=()=>navigate(b.dataset.classSection,{classId:selectedClass,subject:defaultSubject,assessment:"يومي"}));
   el("sort-filter").onchange = e => {routeContext.sort=e.target.value; renderClasses();};
-  el("student-search").oninput = e => {routeContext.query=e.target.value; renderClasses();};
+  el("student-search").oninput = e => {
+    routeContext.query=e.target.value;
+    const cursor=e.target.selectionStart;
+    renderClasses();
+    const next=el("student-search");
+    if(next){next.focus();try{next.setSelectionRange(cursor,cursor);}catch(_error){/* unsupported input selection */}}
+  };
   document.querySelectorAll("[data-add-student]").forEach(button=>button.onclick=()=>openStudentForm(null,selectedClass));
   el("import-students").onclick = () => navigate("importStudents",{classId:selectedClass});
   el("print-pupils").onclick = () => window.print();
@@ -2043,7 +2049,9 @@ window.__spreadsheetImportResult=(encoded,error)=>{if(error){toast(error);return
 function parseStudentImport(text,classId) {
   const lines=String(text||"").replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const normalized=value=>String(value||"").trim().replace(/\s+/g," ");
-  return lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",";const parts=splitDelimitedLine(line,delimiter).map(normalized),fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، ");const duplicate=state.students.some(s=>s.classId===classId&&(normalized(s.fullName)===fullName||(phone&&String(s.phone).replace(/\D/g,"")===phone.replace(/\D/g,""))));return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:fullName.split(/\s+/).length>=3,duplicate};});
+  const seenNames=new Set();
+  const seenPhones=new Set();
+  return lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",";const parts=splitDelimitedLine(line,delimiter).map(normalized),fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، ");const nameKey=fullName.toLocaleLowerCase("ar"),phoneKey=phone.replace(/\D/g,"");const duplicate=seenNames.has(nameKey)||(phoneKey&&seenPhones.has(phoneKey))||state.students.some(s=>s.classId===classId&&(normalized(s.fullName).toLocaleLowerCase("ar")===nameKey||(phoneKey&&String(s.phone).replace(/\D/g,"")===phoneKey)));if(nameKey)seenNames.add(nameKey);if(phoneKey)seenPhones.add(phoneKey);return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:fullName.split(/\s+/).length>=3,duplicate:Boolean(duplicate)};});
 }
 
 function normalizeImportedDate(value){if(!/^\d{4,5}$/.test(value))return value;const date=new Date(Date.UTC(1899,11,30)+Number(value)*86400000);return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,"0")}-${String(date.getUTCDate()).padStart(2,"0")}`;}
