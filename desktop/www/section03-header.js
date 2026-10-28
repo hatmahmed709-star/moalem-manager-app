@@ -194,7 +194,10 @@
     const originalPrefs = { ...prefs };
     let saved = false;
     let busy = false;
+    let closed = false;
     const close = () => {
+      if (closed) return;
+      closed = true;
       if (!saved) { prefs = originalPrefs; apply(); }
       backdrop.remove();
       document.removeEventListener("keydown", onKeyDown);
@@ -237,7 +240,7 @@
 
     form.onsubmit = async (event) => {
       event.preventDefault();
-      if (busy) return;
+      if (busy || closed) return;
       busy = true;
       save.disabled = true;
       const fd = new FormData(form);
@@ -264,6 +267,7 @@
           return;
         }
       }
+      if (closed || !backdrop.isConnected) return;
       const next = {
         size: String(fd.get("size") || defaults.size),
         showBanner: fd.get("showBanner") === "on",
@@ -291,7 +295,7 @@
     };
 
     reset.onclick = () => {
-      if (busy) return;
+      if (busy || closed) return;
       const previous = prefs;
       prefs = { ...defaults };
       if (!persist()) {
