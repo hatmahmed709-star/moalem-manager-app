@@ -10,6 +10,8 @@
     showYear: true,
     primary: "",
     secondary: "",
+    iconColor: "#ffffff",
+    logoData: "",
   };
 
   const validColor = (value) => /^#[0-9a-fA-F]{6}$/.test(String(value || ""));
@@ -26,6 +28,8 @@
         showYear: raw.showYear !== false,
         primary: validColor(raw.primary) ? raw.primary : "",
         secondary: validColor(raw.secondary) ? raw.secondary : "",
+        iconColor: validColor(raw.iconColor) ? raw.iconColor : "#ffffff",
+        logoData: typeof raw.logoData === "string" && /^data:image\/(?:png|jpeg|webp);base64,/.test(raw.logoData) && raw.logoData.length < 500000 ? raw.logoData : "",
       };
     } catch (_error) {
       return { ...defaults };
@@ -37,8 +41,9 @@
   function persist() {
     try {
       localStorage.setItem(KEY, JSON.stringify(prefs));
+      return true;
     } catch (_error) {
-      // read-only storage or browser privacy restrictions
+      return false;
     }
   }
 
@@ -59,7 +64,11 @@
     header.dataset.section03Size = size;
 
     const banner = header.querySelector(".teacher-name-banner");
-    if (banner) banner.hidden = !prefs.showBanner;
+    if (banner) {
+      banner.hidden = !prefs.showBanner;
+      const nextLogo = prefs.logoData || "assets/name-bg.jpg";
+      if (banner.getAttribute("src") !== nextLogo) banner.setAttribute("src", nextLogo);
+    }
 
     const year = header.querySelector("#academic-year");
     if (year) year.hidden = !prefs.showYear;
@@ -79,6 +88,7 @@
 
     header.style.setProperty("--section03-primary", prefs.primary || "var(--primary)");
     header.style.setProperty("--section03-secondary", prefs.secondary || "var(--primary-2)");
+    header.style.setProperty("--section03-icon-color", prefs.iconColor);
   }
 
   function openSettingsDialog() {
@@ -145,6 +155,18 @@
     addCheck("showYear", "إظهار السنة الدراسية");
     addColor("primary", "اللون الأساسي");
     addColor("secondary", "اللون الثانوي");
+    addColor("iconColor", "لون الأيقونات");
+    const logoLabel = document.createElement("label");
+    logoLabel.textContent = "تغيير شعار المدرسة (PNG أو JPEG أو WebP، حتى ٢٥٠ كيلوبايت)";
+    const logoInput = document.createElement("input");
+    logoInput.type = "file";
+    logoInput.accept = "image/png,image/jpeg,image/webp";
+    logoLabel.append(logoInput);
+    form.append(logoLabel);
+    const saveStatus = document.createElement("p");
+    saveStatus.setAttribute("role", "status");
+    saveStatus.setAttribute("aria-live", "polite");
+    form.append(saveStatus);
 
     const actions = document.createElement("div");
     actions.className = "form-actions";
@@ -186,25 +208,57 @@
       if (event.target === backdrop) close();
     });
 
-    form.onsubmit = (event) => {
+    form.onsubmit = async (event) => {
       event.preventDefault();
       const fd = new FormData(form);
-      prefs = {
+      let logoData = prefs.logoData;
+      const file = logoInput.files?.[0];
+      if (file) {
+        if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 250000) {
+          saveStatus.textContent = "صيغة الشعار غير مدعومة أو حجمه أكبر من المسموح.";
+          return;
+        }
+        try {
+          logoData = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(new Error("read failed"));
+            reader.readAsDataURL(file);
+          });
+        } catch (_error) {
+          saveStatus.textContent = "تعذر قراءة صورة الشعار.";
+          return;
+        }
+      }
+      const next = {
         size: String(fd.get("size") || defaults.size),
         showBanner: fd.get("showBanner") === "on",
         showTeacher: fd.get("showTeacher") === "on",
         showYear: fd.get("showYear") === "on",
         primary: validColor(fd.get("primary")) ? String(fd.get("primary")) : "",
         secondary: validColor(fd.get("secondary")) ? String(fd.get("secondary")) : "",
+        iconColor: validColor(fd.get("iconColor")) ? String(fd.get("iconColor")) : "#ffffff",
+        logoData,
       };
-      persist();
+      const previous = prefs;
+      prefs = next;
+      if (!persist()) {
+        prefs = previous;
+        saveStatus.textContent = "فشل حفظ الإعدادات؛ لم تُعتمد التغييرات.";
+        return;
+      }
       apply();
       close();
     };
 
     reset.onclick = () => {
+      const previous = prefs;
       prefs = { ...defaults };
-      persist();
+      if (!persist()) {
+        prefs = previous;
+        saveStatus.textContent = "فشل استعادة الإعدادات الافتراضية.";
+        return;
+      }
       apply();
       close();
     };
@@ -221,7 +275,12 @@
         grid-template-columns:minmax(44px,auto) minmax(0,1fr) minmax(44px,auto);
       }
       .app-header .school-brand{min-width:0;overflow:hidden;}
-      .app-header .icon-button{min-width:44px;min-height:44px;}
+      .app-header .icon-button{min-width:44px;min-height:44px;color:var(--section03-icon-color,#fff);}
+      .app-header #settings-button{grid-column:1;}
+      .app-header .school-brand{grid-column:2;}
+      .app-header #alerts-button{grid-column:3;}
+      .app-header{direction:rtl;}
+      .app-header[data-section03-size="medium"]{padding-block:7px;}
       .section03-teacher-name{display:block;font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
       .section03-teacher-name[hidden],.teacher-name-banner[hidden],#academic-year[hidden]{display:none!important;}
       .app-header[data-section03-size="small"] .teacher-name-banner{max-width:150px;}
@@ -241,10 +300,8 @@
 
     apply();
 
-    const observer = new MutationObserver(() => {
-      if (document.querySelector(".app-header")) apply();
-    });
-    observer.observe(header, { childList: true, subtree: true });
+    // Header preferences are reapplied after the existing app settings refresh.
+    // Avoid observing mutations generated by apply() itself.
   }
 
   if (document.readyState === "loading") {
