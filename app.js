@@ -382,7 +382,7 @@ async function showAuth() {
       state.security.hashAlgorithm="PBKDF2-SHA256";
       logOperation("ترقية حماية الحساب", "تمت ترقية بصمة كلمة المرور القديمة تلقائياً");
     }
-    if(!first&&!state.security.recoveryHash){const recoveryCode=createRecoveryCode(),recoveryRecord=await createSecretRecord(recoveryCode.replaceAll("-",""));state.security.recoveryHash=recoveryRecord.hash;state.security.recoverySalt=recoveryRecord.salt;state.security.recoveryIterations=recoveryRecord.iterations;alert(`رمز استرداد الحساب:\n${recoveryCode}\n\nاكتبه في مكان آمن؛ لن يظهر مرة أخرى.`);}
+    if(!first&&!state.security.mustChangePassword&&!state.security.recoveryHash){const recoveryCode=createRecoveryCode(),recoveryRecord=await createSecretRecord(recoveryCode.replaceAll("-",""));state.security.recoveryHash=recoveryRecord.hash;state.security.recoverySalt=recoveryRecord.salt;state.security.recoveryIterations=recoveryRecord.iterations;alert(`رمز استرداد الحساب:\n${recoveryCode}\n\nاكتبه في مكان آمن؛ لن يظهر مرة أخرى.`);}
     state.security.failedAttempts = 0;
     state.security.lockoutLevel = 0;
     state.security.lockedUntil = 0;
