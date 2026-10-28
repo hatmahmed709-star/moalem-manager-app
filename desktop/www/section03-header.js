@@ -181,12 +181,18 @@
     cancel.className = "btn secondary";
     cancel.textContent = "إلغاء";
 
+    const removeLogo = document.createElement("button");
+    removeLogo.type = "button";
+    removeLogo.className = "btn secondary";
+    removeLogo.textContent = "إزالة الشعار المخصص";
+    let logoRemoved = false;
+
     const reset = document.createElement("button");
     reset.type = "button";
     reset.className = "btn secondary";
     reset.textContent = "استعادة الافتراضي";
 
-    actions.append(save, cancel, reset);
+    actions.append(save, cancel, reset, removeLogo);
     panel.append(heading, form, actions);
     backdrop.append(panel);
     root.replaceChildren(backdrop);
@@ -220,6 +226,15 @@
       if (event.target === backdrop) close();
     });
 
+    removeLogo.onclick = () => {
+      if (busy || closed) return;
+      logoRemoved = true;
+      logoInput.value = "";
+      prefs = { ...prefs, logoData: "" };
+      apply();
+      saveStatus.textContent = "معاينة إزالة الشعار — اضغط حفظ للاعتماد";
+    };
+
     const preview = () => {
       const fd = new FormData(form);
       prefs = {
@@ -244,7 +259,7 @@
       busy = true;
       save.disabled = true;
       const fd = new FormData(form);
-      let logoData = prefs.logoData;
+      let logoData = logoRemoved ? "" : prefs.logoData;
       const file = logoInput.files?.[0];
       if (file) {
         if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 250000) {
