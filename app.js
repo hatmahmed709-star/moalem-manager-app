@@ -2072,20 +2072,23 @@ function renderAttendance() {
   state.attendance[key] ||= {};
   state.dailySessions ||= {};
   const session=state.dailySessions[key];
-  const counts = Object.values(state.attendance[key]).reduce((acc,x)=>(acc[x.status]=(acc[x.status]||0)+1,acc),{});
+  const counts = pupils.map(student=>state.attendance[key][student.id]).filter(Boolean).reduce((acc,x)=>(acc[x.status]=(acc[x.status]||0)+1,acc),{});
+  const absentPupils=pupils.map(student=>({student,record:state.attendance[key][student.id]})).filter(item=>["غائب","غائب بعذر","مريض","إجازة","استئذان"].includes(item.record?.status));
   el("main-content").innerHTML = `${renderHeader("الحضور والغياب", "سجل يومي تلقائي مع تنبيه الغياب المتكرر")}
     <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="attendance-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>اليوم والتاريخ</label><input id="attendance-date" type="date" value="${date}"></div></div>
     <div class="chip-row"><span class="chip">حاضر: ${counts["حاضر"]||0}</span><span class="chip">غائب: ${(counts["غائب"]||0)+(counts["غائب بعذر"]||0)}</span><span class="chip">متأخر: ${counts["متأخر"]||0}</span><span class="chip">إجازة: ${counts["إجازة"]||0}</span></div>
+    ${classId&&pupils.length?`<section class="card absence-overview"><div class="absence-overview-heading"><div><span class="pill ${absentPupils.length?"danger":"success"}">قائمة الغياب وعدم الحضور</span><h2>${absentPupils.length?`${absentPupils.length} تلميذ`:"لا يوجد غياب مسجل"}</h2></div><span class="absence-count">${absentPupils.length}</span></div>${absentPupils.length?`<div class="absence-name-list">${absentPupils.map(({student,record})=>`<button class="absence-name" data-attendance-profile="${student.id}"><strong>${escapeHTML(student.fullName)}</strong><small>${escapeHTML(record.status)}</small></button>`).join("")}</div>`:`<p class="hint">تظهر أسماء الغائبين هنا فور تسجيل الحالة.</p>`}</section>`:""}
     ${classId&&pupils.length?`<section class="card daily-launch no-print" style="margin:14px 0"><div><span class="pill success">الحضور + التقييم + الواجب + السلوك</span><h2>${session&&!session.completed?"متابعة تفقّد التلاميذ":"ابدأ تفقّد التلاميذ"}</h2><p>تسجيل جميع المعلومات اليومية لكل تلميذ مرة واحدة.</p></div><button id="start-daily-check" class="btn primary block">${session&&!session.completed?`متابعة من ${Number(session.cursor||0)+1} من ${pupils.length}`:"ابدأ تفقّد التلاميذ"}</button></section>`:""}
     <div class="toolbar no-print" style="margin-top:14px"><button id="all-present" class="btn success">✓ حضور الكل</button><button id="save-attendance" class="btn primary">حفظ سجل اليوم</button><button id="print-attendance" class="btn secondary">🖨️ طباعة</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل الحضور • ${fmtDate(date)} • ${classLabel(byId(state.classes,classId))}</p></div>
-    ${!classId?emptyState("✅","اختر الصف","اختر الصف لبدء تسجيل الحضور."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى هذا الصف أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الحالة</th><th>الوقت/السبب</th></tr></thead><tbody>${pupils.map((s,i)=>{const rec=state.attendance[key][s.id]||{status:"غير مسجل",note:""};return`<tr><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td><select class="table-select attendance-status" data-student="${s.id}">${ATTENDANCE_STATUSES.map(v=>`<option ${v===rec.status?"selected":""}>${v}</option>`).join("")}</select></td><td><input class="table-input attendance-note" data-student="${s.id}" value="${escapeHTML(rec.note||"")}" placeholder="اختياري"></td></tr>`}).join("")}</tbody></table></div>`}`;
+    ${!classId?emptyState("✅","اختر الصف","اختر الصف لبدء تسجيل الحضور."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى هذا الصف أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الحالة</th><th>الوقت/السبب</th></tr></thead><tbody>${pupils.map((s,i)=>{const rec=state.attendance[key][s.id]||{status:"غير مسجل",note:""};return`<tr><td>${i+1}</td><td><button class="student-name-link table-name-link" data-attendance-profile="${s.id}"><strong>${escapeHTML(s.fullName)}</strong></button></td><td><select class="table-select attendance-status" data-student="${s.id}">${ATTENDANCE_STATUSES.map(v=>`<option ${v===rec.status?"selected":""}>${v}</option>`).join("")}</select></td><td><input class="table-input attendance-note" data-student="${s.id}" value="${escapeHTML(rec.note||"")}" placeholder="اختياري"></td></tr>`}).join("")}</tbody></table></div>`}`;
   el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
   el("attendance-date").onchange=e=>{routeContext.date=e.target.value;renderAttendance();};
   el("start-daily-check")?.addEventListener("click",()=>navigate("dailyCheckin",{classId,date,index:Number(session?.cursor||0)}));
   el("all-present").onclick=()=>{pupils.forEach(s=>state.attendance[key][s.id]={status:"حاضر",note:"",updatedAt:new Date().toISOString()});logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
   document.querySelectorAll(".attendance-status").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   document.querySelectorAll(".attendance-note").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
+  document.querySelectorAll("[data-attendance-profile]").forEach(button=>button.onclick=()=>navigate("studentProfile",{studentId:button.dataset.attendanceProfile}));
   el("save-attendance").onclick=()=>{document.querySelectorAll(".attendance-status").forEach(x=>saveAttendanceRow(key,x.dataset.student,false));generateAbsenceAlerts(true);logOperation("حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date}`);toast("تم حفظ سجل الحضور");renderAttendance();};
   el("print-attendance").onclick=()=>window.print();
 }
@@ -2102,13 +2105,43 @@ function generateAbsenceAlerts(showToast) {
   let added=0;
   for(const student of state.students){
     const records=Object.entries(state.attendance).filter(([key,val])=>val[student.id]).map(([key,val])=>({date:key.split("|")[0],status:val[student.id].status})).sort((a,b)=>b.date.localeCompare(a.date));
-    let consecutive=0; for(const r of records){if(r.status==="غائب")consecutive++;else break;}
+    let consecutive=0; for(const r of records){if(["غائب","غائب بعذر","مريض"].includes(r.status))consecutive++;else break;}
     if(consecutive>=threshold){const marker=`absence:${student.id}:${records[0]?.date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,category:"attendance",at:new Date().toISOString(),title:"غياب متكرر",message:`التلميذ ${student.fullName} غائب ${consecutive} أيام متتالية.`,kind:"danger",read:false});added++;}}
   }
   persist(); if(showToast&&added)toast(`تم إنشاء ${added} تنبيه غياب متكرر`);
 }
 
 function dailySessionKey(date,classId){return `${date}|${classId}`;}
+
+function dailyInspectionTiming(date) {
+  const period=date===todayISO()?getCurrentPeriod():null;
+  return period?{label:`الحصة ${ordinal(period.number)} — ${period.shift}`,start:period.start,end:period.end}:null;
+}
+
+function renderDailyCheckinSetup(session,pupils,cls) {
+  const saved=session.setup||{hasHomework:true,hasPreparation:true,hasActivityBook:true};
+  const question=(name,title,description,value)=>`<fieldset class="daily-setup-question"><legend>${escapeHTML(title)}</legend><p>${escapeHTML(description)}</p><div class="yes-no-choice"><label><input type="radio" name="${name}" value="yes" ${value?"checked":""}><span>نعم</span></label><label><input type="radio" name="${name}" value="no" ${!value?"checked":""}><span>لا</span></label></div></fieldset>`;
+  el("main-content").innerHTML=`${renderHeader("إعداد تفقد اليوم",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
+    <form id="daily-setup-form" class="card daily-setup-card">
+      <span class="pill success">قبل ظهور أسماء التلاميذ</span>
+      <h2>ما المطلوب متابعته اليوم؟</h2>
+      <p class="hint">اختيار «لا» يخفي تقييم ذلك الجزء من جميع تلاميذ الصف لهذا اليوم، ويمكن تعديل الاختيارات لاحقاً.</p>
+      ${question("hasHomework","هل لديهم واجب بيتي؟","متابعة كتابة الواجب في الدفتر.",saved.hasHomework)}
+      ${question("hasPreparation","هل لديهم تحضير يومي؟","إظهار التقييم اليومي من 0 إلى 10 والمهارة المقيمة.",saved.hasPreparation)}
+      ${question("hasActivityBook","هل لديهم واجب في كتاب النشاط أو التمرينات؟","متابعة إنجاز كتاب النشاط أو كتاب التمرينات.",saved.hasActivityBook)}
+      <div class="form-actions"><button class="btn primary" type="submit">بدء تفقد ${pupils.length} تلميذاً</button>${session.setup?`<button id="cancel-daily-setup" class="btn secondary" type="button">إلغاء</button>`:""}</div>
+    </form>`;
+  el("daily-setup-form").onsubmit=event=>{
+    event.preventDefault();
+    const data=new FormData(event.currentTarget);
+    session.setup={hasHomework:data.get("hasHomework")==="yes",hasPreparation:data.get("hasPreparation")==="yes",hasActivityBook:data.get("hasActivityBook")==="yes",updatedAt:new Date().toISOString()};
+    session.cursor=Math.min(Number(session.cursor||0),Math.max(0,pupils.length-1));
+    session.completed=false;
+    logOperation("تحديد عناصر التفقد اليومي",`${classLabel(cls)} • تحضير ${session.setup.hasPreparation?"نعم":"لا"} • واجب ${session.setup.hasHomework?"نعم":"لا"} • نشاط ${session.setup.hasActivityBook?"نعم":"لا"}`);
+    navigate("dailyCheckin",{classId:session.classId,date:session.date,index:session.cursor});
+  };
+  el("cancel-daily-setup")?.addEventListener("click",()=>navigate("dailyCheckin",{classId:session.classId,date:session.date,index:Number(session.cursor||0)}));
+}
 
 function renderDailyCheckin() {
   const classId=routeContext.classId||state.classes[0]?.id||"",date=routeContext.date||todayISO();
@@ -2117,6 +2150,8 @@ function renderDailyCheckin() {
   state.dailySessions ||= {};
   const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
   state.dailySessions[key]=session;
+  if(!session.setup&&Object.keys(session.records||{}).length)session.setup={hasHomework:true,hasPreparation:true,hasActivityBook:true,migrated:true};
+  if(routeContext.configure||(!session.setup&&!routeContext.summary)){renderDailyCheckinSetup(session,pupils,cls);return;}
   if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
   const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=defaultSubjectForClass(classId);
   const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
@@ -2124,32 +2159,40 @@ function renderDailyCheckin() {
   const homework=state.homework?.[`${date}|${classId}|${subject}`]?.[student.id]||{};
   const behavior=state.behavior.find(x=>x.sourceKey===`${key}|${student.id}`);
   const existing=session.records?.[student.id]||{};
-  const score=grade?.score??existing.score??"";
+  const setup=session.setup||{hasHomework:true,hasPreparation:true,hasActivityBook:true},timing=dailyInspectionTiming(date);
+  const score=setup.hasPreparation?(grade?.score??existing.score??""):"";
   const skillOptions=cls?.grade==="الأول"&&subject==="الرياضيات"?["عام","أتأكد","أحل","أتحدث","أفكر","أتدرب","كتاب التمرينات"]:["عام","فهم الدرس","المشاركة","حل التمارين","الحفظ","القراءة","كتابة الواجب"];
   const skill=grade?.skill||existing.skill||"عام";
-  const savedHomework=existing.homework||homeworkChoiceFromRecord(homework)||"كلاهما",homeworkChoice=savedHomework==="غائب"?"كلاهما":savedHomework;
+  const homeworkOptions=setup.hasHomework&&setup.hasActivityBook?["كلاهما","الدفتر","كتاب التمرينات","غير مكتمل"]:setup.hasHomework?["الدفتر","غير مكتمل"]:setup.hasActivityBook?["كتاب التمرينات","غير مكتمل"]:[];
+  const defaultHomework=setup.hasHomework&&setup.hasActivityBook?"كلاهما":setup.hasHomework?"الدفتر":setup.hasActivityBook?"كتاب التمرينات":"لا يوجد واجب";
+  const savedHomework=existing.homework||homeworkChoiceFromRecord(homework)||defaultHomework,homeworkChoice=savedHomework==="غائب"?defaultHomework:savedHomework;
   const behaviorChoice=existing.behavior||behavior?.kind||"طبيعي";
   const progress=Math.round((index/pupils.length)*100);
   el("main-content").innerHTML=`${renderHeader("التفقد اليومي الموحّد",`${classLabel(cls)} • ${fmtDate(date)}`)}
     <section class="daily-inspection card">
       <div class="inspection-top"><span>التلميذ ${index+1} من ${pupils.length}</span><strong>${progress}%</strong></div><div class="progress"><span style="width:${progress}%"></span></div>
-      <div class="student-focus"><div class="student-avatar">${escapeHTML(student.fullName.trim().charAt(0)||"ت")}</div><h2>${escapeHTML(student.fullName)}</h2><p>ولي الأمر: ${escapeHTML(student.guardianName||"غير مسجل")}</p></div>
-      <div class="inspection-section"><h3>⭐ التقييم اليومي</h3><div class="score-picker">${Array.from({length:10},(_,i)=>i+1).map(n=>`<button class="score-button ${Number(score)===n?"selected":""}" data-daily-score="${n}">${n}</button>`).join("")}</div><button id="not-assessed" class="btn small secondary ${score===""?"active":""}" type="button">غير مُقيّم</button><h3 style="margin-top:12px">المهارة المقيمة</h3><div class="quick-picker">${skillOptions.map(v=>`<button class="quick-button ${skill===v?"selected":""}" data-skill-choice="${v}">${v}</button>`).join("")}</div></div>
-      <div class="inspection-section"><h3>✍️ متابعة الواجب</h3><div class="quick-picker">${["كلاهما","الدفتر","كتاب التمرينات","غير مكتمل","لا يوجد واجب"].map(v=>`<button class="quick-button ${homeworkChoice===v?"selected":""}" data-homework-choice="${v}">${v}</button>`).join("")}</div></div>
+      <div class="student-focus"><div class="student-avatar">${escapeHTML(student.fullName.trim().charAt(0)||"ت")}</div><h2><button id="open-current-student" class="student-focus-name">${escapeHTML(student.fullName)}</button></h2><p>ولي الأمر: ${escapeHTML(student.guardianName||"غير مسجل")} • اضغط الاسم لفتح الملف</p></div>
+      ${timing?`<div class="inspection-time"><span>${escapeHTML(timing.label)}</span><strong>${escapeHTML(timing.start)} — ${escapeHTML(timing.end)}</strong></div>`:""}
+      <div class="inspection-config-strip"><div><span class="chip">التحضير: ${setup.hasPreparation?"نعم":"لا"}</span><span class="chip">الواجب: ${setup.hasHomework?"نعم":"لا"}</span><span class="chip">النشاط: ${setup.hasActivityBook?"نعم":"لا"}</span></div><button id="edit-daily-setup" class="btn small secondary" type="button">تعديل أسئلة اليوم</button></div>
+      <p class="attendance-help">عدّل التقييم والواجب والسلوك إن لزم، ثم اضغط «حاضر» أو «غائب». تُحفظ جميع البيانات فوراً وينتقل التطبيق إلى التلميذ التالي.</p>
+      <div class="attendance-actions daily-attendance-top"><button id="mark-present" class="btn success">✓ حاضر وحفظ</button><button id="mark-absent" class="btn danger">✕ غائب وحفظ</button></div>
+      <div class="other-status"><select id="daily-other-status">${["غائب بعذر","إجازة","استئذان","متأخر","مريض"].map(v=>`<option ${attendance.status===v?"selected":""}>${v}</option>`).join("")}</select><button id="save-other-status" class="btn secondary">حفظ الحالة والانتقال</button></div>
+      ${setup.hasPreparation?`<div class="inspection-section"><h3>⭐ تقييم التحضير اليومي من 0 إلى 10</h3><div class="score-picker score-picker-eleven">${Array.from({length:11},(_,i)=>i).map(n=>`<button class="score-button ${Number(score)===n&&score!==""?"selected":""}" data-daily-score="${n}">${n}</button>`).join("")}</div><button id="not-assessed" class="btn small secondary ${score===""?"active":""}" type="button">غير مُقيّم</button><h3 style="margin-top:12px">المهارة المقيمة</h3><div class="quick-picker">${skillOptions.map(v=>`<button class="quick-button ${skill===v?"selected":""}" data-skill-choice="${v}">${v}</button>`).join("")}</div></div>`:`<div class="notice">لا يوجد تحضير يومي اليوم؛ لذلك أُخفي تقييم 0–10 تلقائياً.</div>`}
+      ${homeworkOptions.length?`<div class="inspection-section"><h3>✍️ متابعة الواجب</h3><div class="quick-picker">${homeworkOptions.map(v=>`<button class="quick-button ${homeworkChoice===v?"selected":""}" data-homework-choice="${v}">${v}</button>`).join("")}</div></div>`:`<div class="notice">لا يوجد واجب بيتي أو نشاط اليوم؛ لن يُطلب تقييم الواجب.</div>`}
       <div class="inspection-section"><h3>🌟 السلوك</h3><div class="quick-picker">${["طبيعي","إيجابي","يحتاج متابعة"].map(v=>`<button class="quick-button ${behaviorChoice===v?"selected":""}" data-behavior-choice="${v}">${v}</button>`).join("")}</div></div>
       <div class="field"><label>ملاحظة اليوم (اختيارية)</label><textarea id="daily-note" placeholder="ملاحظة مختصرة عن التلميذ">${escapeHTML(existing.note??attendance.note??"")}</textarea></div>
-      <div class="attendance-actions"><button id="mark-present" class="btn success">✓ حاضر</button><button id="mark-absent" class="btn danger">✕ غائب</button></div>
-      <div class="other-status"><select id="daily-other-status">${["غائب بعذر","إجازة","استئذان","متأخر","مريض"].map(v=>`<option ${attendance.status===v?"selected":""}>${v}</option>`).join("")}</select><button id="save-other-status" class="btn secondary">حفظ الحالة والانتقال</button></div>
       <div class="inspection-nav"><button id="daily-previous" class="btn secondary" ${index===0?"disabled":""}>السابق</button><button id="daily-summary" class="btn secondary">ملخص الجولة</button></div>
     </section>`;
   let selectedScore=score===""?null:Number(score),selectedSkill=skill,selectedHomework=homeworkChoice,selectedBehavior=behaviorChoice;
-  document.querySelectorAll("[data-daily-score]").forEach(b=>b.onclick=()=>{selectedScore=Number(b.dataset.dailyScore);document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.toggle("selected",x===b));el("not-assessed").classList.remove("active");});
-  el("not-assessed").onclick=()=>{selectedScore=null;document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.remove("selected"));el("not-assessed").classList.add("active");};
+  document.querySelectorAll("[data-daily-score]").forEach(b=>b.onclick=()=>{selectedScore=Number(b.dataset.dailyScore);document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.toggle("selected",x===b));el("not-assessed")?.classList.remove("active");});
+  el("not-assessed")?.addEventListener("click",()=>{selectedScore=null;document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.remove("selected"));el("not-assessed")?.classList.add("active");});
   document.querySelectorAll("[data-homework-choice]").forEach(b=>b.onclick=()=>{selectedHomework=b.dataset.homeworkChoice;document.querySelectorAll("[data-homework-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
   document.querySelectorAll("[data-skill-choice]").forEach(b=>b.onclick=()=>{selectedSkill=b.dataset.skillChoice;document.querySelectorAll("[data-skill-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
   document.querySelectorAll("[data-behavior-choice]").forEach(b=>b.onclick=()=>{selectedBehavior=b.dataset.behaviorChoice;document.querySelectorAll("[data-behavior-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
   const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,homework:selectedHomework,behavior:selectedBehavior,note:el("daily-note").value});
   el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>save(el("daily-other-status").value);
+  el("open-current-student").onclick=()=>navigate("studentProfile",{studentId:student.id});
+  el("edit-daily-setup").onclick=()=>navigate("dailyCheckin",{classId,date,index,configure:true});
   el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
 }
 
@@ -2161,14 +2204,14 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
   state.attendance[`${date}|${classId}`][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
   const isAvailable=["حاضر","متأخر"].includes(status);
   const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(g=>g.key===gradeKeyValue);
-  if(isAvailable&&Number.isFinite(score)&&score>=1&&score<=10){const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
+  if(isAvailable&&Number.isFinite(score)&&score>=0&&score<=10){const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
   const homeworkKey=`${date}|${classId}|${subject}`;state.homework[homeworkKey]||={};
   const hw=isAvailable?homework:"غائب";
   state.homework[homeworkKey][student.id]={notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,note,updatedAt:now,source:"التفقد اليومي"};
   const sourceKey=`${key}|${student.id}`;state.behavior=state.behavior.filter(x=>x.sourceKey!==sourceKey);
   if(isAvailable&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:behavior==="إيجابي"?1:-1,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
   session.records ||= {};session.records[student.id]={status,score:isAvailable?score:null,skill:isAvailable?skill:"غير مُقيّم",homework:hw,behavior:isAvailable?behavior:"غير مُقيّم",note,updatedAt:now};session.cursor=index+1;session.completed=false;session.updatedAt=now;
-  state.operations.unshift({id:uid("op"),at:now,action:"تفقد تلميذ",details:`${student.fullName}: ${status}${isAvailable&&score?`، تقييم ${score}/10`:"، غير مُقيّم"}`});state.operations=state.operations.slice(0,1500);persist();
+  state.operations.unshift({id:uid("op"),at:now,action:"تفقد تلميذ",details:`${student.fullName}: ${status}${isAvailable&&Number.isFinite(score)?`، تقييم ${score}/10`:"، غير مُقيّم"}`});state.operations=state.operations.slice(0,1500);persist();
   navigator.vibrate?.(35);
   if(status==="غائب"){const marker=`daily-absence:${student.id}:${date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:`تم تسجيل غياب ${student.fullName}. يمكن إبلاغ ولي الأمر من ملخص الجولة.`,kind:"warning",read:false});persist();}}
   if(index+1>=pupils.length)navigate("dailyCheckin",{classId,date,summary:true});else navigate("dailyCheckin",{classId,date,index:index+1});
@@ -2176,13 +2219,16 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
 
 function renderDailySummary(session,pupils,cls) {
   const records=session.records||{},values=Object.values(records),counts=values.reduce((a,r)=>(a[r.status]=(a[r.status]||0)+1,a),{}),missing=pupils.filter(s=>!records[s.id]);
+  const absentPupils=pupils.filter(student=>["غائب","غائب بعذر","مريض","إجازة","استئذان"].includes(records[student.id]?.status));
   const averageScore=average(values.map(r=>r.score).filter(Number.isFinite));
   el("main-content").innerHTML=`${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
     <section class="dashboard-grid"><article class="card stat-card"><span class="label">تم التفقد</span><span class="value">${values.length}/${pupils.length}</span><span class="hint">${missing.length?`${missing.length} لم يسجلوا بعد`:"اكتمل جميع التلاميذ"}</span></article><article class="card stat-card"><span class="label">الحاضرون</span><span class="value">${counts["حاضر"]||0}</span><span class="hint">المتأخرون ${counts["متأخر"]||0}</span></article><article class="card stat-card"><span class="label">الغائبون</span><span class="value">${(counts["غائب"]||0)+(counts["غائب بعذر"]||0)}</span><span class="hint">إجازة/استئذان ${(counts["إجازة"]||0)+(counts["استئذان"]||0)}</span></article><article class="card stat-card"><span class="label">متوسط التقييم</span><span class="value">${displayGrade(averageScore)}</span><span class="hint">من 10 دون احتساب الغائب</span></article></section>
-    <div class="list" style="margin-top:14px">${pupils.map((s,i)=>{const r=records[s.id];return`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(s.fullName)}</strong><small>${r?`${escapeHTML(r.status)} • ${r.score?`تقييم ${r.score}/10`:"غير مُقيّم"} • ${escapeHTML(r.homework||"الواجب غير محدد")} • ${escapeHTML(r.behavior||"السلوك غير محدد")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${r?.status==="غائب"?`<button class="btn small secondary" data-absence-whatsapp="${s.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
+    <section class="card absence-overview" style="margin-top:14px"><div class="absence-overview-heading"><div><span class="pill ${absentPupils.length?"danger":"success"}">قائمة الغياب وعدم الحضور</span><h2>${absentPupils.length?`${absentPupils.length} تلميذ`:"لا يوجد غياب"}</h2></div><span class="absence-count">${absentPupils.length}</span></div>${absentPupils.length?`<div class="absence-name-list">${absentPupils.map(student=>`<button class="absence-name" data-summary-profile="${student.id}"><strong>${escapeHTML(student.fullName)}</strong><small>${escapeHTML(records[student.id].status)}</small></button>`).join("")}</div>`:`<p class="hint">جميع التلاميذ المسجلين حاضرون.</p>`}</section>
+    <div class="list" style="margin-top:14px">${pupils.map((s,i)=>{const r=records[s.id];return`<article class="list-item"><div><button class="student-name-link" data-summary-profile="${s.id}"><strong>${i+1}. ${escapeHTML(s.fullName)}</strong></button><small>${r?`${escapeHTML(r.status)} • ${Number.isFinite(r.score)?`تقييم ${r.score}/10`:"غير مُقيّم"} • ${escapeHTML(r.homework||"الواجب غير محدد")} • ${escapeHTML(r.behavior||"السلوك غير محدد")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${["غائب","غائب بعذر","مريض"].includes(r?.status)?`<button class="btn small secondary" data-absence-whatsapp="${s.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
     <div class="form-actions no-print"><button id="continue-daily" class="btn secondary">${missing.length?"متابعة الحالات الناقصة":"مراجعة من البداية"}</button><button id="complete-daily" class="btn primary" ${missing.length?"disabled":""}>✓ اعتماد تفقد اليوم</button><button id="print-daily" class="btn secondary">🖨️ طباعة الملخص</button></div>`;
   const reopen=index=>{if(session.completed&&!confirm("سجل اليوم معتمد. هل تريد فتحه للتعديل؟ سيُسجل ذلك في سجل العمليات."))return;if(session.completed){session.completed=false;logOperation("إعادة فتح تفقد يوم معتمد",`${classLabel(cls)} • ${session.date}`);}navigate("dailyCheckin",{classId:session.classId,date:session.date,index});};
   document.querySelectorAll("[data-recheck-index]").forEach(b=>b.onclick=()=>reopen(Number(b.dataset.recheckIndex)));
+  document.querySelectorAll("[data-summary-profile]").forEach(button=>button.onclick=()=>navigate("studentProfile",{studentId:button.dataset.summaryProfile}));
   document.querySelectorAll("[data-absence-whatsapp]").forEach(b=>b.onclick=()=>sendAbsenceNotice(byId(state.students,b.dataset.absenceWhatsapp),session.date));
   el("continue-daily").onclick=()=>{const first=missing.length?pupils.findIndex(s=>s.id===missing[0].id):0;reopen(first);};
   el("complete-daily").onclick=()=>{session.completed=true;session.completedAt=new Date().toISOString();session.cursor=pupils.length;generateAbsenceAlerts(false);generateSmartAlerts(false);logOperation("اعتماد التفقد اليومي",`${classLabel(cls)} – حاضر ${counts["حاضر"]||0}، غائب ${counts["غائب"]||0}`);toast("تم اعتماد سجل اليوم وربطه بجميع الأقسام");navigate("attendance",{classId:session.classId,date:session.date});};
@@ -2215,7 +2261,7 @@ function homeworkRates(studentId,classId,subject,date) {
   const end=new Date(start);end.setDate(start.getDate()+6);
   const records=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");const at=new Date(`${d}T12:00:00`);return c===classId&&s===subject&&value[studentId]&&d.slice(0,7)===date.slice(0,7)&&at>=start&&at<=end;}).map(([,value])=>value[studentId]);
   const monthRecords=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");return c===classId&&s===subject&&d.slice(0,7)===date.slice(0,7)&&value[studentId];}).map(([,value])=>value[studentId]);
-  const rate=list=>list.length?Math.round(list.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.workbook?1:0),0)/(list.length*2)*100):null;
+  const rate=list=>{const assigned=list.filter(record=>!["لا يوجد واجب","غائب"].includes(record.status));return assigned.length?Math.round(assigned.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.workbook?1:0),0)/(assigned.length*2)*100):null;};
   return {week:rate(records),month:rate(monthRecords)};
 }
 
