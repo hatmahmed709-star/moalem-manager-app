@@ -74,7 +74,8 @@
     }
 
     teacherNameEl.hidden = !prefs.showTeacher;
-    teacherNameEl.textContent = prefs.showTeacher ? getTeacherName() : "";
+    const teacherText = prefs.showTeacher ? getTeacherName() : "";
+    if (teacherNameEl.textContent !== teacherText) teacherNameEl.textContent = teacherText;
 
     header.style.setProperty("--section03-primary", prefs.primary || "var(--primary)");
     header.style.setProperty("--section03-secondary", prefs.secondary || "var(--primary-2)");
@@ -83,6 +84,7 @@
   function openSettingsDialog() {
     const root = document.getElementById("modal-root");
     if (!root) return;
+    if (root.querySelector(".modal-backdrop")) return;
 
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
@@ -165,9 +167,19 @@
     actions.append(save, cancel, reset);
     panel.append(heading, form, actions);
     backdrop.append(panel);
-    root.append(backdrop);
+    root.replaceChildren(backdrop);
 
-    const close = () => backdrop.remove();
+    const close = () => {
+      backdrop.remove();
+      document.removeEventListener("keydown", onKeyDown);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape" && backdrop.isConnected) {
+        event.preventDefault();
+        close();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
 
     cancel.onclick = close;
     backdrop.addEventListener("click", (event) => {
@@ -223,26 +235,9 @@
     `;
     document.head.append(style);
 
-    const settings = document.getElementById("settings-button");
-    if (settings) {
-      settings.setAttribute("aria-haspopup", "dialog");
-      settings.setAttribute("data-section03-open", "true");
-      settings.removeEventListener("click", openSettingsDialog);
-      settings.addEventListener("click", openSettingsDialog);
-    }
-
-    const brand = header.querySelector(".school-brand");
-    if (brand && !brand.querySelector("#section03-header-shortcut")) {
-      const shortcut = document.createElement("button");
-      shortcut.type = "button";
-      shortcut.className = "icon-button no-print";
-      shortcut.id = "section03-header-shortcut";
-      shortcut.textContent = "🎛️";
-      shortcut.title = "تخصيص الشريط العلوي";
-      shortcut.setAttribute("aria-label", "تخصيص الشريط العلوي");
-      shortcut.onclick = openSettingsDialog;
-      brand.append(shortcut);
-    }
+    // The existing settings button belongs exclusively to app.js/openSettings.
+    // Expose customization to the main settings menu; do not add a second click handler.
+    window.moalemSection03Header = Object.freeze({ open: openSettingsDialog, apply });
 
     apply();
 
