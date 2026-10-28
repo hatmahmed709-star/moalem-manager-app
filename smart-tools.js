@@ -139,8 +139,40 @@ function openAIPlanPreview(plan){
   openModal("الخطة التدريسية الذكية",`<article class="ai-plan-preview"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(state.settings.teacherName)} • ${escapeHTML(state.settings.academicYear)}</p></div><span class="pill">${formatServerPlanStatus(plan.status)}</span><h2>${escapeHTML(plan.concept_title||"")}</h2>${renderAI5EPlan(generated.five_e_science_plan)}<h3>طرائق التدريس العشر</h3><div class="ai-method-list">${methods}</div><h3>المسارات المتمايزة</h3><section class="differentiated-tracks"><article><strong>يحتاج دعماً مكثفاً</strong><p>${escapeHTML(weak.isolation_concept||"")}</p><p>${escapeHTML(weak.multisensory_activity||"")}</p><small>${weak.time_allocated_minutes||5} دقائق • ${escapeHTML(weak.cognitive_load_reduction_step||"")}</small></article><article><strong>المستوى المتوسط</strong><p>${escapeHTML(average.visual_representation||"")}</p><p>${escapeHTML(average.gamified_check||"")}</p></article><article><strong>المستوى المتقدم</strong><p>${escapeHTML(advanced.critical_inquiry_question||"")}</p><p>${escapeHTML(advanced.peer_leadership_task||"")}</p></article></section></article><div class="form-actions no-print"><button id="print-ai-plan" class="btn secondary">🖨️ طباعة</button>${plan.status==="DRAFT"?'<button id="approve-ai-plan" class="btn primary">إقرار وحفظ الخطة</button>':""}${plan.status==="APPROVED"?'<button id="execute-ai-plan" class="btn primary">بدء التنفيذ</button>':""}</div>`,root=>{root.querySelector("#print-ai-plan").onclick=printModal;root.querySelector("#approve-ai-plan")?.addEventListener("click",()=>{plan.status="APPROVED";saveAIPlanToManualPlans(plan);logOperation("إقرار خطة ذكية وربطها",plan.concept_title);closeModal();openAIPlanPreview(plan);});root.querySelector("#execute-ai-plan")?.addEventListener("click",()=>{plan.status="EXECUTED";persist();logOperation("بدء تنفيذ خطة ذكية",plan.concept_title);closeModal();openAIPlanPreview(plan);});});
 }
 
+function aiFieldText(value){return Array.isArray(value)?value.filter(Boolean).join("\n"):String(value||"");}
+
+function manualFiveEFields(five){
+  if(!five)return null;
+  const basic=five.basic_information||{},kwl=basic.kwl||{},engage=five.engage||{},explore=five.explore||{},explain=five.explain||{},think=explain.think_and_answer||{},evaluate=five.evaluate||{},elaborate=five.elaborate||{};
+  return {
+    unitGeneralIdea:aiFieldText(basic.unit_general_idea),chapterGeneralIdea:aiFieldText(basic.chapter_general_idea),lessonMainIdea:aiFieldText(basic.lesson_main_idea),
+    kwlKnow:aiFieldText(kwl.what_i_know),kwlWant:aiFieldText(kwl.what_i_want_to_know),kwlLearned:aiFieldText(kwl.what_i_learned||evaluate.kwl_learned),
+    engageOutcomes:aiFieldText(engage.learning_outcomes),engageWarmup:aiFieldText(engage.warmup_questions),engagePrior:aiFieldText(engage.prior_vocabulary_connection),engageInterest:aiFieldText(engage.interest_observe_question),
+    exploreGoal:aiFieldText(explore.activity_goal),exploreMaterials:aiFieldText(explore.materials_tools),explorePreparation:aiFieldText(explore.prior_preparation),exploreSteps:aiFieldText(explore.work_steps),exploreInquiry:explore.inquiry_type||"GUIDED",activityBookReference:aiFieldText(explore.activity_book_reference),
+    explainMain:aiFieldText(explain.main_idea),textbookQuestions:aiFieldText(explain.textbook_guiding_questions),boardVocabulary:aiFieldText(explain.board_vocabulary),visualQuestions:aiFieldText(explain.visual_questions),causeEffect:aiFieldText(think.cause_and_effect),criticalThinking:aiFieldText(think.critical_thinking),
+    evaluateVocabulary:aiFieldText(evaluate.vocabulary_development),scientificBackground:aiFieldText(evaluate.scientific_background),
+    elaborateLesson:aiFieldText(elaborate.lesson_questions),elaborateChapter:aiFieldText(elaborate.chapter_questions),enrichmentTasks:aiFieldText(elaborate.enrichment_tasks)
+  };
+}
+
 function saveAIPlanToManualPlans(plan){
-  if(state.plans.some(item=>item.aiPlanId===plan.id)){persist();return;}const generated=plan.generated_methods_json||{},five=generated.five_e_science_plan,basic=five?.basic_information||{};state.plans.push({id:uid("plan"),aiPlanId:plan.id,subject:subjectNameForEnum(plan.subjectEnum||plan.subject),grade:gradeLabelFromNumber(plan.gradeLevel),date:plan.school_date||todayISO(),type:five?"five":"standard",title:plan.concept_title,unit:basic.unit||"",chapter:basic.chapter||"",pages:basic.page||"",font:state.settings.planFont,status:"مخطط",objectives:"خطة تعليم متمايز مولدة ومحفوظة في المواد الدراسية.",method:(generated.pedagogical_methods||[]).map(item=>item.method_name).join("، "),activity:(generated.pedagogical_methods||[]).map(item=>`${item.method_name}: ${(item.execution_steps||[]).join("؛ ")}`).join("\n"),evaluation:"تقويم متدرج من 10 للمستويات الثلاثة.",homework:"نشاط تطبيقي قصير وفق تقدم التلاميذ.",notes:"مرتبطة بمحرك الخطة الذكية.",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});persist();
+  if(state.plans.some(item=>item.aiPlanId===plan.id)){persist();return;}
+  const generated=plan.generated_methods_json||{},five=generated.five_e_science_plan,basic=five?.basic_information||{},manualFiveE=manualFiveEFields(five),evaluate=five?.evaluate||{},elaborate=five?.elaborate||{};
+  const assessment=Array.isArray(evaluate.assessment_items)?evaluate.assessment_items.map((item,index)=>`${index+1}. ${item.question||""} (${Number(item.score)||0}/10) — ${item.expected_answer||""}`).join("\n"):"تقويم متدرج من 10 للمستويات الثلاثة.";
+  const now=new Date().toISOString();
+  state.plans.push({
+    id:uid("plan"),aiPlanId:plan.id,subject:subjectNameForEnum(plan.subjectEnum||plan.subject),grade:gradeLabelFromNumber(plan.gradeLevel),date:plan.school_date||todayISO(),type:five?"five":"standard",title:plan.concept_title,
+    unit:basic.unit||"",chapter:basic.chapter||"",pages:basic.page||"",font:state.settings.planFont,status:"مخطط",
+    objectives:manualFiveE?.engageOutcomes||"خطة تعليم متمايز مولدة ومحفوظة في المواد الدراسية.",
+    method:(generated.pedagogical_methods||[]).map(item=>item.method_name).join("، "),
+    activity:(generated.pedagogical_methods||[]).map(item=>`${item.method_name}: ${(item.execution_steps||[]).join("؛ ")}`).join("\n"),
+    evaluation:assessment,
+    homework:aiFieldText(elaborate.enrichment_tasks)||"نشاط تطبيقي قصير وفق تقدم التلاميذ.",
+    notes:"مرتبطة بمحرك الخطة الذكية.",fiveE:manualFiveE||undefined,
+    stage1:manualFiveE?.engageOutcomes||"",stage2:manualFiveE?.exploreSteps||"",stage3:manualFiveE?.textbookQuestions||"",stage4:assessment,stage5:manualFiveE?.elaborateLesson||"",
+    createdAt:now,updatedAt:now
+  });
+  persist();
 }
 
 function offlineToolResult(tool,input){
@@ -180,3 +212,4 @@ function startVoiceCapture(){
 }
 
 window.__voiceNoteResult=(encoded,error)=>{const button=el("record-voice");if(button){button.disabled=false;button.textContent="🎙️ ابدأ الإملاء الصوتي";}if(error){toast(error);return;}try{const binary=atob(encoded),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0)),text=new TextDecoder().decode(bytes);if(el("tool-context"))el("tool-context").value=text;}catch{toast("تعذر قراءة نتيجة الإملاء");}};
+
