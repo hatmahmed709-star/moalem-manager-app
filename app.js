@@ -1198,6 +1198,7 @@ function renderTodaySchedule() {
   const monitors=(state.monitorSchedule?.[dayIndex]||[]).map(id=>byId(state.teachers,id)?.name).filter(Boolean);
   el("main-content").innerHTML=`${renderHeader("موجز اليوم",fmtDate())}
     <section class="hero live-period"><div class="today">دوام المدرسة الأصلية • ${shift}</div><h1>${focusLabel}</h1><div class="big-time">${focus?`${focus.start} – ${focus.end}`:"—"}</div><p>دوام المدرسة الفرعية اليوم: ${schoolShiftForDay(dayIndex,"secondary")}</p></section>
+    <section class="card" style="margin-top:14px"><h2>التقدير النهائي</h2><strong>${escapeHTML(finalRating)}</strong></section>
     <section class="dashboard-grid" style="margin-top:14px"><article class="card stat-card"><span class="label">المعلمون المفرغون</span><span class="value">${released.length}</span><span class="hint">${released.join("، ")||"لا يوجد"}</span></article><article class="card stat-card"><span class="label">المعلمون المراقبون</span><span class="value">${monitors.length}</span><span class="hint">${monitors.join("، ")||"لم يُحددوا"}</span></article></section>
     <h2 class="section-title">حصص اليوم</h2><div class="table-wrap"><table><thead><tr><th>الحصة</th>${GRADES.map(g=>`<th>${g}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="toolbar no-print" style="margin-top:14px"><button class="btn secondary" data-go="timetable">العودة</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة اليوم</button></div>`;
@@ -2008,6 +2009,15 @@ function saveHomeworkRows(key,pupils) {
   logOperation("حفظ متابعة الواجب",`${classLabel(byId(state.classes,pupils[0]?.classId))} – ${key.split("|")[0]}`);
 }
 
+function studentFinalRating(studentId) {
+  const scores=state.grades.filter(g=>g.studentId===studentId&&g.score!==null&&g.score!==undefined&&g.score!=="").map(g=>Number(g.score)).filter(n=>Number.isFinite(n)&&n>=0&&n<=10);
+  if(!scores.length)return "لا توجد تقييمات";
+  const average=scores.reduce((sum,n)=>sum+n,0)/scores.length;
+  const whole=Math.floor(average);
+  const rounded=Math.min(10,whole+(average-whole>0.3+1e-9?1:0));
+  return rounded===10?"ممتاز":rounded>=8?"جيد جداً":rounded===7?"جيد":rounded>=5?"متوسط":"ضعيف";
+}
+
 function renderStudentProfile() {
   const student=byId(state.students,routeContext.studentId);if(!student){navigate("classes");return;}
   const cls=byId(state.classes,student.classId),subject=defaultSubjectForClass(student.classId),month=routeContext.month||todayISO().slice(0,7);
@@ -2019,6 +2029,7 @@ function renderStudentProfile() {
   const messages=(state.announcements||[]).filter(a=>a.studentId===student.id).sort((a,b)=>b.at.localeCompare(a.at));
   const timeline=[...attendance.slice(0,20).map(x=>({date:x.date,type:"الحضور",text:x.status})),...grades.slice(0,20).map(x=>({date:x.date,type:"التقييم",text:`${x.subject}: ${x.score}/10`})),...homework.slice(0,20).map(x=>({date:x.date,type:"الواجب",text:`${x.subject}: ${x.status}`})),...behaviors.slice(0,20).map(x=>({date:x.date,type:"السلوك",text:x.kind}))].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
   const recentScores=grades.filter(g=>g.assessment==="يومي").slice(0,8).reverse();
+  const finalRating=studentFinalRating(student.id);
   el("main-content").innerHTML=`${renderHeader("ملف التلميذ الشامل",`${classLabel(cls)} • ${student.fullName}`)}
     <div class="toolbar no-print"><button id="back-student-profile" class="btn secondary">→ الصف</button><button id="edit-profile-student" class="btn secondary">تعديل المعلومات</button><button id="profile-whatsapp" class="btn success">WhatsApp</button><button id="profile-telegram" class="btn secondary">Telegram</button><button id="print-profile" class="btn primary">🖨️ طباعة الملف</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • ${state.settings.academicYear}</p></div>
