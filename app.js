@@ -12,13 +12,13 @@ const CURRICULUM_SUBJECTS = Object.freeze([
   {key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"}
 ]);
 const CURRICULUM_BOOK_CATALOG = Object.freeze([
-  {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK"},
-  {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK"},
-  {title:"كتاب التربية الإسلامية – الصف الثاني الابتدائي",subjectEnum:"ISLAMIC_GRADE_2",role:"TEXTBOOK"},
+  {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK",officialSourceId:"MOE-IQ-MATH-G1-2025",fileName:"كتاب الرياضيات الاول الابتدائي.pdf",sha256:"f333c34b912c1fe926ecd6f8f2ae144d1a1cfdae505e76846251af879199d5e1",pageCount:188,sizeBytes:16576639,edition:"الطبعة العاشرة",publishedYear:2025,authority:"وزارة التربية العراقية – المديرية العامة للمناهج"},
+  {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK",officialSourceId:"MOE-IQ-MATH-G1-WORKBOOK-2025",fileName:"كتاب_تمرينات_الرياضيات_الاول_الابتدائي.pdf",sha256:"0cd9aa0e381445508e2d8d8ee7912937d2dc0165e909b5c0a6b0950102a510e7",pageCount:62,sizeBytes:1703112,edition:"الطبعة العاشرة",publishedYear:2025,authority:"وزارة التربية العراقية – المديرية العامة للمناهج"},
+  {title:"كتاب التربية الإسلامية – الصف الثاني الابتدائي",subjectEnum:"ISLAMIC_GRADE_2",role:"TEXTBOOK",officialSourceId:"MOE-IQ-ISLAMIC-G2-2025",fileName:"كتاب الاسلامية الثاني الابتدائي.pdf",sha256:"2c0fa6bab2cc955245385904524f993700c69a461631e9f483e32b81dbd3cec2",pageCount:64,sizeBytes:10693955,edition:"الطبعة الخامسة عشرة",publishedYear:2025,authority:"وزارة التربية العراقية – المديرية العامة للمناهج"},
   {title:"كتاب العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"TEXTBOOK"},
   {title:"كتاب نشاط العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"ACTIVITY_BOOK"},
-  {title:"كتاب العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"TEXTBOOK"},
-  {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK"}
+  {title:"كتاب العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"TEXTBOOK",officialSourceId:"MOE-IQ-SCIENCE-G4-2025",fileName:"كتاب العلوم الرابع الابتدائي.pdf",sha256:"4c1cdbc0617df549ea1f6117e1bb718192ac93811f831aa7d58291dbd518dd37",pageCount:216,sizeBytes:14230070,edition:"الطبعة التاسعة",publishedYear:2025,authority:"وزارة التربية العراقية – المديرية العامة للمناهج"},
+  {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK",officialSourceId:"MOE-IQ-SCIENCE-G4-ACTIVITY-2025",fileName:"كتاب_نشاط_العلوم_الرابع_الابتدائي.pdf",sha256:"0adee00203ccae88aa951dede88997929765adf39341a286d7089f52767e11a5",pageCount:100,sizeBytes:17343250,edition:"الطبعة الثامنة",publishedYear:2025,authority:"وزارة التربية العراقية – المديرية العامة للمناهج"}
 ]);
 const GEMINI_MODELS = Object.freeze([
   {key:"gemini-3.5-flash-lite",name:"Gemini 3.5 Flash-Lite — مجاني وسريع"},
@@ -37,7 +37,7 @@ const SMART_TEACHER_TOOLS = Object.freeze([
   {key:"voice",icon:"🎙️",title:"الملاحظات الصوتية",description:"تحويل كلام المعلم إلى تقرير تقييم منظم"},
   {key:"abstract",icon:"📊",title:"مبسّط المفهوم المجرد",description:"تحويل الخط البياني والفكرة المجردة إلى محسوس"}
 ]);
-const MASTER_AI_PROMPT = `أنت خبير تربوي متخصص في مناهج المرحلة الابتدائية العراقية للرياضيات والعلوم والتربية الإسلامية. حوّل الدرس إلى تجربة تفاعلية ممتعة، وابتعد عن التلقين والحفظ المباشر. اعتمد التعلم باللعب والقصص والتفكير البصري والأنشطة الحركية، وقسّم الدعم دائماً إلى ثلاثة مستويات: متقدم، متوسط، ويحتاج دعماً مكثفاً. استخدم لغة عربية مبسطة ومشجعة ومناسبة لعمر 6 إلى 10 سنوات، ولا تخترع معلومة غير موجودة في سياق الكتاب.`;
+const MASTER_AI_PROMPT = `أنت خبير تربوي متخصص في مناهج المرحلة الابتدائية العراقية للرياضيات والعلوم والتربية الإسلامية. حوّل الدرس إلى تجربة تفاعلية ممتعة، وابتعد عن التلقين والحفظ المباشر. اعتمد التعلم باللعب والقصص والتفكير البصري والأنشطة الحركية، وقسّم الدعم دائماً إلى ثلاثة مستويات: متقدم، متوسط، ويحتاج دعماً مكثفاً. استخدم لغة عربية مبسطة ومشجعة ومناسبة لعمر 6 إلى 10 سنوات. نص الكتاب الرسمي المرفق هو المرجع المنهجي الأعلى: لا تغيّر آية أو حديثاً أو تعريفاً أو حقيقة وردت فيه، ولا تنسب إلى المنهج معلومة غير موجودة في سياق الصفحة. افصل بوضوح بين «معلومة من الكتاب» و«اقتراح تدريسي». إذا كان سياق الكتاب ناقصاً فصرّح بذلك، وقدّم أنشطة وطرائق مقترحة فقط من دون اختلاق محتوى منهجي.`;
 const ATTENDANCE_STATUSES = ["غير مسجل", "حاضر", "غائب", "غائب بعذر", "إجازة", "استئذان", "متأخر", "مريض"];
 const THEMES = [
   {key:"default", name:"افتراضي", icon:"☀️", colors:["#123a6d","#1d5d96","#d8a31a","#208678"]},
