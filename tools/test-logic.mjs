@@ -91,8 +91,12 @@ const result=vm.runInContext(`(()=>{
   const registerMonths=schoolYearMonthRows("2027-02");
   if(registerMonths[0].key!=="2026-09"||registerMonths.at(-1).key!=="2027-05")throw new Error("أشهر سجل الصف الأول");
   const chunks=chunkEducationalText("أ".repeat(2200),1000,100);if(chunks.length<2||chunks.some(chunk=>chunk.length>1000))throw new Error("تقطيع نص PDF");
-  const localPlan=buildOfflineTeachingPlan({subjectEnum:"SCIENCE_GRADE_3",gradeLevel:3,conceptTitle:"دورة حياة النبات",date:"2026-09-10"});
-  if(localPlan.generated_methods_json.pedagogical_methods.length!==10||!localPlan.generated_methods_json.five_e_science_plan?.engage||!localPlan.differentiated_tracks_json?.weak_intervention)throw new Error("الخطة المحلية والخماسية");
+  const officialSources=CURRICULUM_BOOK_CATALOG.filter(book=>book.sha256);if(officialSources.length!==5||officialSources.some(book=>!book.officialSourceId||!book.pageCount||!book.authority))throw new Error("سجل مصادر الكتب الرسمية");
+  const officialMath=officialCurriculumSourceByHash("f333c34b912c1fe926ecd6f8f2ae144d1a1cfdae505e76846251af879199d5e1");if(officialMath?.subjectEnum!=="MATHEMATICS_GRADE_1"||officialCurriculumSourceByHash("unknown"))throw new Error("مطابقة بصمة الكتاب الرسمي");
+  const sourceReference={documentId:"book1",officialSourceId:"MOE-IQ-SCIENCE-G4-2025",title:"كتاب العلوم – الصف الرابع الابتدائي",page:25,authority:"وزارة التربية العراقية – المديرية العامة للمناهج",verifiedOfficial:true,sha256:"4c1cdbc0617df549ea1f6117e1bb718192ac93811f831aa7d58291dbd518dd37"};
+  const localPlan=buildOfflineTeachingPlan({subjectEnum:"SCIENCE_GRADE_4",gradeLevel:4,conceptTitle:"دورة حياة النبات",context:"نص رسمي من الصفحة",date:"2026-09-10",sourceReference});
+  if(localPlan.generated_methods_json.pedagogical_methods.length!==10||!localPlan.generated_methods_json.five_e_science_plan?.engage||!localPlan.differentiated_tracks_json?.weak_intervention||localPlan.source_mode!=="OFFICIAL_BOOK_CONTEXT"||localPlan.source_reference?.page!==25)throw new Error("الخطة المحلية والخماسية وربط المصدر");
+  if(!planGeminiPrompt({subjectEnum:"SCIENCE_GRADE_4",gradeLevel:4,conceptTitle:"النبات",date:"2026-09-10",context:"نص الكتاب",sourceReference}).includes("نص الكتاب المرفق هو المرجع الأعلى"))throw new Error("سياسة مصدر الذكاء الاصطناعي");
   state.plans=[];saveAIPlanToManualPlans(localPlan);
   if(state.plans.length!==1||state.plans[0].type!=="five"||!state.plans[0].fiveE?.exploreSteps||!state.plans[0].fiveE?.kwlKnow)throw new Error("حفظ حقول خطة العلوم الخماسية كاملة");
   state.students=[{id:"s1",classId:"c1",fullName:"حسن علي كريم",phone:"07800000000",guardianName:"علي كريم",birthDate:"2020-01-01",studentNumber:"1",repeated:false,livesWithParents:"نعم",orphan:"غير يتيم",notes:""}];
