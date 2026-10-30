@@ -622,12 +622,19 @@ tr:last-child td { border-bottom: 0; }
 .curriculum-book-list { display:grid; gap:7px; margin-top:11px; }
 .curriculum-book { display:grid; grid-template-columns:38px minmax(0,1fr) auto; gap:9px; align-items:center; padding:9px 10px; border:1px solid var(--border); border-right:4px solid var(--warning); border-radius:13px; background:var(--surface); }
 .curriculum-book.ready { border-right-color:var(--success); }
+.curriculum-book.official { border-right-color:var(--success); box-shadow:0 0 0 1px color-mix(in srgb,var(--success) 18%,transparent); }
 .curriculum-book-icon { width:36px; height:36px; display:grid; place-items:center; border-radius:11px; background:var(--surface-2); font-size:1.05rem; }
 .curriculum-book strong,.curriculum-book small { display:block; }
 .curriculum-book strong { font-size:.69rem; line-height:1.55; }
 .curriculum-book small { margin:2px 0 5px; color:var(--muted); font-size:.57rem; }
 .curriculum-book .pill { font-size:.52rem; padding:2px 5px; }
+.pill.source-verified { color:#075f43; background:#d8f7e9; border-color:#86dab7; }
+.pill.source-unverified { color:#8c3f12; background:#fff0df; border-color:#efba7d; }
+.pill.source-registered { color:var(--primary); background:color-mix(in srgb,var(--primary) 10%,var(--surface)); border-color:color-mix(in srgb,var(--primary) 25%,var(--border)); }
 .curriculum-book-actions { display:grid; gap:4px; }
+.curriculum-source-reference { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.curriculum-source-reference.verified { background:color-mix(in srgb,var(--success) 9%,var(--surface)); border-color:color-mix(in srgb,var(--success) 32%,var(--border)); }
+.curriculum-source-reference span { color:var(--muted); font-size:.7rem; }
 .field-error { margin:4px 0 0; color:var(--danger); font-size:.56rem; }
 .loading-state { padding:30px; color:var(--muted); text-align:center; }
 .ai-contract { display:grid; grid-template-columns:52px minmax(0,1fr); align-items:center; gap:10px; margin-bottom:11px; border-right:4px solid var(--teal); }
