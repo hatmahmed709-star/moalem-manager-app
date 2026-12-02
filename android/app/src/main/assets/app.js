@@ -1794,33 +1794,15 @@ function saveAttendanceRow(key, studentId, shouldLog=true) {
   if(shouldLog)logOperation("تعديل حضور تلميذ",`${byId(state.students,studentId)?.fullName||""}: ${status}`);else persist();
 }
 
-function previousSchoolDay(date) {
-  const value=new Date(`${date}T12:00:00`);
-  value.setDate(value.getDate()-1);
-  while(value.getDay()===5||value.getDay()===6)value.setDate(value.getDate()-1);
-  return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;
-}
-
 function generateAbsenceAlerts(showToast) {
   const threshold=Number(state.settings.absenceAlertDays)||3;
   let added=0;
   for(const student of state.students){
-    const records=Object.entries(state.attendance).filter(([key,value])=>value?.[student.id])
-      .map(([key,value])=>({date:key.split("|")[0],status:value[student.id].status}))
-      .sort((a,b)=>b.date.localeCompare(a.date));
-    let consecutive=0,expectedDate=records[0]?.date||"";
-    for(const record of records){
-      if(record.date!==expectedDate||!["غائب","غائب بعذر"].includes(record.status))break;
-      consecutive++;expectedDate=previousSchoolDay(record.date);
-    }
-    if(consecutive>=threshold){
-      const marker=`absence:${student.id}:${records[0]?.date}`;
-      if(!state.notifications.some(item=>item.marker===marker)){
-        state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,category:"attendance",at:new Date().toISOString(),title:"غياب متكرر",message:`التلميذ ${student.fullName} غائب ${consecutive} أيام دراسية متتالية.`,kind:"danger",read:false});added++;
-      }
-    }
+    const records=Object.entries(state.attendance).filter(([key,val])=>val[student.id]).map(([key,val])=>({date:key.split("|")[0],status:val[student.id].status})).sort((a,b)=>b.date.localeCompare(a.date));
+    let consecutive=0; for(const r of records){if(r.status==="غائب")consecutive++;else break;}
+    if(consecutive>=threshold){const marker=`absence:${student.id}:${records[0]?.date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,category:"attendance",at:new Date().toISOString(),title:"غياب متكرر",message:`التلميذ ${student.fullName} غائب ${consecutive} أيام متتالية.`,kind:"danger",read:false});added++;}}
   }
-  persist();if(showToast&&added)toast(`تم إنشاء ${added} تنبيه غياب متكرر`);
+  persist(); if(showToast&&added)toast(`تم إنشاء ${added} تنبيه غياب متكرر`);
 }
 
 function dailySessionKey(date,classId){return `${date}|${classId}`;}
@@ -2030,12 +2012,11 @@ function normalizeImportedPhone(value){let phone=String(value||"").trim();if(/[e
 function splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(value);value="";}else value+=ch;}out.push(value);return out;}
 
 function numberToArabicWords(score) {
-  const n=Number(score);
-  if(!Number.isFinite(n)||n<0||n>10)return "—";
-  const rounded=Math.round(n*2)/2;
-  const whole=Math.floor(rounded),half=rounded-whole===0.5;
+  const n=Number(score); if(Number.isNaN(n))return "—";
+  const whole=Math.floor(n), half=Math.abs(n-whole)>=.49;
   const words=["صفر","درجة واحدة","درجتان","ثلاث درجات","أربع درجات","خمس درجات","ست درجات","سبع درجات","ثماني درجات","تسع درجات","عشر درجات"];
-  return half?`${words[whole]||whole} ونصف`:(words[whole]||String(whole));
+  if(half)return `${words[whole]||whole} ونصف`;
+  return words[whole]||String(n);
 }
 
 function gradeKey(studentId,subject,assessment,date){return `${studentId}|${subject}|${assessment}|${date}`;}
