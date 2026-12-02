@@ -192,7 +192,9 @@ function loadState() {
 
 function persist() {
   if (storageRecoveryRequired) {
-    if (!storageSaveFailed) toast("الحفظ متوقف لحماية البيانات الأصلية المعطوبة. صدّر النسخة الخام قبل أي إجراء.");
+    if (!storageSaveFailed) {
+      try { toast("الحفظ متوقف لحماية البيانات الأصلية المعطوبة. صدّر النسخة الخام قبل أي إجراء."); } catch {}
+    }
     storageSaveFailed = true;
     return false;
   }
