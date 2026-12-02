@@ -74,10 +74,10 @@ function renderMaterials(){
   el("ai-provider-settings").onclick=openAIProviderSettings;document.querySelectorAll("[data-material-grade]").forEach(button=>button.onclick=()=>navigate("gradeMaterials",{gradeLevel:Number(button.dataset.materialGrade)}));
 }
 
-function curriculumStatusLabel(status){return ({LOCAL_READY:"محفوظ للقراءة",LOCAL_INDEXING:"جارٍ الفهرسة",LOCAL_INDEXED:"مفهرس محلياً",FAILED:"تعذرت الفهرسة",READY:"جاهز"})[status]||status||"بانتظار الرفع";}
+function curriculumStatusLabel(status){return ({LOCAL_READY:"محفوظ للقراءة",LOCAL_INDEXING:"جارٍ الفهرسة",LOCAL_INDEXED:"مفهرس محلياً",NEEDS_OCR:"يحتاج OCR للصفحات المصورة",FAILED:"تعذرت الفهرسة",READY:"جاهز"})[status]||status||"بانتظار الرفع";}
 function curriculumBookMarkup(item,catalog,index){
   const meta=curriculumSubjectMeta(item?.subjectEnum||catalog.subjectEnum),status=item?.status||"PENDING";
-  return `<article class="curriculum-book ${status==="LOCAL_INDEXED"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(item?.title||catalog.title)}</strong><small>${curriculumRoleLabel(item?.role||catalog.role)} • الصف ${meta.gradeName}</small><span class="pill ${status==="LOCAL_INDEXED"?"success":""}">${curriculumStatusLabel(status)}</span>${item?.pageCount?`<span class="pill">${item.pageCount} صفحة</span>`:""}${item?.nodeCount?`<span class="pill">${item.nodeCount} مقطع</span>`:""}${item?.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions">${item?`<button class="btn small primary" data-book-read="${item.id}">قراءة وتحليل</button><button class="btn small secondary" data-book-index="${item.id}">فهرسة</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button>`:`<button class="btn small primary" data-book-upload="${index}">رفع PDF</button>`}</div></article>`;
+  return `<article class="curriculum-book ${status==="LOCAL_INDEXED"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(item?.title||catalog.title)}</strong><small>${curriculumRoleLabel(item?.role||catalog.role)} • الصف ${meta.gradeName}</small><span class="pill ${status==="LOCAL_INDEXED"?"success":""}">${curriculumStatusLabel(status)}</span>${item?.pageCount?`<span class="pill">${item.pageCount} صفحة</span>`:""}${item?.nodeCount?`<span class="pill">${item.nodeCount} مقطع نصي</span>`:""}${item?.textPageCount!=null?`<span class="pill">${item.textPageCount}/${item.pageCount||0} صفحة نصية</span>`:""}${item?.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions">${item?`<button class="btn small primary" data-book-read="${item.id}">قراءة وتحليل</button><button class="btn small secondary" data-book-index="${item.id}">فهرسة</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button>`:`<button class="btn small primary" data-book-upload="${index}">رفع PDF</button>`}</div></article>`;
 }
 
 function renderCurriculumDocuments(){
@@ -117,11 +117,48 @@ async function initializePdfPage(item,page){
 
 function renderPdfHighlights(annotation){const root=el("pdf-highlights");if(!root)return;root.innerHTML=(annotation.highlights||[]).length?`<h3>النصوص المظللة</h3>${annotation.highlights.map((text,index)=>`<article><span>${escapeHTML(text)}</span><button class="btn small danger" data-remove-highlight="${index}">حذف</button></article>`).join("")}`:"";root.querySelectorAll("[data-remove-highlight]").forEach(button=>button.onclick=()=>{annotation.highlights.splice(Number(button.dataset.removeHighlight),1);persist();renderPdfHighlights(annotation);});}
 
+function curriculumIndexStatus(pageCount,textPageCount){return textPageCount===pageCount?"LOCAL_INDEXED":"NEEDS_OCR";}
+
 async function indexCurriculumDocument(documentId,button=null){
-  const item=byId(state.curriculumDocuments,documentId);if(!item)return false;try{if(button){button.disabled=true;button.textContent="جارٍ الفتح…";}item.status="LOCAL_INDEXING";persist();const pdf=await loadPdfDocument(documentId);let chunks=0;for(let page=1;page<=pdf.numPages;page++){if(button)button.textContent=`فهرسة ${page}/${pdf.numPages}`;chunks+=(await extractPdfPage(documentId,page,{render:false})).chunks.length;}item.status="LOCAL_INDEXED";item.pageCount=pdf.numPages;item.nodeCount=chunks;item.indexedAt=new Date().toISOString();item.error="";logOperation("فهرسة كتاب محلياً",`${item.title}: ${pdf.numPages} صفحة، ${chunks} مقطع`);notify("اكتملت فهرسة الكتاب",`${item.title} جاهز للبحث والتحليل.`);if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();else toast("اكتملت فهرسة الكتاب");return true;}catch(error){item.status="FAILED";item.error=error.message;persist();toast(error.message);if(button){button.disabled=false;button.textContent="إعادة الفهرسة";}return false;}
+  const item=byId(state.curriculumDocuments,documentId);if(!item)return false;
+  try{
+    if(button){button.disabled=true;button.textContent="جارٍ الفهرسة…";}
+    item.status="LOCAL_INDEXING";item.error="";persist();
+    const pdf=await loadPdfDocument(documentId);let chunks=0,textPageCount=0;
+    for(let page=1;page<=pdf.numPages;page++){
+      if(button)button.textContent=`فهرسة ${page}/${pdf.numPages}`;
+      const extracted=await extractPdfPage(documentId,page,{render:false});
+      if(extracted.text.trim())textPageCount++;
+      chunks+=extracted.chunks.length;
+    }
+    const scannedPages=pdf.numPages-textPageCount;
+    item.pageCount=pdf.numPages;item.textPageCount=textPageCount;item.ocrPageCount=scannedPages;item.nodeCount=chunks;
+    item.status=curriculumIndexStatus(pdf.numPages,textPageCount);item.indexedAt=new Date().toISOString();
+    item.error=scannedPages?(`تعذر استخراج نص من ${scannedPages} صفحة؛ تبدو ممسوحة ضوئياً وتحتاج OCR. فُهرست ${textPageCount} صفحة نصية من أصل ${pdf.numPages}.`):"";
+    logOperation("فهرسة كتاب محلياً",`${item.title}: ${textPageCount}/${pdf.numPages} صفحة نصية، ${chunks} مقطع`);
+    persist();
+    if(scannedPages)notify("الفهرسة النصية جزئية",`${item.title}: ${scannedPages} صفحة تحتاج OCR؛ لم تُسجل ككتاب مفهرس بالكامل.`);
+    else notify("اكتملت فهرسة الكتاب",`${item.title} جاهز لاستخراج النص محلياً.`);
+    if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();else toast(scannedPages?"اكتملت الفهرسة الجزئية؛ هذا الملف يحتاج OCR":"اكتملت فهرسة الكتاب");
+    return true;
+  }catch(error){
+    item.status="FAILED";item.error=error.message;persist();toast(error.message);
+    if(button){button.disabled=false;button.textContent="إعادة الفهرسة";}
+    return false;
+  }finally{if(button&&item.status!=="FAILED"){button.disabled=false;button.textContent="فهرسة الكتاب";}}
 }
 
-async function indexAllCurriculumDocuments(){const items=(state.curriculumDocuments||[]).filter(item=>item.status!=="LOCAL_INDEXED"),button=el("index-all-curriculum");if(!items.length){toast("جميع الكتب مفهرسة محلياً");return;}let ok=0;for(let i=0;i<items.length;i++){if(button){button.disabled=true;button.textContent=`الكتاب ${i+1}/${items.length}`;}if(await indexCurriculumDocument(items[i].id,button))ok++;}if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();toast(`اكتملت فهرسة ${ok} من ${items.length} كتاب`);}
+async function indexAllCurriculumDocuments(){
+  const items=(state.curriculumDocuments||[]).filter(item=>item.status!=="LOCAL_INDEXED"&&item.status!=="NEEDS_OCR"),button=el("index-all-curriculum");
+  if(!items.length){toast("لا توجد كتب قابلة للفهرسة النصية؛ راجع الكتب التي تحتاج OCR");return;}
+  let ok=0;
+  for(let i=0;i<items.length;i++){
+    if(button){button.disabled=true;button.textContent=`الكتاب ${i+1}/${items.length}`;}
+    if(await indexCurriculumDocument(items[i].id,button))ok++;
+  }
+  if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+  toast(`انتهت معالجة ${ok} من ${items.length} كتاب`);
+}
 
 function renderAIPlanner(){
   const saved=(state.aiPlans||[]).slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
