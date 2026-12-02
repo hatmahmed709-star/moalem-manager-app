@@ -1,0 +1,2 @@
+Temporary GitHub read/write permission verification.
+Created and removed during access test on 2026-12-02.
