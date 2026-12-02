@@ -5,21 +5,12 @@ const SAFETY_KEY = "moalem_manager_safety_v2";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const SUBJECTS = ["الرياضيات", "القراءة", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
-const CURRICULUM_SUBJECTS = Object.freeze([
-  {key:"MATHEMATICS_GRADE_1",subject:"الرياضيات",grade:1,gradeName:"الأول",icon:"➗"},
-  {key:"ISLAMIC_GRADE_2",subject:"التربية الإسلامية",grade:2,gradeName:"الثاني",icon:"📖"},
-  {key:"SCIENCE_GRADE_3",subject:"العلوم",grade:3,gradeName:"الثالث",icon:"🔬"},
-  {key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"}
-]);
-const CURRICULUM_BOOK_CATALOG = Object.freeze([
-  {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK"},
-  {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK"},
-  {title:"كتاب التربية الإسلامية – الصف الثاني الابتدائي",subjectEnum:"ISLAMIC_GRADE_2",role:"TEXTBOOK"},
-  {title:"كتاب العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"TEXTBOOK"},
-  {title:"كتاب نشاط العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"ACTIVITY_BOOK"},
-  {title:"كتاب العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"TEXTBOOK"},
-  {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK"}
-]);
+const CURRICULUM_SUBJECTS = Object.freeze(GRADES.flatMap((gradeName,gradeIndex)=>SUBJECTS.map((subject,subjectIndex)=>{
+  const grade=gradeIndex+1;
+  const canonical=subject==="الرياضيات"&&grade===1?"MATHEMATICS_GRADE_1":subject==="التربية الإسلامية"&&grade===2?"ISLAMIC_GRADE_2":subject==="العلوم"&&grade===3?"SCIENCE_GRADE_3":subject==="العلوم"&&grade===4?"SCIENCE_GRADE_4":"";
+  const icon=({"الرياضيات":"➗","القراءة":"📖","التربية الإسلامية":"📗","العلوم":"🔬","اللغة العربية":"✒️","اللغة الإنجليزية":"🔤","الاجتماعيات":"🌍","الفنية":"🎨","الرياضة":"⚽","الأخلاقية":"🤝","مادة إضافية":"➕"})[subject]||"📘";
+  return {key:canonical||`SUBJECT_G${grade}_S${subjectIndex+1}`,subject,grade,gradeName,icon};
+})));
 const GEMINI_MODELS = Object.freeze([
   {key:"gemini-3.5-flash-lite",name:"Gemini 3.5 Flash-Lite — مجاني وسريع"},
   {key:"gemini-3.1-flash-lite",name:"Gemini 3.1 Flash-Lite — توافق حديث"},
@@ -35,7 +26,8 @@ const SMART_TEACHER_TOOLS = Object.freeze([
   {key:"story",icon:"📚",title:"صانع القصة التعليمية",description:"تحويل المفهوم إلى رحلة قصصية مشوقة"},
   {key:"game",icon:"🎲",title:"مصمم لعبة صفية",description:"لعبة سريعة من خمس دقائق بأدوات متاحة"},
   {key:"voice",icon:"🎙️",title:"الملاحظات الصوتية",description:"تحويل كلام المعلم إلى تقرير تقييم منظم"},
-  {key:"abstract",icon:"📊",title:"مبسّط المفهوم المجرد",description:"تحويل الخط البياني والفكرة المجردة إلى محسوس"}
+  {key:"abstract",icon:"📊",title:"مبسّط المفهوم المجرد",description:"تحويل الخط البياني والفكرة المجردة إلى محسوس"},
+  {key:"plan",icon:"🗂️",title:"مولد خطة الدرس",description:"يجمع طرائق التدريس وعناصر الخطة والمسارات الثلاثة"}
 ]);
 const MASTER_AI_PROMPT = `أنت خبير تربوي متخصص في مناهج المرحلة الابتدائية العراقية للرياضيات والعلوم والتربية الإسلامية. حوّل الدرس إلى تجربة تفاعلية ممتعة، وابتعد عن التلقين والحفظ المباشر. اعتمد التعلم باللعب والقصص والتفكير البصري والأنشطة الحركية، وقسّم الدعم دائماً إلى ثلاثة مستويات: متقدم، متوسط، ويحتاج دعماً مكثفاً. استخدم لغة عربية مبسطة ومشجعة ومناسبة لعمر 6 إلى 10 سنوات، ولا تخترع معلومة غير موجودة في سياق الكتاب.`;
 const ATTENDANCE_STATUSES = ["غير مسجل", "حاضر", "غائب", "غائب بعذر", "إجازة", "استئذان", "متأخر", "مريض"];
@@ -665,7 +657,7 @@ function defaultSubjectForClass(classId) {
 }
 
 function curriculumSubjectMeta(subjectEnum) {
-  return CURRICULUM_SUBJECTS.find(item=>item.key===subjectEnum)||{key:subjectEnum,subject:subjectEnum,grade:0,gradeName:"غير محدد",icon:"📄"};
+  return CURRICULUM_SUBJECTS.find(item=>item.key===subjectEnum)||{key:subjectEnum,subject:"مادة غير محددة",grade:0,gradeName:"غير محدد",icon:"📄"};
 }
 
 function backendIsConnected() {
@@ -818,8 +810,9 @@ function chunkEducationalText(value,maxLength=1800,overlap=180) {
 
 async function loadPdfJs() {
   if(pdfJsModule)return pdfJsModule;
-  pdfJsModule=await import("./vendor/pdf.mjs");
-  pdfJsModule.GlobalWorkerOptions.workerSrc="./vendor/pdf.worker.mjs";
+  const base=document.baseURI||window.location.href;
+  pdfJsModule=await import(new URL("./vendor/pdf.mjs",base).href);
+  pdfJsModule.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",base).href;
   return pdfJsModule;
 }
 

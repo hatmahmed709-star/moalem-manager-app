@@ -32,8 +32,9 @@ if(!applicationJS.includes('id="quota-target"')||!applicationJS.includes('id="ad
 if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes('data-go="scheduleGenerator"')||!applicationJS.includes('data-school-settings-tab="schedule"'))throw new Error("تبويبات المواد أو التوليد أو دوام المدرسة");
 if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
 if(!smartToolsJS.includes('function renderMaterials()')||!smartToolsJS.includes('id="upload-curriculum"')||!smartToolsJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
-if(!applicationJS.includes('id="copy-quota-to-all"')||!applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('startInterventionFeedback'))throw new Error("نسخ المواد أو سجل الكتب أو حلقة التدخل");
-if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
+if(!applicationJS.includes('id="copy-quota-to-all"')||applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('function curriculumSubjectMeta')||!applicationJS.includes('startInterventionFeedback'))throw new Error("إزالة كتالوج الكتب الثابت والإبقاء على اختيار المواد");
+if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('function renderAIPlanner()')||!smartToolsJS.includes('key:"plan"'))throw new Error("قارئ PDF أو نظام التدريس الموحد");
+if(!smartToolsJS.includes('اختر المادة والصف')||!applicationJS.includes('new URL("./vendor/pdf.mjs"'))throw new Error("اختيار المادة أو مسار قارئ PDF المحلي");
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
@@ -42,6 +43,7 @@ vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,co
 
 const result=vm.runInContext(`(()=>{
   if(classLabel({grade:"<img src=x onerror=alert(1)>"})!=="صف غير معروف")throw new Error("رفض اسم صف غير موثوق");
+  if(CURRICULUM_SUBJECTS.length!==GRADES.length*SUBJECTS.length||!CURRICULUM_SUBJECTS.some(item=>item.key==="MATHEMATICS_GRADE_1")||!CURRICULUM_SUBJECTS.some(item=>item.subject==="القراءة"&&item.grade===6))throw new Error("قائمة اختيار المادة والصف الديناميكية");
   const morning=buildPeriodTimes("صباحي"),evening=buildPeriodTimes("مسائي");
   if(morning[0].start!=="8:00 ص"||morning[5].end!=="12:30 م")throw new Error("توقيت الصباحي");
   if(evening[0].start!=="1:00 م"||evening[5].end!=="5:25 م")throw new Error("توقيت المسائي");
