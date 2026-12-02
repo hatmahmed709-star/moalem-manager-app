@@ -823,6 +823,67 @@ async function loadPdfJs() {
   return pdfJsModule;
 }
 
+function releasePdfReaderUrl() {
+  if(pdfReaderSession.objectUrl) {
+    URL.revokeObjectURL(pdfReaderSession.objectUrl);
+    pdfReaderSession.objectUrl="";
+  }
+}
+
+async function renderPdfReader() {
+  const root=el("main-content"),id=String(routeContext.documentId||""),item=byId(state.curriculumDocuments||[],id);
+  if(!item) {
+    root.innerHTML=`${renderHeader("قارئ الكتب","")}<div class="card"><p>لم يتم العثور على الكتاب المطلوب.</p><button class="btn secondary" data-go="curriculumDocuments">العودة إلى الكتب</button></div>`;
+    return;
+  }
+  root.innerHTML=`${renderHeader("قارئ الكتاب",escapeHTML(item.title))}<div class="toolbar no-print"><button id="reader-back" class="btn secondary">← الكتب</button><button id="reader-download" class="btn secondary">تنزيل PDF</button><button id="reader-index" class="btn primary">فهرسة الكتاب</button></div><section class="card" style="padding:10px"><div class="grid two" style="align-items:center"><div class="field"><label for="reader-page">رقم الصفحة</label><input id="reader-page" type="number" min="1" step="1" value="${Math.max(1,Number(routeContext.page)||1)}"></div><div class="form-actions"><button id="reader-prev" class="btn secondary">السابق</button><button id="reader-next" class="btn secondary">التالي</button></div></div><p id="reader-status" class="hint">يجري فتح الملف المحفوظ على هذا الجهاز…</p><div id="reader-frame-wrap" style="width:100%;height:min(72vh,900px);min-height:420px;background:#eef1f5;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden"></div><p class="hint">إذا لم يعرض جهازك PDF داخل التطبيق، استخدم زر «تنزيل PDF» وافتح الملف بقارئ PDF المثبت على الجهاز.</p></section>`;
+  el("reader-back").onclick=()=>{releasePdfReaderUrl();navigate("curriculumDocuments");};
+  el("reader-index").onclick=()=>indexCurriculumDocument(id,el("reader-index"));
+  let file;
+  try { file=await getCurriculumFile(id); }
+  catch(error) { el("reader-status").textContent=error.message; return; }
+  if(!file) {
+    el("reader-status").textContent=item.serverDocumentId?"الكتاب متاح على الخادم فقط؛ لا توجد نسخة محلية لعرضها دون اتصال.":"لم يتم العثور على ملف PDF محلي.";
+    el("reader-download").disabled=true;
+    return;
+  }
+  releasePdfReaderUrl();
+  pdfReaderSession={documentId:id,pdf:null,page:Math.max(1,Number(routeContext.page)||1),pageCount:0,text:"",chunks:[],rendering:false,objectUrl:URL.createObjectURL(file)};
+  const frame=el("reader-frame-wrap"),pageInput=el("reader-page");
+  const showPage=()=>{
+    const page=Math.max(1,Math.floor(Number(pageInput.value)||1));
+    pdfReaderSession.page=page;
+    frame.innerHTML="";
+    const iframe=document.createElement("iframe");
+    iframe.title="عرض ملف PDF";
+    iframe.src=`${pdfReaderSession.objectUrl}#page=${page}&zoom=page-fit`;
+    iframe.style.cssText="width:100%;height:100%;border:0;background:white";
+    iframe.setAttribute("loading","eager");
+    frame.appendChild(iframe);
+    el("reader-status").textContent=`الصفحة ${page} • ${item.fileName||item.title}`;
+  };
+  pageInput.onchange=showPage;
+  el("reader-prev").onclick=()=>{pageInput.value=String(Math.max(1,(Number(pageInput.value)||1)-1));showPage();};
+  el("reader-next").onclick=()=>{pageInput.value=String((Number(pageInput.value)||1)+1);showPage();};
+  el("reader-download").onclick=()=>{const link=document.createElement("a");link.href=pdfReaderSession.objectUrl;link.download=item.fileName||`${item.title}.pdf`;link.click();};
+  showPage();
+}
+
+async function indexCurriculumDocument(id,button=null) {
+  const item=byId(state.curriculumDocuments||[],id);if(!item)return;
+  if(!backendIsConnected()){openBackendConnection();return;}
+  if(button){button.disabled=true;button.textContent="جارٍ الفهرسة…";}
+  try { await uploadCurriculumDocument(item); }
+  finally { if(button){button.disabled=false;button.textContent="فهرسة الكتاب";} }
+}
+
+async function indexAllCurriculumDocuments() {
+  const documents=(state.curriculumDocuments||[]).filter(item=>item.status!=="READY"&&item.status!=="PROCESSING");
+  if(!documents.length){toast("لا توجد كتب تحتاج إلى فهرسة");return;}
+  if(!backendIsConnected()){openBackendConnection();return;}
+  for(const item of documents) await uploadCurriculumDocument(item);
+}
+
 function incompleteDailyClass() {
   return state.classes.find(c=>{
     const pupils=state.students.filter(s=>s.classId===c.id);
@@ -971,8 +1032,7 @@ async function syncCurriculumDocuments() {
 
 async function openStoredCurriculum(id) {
   const item=byId(state.curriculumDocuments,id);if(!item)return;
-  if(item.status==="LOCAL_READY"&&backendIsConnected()){await uploadCurriculumDocument(item);return;}
-  try{const file=await getCurriculumFile(id);if(!file){toast(item.status==="READY"?"الكتاب محفوظ على الخادم ومفهرس":"نسخة الملف غير موجودة على هذا الجهاز");return;}const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=item.fileName||`${item.title}.pdf`;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}catch(error){toast(error.message);}
+  navigate("pdfReader",{documentId:id,page:1});
 }
 
 async function deleteCurriculumDocument(id) {
