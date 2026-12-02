@@ -81,7 +81,8 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("file".equals(uri.getScheme()) && uri.toString().startsWith("file:///android_asset/")) return false;
+                if ("file".equalsIgnoreCase(uri.getScheme()) && uri.toString().startsWith("file:///android_asset/")) return false;
+                if (!isAllowedExternalUri(uri)) return true;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
                 catch (Exception ignored) { }
                 return true;
@@ -145,6 +146,12 @@ public class MainActivity extends Activity {
         if (webView.canGoBack()) webView.goBack(); else super.onBackPressed();
     }
 
+    private boolean isAllowedExternalUri(Uri uri) {
+        if (uri == null || uri.getScheme() == null) return false;
+        String scheme = uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        return "https".equals(scheme) || "mailto".equals(scheme) || "tel".equals(scheme);
+    }
+
     private class AppBridge {
         @JavascriptInterface
         public void printPage() {
@@ -165,8 +172,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openExternal(String url) {
             runOnUiThread(() -> {
-                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-                catch (Exception ignored) { }
+                try {
+                    Uri uri = Uri.parse(url);
+                    if (isAllowedExternalUri(uri)) startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) { }
             });
         }
 
