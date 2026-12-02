@@ -30,7 +30,6 @@
   function subjectMeta(key){return CURRICULUM_SUBJECTS.find(x=>x.key===key)||CURRICULUM_SUBJECTS[0];}
   function topicOptions(key,selected=""){return (TOPICS[key]||[]).map(x=>`<option ${x===selected?"selected":""}>${escapeHTML(x)}</option>`).join("");}
   function studioBack(){return `<div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد</button></div>`;}
-  function saveAndToast(msg){persist();toast(msg);}
   function rand(seed){let x=(seed>>>0)||123456789;return()=>{x=(1664525*x+1013904223)>>>0;return x/4294967296;};}
   function shuffle(arr,r){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 

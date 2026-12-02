@@ -13,8 +13,6 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.widget.Toast;
 import android.webkit.JavascriptInterface;
@@ -28,7 +26,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -38,10 +35,6 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import javax.xml.parsers.DocumentBuilderFactory;
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -52,7 +45,6 @@ public class MainActivity extends Activity {
     private static final int BACKUP_CREATE_REQUEST = 903;
     private static final int SPREADSHEET_PICK_REQUEST = 904;
     private static final int VOICE_NOTE_REQUEST = 905;
-    private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -225,40 +217,6 @@ public class MainActivity extends Activity {
                 catch (Exception error) { reportVoiceNote("", "خدمة الإملاء الصوتي غير متوفرة على الهاتف"); }
             });
         }
-    }
-
-    private SecretKey getOrCreateSecretKey() throws Exception {
-        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
-        store.load(null);
-        if (store.containsAlias(SECRET_KEY_ALIAS)) return (SecretKey) store.getKey(SECRET_KEY_ALIAS, null);
-        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder(SECRET_KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build());
-        return generator.generateKey();
-    }
-
-    private boolean saveEncryptedSecret(String name, String value) throws Exception {
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey());
-        byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
-        String packed = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" +
-                Base64.encodeToString(encrypted, Base64.NO_WRAP);
-        getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().putString(name, packed).apply();
-        return true;
-    }
-
-    private String readEncryptedSecret(String name) throws Exception {
-        String packed = getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).getString(name, "");
-        if (packed == null || !packed.contains(":")) return "";
-        String[] parts = packed.split(":", 2);
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(),
-                new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
-        return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
     private void reportVoiceNote(String text, String error) {

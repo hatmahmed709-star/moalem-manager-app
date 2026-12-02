@@ -978,7 +978,8 @@ async function openStoredCurriculum(id) {
 async function deleteCurriculumDocument(id) {
   const item=byId(state.curriculumDocuments,id);if(!item||!confirm(`حذف ${item.title} من قائمة التطبيق؟`))return;
   safetySnapshot("قبل حذف كتاب منهجي");
-  try{if(item.serverDocumentId&&backendIsConnected())await backendRequest(`/api/v1/curriculum/documents/${item.serverDocumentId}`,{method:"DELETE"});}catch(error){toast(`حُذف محلياً، وتعذر حذفه من الخادم: ${error.message}`);}
+  if(item.serverDocumentId&&!backendIsConnected()){toast("اربط الخادم للتحقق من ارتباطات الخطط قبل حذف هذا الكتاب");return;}
+  if(item.serverDocumentId){try{await backendRequest(`/api/v1/curriculum/documents/${item.serverDocumentId}`,{method:"DELETE"});}catch(error){toast(`لم يُحذف الكتاب: ${error.message}`);return;}}
   try{await removeCurriculumFile(id);}catch{/* قد يكون الكتاب موجوداً على الخادم فقط */}
   state.curriculumDocuments=state.curriculumDocuments.filter(value=>value.id!==id);logOperation("حذف كتاب منهجي",item.title);renderCurriculumDocuments();
 }
@@ -2507,7 +2508,7 @@ async function importBackup(event) {
     state={...structuredClone(DEFAULT_STATE),...next,settings:{...DEFAULT_STATE.settings,...next.settings},security:{...DEFAULT_STATE.security,...(next.security||{})}};
     if(!persist()){state=previousState;throw new Error("storage");}
     syncNativeBellSchedule();logOperation("استعادة نسخة احتياطية",file.name);toast("تمت استعادة النسخة");navigate("home");
-  }catch(error){toast(error.message==="cancelled"?"أُلغيت الاستعادة":"تعذرت الاستعادة: الملف أو كلمة الحماية غير صحيحة");}
+  }catch(error){toast(error.message==="cancelled"?"أُلغيت الاستعادة":error.message==="storage"?"تعذر حفظ البيانات بعد الاستعادة؛ بقيت البيانات السابقة دون تغيير.":"تعذرت الاستعادة: الملف أو كلمة الحماية غير صحيحة");}
   event.target.value="";
 }
 
