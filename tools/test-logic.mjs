@@ -11,7 +11,7 @@ const androidMainActivity=fs.readFileSync(path.join(root,"android/app/src/main/j
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const assessmentStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
 const numeralJS=fs.readFileSync(path.join(root,"numerals.js"),"utf8");
-for(const [file,source] of [["app.js",applicationJS],["smart-tools.js",smartToolsJS],["assessment-print-studio.js",assessmentStudioJS],["numerals.js",numeralJS]]){
+for(const [file,source] of [["app.js",applicationJS],["smart-tools.js",smartToolsJS],["assessment-print-studio.js",assessmentStudioJS],["numerals.js",numeralJS],["index.html",indexHTML]]){
   if(/<[^>]+\son[a-z]+\s*=/i.test(source))throw new Error(`معالج HTML inline غير مسموح في ${file}`);
   const definitions=[...source.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map(match=>match[1]);
   if(new Set(definitions).size!==definitions.length)throw new Error(`تعريف دالة مكرر في ${file}`);
