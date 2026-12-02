@@ -379,6 +379,12 @@ tr:last-child td { border-bottom: 0; }
 .student-focus { text-align:center; padding:24px 8px 14px; }
 .student-focus h2 { margin:9px 0 3px; font-size:1.35rem; }
 .student-focus p { margin:0; color:var(--muted); }
+.next-student-name { margin-top:5px !important; font-size:.82rem; opacity:.8; }
+.inspection-front-actions { margin-top:0; margin-bottom:12px; }
+.inspection-skills { margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:9px 12px; }
+.inspection-skills summary { cursor:pointer; font-weight:700; color:var(--primary); }
+.inspection-skills[open] .quick-picker { margin-top:10px; }
+.daily-note-bottom { margin-top:16px; padding-top:12px; border-top:1px solid var(--border); }
 .student-avatar { width:72px; height:72px; margin:auto; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:1.8rem; font-weight:900; background:linear-gradient(135deg,var(--primary),var(--teal)); box-shadow:0 10px 25px color-mix(in srgb,var(--primary) 25%,transparent); }
 .inspection-section { padding:14px 0; border-top:1px solid var(--border); }
 .inspection-section h3 { margin:0 0 10px; font-size:.92rem; }
