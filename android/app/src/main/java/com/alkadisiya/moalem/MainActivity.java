@@ -9,6 +9,9 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.hardware.biometrics.BiometricPrompt;
+import android.view.WindowManager;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.Settings;
@@ -218,6 +221,57 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean saveEncryptedDocument(String name, String value) {
+            if (!isAllowedSecureDocument(name)) return false;
+            try (OutputStream output = openFileOutput(secureDocumentFilename(name), MODE_PRIVATE)) {
+                output.write(encryptString(value).getBytes(StandardCharsets.UTF_8));
+                return true;
+            } catch (Exception error) { return false; }
+        }
+
+        @JavascriptInterface
+        public String readEncryptedDocument(String name) {
+            if (!isAllowedSecureDocument(name)) return "";
+            try (InputStream input = openFileInput(secureDocumentFilename(name))) {
+                return decryptString(new String(readAll(input), StandardCharsets.UTF_8));
+            } catch (Exception error) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void setScreenProtection(boolean enabled) {
+            runOnUiThread(() -> {
+                if (enabled) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            });
+        }
+
+        @JavascriptInterface
+        public void requestBiometricUnlock() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT < 28) {
+                    reportBiometricResult(false);
+                    return;
+                }
+                try {
+                    CancellationSignal cancellation = new CancellationSignal();
+                    BiometricPrompt prompt = new BiometricPrompt.Builder(MainActivity.this)
+                            .setTitle("الدخول إلى مساعد المعلم")
+                            .setSubtitle("تحقق ببصمة الجهاز")
+                            .setNegativeButton("استخدام كلمة المرور", getMainExecutor(), (dialog, which) -> reportBiometricResult(false))
+                            .build();
+                    prompt.authenticate(cancellation, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                            reportBiometricResult(true);
+                        }
+                        @Override public void onAuthenticationError(int errorCode, CharSequence errorString) {
+                            reportBiometricResult(false);
+                        }
+                    });
+                } catch (Exception error) { reportBiometricResult(false); }
+            });
+        }
+
+        @JavascriptInterface
         public void pickVoiceNote() {
             runOnUiThread(() -> {
                 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -245,23 +299,42 @@ public class MainActivity extends Activity {
     }
 
     private boolean saveEncryptedSecret(String name, String value) throws Exception {
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey());
-        byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
-        String packed = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" +
-                Base64.encodeToString(encrypted, Base64.NO_WRAP);
-        getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().putString(name, packed).apply();
+        getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().putString(name, encryptString(value)).apply();
         return true;
     }
 
     private String readEncryptedSecret(String name) throws Exception {
         String packed = getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).getString(name, "");
-        if (packed == null || !packed.contains(":")) return "";
+        return packed == null || packed.isEmpty() ? "" : decryptString(packed);
+    }
+
+    private String encryptString(String value) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey());
+        byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        return Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" +
+                Base64.encodeToString(encrypted, Base64.NO_WRAP);
+    }
+
+    private String decryptString(String packed) throws Exception {
+        if (!packed.contains(":")) return "";
         String[] parts = packed.split(":", 2);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(),
                 new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
         return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+
+    private boolean isAllowedSecureDocument(String name) {
+        return "state".equals(name) || "safety".equals(name);
+    }
+
+    private String secureDocumentFilename(String name) {
+        return "secure_" + name + ".bin";
+    }
+
+    private void reportBiometricResult(boolean success) {
+        webView.post(() -> webView.evaluateJavascript("window.__biometricResult(" + success + ")", null));
     }
 
     private void reportVoiceNote(String text, String error) {
