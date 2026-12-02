@@ -1880,6 +1880,9 @@ function renderDailyCheckin() {
   state.dailySessions ||= {};
   const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
   state.dailySessions[key]=session;
+  if(session.preflightCompleted===undefined){session.preflightCompleted=Object.keys(session.records||{}).length>0;session.preflightAnswers={notebook:false,activity:false};}
+  session.preflightAnswers ||= {notebook:false,activity:false};
+  if(!session.preflightCompleted){renderDailyPreflight(session,pupils,cls);return;}
   if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
   const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=defaultSubjectForClass(classId);
   const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
@@ -1890,7 +1893,8 @@ function renderDailyCheckin() {
   const score=grade?.score??existing.score??"";
   const skillOptions=cls?.grade==="الأول"&&subject==="الرياضيات"?["عام","أتأكد","أحل","أتحدث","أفكر","أتدرب","كتاب التمرينات"]:["عام","فهم الدرس","المشاركة","حل التمارين","الحفظ","القراءة","كتابة الواجب"];
   const skill=grade?.skill||existing.skill||"عام";
-  const savedHomework=existing.homework||homeworkChoiceFromRecord(homework)||"كلاهما",homeworkChoice=savedHomework==="غائب"?"كلاهما":savedHomework;
+  const notebookTask=existing.notebookTask||homework.notebookTask||"";
+  const activityTask=existing.activityTask||homework.activityTask||"";
   const behaviorChoice=existing.behavior||behavior?.kind||"طبيعي";
   const progress=Math.round((index/pupils.length)*100);
   el("main-content").innerHTML=`${renderHeader("التفقد اليومي الموحّد",`${classLabel(cls)} • ${fmtDate(date)}`)}
@@ -1898,20 +1902,22 @@ function renderDailyCheckin() {
       <div class="inspection-top"><span>التلميذ ${index+1} من ${pupils.length}</span><strong>${progress}%</strong></div><div class="progress"><span style="width:${progress}%"></span></div>
       <div class="student-focus"><div class="student-avatar">${escapeHTML(student.fullName.trim().charAt(0)||"ت")}</div><h2>${escapeHTML(student.fullName)}</h2><p>ولي الأمر: ${escapeHTML(student.guardianName||"غير مسجل")}</p></div>
       <div class="inspection-section"><h3>⭐ التقييم اليومي</h3><div class="score-picker">${Array.from({length:10},(_,i)=>i+1).map(n=>`<button class="score-button ${Number(score)===n?"selected":""}" data-daily-score="${n}">${n}</button>`).join("")}</div><button id="not-assessed" class="btn small secondary ${score===""?"active":""}" type="button">غير مُقيّم</button><h3 style="margin-top:12px">المهارة المقيمة</h3><div class="quick-picker">${skillOptions.map(v=>`<button class="quick-button ${skill===v?"selected":""}" data-skill-choice="${v}">${v}</button>`).join("")}</div></div>
-      <div class="inspection-section"><h3>✍️ متابعة الواجب</h3><div class="quick-picker">${["كلاهما","الدفتر","كتاب التمرينات","غير مكتمل","لا يوجد واجب"].map(v=>`<button class="quick-button ${homeworkChoice===v?"selected":""}" data-homework-choice="${v}">${v}</button>`).join("")}</div></div>
+      ${session.preflightAnswers?.notebook?`<div class="inspection-section"><h3>📒 واجب الدفتر</h3><p class="hint">حالة كتابة واجب الدفتر</p><div class="quick-picker">${["كامل","نصف","لم يكتب"].map(v=>`<button class="quick-button ${notebookTask===v?"selected":""}" data-notebook-task="${v}">${v}</button>`).join("")}</div></div>`:""}
+      ${session.preflightAnswers?.activity?`<div class="inspection-section"><h3>📝 واجب كتابة النشاط</h3><p class="hint">حالة كتابة النشاط</p><div class="quick-picker">${["كامل","نصف","لم يكتب"].map(v=>`<button class="quick-button ${activityTask===v?"selected":""}" data-activity-task="${v}">${v}</button>`).join("")}</div></div>`:""}
       <div class="inspection-section"><h3>🌟 السلوك</h3><div class="quick-picker">${["طبيعي","إيجابي","يحتاج متابعة"].map(v=>`<button class="quick-button ${behaviorChoice===v?"selected":""}" data-behavior-choice="${v}">${v}</button>`).join("")}</div></div>
       <div class="field"><label>ملاحظة اليوم (اختيارية)</label><textarea id="daily-note" placeholder="ملاحظة مختصرة عن التلميذ">${escapeHTML(existing.note??attendance.note??"")}</textarea></div>
       <div class="attendance-actions"><button id="mark-present" class="btn success">✓ حاضر</button><button id="mark-absent" class="btn danger">✕ غائب</button></div>
       <div class="other-status"><select id="daily-other-status">${["غائب بعذر","إجازة","استئذان","متأخر","مريض"].map(v=>`<option ${attendance.status===v?"selected":""}>${v}</option>`).join("")}</select><button id="save-other-status" class="btn secondary">حفظ الحالة والانتقال</button></div>
       <div class="inspection-nav"><button id="daily-previous" class="btn secondary" ${index===0?"disabled":""}>السابق</button><button id="daily-summary" class="btn secondary">ملخص الجولة</button></div>
     </section>`;
-  let selectedScore=score===""?null:Number(score),selectedSkill=skill,selectedHomework=homeworkChoice,selectedBehavior=behaviorChoice;
+  let selectedScore=score===""?null:Number(score),selectedSkill=skill,selectedNotebookTask=notebookTask,selectedActivityTask=activityTask,selectedBehavior=behaviorChoice;
   document.querySelectorAll("[data-daily-score]").forEach(b=>b.onclick=()=>{selectedScore=Number(b.dataset.dailyScore);document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.toggle("selected",x===b));el("not-assessed").classList.remove("active");});
   el("not-assessed").onclick=()=>{selectedScore=null;document.querySelectorAll("[data-daily-score]").forEach(x=>x.classList.remove("selected"));el("not-assessed").classList.add("active");};
-  document.querySelectorAll("[data-homework-choice]").forEach(b=>b.onclick=()=>{selectedHomework=b.dataset.homeworkChoice;document.querySelectorAll("[data-homework-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
+  document.querySelectorAll("[data-notebook-task]").forEach(b=>b.onclick=()=>{selectedNotebookTask=b.dataset.notebookTask;document.querySelectorAll("[data-notebook-task]").forEach(x=>x.classList.toggle("selected",x===b));});
+  document.querySelectorAll("[data-activity-task]").forEach(b=>b.onclick=()=>{selectedActivityTask=b.dataset.activityTask;document.querySelectorAll("[data-activity-task]").forEach(x=>x.classList.toggle("selected",x===b));});
   document.querySelectorAll("[data-skill-choice]").forEach(b=>b.onclick=()=>{selectedSkill=b.dataset.skillChoice;document.querySelectorAll("[data-skill-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
   document.querySelectorAll("[data-behavior-choice]").forEach(b=>b.onclick=()=>{selectedBehavior=b.dataset.behaviorChoice;document.querySelectorAll("[data-behavior-choice]").forEach(x=>x.classList.toggle("selected",x===b));});
-  const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,homework:selectedHomework,behavior:selectedBehavior,note:el("daily-note").value});
+  const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,homework:existing.homework||homeworkChoiceFromRecord(homework)||"لا يوجد واجب",notebookTask:selectedNotebookTask,activityTask:selectedActivityTask,behavior:selectedBehavior,note:el("daily-note").value});
   el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>save(el("daily-other-status").value);
   el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
 }
