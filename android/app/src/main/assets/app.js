@@ -1895,7 +1895,7 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
 function renderDailySummary(session,pupils,cls) {
   const records=session.records||{},values=Object.values(records),counts=values.reduce((a,r)=>(a[r.status]=(a[r.status]||0)+1,a),{}),missing=pupils.filter(s=>!records[s.id]);
   const averageScore=average(values.map(r=>r.score).filter(Number.isFinite));
-  const levelOrder=["ضعيف","مقبول","متوسط","جيد جداً","ممتاز"];
+  const levelOrder=["ضعيف","متوسط","جيد","جيد جداً","ممتاز"];
   const hasScore=r=>r&&r.score!==null&&r.score!==undefined&&r.score!==""&&Number.isFinite(Number(r.score));
   const scoredPupils=pupils.map(student=>({student,record:records[student.id]})).filter(item=>hasScore(item.record));
   const levelCounts=Object.fromEntries(levelOrder.map(level=>[level,scoredPupils.filter(item=>gradeLabel(item.record.score)===level).length]));
@@ -2079,7 +2079,7 @@ function renderGradebook() {
   const month=routeContext.month||todayISO().slice(0,7);
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   const monthlyRows=pupils.map(student=>({student,summary:summaryForStudent(student.id,subject,month)})).filter(item=>item.summary.monthly!==null);
-  const levelOrder=["ضعيف","مقبول","متوسط","جيد جداً","ممتاز"];
+  const levelOrder=["ضعيف","متوسط","جيد","جيد جداً","ممتاز"];
   const levelCounts=Object.fromEntries(levelOrder.map(level=>[level,monthlyRows.filter(item=>gradeLabel(item.summary.monthly)===level).length]));
   el("main-content").innerHTML=`${renderHeader("سجل الدرجات", "اليومي والأسبوعي والشهري ونصف السنة ونهاية السنة")}
     <div class="tabs gradebook-actions no-print"><button class="tab active">سجل المستويات</button><button class="tab" id="grade-entry">إدخال تقييم</button><button class="tab exam-tab" id="half-year-entry">نصف السنة</button><button class="tab exam-tab" id="end-year-entry">نهاية السنة</button></div>
@@ -2103,9 +2103,9 @@ function gradeLabel(score) {
   const n=Number(score);
   if(!Number.isFinite(n)||n<0||n>10)return "غير مُقيّم";
   if(n<=4)return "ضعيف";
-  if(n===5)return "مقبول";
-  if(n===6)return "متوسط";
-  if(n<=8)return "جيد جداً";
+  if(n===5)return "متوسط";
+  if(n<=7)return "جيد";
+  if(n===8)return "جيد جداً";
   return "ممتاز";
 }
 
@@ -2130,8 +2130,8 @@ function monthlyRegisterData(studentId,subject,selectedMonth) {
 
 function primaryGradeRegister(student,subject,month,page) {
   const cls=byId(state.classes,student.classId),rows=monthlyRegisterData(student.id,subject,month),summary=summaryForStudent(student.id,subject,month);
-  const classification=["ممتاز","جيد جداً","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
-  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=n>=9?"ممتاز":n>=7?"جيد جداً":n===6?"متوسط":n===5?"مقبول":"ضعيف";counts[label]++;});
+  const classification=["ممتاز","جيد جداً","جيد","متوسط","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
+  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=n>=9?"ممتاز":n===8?"جيد جداً":n>=6?"جيد":n===5?"متوسط":"ضعيف";counts[label]++;});
   const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="7">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="6">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="6">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
   return `<div class="primary-register-viewport"><article class="primary-grade-register">
     <header class="primary-register-top"><div class="register-title-box"><strong>سجل الدرجات للصفوف الأولية</strong><span>${escapeHTML(state.settings.schoolName)}</span><small>للعام الدراسي ${escapeHTML(state.settings.academicYear)}</small></div><div class="register-side-box">إدارة المدرسة<br><strong>${escapeHTML(state.settings.schoolName)}</strong></div><div class="register-side-box">رقم الصفحة<strong class="page-number">${page}</strong></div></header>
