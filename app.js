@@ -1940,10 +1940,15 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
   const isAvailable=["حاضر","متأخر"].includes(status);
   const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(g=>g.key===gradeKeyValue);
   if(isAvailable&&Number.isFinite(score)&&score>=1&&score<=10){const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
-  const homeworkKey=`${date}|${classId}|${subject}`;state.homework[homeworkKey]||={};
-  const hw=isAvailable?homework:"غائب";
-  const previousHomework=state.homework[homeworkKey][student.id]||{};
-  state.homework[homeworkKey][student.id]={...previousHomework,notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,notebookTask:session.preflightAnswers?.notebook&&isAvailable?notebookTask:"",activityTask:session.preflightAnswers?.activity&&isAvailable?activityTask:"",note,updatedAt:now,source:"التفقد اليومي"};
+  const homeworkKey=`${date}|${classId}|${subject}`;
+  const trackNotebook=session.preflightAnswers?.notebook===true,trackActivity=session.preflightAnswers?.activity===true;
+  const hasLegacyHomework=Boolean(homework&&homework!=="لا يوجد واجب");
+  if(trackNotebook||trackActivity||hasLegacyHomework){
+    state.homework[homeworkKey]||={};
+    const hw=isAvailable?homework:"غائب";
+    const previousHomework=state.homework[homeworkKey][student.id]||{};
+    state.homework[homeworkKey][student.id]={...previousHomework,notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,notebookTask:trackNotebook&&isAvailable?notebookTask:"",activityTask:trackActivity&&isAvailable?activityTask:"",note,updatedAt:now,source:"التفقد اليومي"};
+  }
   const sourceKey=`${key}|${student.id}`;state.behavior=state.behavior.filter(x=>x.sourceKey!==sourceKey);
   if(isAvailable&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:behavior==="إيجابي"?1:-1,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
   session.records ||= {};session.records[student.id]={status,score:isAvailable?score:null,skill:isAvailable?skill:"غير مُقيّم",homework:hw,notebookTask:session.preflightAnswers?.notebook&&isAvailable?notebookTask:"",activityTask:session.preflightAnswers?.activity&&isAvailable?activityTask:"",behavior:isAvailable?behavior:"غير مُقيّم",note,updatedAt:now};session.cursor=index+1;session.completed=false;session.updatedAt=now;
@@ -2191,8 +2196,8 @@ function monthlyRegisterData(studentId,subject,selectedMonth) {
 
 function primaryGradeRegister(student,subject,month,page) {
   const cls=byId(state.classes,student.classId),rows=monthlyRegisterData(student.id,subject,month),summary=summaryForStudent(student.id,subject,month);
-  const classification=["امتياز","جيد جداً","جيد","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
-  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=n>=9?"امتياز":n>=8?"جيد جداً":n>=7?"جيد":n>=6?"متوسط":n>=5?"مقبول":"ضعيف";counts[label]++;});
+  const classification=["ممتاز","جيد جداً","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
+  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=n>=9?"ممتاز":n>=7?"جيد جداً":n===6?"متوسط":n===5?"مقبول":"ضعيف";counts[label]++;});
   const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="7">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="6">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="6">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
   return `<div class="primary-register-viewport"><article class="primary-grade-register">
     <header class="primary-register-top"><div class="register-title-box"><strong>سجل الدرجات للصفوف الأولية</strong><span>${escapeHTML(state.settings.schoolName)}</span><small>للعام الدراسي ${escapeHTML(state.settings.academicYear)}</small></div><div class="register-side-box">إدارة المدرسة<br><strong>${escapeHTML(state.settings.schoolName)}</strong></div><div class="register-side-box">رقم الصفحة<strong class="page-number">${page}</strong></div></header>
