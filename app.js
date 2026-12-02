@@ -1916,9 +1916,18 @@ function renderDailyCheckin() {
   el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
 }
 
+function renderDailyPreflight(session,pupils,cls) {
+  const answers=session.preflightAnswers||{notebook:null,activity:null};
+  const question=(key,title,description)=>'<article class="preflight-question"><div><h3>'+title+'</h3><p>'+description+'</p></div><div class="quick-picker"><button type="button" class="quick-button'+(answers[key]===true?' selected':'')+'" data-preflight="'+key+'" data-answer="yes">نعم</button><button type="button" class="quick-button'+(answers[key]===false?' selected':'')+'" data-preflight="'+key+'" data-answer="no">لا</button></div></article>';
+  el("main-content").innerHTML=renderHeader("تهيئة تفقد التلاميذ",classLabel(cls)+" • "+fmtDate(session.date))+'<section class="card daily-preflight"><div class="student-focus"><div class="student-avatar">✓</div><h2>قبل بدء التفقد</h2><p>أجب عن السؤالين حتى تظهر حقول الواجب المناسبة فقط.</p></div>'+question("notebook","١. هل أعطيت التلاميذ واجباً في الدفتر؟","إذا اخترت نعم، ستظهر لكل تلميذ حالة كتابة واجب الدفتر.")+question("activity","٢. هل أعطيت التلاميذ واجباً بكتابة النشاط؟","إذا اخترت نعم، ستظهر حالة كتابة النشاط بشكل مستقل.")+'<p class="hint">اختيار «لا» يخفي الحقل ولا يسجل التلميذ على أنه لم يكتب الواجب.</p><div class="form-actions"><button id="preflight-start" class="btn primary" '+(typeof answers.notebook!=="boolean"||typeof answers.activity!=="boolean"?"disabled":"")+' >بدء تفقد التلاميذ</button><button id="preflight-cancel" class="btn secondary">رجوع</button></div></section>';
+  document.querySelectorAll("[data-preflight]").forEach(button=>button.onclick=()=>{session.preflightAnswers||={notebook:null,activity:null};session.preflightAnswers[button.dataset.preflight]=button.dataset.answer==="yes";renderDailyPreflight(session,pupils,cls);});
+  el("preflight-start").onclick=()=>{if(typeof session.preflightAnswers?.notebook!=="boolean"||typeof session.preflightAnswers?.activity!=="boolean")return;session.preflightCompleted=true;session.preflightCompletedAt=new Date().toISOString();session.cursor=0;session.completed=false;persist();logOperation("تحديد واجبات ما قبل التفقد","الدفتر: "+(session.preflightAnswers.notebook?"نعم":"لا")+"، النشاط: "+(session.preflightAnswers.activity?"نعم":"لا"));navigate("dailyCheckin",{classId:session.classId,date:session.date,index:0});};
+  el("preflight-cancel").onclick=()=>navigate("home");
+}
+
 function homeworkChoiceFromRecord(record){if(!record||!Object.keys(record).length)return "";if(record.status==="غائب")return "غائب";if(record.status==="لا يوجد واجب")return "لا يوجد واجب";if(record.notebook&&record.workbook)return "كلاهما";if(record.notebook)return "الدفتر";if(record.workbook)return "كتاب التمرينات";return record.status==="يحتاج متابعة"?"غير مكتمل":"";}
 
-function saveDailyInspection({session,pupils,index,student,cls,subject,status,score,skill,homework,behavior,note}) {
+function saveDailyInspection({session,pupils,index,student,cls,subject,status,score,skill,homework,notebookTask,activityTask,behavior,note}) {
   const date=session.date,classId=session.classId,key=dailySessionKey(date,classId),now=new Date().toISOString();
   state.attendance[`${date}|${classId}`] ||= {};
   state.attendance[`${date}|${classId}`][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
@@ -1927,10 +1936,11 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
   if(isAvailable&&Number.isFinite(score)&&score>=1&&score<=10){const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
   const homeworkKey=`${date}|${classId}|${subject}`;state.homework[homeworkKey]||={};
   const hw=isAvailable?homework:"غائب";
-  state.homework[homeworkKey][student.id]={notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,note,updatedAt:now,source:"التفقد اليومي"};
+  const previousHomework=state.homework[homeworkKey][student.id]||{};
+  state.homework[homeworkKey][student.id]={...previousHomework,notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,notebookTask:session.preflightAnswers?.notebook&&isAvailable?notebookTask:"",activityTask:session.preflightAnswers?.activity&&isAvailable?activityTask:"",note,updatedAt:now,source:"التفقد اليومي"};
   const sourceKey=`${key}|${student.id}`;state.behavior=state.behavior.filter(x=>x.sourceKey!==sourceKey);
   if(isAvailable&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:behavior==="إيجابي"?1:-1,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
-  session.records ||= {};session.records[student.id]={status,score:isAvailable?score:null,skill:isAvailable?skill:"غير مُقيّم",homework:hw,behavior:isAvailable?behavior:"غير مُقيّم",note,updatedAt:now};session.cursor=index+1;session.completed=false;session.updatedAt=now;
+  session.records ||= {};session.records[student.id]={status,score:isAvailable?score:null,skill:isAvailable?skill:"غير مُقيّم",homework:hw,notebookTask:session.preflightAnswers?.notebook&&isAvailable?notebookTask:"",activityTask:session.preflightAnswers?.activity&&isAvailable?activityTask:"",behavior:isAvailable?behavior:"غير مُقيّم",note,updatedAt:now};session.cursor=index+1;session.completed=false;session.updatedAt=now;
   state.operations.unshift({id:uid("op"),at:now,action:"تفقد تلميذ",details:`${student.fullName}: ${status}${isAvailable&&score?`، تقييم ${score}/10`:"، غير مُقيّم"}`});state.operations=state.operations.slice(0,1500);persist();
   navigator.vibrate?.(35);
   if(status==="غائب"){const marker=`daily-absence:${student.id}:${date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:`تم تسجيل غياب ${student.fullName}. يمكن إبلاغ ولي الأمر من ملخص الجولة.`,kind:"warning",read:false});persist();}}
