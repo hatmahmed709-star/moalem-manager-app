@@ -4,7 +4,7 @@ const DB_KEY = "moalem_manager_v1";
 const SAFETY_KEY = "moalem_manager_safety_v2";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
-const SUBJECTS = ["الرياضيات", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
+const SUBJECTS = ["الرياضيات", "القراءة", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
 const CURRICULUM_SUBJECTS = Object.freeze([
   {key:"MATHEMATICS_GRADE_1",subject:"الرياضيات",grade:1,gradeName:"الأول",icon:"➗"},
   {key:"ISLAMIC_GRADE_2",subject:"التربية الإسلامية",grade:2,gradeName:"الثاني",icon:"📖"},
@@ -584,7 +584,7 @@ function ensurePrimaryClasses() {
     cls.subjectAssignments=[...assignmentMap.values()].slice(0,MAX_CLASS_SUBJECTS);
     cls.subjectQuotas=Object.fromEntries(cls.subjectAssignments.filter(row=>row.weeklyCount>0).map(row=>[row.subject,row.weeklyCount]));
     cls.weeklyTarget=classWeeklyTarget(cls);
-    if(!cls.primarySubject)cls.primarySubject=defaultSubjectForGrade(grade);
+    if(!cls.primarySubject|| (grade==="الأول"&&cls.primarySubject==="الرياضيات"))cls.primarySubject=defaultSubjectForGrade(grade);
     canonical.push(cls);
   }
   for(const item of source){
@@ -653,7 +653,7 @@ function getCurrentPeriod() {
 }
 
 function defaultSubjectForGrade(grade) {
-  if(grade==="الأول")return "الرياضيات";
+  if(grade==="الأول")return "القراءة";
   if(grade==="الثاني")return "التربية الإسلامية";
   if(["الثالث","الرابع"].includes(grade))return "العلوم";
   return "اللغة العربية";
