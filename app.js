@@ -889,7 +889,12 @@ function renderHome() {
   const period = getCurrentPeriod();
   const todayDay = new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(new Date());
   const dayIndex = DAYS.indexOf(todayDay);
-  const scheduleEntry = period && dayIndex >= 0 ? Object.entries(state.schedule).find(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===period.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===period.number;})?.[1] : null;
+  const currentLessons = period && dayIndex >= 0 ? state.classes.map(cls=>{
+    const key=`${period.shift}|${cls.id}|${dayIndex}|${period.number}|slot`;
+    const item=scheduleItemForDate(key,todayISO());
+    return item?{...item,classLabel:classLabel(cls)}:null;
+  }).filter(Boolean) : [];
+  const remainingMinutes = period ? Math.max(0,period.endMin-(new Date().getHours()*60+new Date().getMinutes())) : 0;
   const incompleteClasses = state.classes.filter(c => {
     const key = `${todayISO()}|${c.id}`;
     const pupils = state.students.filter(s => s.classId === c.id);
@@ -917,8 +922,9 @@ function renderHome() {
     <section class="hero">
       <div class="today">${fmtDate()}</div>
       <h1>${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : "لا توجد حصة جارية الآن"}</h1>
-      <p>${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")}` : period ? `${period.start} – ${period.end}` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
+      <p>${period ? `من ${period.start} إلى ${period.end} • متبقٍ ${remainingMinutes} دقيقة` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
       <div class="chip-row"><span class="chip">⏱️ مدة الحصة ${state.settings.periodMinutes} دقيقة</span><span class="chip">📅 ${escapeHTML(state.settings.academicYear)}</span></div>
+      ${period?`<div class="current-lessons-summary"><strong>الحصص الجارية الآن</strong>${currentLessons.length?`<div class="list">${currentLessons.map(item=>`<div class="list-item"><div><strong>${escapeHTML(item.classLabel)}</strong><small>${escapeHTML(item.subject||"مادة غير محددة")} • المعلم: ${escapeHTML(item.teacher||"غير محدد")}</small></div><span class="pill success">${period.start} – ${period.end}</span></div>`).join("")}</div>`:'<p class="hint">لا توجد حصص مسجلة لهذه الفترة في الجدول.</p>'}</div>`:""}
     </section>
 
     <section class="card daily-launch home-daily-check no-print">
