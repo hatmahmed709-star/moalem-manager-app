@@ -102,6 +102,7 @@ const result=vm.runInContext(`(()=>{
   const registerMonths=schoolYearMonthRows("2027-02");
   if(registerMonths[0].key!=="2026-09"||registerMonths.at(-1).key!=="2027-05")throw new Error("أشهر سجل الصف الأول");
   const chunks=chunkEducationalText("أ".repeat(2200),1000,100);if(chunks.length<2||chunks.some(chunk=>chunk.length>1000))throw new Error("تقطيع نص PDF");
+  if(curriculumIndexStatus(5,5)!=="LOCAL_INDEXED"||curriculumIndexStatus(5,2)!=="NEEDS_OCR"||curriculumIndexStatus(1,0)!=="NEEDS_OCR")throw new Error("تمييز PDF النصي عن الصفحات المصورة التي تحتاج OCR");
   const localPlan=buildOfflineTeachingPlan({subjectEnum:"SCIENCE_GRADE_3",gradeLevel:3,conceptTitle:"دورة حياة النبات",date:"2026-09-10"});
   if(localPlan.generated_methods_json.pedagogical_methods.length!==10||!localPlan.generated_methods_json.five_e_science_plan?.engage||!localPlan.differentiated_tracks_json?.weak_intervention)throw new Error("الخطة المحلية والخماسية");
   state.students=[{id:"s1",classId:"c1",fullName:"حسن علي كريم",phone:"07800000000",guardianName:"علي كريم",birthDate:"2020-01-01",studentNumber:"1",repeated:false,livesWithParents:"نعم",orphan:"غير يتيم",notes:""}];
