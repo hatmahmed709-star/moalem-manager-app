@@ -199,7 +199,7 @@ function persist() {
   } catch (error) {
     storageSaveFailed = true;
     console.error("فشل حفظ بيانات مساعد المعلم.", error);
-    toast("فشل حفظ البيانات بسبب امتلاء مساحة التخزين أو تعذر الوصول إليها. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
+    try { toast("فشل حفظ البيانات بسبب امتلاء مساحة التخزين أو تعذر الوصول إليها. لا تغلق التطبيق قبل تصدير نسخة احتياطية."); } catch {}
     return false;
   }
   applySettings();
@@ -1877,11 +1877,23 @@ function renderAttendance() {
   el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
   el("attendance-date").onchange=e=>{routeContext.date=e.target.value;renderAttendance();};
   el("start-daily-check")?.addEventListener("click",()=>navigate("dailyCheckin",{classId,date,index:Number(session?.cursor||0)}));
-  el("all-present").onclick=()=>{pupils.forEach(s=>{const current=state.attendance[key][s.id];if(!current||current.status==="غير مسجل")state.attendance[key][s.id]={status:"حاضر",note:"",updatedAt:new Date().toISOString()};});logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
+  el("all-present").onclick=()=>{markUnrecordedPresent(state.attendance[key],pupils);logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
   document.querySelectorAll(".attendance-status").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   document.querySelectorAll(".attendance-note").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   el("save-attendance").onclick=()=>{document.querySelectorAll(".attendance-status").forEach(x=>saveAttendanceRow(key,x.dataset.student,false));generateAbsenceAlerts(true);logOperation("حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date}`);toast("تم حفظ سجل الحضور");renderAttendance();};
   el("print-attendance").onclick=()=>window.print();
+}
+
+function markUnrecordedPresent(attendanceByStudent, pupils, at = new Date().toISOString()) {
+  let updated = 0;
+  for (const student of pupils) {
+    const current = attendanceByStudent[student.id];
+    if (!current || current.status === "غير مسجل") {
+      attendanceByStudent[student.id] = {status:"حاضر",note:"",updatedAt:at};
+      updated++;
+    }
+  }
+  return updated;
 }
 
 function saveAttendanceRow(key, studentId, shouldLog=true) {
