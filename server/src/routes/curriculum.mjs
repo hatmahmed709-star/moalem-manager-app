@@ -23,7 +23,7 @@ export async function curriculumRoutes(app) {
     const subject = request.query?.subject;
     const gradeLevel = requireInteger(request.query?.grade_level, 'grade_level', 1, 6);
     const title = requireText(request.query?.title, 'title', 240);
-    if (!(subject in SUBJECTS)) throw Object.assign(new Error('Invalid subject'), { statusCode: 400 });
+    if (typeof subject !== 'string' || !Object.hasOwn(SUBJECTS, subject)) throw Object.assign(new Error('Invalid subject'), { statusCode: 400 });
     const part = await request.file({ limits: { fileSize: config.maxPdfBytes, files: 1 } });
     if (!part) throw Object.assign(new Error('A PDF file is required'), { statusCode: 400 });
     if (part.mimetype !== 'application/pdf') throw Object.assign(new Error('Only application/pdf is accepted'), { statusCode: 415 });
