@@ -9,6 +9,13 @@ const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const androidMainActivity=fs.readFileSync(path.join(root,"android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
+const assessmentStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
+const numeralJS=fs.readFileSync(path.join(root,"numerals.js"),"utf8");
+for(const [file,source] of [["app.js",applicationJS],["smart-tools.js",smartToolsJS],["assessment-print-studio.js",assessmentStudioJS],["numerals.js",numeralJS]]){
+  if(/<[^>]+\son[a-z]+\s*=/i.test(source))throw new Error(`معالج HTML inline غير مسموح في ${file}`);
+  const definitions=[...source.matchAll(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map(match=>match[1]);
+  if(new Set(definitions).size!==definitions.length)throw new Error(`تعريف دالة مكرر في ${file}`);
+}
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
