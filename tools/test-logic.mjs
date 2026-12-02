@@ -34,6 +34,7 @@ const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,O
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);
 
 const result=vm.runInContext(`(()=>{
+  if(classLabel({grade:"<img src=x onerror=alert(1)>"})!=="صف غير معروف")throw new Error("رفض اسم صف غير موثوق");
   const morning=buildPeriodTimes("صباحي"),evening=buildPeriodTimes("مسائي");
   if(morning[0].start!=="8:00 ص"||morning[5].end!=="12:30 م")throw new Error("توقيت الصباحي");
   if(evening[0].start!=="1:00 م"||evening[5].end!=="5:25 م")throw new Error("توقيت المسائي");
