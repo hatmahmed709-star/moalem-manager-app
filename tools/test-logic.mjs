@@ -33,7 +33,7 @@ if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes
 if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
 if(!smartToolsJS.includes('function renderMaterials()')||!smartToolsJS.includes('id="upload-curriculum"')||!smartToolsJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
 if(!applicationJS.includes('id="copy-quota-to-all"')||applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('function curriculumSubjectMeta')||!applicationJS.includes('startInterventionFeedback'))throw new Error("إزالة كتالوج الكتب الثابت والإبقاء على اختيار المواد");
-if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('function renderAIPlanner()')||!smartToolsJS.includes('key:"plan"'))throw new Error("قارئ PDF أو نظام التدريس الموحد");
+if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('function renderAIPlanner()')||!applicationJS.includes('key:"plan"'))throw new Error("قارئ PDF أو نظام التدريس الموحد");
 if(!smartToolsJS.includes('اختر المادة والصف')||!applicationJS.includes('new URL("./vendor/pdf.mjs"'))throw new Error("اختيار المادة أو مسار قارئ PDF المحلي");
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
