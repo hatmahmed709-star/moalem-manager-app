@@ -210,18 +210,6 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean saveSecret(String name, String value) {
-            try { return saveEncryptedSecret(name, value); }
-            catch (Exception error) { return false; }
-        }
-
-        @JavascriptInterface
-        public String readSecret(String name) {
-            try { return readEncryptedSecret(name); }
-            catch (Exception error) { return ""; }
-        }
-
-        @JavascriptInterface
         public void removeSecret(String name) {
             getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().remove(name).apply();
         }
