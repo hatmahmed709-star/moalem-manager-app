@@ -109,4 +109,17 @@ const accountRecord=await vm.runInContext(`createSecretRecord("test-password",10
 context.accountRecord=accountRecord;
 if(!await vm.runInContext(`verifySecret("test-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("حماية كلمة المرور");
 if(await vm.runInContext(`verifySecret("wrong-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("رفض كلمة المرور الخاطئة");
-console.log("تم اجتياز اختبارات المنطق والتشفير",result);
+
+let corruptWrites=0;
+const corruptContext={...context,localStorage:{getItem:()=>"not-json{",setItem:()=>{corruptWrites++;}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};
+vm.createContext(corruptContext);vm.runInContext(applicationJS,corruptContext);
+if(!vm.runInContext("storageRecoveryRequired",corruptContext))throw new Error("اكتشاف فساد ملف البيانات");
+vm.runInContext("persist()",corruptContext);
+if(corruptWrites!==0)throw new Error("منع الكتابة فوق البيانات المعطوبة");
+
+const quotaContext={...context,localStorage:{getItem:()=>null,setItem:()=>{const error=new Error("QuotaExceededError");error.name="QuotaExceededError";throw error;}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}}};
+vm.createContext(quotaContext);vm.runInContext(applicationJS,quotaContext);
+const quotaResult=vm.runInContext("persist()",quotaContext);
+if(quotaResult!==false||!vm.runInContext("storageSaveFailed",quotaContext))throw new Error("التعامل مع امتلاء مساحة التخزين");
+
+console.log("تم اجتياز اختبارات المنطق والتشفير وحماية البيانات",result);
