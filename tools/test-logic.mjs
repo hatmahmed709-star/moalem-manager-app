@@ -14,6 +14,7 @@ if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw n
 if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route="homework"')||indexHTML.includes('data-route="behavior"'))throw new Error("قسم متابعة ظاهر في التنقل الرئيسي");
 if(!applicationJS.includes('id="teacher-releases"')||!applicationJS.includes('assessment:"نصف السنة"')||!applicationJS.includes('assessment:"نهاية السنة"'))throw new Error("روابط الجدول أو الامتحانات النهائية");
 if(!indexHTML.includes('class="teacher-name-banner"')||!applicationJS.includes('id="home-start-daily"')||!applicationJS.includes('id="class-primary-subject"'))throw new Error("واجهة الاسم أو التفقد أو المادة المثبتة");
+if(!applicationJS.includes("function renderDailyPreflight")||!applicationJS.includes("data-notebook-task")||!applicationJS.includes("data-activity-task")||!applicationJS.includes("data-level-filter"))throw new Error("واجهة أسئلة التفقد وفصل الواجبات وتوزيع المستويات");
 if(!applicationJS.includes('id="quota-target"')||!applicationJS.includes('id="add-quota-row"')||!applicationJS.includes('class="quota-teacher"'))throw new Error("واجهة مواد وحصص الصف الجديدة");
 if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes('data-go="scheduleGenerator"')||!applicationJS.includes('data-school-settings-tab="schedule"'))throw new Error("تبويبات المواد أو التوليد أو دوام المدرسة");
 if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
@@ -61,6 +62,10 @@ const result=vm.runInContext(`(()=>{
   if(!validateScheduleAssignment({key:"صباحي|c1|2|2|slot",shift:"صباحي",classId:"c1",day:2,period:2,subject:"الرياضيات",teacherId:"t1"}).hard)throw new Error("التفريغ");
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
   if(summaryForStudent("s1","الرياضيات","2026-09").monthly!==9)throw new Error("متوسط الدرجات");
+  state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:4},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:6},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-06",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-07",score:10}];
+  const automatic=summaryForStudent("s1","الرياضيات","2026-09");
+  if(automatic.weekly!==9||automatic.monthly!==7||automatic.weeklyCount!==2)throw new Error("التجميع الأسبوعي والشهري التلقائي حسب الأسابيع");
+  if(gradeLabel(4)!=="ضعيف"||gradeLabel(5)!=="مقبول"||gradeLabel(6)!=="متوسط"||gradeLabel(8)!=="جيد جداً"||gradeLabel(9)!=="ممتاز")throw new Error("حدود مستويات التقييم المعتمدة");
   state.homework={"2026-09-01|c1|الرياضيات":{s1:{notebook:true,workbook:true}},"2026-09-02|c1|الرياضيات":{s1:{notebook:true,workbook:false}}};
   if(homeworkRates("s1","c1","الرياضيات","2026-09-02").month!==75)throw new Error("نسبة الواجب");
   const imported=parseStudentImport("الاسم,الهاتف,ولي الأمر,الميلاد\\nحسن علي كريم,07800000000,علي كريم,2020-01-01","c1");
