@@ -379,6 +379,12 @@ tr:last-child td { border-bottom: 0; }
 .student-focus { text-align:center; padding:24px 8px 14px; }
 .student-focus h2 { margin:9px 0 3px; font-size:1.35rem; }
 .student-focus p { margin:0; color:var(--muted); }
+.next-student-name { margin-top:5px !important; font-size:.82rem; opacity:.8; }
+.inspection-front-actions { margin-top:0; margin-bottom:12px; }
+.inspection-skills { margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:9px 12px; }
+.inspection-skills summary { cursor:pointer; font-weight:700; color:var(--primary); }
+.inspection-skills[open] .quick-picker { margin-top:10px; }
+.daily-note-bottom { margin-top:16px; padding-top:12px; border-top:1px solid var(--border); }
 .student-avatar { width:72px; height:72px; margin:auto; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:1.8rem; font-weight:900; background:linear-gradient(135deg,var(--primary),var(--teal)); box-shadow:0 10px 25px color-mix(in srgb,var(--primary) 25%,transparent); }
 .inspection-section { padding:14px 0; border-top:1px solid var(--border); }
 .inspection-section h3 { margin:0 0 10px; font-size:.92rem; }
@@ -830,4 +836,43 @@ tr:last-child td { border-bottom: 0; }
   .level-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .level-filter-card:last-child { grid-column:span 2; }
   .level-filter-results ul { grid-template-columns:1fr; }
+}
+
+
+/* Professional school-register print layout */
+@page { size:A4 portrait; margin:7mm; }
+@media print {
+  html, body { width:100% !important; min-width:0 !important; background:#fff !important; color:#111 !important; font-family:"Noto Naskh Arabic","Traditional Arabic",Tahoma,Arial,sans-serif !important; font-size:9pt !important; line-height:1.25 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body { margin:0 !important; }
+  .app-shell, #app, .main-content, #main-content { width:100% !important; max-width:none !important; min-width:0 !important; margin:0 !important; padding:0 !important; }
+  .app-header, .bottom-nav, .no-print, .modal-backdrop, .toast, .floating-action, .screen-toolbar, .toolbar { display:none !important; }
+  .print-header { margin:0 0 5px !important; padding:0 0 4px !important; border-bottom:1px solid #333 !important; text-align:center !important; line-height:1.2 !important; }
+  .print-header h1, .print-header h2 { margin:0 0 2px !important; font-size:12pt !important; font-weight:800 !important; }
+  .print-header p { margin:1px 0 0 !important; font-size:8pt !important; color:#333 !important; }
+  h1,h2,h3,h4 { color:#111 !important; line-height:1.2 !important; }
+  .main-content > h1, .main-content > h2, .main-content > header:not(.print-header) { margin:0 0 5px !important; padding:0 !important; }
+  .main-content p:empty, .card p:empty { display:none !important; }
+  .card, .table-wrap, .list-item, .pupil-report, .archive-report { background:#fff !important; color:#111 !important; box-shadow:none !important; border:0 !important; border-radius:0 !important; }
+  .card { margin:0 0 5px !important; padding:4px !important; }
+  .section-title { margin:4px 0 !important; padding:0 0 2px !important; font-size:10pt !important; border-bottom:1px solid #777 !important; }
+  table { width:100% !important; max-width:100% !important; border-collapse:collapse !important; table-layout:auto !important; font-size:8pt !important; line-height:1.15 !important; page-break-inside:auto; }
+  thead { display:table-header-group; }
+  tfoot { display:table-footer-group; }
+  tr { break-inside:avoid !important; page-break-inside:avoid !important; }
+  th, td { padding:2px 3px !important; border:1px solid #555 !important; color:#111 !important; background:#fff !important; vertical-align:middle !important; overflow-wrap:anywhere !important; }
+  th { background:#e9edf2 !important; font-weight:800 !important; text-align:center !important; }
+  td { text-align:center; }
+  .table-wrap { overflow:visible !important; width:100% !important; }
+  .table-wrap table { min-width:0 !important; }
+  .pill, .badge, .chip { border:0 !important; background:transparent !important; color:#111 !important; padding:0 !important; font-size:7.5pt !important; }
+  .muted, small { color:#333 !important; }
+  input, select, textarea { border:0 !important; box-shadow:none !important; background:transparent !important; color:#111 !important; }
+  .no-print, button, [role="button"] { display:none !important; }
+  .primary-grade-register { width:100% !important; max-width:100% !important; padding:2mm !important; font-size:8pt !important; }
+  .primary-register-table th,.primary-register-table td { height:auto !important; min-height:0 !important; padding:2px !important; font-size:7.5pt !important; }
+  .register-signatures div,.register-notes,.parent-visits > div { min-height:24px !important; }
+  .full-schedule-print { page:schedule; }
+  .full-schedule-table { font-size:6.5pt !important; }
+  .full-schedule-table th,.full-schedule-table td { padding:1px !important; }
+  .daily-inspection-card, .assessment-card, .attendance-card { break-inside:avoid !important; }
 }

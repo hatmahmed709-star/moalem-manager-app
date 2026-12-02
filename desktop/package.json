@@ -1,6 +1,6 @@
 {
   "name": "moalem-manager-desktop",
-  "version": "2.4.1",
+  "version": "2.6.0",
   "private": true,
   "description": "نسخة سطح المكتب من مساعد المعلم",
   "main": "main.cjs",
@@ -17,8 +17,23 @@
     "appId": "com.alkadisiya.moalem.desktop",
     "productName": "مساعد المعلم",
     "asar": true,
-    "files": ["main.cjs", "www/**/*", "package.json"],
-    "win": {"target": ["nsis", "portable"], "artifactName": "Moalem-Manager-${version}-${arch}.${ext}"},
-    "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true}
+    "files": [
+      "main.cjs",
+      "www/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "Moalem-Manager-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

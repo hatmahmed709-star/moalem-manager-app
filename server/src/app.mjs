@@ -22,7 +22,10 @@ function bearerToken(request) {
 }
 
 function isPublicRoute(request) {
-  return request.url === '/healthz' || request.url.startsWith('/api/v1/auth/login');
+  const pathname = new URL(request.url, 'http://localhost').pathname;
+  if (request.method === 'OPTIONS') return true;
+  return (request.method === 'GET' && pathname === '/healthz')
+    || (request.method === 'POST' && pathname === '/api/v1/auth/login');
 }
 
 function applyCors(request, reply) {

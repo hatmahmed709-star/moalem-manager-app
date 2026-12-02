@@ -110,10 +110,26 @@ export async function processCurriculumDocument(documentId, { ocrMode, documentR
 }
 
 export async function deleteCurriculumDocument(documentId) {
-  const found = await pool.query(
-    'DELETE FROM curriculum_documents WHERE document_id = $1 RETURNING storage_path, title',
+  const linkedPlans = await pool.query(
+    `SELECT count(*)::integer AS total
+     FROM daily_plans AS plans
+     INNER JOIN curriculum_nodes AS nodes ON nodes.node_id = plans.node_id
+     WHERE nodes.document_id = $1`,
     [documentId]
   );
+  if (Number(linkedPlans.rows[0]?.total || 0) > 0) {
+    throw Object.assign(new Error('لا يمكن حذف الكتاب لأنه مرتبط بخطط دراسية محفوظة. احذف الخطط المرتبطة أو غيّر ارتباطها أولاً.'), { statusCode: 409 });
+  }
+  let found;
+  try {
+    found = await pool.query(
+      'DELETE FROM curriculum_documents WHERE document_id = $1 RETURNING storage_path, title',
+      [documentId]
+    );
+  } catch (error) {
+    if (error.code === '23503') throw Object.assign(new Error('لا يمكن حذف الكتاب لوجود سجلات دراسية مرتبطة به.'), { statusCode: 409 });
+    throw error;
+  }
   if (!found.rowCount) throw Object.assign(new Error('Curriculum document not found'), { statusCode: 404 });
   const document = found.rows[0];
   try {
