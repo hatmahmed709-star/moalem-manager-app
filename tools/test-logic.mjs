@@ -79,7 +79,7 @@ const result=vm.runInContext(`(()=>{
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:4},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:6},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-06",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-07",score:10}];
   const automatic=summaryForStudent("s1","الرياضيات","2026-09");
   if(automatic.weekly!==9||automatic.monthly!==7||automatic.weeklyCount!==2)throw new Error("التجميع الأسبوعي والشهري التلقائي حسب الأسابيع");
-  if(gradeLabel(0)!=="ضعيف"||gradeLabel(4)!=="ضعيف"||gradeLabel(5)!=="مقبول"||gradeLabel(6)!=="متوسط"||gradeLabel(7)!=="جيد جداً"||gradeLabel(8)!=="جيد جداً"||gradeLabel(9)!=="ممتاز")throw new Error("حدود مستويات التقييم المعتمدة");
+  if(gradeLabel(0)!=="ضعيف"||gradeLabel(4)!=="ضعيف"||gradeLabel(5)!=="متوسط"||gradeLabel(6)!=="جيد"||gradeLabel(7)!=="جيد"||gradeLabel(8)!=="جيد جداً"||gradeLabel(9)!=="ممتاز"||gradeLabel(10)!=="ممتاز")throw new Error("حدود مستويات التقييم المعتمدة");
   if(numberToArabicWords(7.5)!=="سبع درجات ونصف")throw new Error("تحويل نصف الدرجة إلى كلمات");
   if(!validateBackupState({settings:{},students:[],grades:[]})||validateBackupState({settings:{},students:[],grades:{}})||validateBackupState({settings:{},students:[{id:"s1"}]}))throw new Error("التحقق البنيوي من النسخة الاحتياطية");
   state.trash=[];moveRecordToTrash("plans",{id:"p-test",title:"خطة اختبار"},"خطة دراسية: خطة اختبار");if(state.trash.length!==1||state.trash[0].kind!=="record"||state.trash[0].collection!=="plans")throw new Error("نقل السجلات المحذوفة إلى السلة العامة");
