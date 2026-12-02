@@ -68,6 +68,8 @@ const result=vm.runInContext(`(()=>{
   if(gradeLabel(4)!=="ضعيف"||gradeLabel(5)!=="مقبول"||gradeLabel(6)!=="متوسط"||gradeLabel(7)!=="جيد جداً"||gradeLabel(8)!=="جيد جداً"||gradeLabel(9)!=="ممتاز")throw new Error("حدود مستويات التقييم المعتمدة");
   if(average([8,10,""])!==9||average([8,10,null])!==9||average([null])!==null)throw new Error("استبعاد الدرجات الفارغة من المتوسط");
   if(DEFAULT_STATE.security.configured!==false||DEFAULT_STATE.security.username!==""||DEFAULT_STATE.security.passwordHash!=="")throw new Error("عدم تضمين بيانات دخول المدير في الحالة الافتراضية");
+  if(escapeHTML('<img src=x onerror=alert(1)>')!=="&lt;img src=x onerror=alert(1)&gt;")throw new Error("تعقيم نصوص المستخدم");
+  if(!safeImageDataUrl("data:image/png;base64,AAAA")||safeImageDataUrl('javascript:alert(1)')||safeImageDataUrl('data:image/svg+xml;base64,PHN2Zz4='))throw new Error("التحقق من مصدر صورة الخطة");
   const bulkAttendance={a:{status:"إجازة"},b:{status:"استئذان"},c:{status:"غائب"},d:{status:"غير مسجل"}};
   markUnrecordedPresent(bulkAttendance,[{id:"a"},{id:"b"},{id:"c"},{id:"d"},{id:"e"}],"2026-12-02T08:00:00.000Z");
   if(bulkAttendance.a.status!=="إجازة"||bulkAttendance.b.status!=="استئذان"||bulkAttendance.c.status!=="غائب"||bulkAttendance.d.status!=="حاضر"||bulkAttendance.e.status!=="حاضر")throw new Error("حضور الكل يحافظ على الحالات الخاصة");
