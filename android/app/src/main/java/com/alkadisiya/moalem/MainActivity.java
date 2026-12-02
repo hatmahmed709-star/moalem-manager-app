@@ -205,7 +205,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void removeSecret(String name) {
-            getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().remove(name).apply();
+            if (!"gemini_api_key".equals(name)) return;
+            getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().remove("gemini_api_key").apply();
         }
 
         @JavascriptInterface
