@@ -1942,10 +1942,10 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
   if(isAvailable&&Number.isFinite(score)&&score>=1&&score<=10){const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
   const homeworkKey=`${date}|${classId}|${subject}`;
   const trackNotebook=session.preflightAnswers?.notebook===true,trackActivity=session.preflightAnswers?.activity===true;
+  const hw=isAvailable?homework:"غائب";
   const hasLegacyHomework=Boolean(homework&&homework!=="لا يوجد واجب");
   if(trackNotebook||trackActivity||hasLegacyHomework){
     state.homework[homeworkKey]||={};
-    const hw=isAvailable?homework:"غائب";
     const previousHomework=state.homework[homeworkKey][student.id]||{};
     state.homework[homeworkKey][student.id]={...previousHomework,notebook:["كلاهما","الدفتر"].includes(hw),workbook:["كلاهما","كتاب التمرينات"].includes(hw),status:hw==="كلاهما"?"ممتاز":["الدفتر","كتاب التمرينات"].includes(hw)?"جيد":hw==="غير مكتمل"?"يحتاج متابعة":hw,notebookTask:trackNotebook&&isAvailable?notebookTask:"",activityTask:trackActivity&&isAvailable?activityTask:"",note,updatedAt:now,source:"التفقد اليومي"};
   }
