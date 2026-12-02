@@ -65,9 +65,17 @@ const result=vm.runInContext(`(()=>{
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:4},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:6},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-06",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-07",score:10}];
   const automatic=summaryForStudent("s1","الرياضيات","2026-09");
   if(automatic.weekly!==9||automatic.monthly!==7||automatic.weeklyCount!==2)throw new Error("التجميع الأسبوعي والشهري التلقائي حسب الأسابيع");
-  if(gradeLabel(4)!=="ضعيف"||gradeLabel(5)!=="مقبول"||gradeLabel(6)!=="متوسط"||gradeLabel(8)!=="جيد جداً"||gradeLabel(9)!=="ممتاز")throw new Error("حدود مستويات التقييم المعتمدة");
+  if(gradeLabel(4)!=="ضعيف"||gradeLabel(5)!=="مقبول"||gradeLabel(6)!=="متوسط"||gradeLabel(7)!=="جيد جداً"||gradeLabel(8)!=="جيد جداً"||gradeLabel(9)!=="ممتاز")throw new Error("حدود مستويات التقييم المعتمدة");
+  if(average([8,10,""])!==9||average([8,10,null])!==9||average([null])!==null)throw new Error("استبعاد الدرجات الفارغة من المتوسط");
+  if(DEFAULT_STATE.security.configured!==false||DEFAULT_STATE.security.username!==""||DEFAULT_STATE.security.passwordHash!=="")throw new Error("عدم تضمين بيانات دخول المدير في الحالة الافتراضية");
+  const bulkAttendance={a:{status:"إجازة"},b:{status:"استئذان"},c:{status:"غائب"},d:{status:"غير مسجل"}};
+  markUnrecordedPresent(bulkAttendance,[{id:"a"},{id:"b"},{id:"c"},{id:"d"},{id:"e"}],"2026-12-02T08:00:00.000Z");
+  if(bulkAttendance.a.status!=="إجازة"||bulkAttendance.b.status!=="استئذان"||bulkAttendance.c.status!=="غائب"||bulkAttendance.d.status!=="حاضر"||bulkAttendance.e.status!=="حاضر")throw new Error("حضور الكل يحافظ على الحالات الخاصة");
   state.homework={"2026-09-01|c1|الرياضيات":{s1:{notebook:true,workbook:true}},"2026-09-02|c1|الرياضيات":{s1:{notebook:true,workbook:false}}};
   if(homeworkRates("s1","c1","الرياضيات","2026-09-02").month!==75)throw new Error("نسبة الواجب");
+  state.homework["2026-09-03|c1|الرياضيات"]={s1:{notebook:false,workbook:false,status:"غائب"}};
+  state.homework["2026-09-04|c1|الرياضيات"]={s1:{notebook:false,workbook:false,status:"لا يوجد واجب"}};
+  if(homeworkRates("s1","c1","الرياضيات","2026-09-04").month!==75)throw new Error("استبعاد الغياب وعدم وجود واجب من مقام النسبة");
   const imported=parseStudentImport("الاسم,الهاتف,ولي الأمر,الميلاد\\nحسن علي كريم,07800000000,علي كريم,2020-01-01","c1");
   if(imported.length!==1||!imported[0].valid||imported[0].fullName!=="حسن علي كريم")throw new Error("استيراد التلاميذ");
   if(splitDelimitedLine('"حسن علي كريم","0780,000"',",")[1]!=="0780,000")throw new Error("CSV مقتبس");
