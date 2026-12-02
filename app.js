@@ -2139,10 +2139,14 @@ function renderGradebook() {
   const subject=routeContext.subject||defaultSubjectForClass(classId);
   const month=routeContext.month||todayISO().slice(0,7);
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const monthlyRows=pupils.map(student=>({student,summary:summaryForStudent(student.id,subject,month)})).filter(item=>item.summary.monthly!==null);
+  const levelOrder=["ضعيف","مقبول","متوسط","جيد جداً","ممتاز"];
+  const levelCounts=Object.fromEntries(levelOrder.map(level=>[level,monthlyRows.filter(item=>gradeLabel(item.summary.monthly)===level).length]));
   el("main-content").innerHTML=`${renderHeader("سجل الدرجات", "اليومي والأسبوعي والشهري ونصف السنة ونهاية السنة")}
     <div class="tabs gradebook-actions no-print"><button class="tab active">سجل المستويات</button><button class="tab" id="grade-entry">إدخال تقييم</button><button class="tab exam-tab" id="half-year-entry">نصف السنة</button><button class="tab exam-tab" id="end-year-entry">نهاية السنة</button></div>
     <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="book-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>المادة</label><select id="book-subject">${classSubjectOptions(byId(state.classes,classId)).map(s=>`<option ${s===subject?"selected":""}>${escapeHTML(s)}</option>`).join("")}</select></div><div class="field"><label>الشهر</label><input id="book-month" type="month" value="${month}"></div></div>
     <div class="toolbar no-print"><button id="print-book" class="btn secondary">🖨️ طباعة الصف كاملاً</button></div>
+    <section class="card grade-level-overview"><div class="level-overview-heading"><h3>توزيع مستويات الصف — ${month}</h3><span>${monthlyRows.length} تلميذاً لديهم تقييم شهري</span></div><div class="level-filter-grid">${levelOrder.map(level=>`<button type="button" class="level-filter-card" data-gradebook-level="${level}"><strong>${levelCounts[level]}</strong><span>${level}</span></button>`).join("")}</div><div id="gradebook-level-results" class="level-filter-results" aria-live="polite"></div></section>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • سجل ${subject} • ${classLabel(byId(state.classes,classId))} • ${state.settings.academicYear}</p></div>
     ${!classId?emptyState("📚","اختر الصف","اختر الصف لعرض المستويات."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>صفحة</th><th>اسم التلميذ</th><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th><th>التقدير الشهري</th><th class="no-print">تقرير</th></tr></thead><tbody>${pupils.map((s,i)=>{const x=summaryForStudent(s.id,subject,month);return`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong></td><td>${displayGrade(x.daily)}</td><td>${displayGrade(x.weekly)}</td><td class="grade-value">${displayGrade(x.monthly)}</td><td>${displayGrade(x.half)}</td><td>${displayGrade(x.end)}</td><td>${x.monthly===null?"—":gradeLabel(x.monthly)}</td><td class="no-print"><button class="btn small secondary" data-pupil-report="${s.id}">عرض/طباعة</button></td></tr>`}).join("")}</tbody></table></div>`}`;
   el("book-class").onchange=e=>{routeContext.classId=e.target.value;routeContext.subject=defaultSubjectForClass(e.target.value);renderGradebook();};
@@ -2152,6 +2156,7 @@ function renderGradebook() {
   el("half-year-entry").onclick=()=>navigate("grades",{classId,subject,assessment:"نصف السنة"});
   el("end-year-entry").onclick=()=>navigate("grades",{classId,subject,assessment:"نهاية السنة"});
   el("print-book").onclick=()=>window.print();
+  document.querySelectorAll("[data-gradebook-level]").forEach(button=>button.onclick=()=>{const level=button.dataset.gradebookLevel;const matches=monthlyRows.filter(item=>gradeLabel(item.summary.monthly)===level);el("gradebook-level-results").innerHTML="<h4>تلاميذ مستوى "+level+" ("+matches.length+")</h4>"+(matches.length?"<ul>"+matches.map(item=>"<li>"+escapeHTML(item.student.fullName)+" — "+displayGrade(item.summary.monthly)+"/10</li>").join("")+"</ul>":"<p>لا يوجد تلاميذ بهذا المستوى في الشهر المحدد.</p>");});
   document.querySelectorAll("[data-pupil-report]").forEach(b=>b.onclick=()=>openPupilReport(byId(state.students,b.dataset.pupilReport),subject,month));
 }
 
