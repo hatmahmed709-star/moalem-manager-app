@@ -61,15 +61,15 @@ const THEMES = [
 const DEFAULT_STATE = {
   version: 9,
   security: {
-    username: "akrama1992",
-    passwordHash: "a498a71cb213bd50683d2233253551586f539f13b991d2f798094fc497784887",
-    passwordSalt: "9nJCWG6b9kH1DwphNMOhzg==",
+    username: "",
+    passwordHash: "",
+    passwordSalt: "",
     passwordIterations: 310000,
     recoveryHash: "",
     recoverySalt: "",
     recoveryIterations: 310000,
     hashAlgorithm: "PBKDF2-SHA256",
-    configured: true,
+    configured: false,
     failedAttempts: 0,
     lockedUntil: 0
   },
@@ -141,6 +141,9 @@ const DEFAULT_STATE = {
   operations: []
 };
 
+let storageRecoveryRequired = false;
+let corruptRawState = "";
+let storageSaveFailed = false;
 let state = loadState();
 let currentRoute = "home";
 let routeContext = {};
@@ -162,25 +165,46 @@ const escapeHTML = value => String(value ?? "").replace(/[&<>'"]/g, c => ({"&":"
 const byId = (items, id) => items.find(item => item.id === id);
 
 function loadState() {
+  let raw = null;
   try {
-    const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "null");
-    if (!parsed) return structuredClone(DEFAULT_STATE);
+    raw = localStorage.getItem(DB_KEY);
+    if (!raw) return structuredClone(DEFAULT_STATE);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid application state");
     return {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
       security: {...DEFAULT_STATE.security, ...(parsed.security || {})},
       settings: {...DEFAULT_STATE.settings, ...(parsed.settings || {})}
     };
-  } catch {
+  } catch (error) {
+    storageRecoveryRequired = true;
+    corruptRawState = raw || "";
+    try { if (corruptRawState) sessionStorage.setItem("moalem_corrupt_backup", corruptRawState); } catch {}
+    console.error("تعذر قراءة بيانات التطبيق؛ تم إيقاف الكتابة لحماية البيانات الأصلية.", error);
     return structuredClone(DEFAULT_STATE);
   }
 }
 
 function persist() {
+  if (storageRecoveryRequired) {
+    if (!storageSaveFailed) toast("الحفظ متوقف لحماية البيانات الأصلية المعطوبة. صدّر النسخة الخام قبل أي إجراء.");
+    storageSaveFailed = true;
+    return false;
+  }
   state.version = 9;
-  localStorage.setItem(DB_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(state));
+    storageSaveFailed = false;
+  } catch (error) {
+    storageSaveFailed = true;
+    console.error("فشل حفظ بيانات مساعد المعلم.", error);
+    toast("فشل حفظ البيانات بسبب امتلاء مساحة التخزين أو تعذر الوصول إليها. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
+    return false;
+  }
   applySettings();
   refreshBadge();
+  return true;
 }
 
 function safetySnapshot(reason = "حفظ تلقائي") {
@@ -294,7 +318,7 @@ async function showAuth() {
       <h1>مساعد المعلم</h1>
       <p>${first ? "تهيئة حساب المدير لأول مرة" : "تسجيل دخول المدير"}</p>
       <form id="auth-form">
-        <div class="field"><label>اسم المستخدم</label><input name="username" required readonly value="${escapeHTML(state.security.username)}" autocomplete="username"></div>
+        <div class="field"><label>اسم المستخدم</label><input name="username" required ${first ? "" : "readonly"} value="${escapeHTML(state.security.username||"")}" autocomplete="username"></div>
         <div class="field"><label>${first ? "أنشئ كلمة مرور جديدة" : "كلمة المرور"}</label><input name="password" type="password" required minlength="${first?8:6}" autocomplete="${first ? "new-password" : "current-password"}"></div>
         ${first ? '<div class="field"><label>تأكيد كلمة المرور</label><input name="confirm" type="password" required minlength="8" autocomplete="new-password"></div>' : ""}
         <p id="auth-error" class="error-text">${lockedMs > 0 ? `الدخول مقفل مؤقتاً. حاول بعد ${Math.ceil(lockedMs/60000)} دقيقة.` : ""}</p>
@@ -1823,8 +1847,15 @@ function shareWhatsApp(student) {
 }
 
 function openExternal(url) {
-  if (window.Android?.openExternal) window.Android.openExternal(url);
-  else window.open(url, "_blank", "noopener");
+  let parsed;
+  try { parsed = new URL(String(url || ""), location.href); } catch { toast("الرابط غير صالح."); return false; }
+  if (!["https:", "mailto:", "tel:"].includes(parsed.protocol)) {
+    toast("تم رفض فتح رابط غير مسموح به.");
+    return false;
+  }
+  if (window.Android?.openExternal) window.Android.openExternal(parsed.href);
+  else window.open(parsed.href, "_blank", "noopener,noreferrer");
+  return true;
 }
 
 function renderAttendance() {
@@ -1846,7 +1877,7 @@ function renderAttendance() {
   el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
   el("attendance-date").onchange=e=>{routeContext.date=e.target.value;renderAttendance();};
   el("start-daily-check")?.addEventListener("click",()=>navigate("dailyCheckin",{classId,date,index:Number(session?.cursor||0)}));
-  el("all-present").onclick=()=>{pupils.forEach(s=>state.attendance[key][s.id]={status:"حاضر",note:"",updatedAt:new Date().toISOString()});logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
+  el("all-present").onclick=()=>{pupils.forEach(s=>{const current=state.attendance[key][s.id];if(!current||current.status==="غير مسجل")state.attendance[key][s.id]={status:"حاضر",note:"",updatedAt:new Date().toISOString()};});logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
   document.querySelectorAll(".attendance-status").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   document.querySelectorAll(".attendance-note").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   el("save-attendance").onclick=()=>{document.querySelectorAll(".attendance-status").forEach(x=>saveAttendanceRow(key,x.dataset.student,false));generateAbsenceAlerts(true);logOperation("حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date}`);toast("تم حفظ سجل الحضور");renderAttendance();};
@@ -2005,7 +2036,7 @@ function homeworkRates(studentId,classId,subject,date) {
   const end=new Date(start);end.setDate(start.getDate()+6);
   const records=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");const at=new Date(`${d}T12:00:00`);return c===classId&&s===subject&&value[studentId]&&d.slice(0,7)===date.slice(0,7)&&at>=start&&at<=end;}).map(([,value])=>value[studentId]);
   const monthRecords=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");return c===classId&&s===subject&&d.slice(0,7)===date.slice(0,7)&&value[studentId];}).map(([,value])=>value[studentId]);
-  const rate=list=>list.length?Math.round(list.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.workbook?1:0),0)/(list.length*2)*100):null;
+  const rate=list=>{const eligible=list.filter(r=>!["غائب","لا يوجد واجب"].includes(r.status));return eligible.length?Math.round(eligible.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.workbook?1:0),0)/(eligible.length*2)*100):null;};
   return {week:rate(records),month:rate(monthRecords)};
 }
 
@@ -2115,7 +2146,7 @@ function renderGrades() {
 }
 
 function average(values) {
-  const clean = values.filter(v => Number.isFinite(Number(v))).map(Number);
+  const clean = values.filter(v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))).map(Number);
   return clean.length ? Math.round((clean.reduce((a,b)=>a+b,0)/clean.length)*100)/100 : null;
 }
 
@@ -2616,8 +2647,31 @@ function openModal(title, body, onReady) {
 function closeModal(){el("modal-root").innerHTML="";}
 function printModal(){document.body.classList.add("printing-modal");window.print();setTimeout(()=>document.body.classList.remove("printing-modal"),700);}
 
+function showStorageRecovery() {
+  const screen = el("auth-screen");
+  el("app").classList.add("hidden");
+  screen.classList.remove("hidden");
+  screen.innerHTML = `<section class="auth-card">
+    <div class="auth-logo">⚠️</div>
+    <h1>توقّف لحماية بياناتك</h1>
+    <p>تعذر قراءة ملف بيانات التطبيق. أوقفنا الحفظ تلقائياً حتى لا تُستبدل بياناتك الأصلية بحالة فارغة.</p>
+    <p class="hint">صدّر الملف الخام أولاً واحتفظ به. لا تمسح بيانات التطبيق أو تعِد تثبيته قبل استعادة نسخة سليمة.</p>
+    <button id="export-corrupt-state" class="btn primary block" type="button">تصدير ملف البيانات المعطوب</button>
+  </section>`;
+  el("export-corrupt-state").onclick = () => {
+    const raw = corruptRawState || (()=>{try{return sessionStorage.getItem("moalem_corrupt_backup")||"";}catch{return "";}})();
+    if (!raw) { toast("لم نتمكن من قراءة النسخة الخام من مساحة التخزين."); return; }
+    const blob = new Blob([raw], {type:"application/json;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = `moalem-corrupt-backup-${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+  };
+}
+
 document.addEventListener("DOMContentLoaded",()=>{
   if (window.Android?.printPage) window.print = () => window.Android.printPage();
   applySettings();
+  if (storageRecoveryRequired) { showStorageRecovery(); return; }
   if(state.security.configured&&sessionStorage.getItem("moalem_session")==="1")startApp();else showAuth();
 });
