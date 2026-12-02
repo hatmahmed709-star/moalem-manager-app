@@ -1880,7 +1880,7 @@ function renderDailyCheckin() {
   state.dailySessions ||= {};
   const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
   state.dailySessions[key]=session;
-  if(session.preflightCompleted===undefined){session.preflightCompleted=Object.keys(session.records||{}).length>0;session.preflightAnswers={notebook:false,activity:false};}
+  if(session.preflightCompleted===undefined){session.preflightCompleted=Object.keys(session.records||{}).length>0;session.preflightAnswers={notebook:null,activity:null};}
   session.preflightAnswers ||= {notebook:false,activity:false};
   if(!session.preflightCompleted){renderDailyPreflight(session,pupils,cls);return;}
   if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
@@ -1956,11 +1956,17 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
 function renderDailySummary(session,pupils,cls) {
   const records=session.records||{},values=Object.values(records),counts=values.reduce((a,r)=>(a[r.status]=(a[r.status]||0)+1,a),{}),missing=pupils.filter(s=>!records[s.id]);
   const averageScore=average(values.map(r=>r.score).filter(Number.isFinite));
+  const levelOrder=["ضعيف","مقبول","متوسط","جيد جداً","ممتاز"];
+  const hasScore=r=>r&&r.score!==null&&r.score!==undefined&&r.score!==""&&Number.isFinite(Number(r.score));
+  const scoredPupils=pupils.map(student=>({student,record:records[student.id]})).filter(item=>hasScore(item.record));
+  const levelCounts=Object.fromEntries(levelOrder.map(level=>[level,scoredPupils.filter(item=>gradeLabel(item.record.score)===level).length]));
   el("main-content").innerHTML=`${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
     <section class="dashboard-grid"><article class="card stat-card"><span class="label">تم التفقد</span><span class="value">${values.length}/${pupils.length}</span><span class="hint">${missing.length?`${missing.length} لم يسجلوا بعد`:"اكتمل جميع التلاميذ"}</span></article><article class="card stat-card"><span class="label">الحاضرون</span><span class="value">${counts["حاضر"]||0}</span><span class="hint">المتأخرون ${counts["متأخر"]||0}</span></article><article class="card stat-card"><span class="label">الغائبون</span><span class="value">${(counts["غائب"]||0)+(counts["غائب بعذر"]||0)}</span><span class="hint">إجازة/استئذان ${(counts["إجازة"]||0)+(counts["استئذان"]||0)}</span></article><article class="card stat-card"><span class="label">متوسط التقييم</span><span class="value">${displayGrade(averageScore)}</span><span class="hint">من 10 دون احتساب الغائب</span></article></section>
-    <div class="list" style="margin-top:14px">${pupils.map((s,i)=>{const r=records[s.id];return`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(s.fullName)}</strong><small>${r?`${escapeHTML(r.status)} • ${r.score?`تقييم ${r.score}/10`:"غير مُقيّم"} • ${escapeHTML(r.homework||"الواجب غير محدد")} • ${escapeHTML(r.behavior||"السلوك غير محدد")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${r?.status==="غائب"?`<button class="btn small secondary" data-absence-whatsapp="${s.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
+    <section class="card daily-level-summary"><h3>التوزيع حسب مستوى التقييم</h3><div class="level-filter-grid">${levelOrder.map(level=>`<button type="button" class="level-filter-card" data-level-filter="${level}"><strong>${levelCounts[level]}</strong><span>${level}</span></button>`).join("")}</div><div id="daily-level-results" class="level-filter-results" aria-live="polite"></div></section>
+    <div class="list" style="margin-top:14px">${pupils.map((s,i)=>{const r=records[s.id];return`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(s.fullName)}</strong><small>${r?`${escapeHTML(r.status)} • ${hasScore(r)?`تقييم ${r.score}/10 • ${gradeLabel(r.score)}`:"غير مُقيّم"} • دفتر: ${escapeHTML(r.notebookTask||"—")} • نشاط: ${escapeHTML(r.activityTask||"—")} • ${escapeHTML(r.behavior||"السلوك غير محدد")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${r?.status==="غائب"?`<button class="btn small secondary" data-absence-whatsapp="${s.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
     <div class="form-actions no-print"><button id="continue-daily" class="btn secondary">${missing.length?"متابعة الحالات الناقصة":"مراجعة من البداية"}</button><button id="complete-daily" class="btn primary" ${missing.length?"disabled":""}>✓ اعتماد تفقد اليوم</button><button id="print-daily" class="btn secondary">🖨️ طباعة الملخص</button></div>`;
   const reopen=index=>{if(session.completed&&!confirm("سجل اليوم معتمد. هل تريد فتحه للتعديل؟ سيُسجل ذلك في سجل العمليات."))return;if(session.completed){session.completed=false;logOperation("إعادة فتح تفقد يوم معتمد",`${classLabel(cls)} • ${session.date}`);}navigate("dailyCheckin",{classId:session.classId,date:session.date,index});};
+  document.querySelectorAll("[data-level-filter]").forEach(button=>button.onclick=()=>{const level=button.dataset.levelFilter;const matches=scoredPupils.filter(item=>gradeLabel(item.record.score)===level);el("daily-level-results").innerHTML="<h4>التلاميذ بمستوى "+level+" ("+matches.length+")</h4>"+(matches.length?"<ul>"+matches.map(item=>"<li>"+escapeHTML(item.student.fullName)+" — "+displayGrade(item.record.score)+"/10</li>").join("")+"</ul>":"<p>لا يوجد تلاميذ بهذا المستوى في هذه الجولة.</p>");});
   document.querySelectorAll("[data-recheck-index]").forEach(b=>b.onclick=()=>reopen(Number(b.dataset.recheckIndex)));
   document.querySelectorAll("[data-absence-whatsapp]").forEach(b=>b.onclick=()=>sendAbsenceNotice(byId(state.students,b.dataset.absenceWhatsapp),session.date));
   el("continue-daily").onclick=()=>{const first=missing.length?pupils.findIndex(s=>s.id===missing[0].id):0;reopen(first);};
@@ -2113,16 +2119,19 @@ function displayGrade(value) {
 }
 
 function summaryForStudent(studentId, subject, month) {
-  const records = state.grades.filter(g => g.studentId===studentId && g.subject===subject);
-  const inMonth = records.filter(g => String(g.date||"").startsWith(month));
-  const daily = average(inMonth.filter(g=>g.assessment==="يومي").map(g=>g.score));
-  const weeklyExplicit = inMonth.filter(g=>g.assessment==="أسبوعي").map(g=>g.score);
-  const weekly = average(weeklyExplicit.length ? weeklyExplicit : daily===null?[]:[daily]);
-  const monthlyExplicit = inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score);
-  const monthly = average(monthlyExplicit.length ? monthlyExplicit : weekly===null?[]:[weekly]);
-  const half = records.filter(g=>g.assessment==="نصف السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
-  const end = records.filter(g=>g.assessment==="نهاية السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
-  return {daily,weekly,monthly,half,end,count:inMonth.length};
+  const records=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject);
+  const inMonth=records.filter(g=>String(g.date||"").startsWith(month));
+  const dailyRecords=inMonth.filter(g=>g.assessment==="يومي"&&Number.isFinite(Number(g.score))&&g.score!==null&&g.score!=="");
+  const daily=average(dailyRecords.map(g=>g.score));
+  const weekKey=date=>{const d=new Date(`${date}T12:00:00`);d.setDate(d.getDate()-d.getDay());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+  const groups=new Map();
+  for(const record of dailyRecords){const key=weekKey(record.date);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(Number(record.score));}
+  const weeklyResults=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([week,scores])=>({week,score:average(scores),count:scores.length}));
+  const weekly=weeklyResults.at(-1)?.score??average(inMonth.filter(g=>g.assessment==="أسبوعي").map(g=>g.score));
+  const monthly=weeklyResults.length?average(weeklyResults.map(item=>item.score)):average(inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score));
+  const half=records.filter(g=>g.assessment==="نصف السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score??null;
+  const end=records.filter(g=>g.assessment==="نهاية السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score??null;
+  return {daily,weekly,monthly,half,end,count:inMonth.length,weeklyCount:weeklyResults.length,weeklyResults};
 }
 
 function renderGradebook() {
@@ -2148,7 +2157,12 @@ function renderGradebook() {
 
 function gradeLabel(score) {
   const n=Number(score);
-  if(n>=9)return "ممتاز"; if(n>=8)return "جيد جداً"; if(n>=7)return "جيد"; if(n>=6)return "متوسط"; if(n>=5)return "مقبول"; return "يحتاج متابعة";
+  if(!Number.isFinite(n)||n<1||n>10)return "غير مُقيّم";
+  if(n>=9)return "ممتاز";
+  if(n>=7)return "جيد جداً";
+  if(n===6)return "متوسط";
+  if(n===5)return "مقبول";
+  return "ضعيف";
 }
 
 function schoolYearMonthRows(selectedMonth) {
