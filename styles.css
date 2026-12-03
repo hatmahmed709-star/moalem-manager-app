@@ -294,7 +294,7 @@ body.dark .class-card { color:#15243a; border-color:#f4cc64; }
 .btn.secondary { background:linear-gradient(135deg,var(--surface-2),var(--surface-strong)); color:var(--text); border:1px solid var(--border); }
 .btn.success { background: var(--success); color: white; }
 .btn.danger { background: var(--danger); color: white; }
-.btn.warning { background: var(--warning); color: white; }
+.btn.warning { background: color-mix(in srgb, var(--warning) 82%, #000); color: white; }
 .btn.small { padding: 7px 10px; font-size: .76rem; border-radius: 10px; }
 .btn.block { width: 100%; }
 
