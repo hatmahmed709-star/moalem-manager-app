@@ -1,0 +1,200 @@
+/* Impeccable-inspired visual refinement layer.
+   Screen-only by design: existing school-register and report print styles remain authoritative. */
+@media screen {
+  :root {
+    --ui-radius-sm: 10px;
+    --ui-radius-md: 15px;
+    --ui-radius-lg: 21px;
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 24px;
+    --ui-shadow-soft: 0 5px 18px color-mix(in srgb, var(--primary) 10%, transparent);
+    --ui-shadow-raised: 0 12px 28px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+
+  html { text-rendering: optimizeLegibility; }
+  body { line-height: 1.55; }
+  .app-shell {
+    box-shadow: 0 0 48px rgba(13, 35, 58, .07);
+  }
+  .app-header {
+    min-height: 68px;
+    gap: 10px;
+    padding-inline: 14px;
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+  .school-brand small { letter-spacing: .01em; }
+  .teacher-name-banner {
+    max-height: 58px;
+    border-radius: 9px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  }
+  .icon-button {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    transition: background-color .16s ease, transform .16s ease;
+  }
+  .icon-button:active { transform: scale(.96); }
+  .main-content {
+    padding: 22px 18px 112px;
+  }
+  .page-title {
+    font-size: clamp(1.28rem, 4vw, 1.58rem);
+    line-height: 1.35;
+    letter-spacing: -.02em;
+  }
+  .page-subtitle {
+    max-width: 66ch;
+    line-height: 1.75;
+  }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 27px;
+    font-size: 1.02rem;
+    line-height: 1.45;
+  }
+  .section-title::before {
+    content: "";
+    width: 4px;
+    height: 1.15em;
+    flex: 0 0 4px;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+  .dashboard-grid, .grid { gap: 14px; }
+  .card {
+    border-radius: var(--ui-radius-lg);
+    box-shadow: var(--ui-shadow-soft);
+    padding: 16px;
+  }
+  .stat-card {
+    min-height: 116px;
+    gap: 10px;
+  }
+  .stat-card .value {
+    font-size: clamp(1.45rem, 5vw, 1.8rem);
+    line-height: 1.15;
+  }
+  .feature-card {
+    min-height: 76px;
+    border-radius: var(--ui-radius-md);
+    padding: 14px;
+    gap: 12px;
+    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  }
+  .feature-card .emoji {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+  }
+  .btn {
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 10px 16px;
+    transition: filter .16s ease, transform .16s ease, box-shadow .16s ease;
+  }
+  .btn.primary {
+    box-shadow: 0 3px 9px color-mix(in srgb, var(--primary-2) 22%, transparent);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .58; cursor: not-allowed; }
+  .field { gap: 7px; margin-bottom: 14px; }
+  .field label { line-height: 1.5; }
+  .field input, .field select, .field textarea {
+    min-height: 46px;
+    border-radius: 11px;
+    padding: 11px 13px;
+    transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  .field textarea { min-height: 100px; }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--primary-2);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-2) 18%, transparent);
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 82%, white);
+    outline-offset: 2px;
+  }
+  .tabs { gap: 8px; padding-bottom: 7px; }
+  .tab {
+    min-height: 42px;
+    padding: 8px 15px;
+    font-weight: 750;
+  }
+  .list { gap: 10px; }
+  .list-item {
+    border-radius: var(--ui-radius-md);
+    padding: 13px 14px;
+  }
+  .table-wrap {
+    border-radius: var(--ui-radius-md);
+    box-shadow: var(--ui-shadow-soft);
+  }
+  .bottom-nav {
+    padding: 8px 12px max(9px, env(safe-area-inset-bottom));
+    box-shadow: 0 -5px 20px color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+  .nav-item {
+    min-height: 52px;
+    align-content: center;
+    gap: 3px;
+    border-radius: 12px;
+    transition: background-color .16s ease, color .16s ease;
+  }
+  .nav-item span { font-size: 1.18rem; }
+  .nav-item small { font-size: .68rem; font-weight: 700; }
+  .nav-item.active {
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.32);
+  }
+  .hero {
+    border-radius: var(--ui-radius-lg);
+    box-shadow: var(--ui-shadow-raised);
+    padding: 24px;
+  }
+  .hero h1 { line-height: 1.4; }
+  .modal-card {
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -14px 42px rgba(0,0,0,.22);
+  }
+  .modal-header { padding: 15px 17px; }
+  .modal-body { padding: 16px; }
+  .toast {
+    border-radius: 13px;
+    box-shadow: var(--ui-shadow-raised);
+  }
+
+  @media (min-width: 760px) {
+    .main-content { padding: 26px 24px 112px; }
+    .dashboard-grid { gap: 16px; }
+    .card { padding: 18px; }
+    .modal-card { border-radius: 22px; }
+  }
+  @media (max-width: 520px) {
+    .main-content { padding: 18px 13px 108px; }
+    .app-header { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 6px; }
+    .teacher-name-banner { width: min(100%, 178px); }
+    .school-brand small { font-size: .55rem; }
+    .dashboard-grid { gap: 10px; }
+    .card { padding: 14px; }
+    .stat-card { min-height: 104px; }
+    .feature-card { padding: 11px; gap: 9px; }
+    .feature-card .emoji { width: 42px; height: 42px; }
+    .hero { padding: 19px; }
+    .bottom-nav { padding-inline: 7px; }
+    .nav-item { min-height: 50px; }
+    .nav-item small { font-size: .62rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+}
