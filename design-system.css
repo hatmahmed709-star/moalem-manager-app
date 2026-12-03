@@ -103,6 +103,7 @@
   }
   .btn:active { transform: translateY(1px); }
   .btn:disabled { opacity: .58; cursor: not-allowed; }
+  .btn.warning { background: color-mix(in srgb, var(--warning) 82%, #000); color: #fff; }
   .field { gap: 7px; margin-bottom: 14px; }
   .field label { line-height: 1.5; }
   .field input, .field select, .field textarea {
@@ -840,9 +841,9 @@
 
 @media screen and (max-width: 520px) {
   .auth-screen {
-    width: 100vw;
+    width: 100%;
     min-width: 0;
-    max-width: 100vw;
+    max-width: 100%;
     overflow-x: clip;
   }
   .auth-card {
