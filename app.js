@@ -2646,11 +2646,52 @@ function renderOperations() {
 }
 
 function openSettings() {
-  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","تغيير كلمة المرور","تحديث كلمة مرور المدير","password"]];
+  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["🌐","خدمات Google","الحساب وGoogle Drive وGmail","googleServices"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","تغيير كلمة المرور","تحديث كلمة مرور المدير","password"]];
   openModal("الإعدادات",`<div class="settings-menu">${items.map(([e,t,s,a])=>`<button class="feature-card" data-settings-action="${a}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</div><div class="form-actions"><button id="logout" class="btn danger">تسجيل الخروج</button></div><p class="hint">نظام الدوام وأوقات الحصص والاستراحة داخل «معلومات المدرسة» في تبويب مستقل.</p>`,root=>{
-    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else if(a==="password")openPasswordChange();else navigate(a);});
+    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else if(a==="password")openPasswordChange();else if(a==="googleServices")openGoogleServices();else navigate(a);});
     root.querySelector("#logout").onclick=()=>{if(!confirm("تسجيل الخروج من التطبيق؟"))return;sessionStorage.removeItem("moalem_session");closeModal();showAuth();};
   });
+}
+
+
+function openGoogleServices() {
+  openModal("خدمات Google",`
+    <section class="card">
+      <h3 style="margin-top:0">🌐 حساب Google</h3>
+      <p id="google-account-status" class="hint">جارٍ التحقق من حالة الاتصال…</p>
+      <button id="google-account-connect" class="btn primary block" type="button">ربط حساب Google أو اختيار حساب آخر</button>
+      <p class="hint">يُستخدم تسجيل Google للمصادقة على الحساب. لا يُغيّر تسجيل الدخول المحلي أو يحذف بياناته.</p>
+    </section>
+    <section class="card" style="margin-top:12px">
+      <h3 style="margin-top:0">📁 Google Drive</h3>
+      <p>أنشئ نسخة احتياطية مشفّرة من بيانات المدرسة، ثم افتح Drive لرفع الملف يدوياً إلى حسابك.</p>
+      <button id="google-drive-backup" class="btn secondary block" type="button">تصدير نسخة وفتح Google Drive</button>
+      <p class="hint">الرفع التلقائي المباشر إلى Drive غير مفعّل حالياً؛ لذلك لن نعرضه على أنه ربط مكتمل.</p>
+    </section>
+    <section class="card" style="margin-top:12px">
+      <h3 style="margin-top:0">✉️ Gmail</h3>
+      <p>صدّر النسخة المشفّرة، ثم افتح رسالة Gmail جديدة لإرفاق الملف وإرساله.</p>
+      <button id="google-gmail-backup" class="btn secondary block" type="button">تصدير نسخة وفتح Gmail</button>
+      <p class="hint">يجب إرفاق الملف يدوياً داخل Gmail قبل الإرسال.</p>
+    </section>`, root=>{
+      const status=root.querySelector("#google-account-status");
+      root.querySelector("#google-account-connect").onclick=()=>{closeModal();signInWithGoogle();};
+      root.querySelector("#google-drive-backup").onclick=async()=>{
+        const ok=await exportBackup();
+        if(ok){closeModal();openExternal("https://drive.google.com/drive/my-drive");toast("ارفع ملف النسخة المشفّرة الذي تم تنزيله إلى Google Drive.");}
+      };
+      root.querySelector("#google-gmail-backup").onclick=async()=>{
+        const ok=await exportBackup();
+        if(ok){closeModal();const subject=encodeURIComponent("نسخة احتياطية - "+state.settings.schoolName);const body=encodeURIComponent("أرفق ملف النسخة الاحتياطية المشفّرة الذي تم تنزيله من تطبيق مساعد المعلم.");openExternal("https://mail.google.com/mail/?view=cm&fs=1&su="+subject+"&body="+body);toast("أرفق ملف النسخة الاحتياطية داخل رسالة Gmail قبل الإرسال.");}
+      };
+      try {
+        getGoogleAuthClient().auth.getSession().then(({data,error})=>{
+          if(error)throw error;
+          const email=data?.session?.user?.email;
+          status.textContent=email?"الحساب المتصل: "+email:"لا يوجد حساب Google متصل حالياً.";
+        }).catch(()=>{status.textContent="تعذر التحقق من حساب Google حالياً.";});
+      } catch { status.textContent="خدمة تسجيل Google غير متاحة في هذه اللحظة."; }
+    });
 }
 
 function openSchoolInfoSettings(initialTab="identity") {
