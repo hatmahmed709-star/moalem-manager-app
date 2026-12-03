@@ -837,3 +837,31 @@
     filter: saturate(.65);
   }
 }
+
+@media screen and (max-width: 520px) {
+  .auth-screen {
+    width: 100vw;
+    min-width: 0;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+  .auth-card {
+    width: min(100%, 440px);
+    min-width: 0;
+    padding: 18px;
+  }
+  .auth-card > *,
+  .auth-card .field,
+  .auth-card .field input,
+  .auth-card .field select,
+  .auth-card .field textarea,
+  .auth-card .btn {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .auth-card .google-sign-in {
+    width: 100%;
+    font-size: clamp(.68rem, 2.7vw, .78rem);
+    white-space: nowrap;
+  }
+}
