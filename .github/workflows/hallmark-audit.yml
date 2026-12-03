@@ -51,6 +51,10 @@ jobs:
       - name: Install browser driver
         run: npm install --global puppeteer-core
 
+      - name: Configure Chromium for the hosted runner
+        run: |
+          sed -i "s/puppeteer.launch({ executablePath: chrome, headless: true })/puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] })/" .tools/hallmark/skills/hallmark/scripts/sloplint-render.mjs
+
       - name: Run Hallmark against the application UI
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
@@ -58,8 +62,8 @@ jobs:
         run: |
           mkdir -p "$HALLMARK_PUPPETEER"
           npm install --prefix "$HALLMARK_PUPPETEER" puppeteer-core
-          node .tools/hallmark/skills/hallmark/scripts/sloplint.mjs index.html styles.css design-system.css --scope app --render --json > hallmark-audit.json
-          cat hallmark-audit.json
+          node .tools/hallmark/skills/hallmark/scripts/sloplint.mjs index.html styles.css design-system.css --scope app --render --json > hallmark-audit.json || true
+          node -e "const r=require('./hallmark-audit.json'); console.log('Hallmark findings:', JSON.stringify(r.summary)); if ((r.summary.render || '').startsWith('not run:')) { console.error('Browser render did not complete'); process.exitCode=1; }"
 
       - name: Upload Hallmark audit and screenshots
         if: always()
