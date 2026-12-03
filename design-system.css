@@ -980,3 +980,59 @@
     }
   }
 }
+
+
+/* Android/touch performance safeguards.
+   Keep touch gestures native and avoid expensive blur/animation layers on mobile GPUs. */
+@media screen and (pointer: coarse) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  :where(button, a, input, select, textarea, summary, [role="button"], [data-go], [data-route]) {
+    touch-action: manipulation;
+  }
+
+  .app-header,
+  .bottom-nav,
+  .modal-backdrop {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .main-content {
+    animation: none !important;
+  }
+
+  .card,
+  .feature-card,
+  .class-card,
+  .list-item,
+  .stat-card,
+  .btn,
+  .tab,
+  .nav-item,
+  .icon-button,
+  .theme-swatch {
+    transition: none !important;
+  }
+
+  .modal-backdrop,
+  .modal-backdrop .modal-card,
+  .toast.t-toast,
+  .alerts-button .badge:not(.hidden) {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
+
+  .modal-body,
+  .table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-body {
+    overscroll-behavior: contain;
+  }
+}
