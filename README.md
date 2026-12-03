@@ -66,7 +66,7 @@ npm run serve
 
 أُضيف تكامل `agent-browser` للتصفح الآلي وفحص الواجهة. تعليمات التثبيت والاستخدام المحلي لاحقاً في [`docs/AGENT_BROWSER_AR.md`](docs/AGENT_BROWSER_AR.md). يوجد سير عمل GitHub Actions يدوي باسم **agent-browser smoke test**؛ لا يثبت الأداة على جهازك ولا يعمل تلقائياً.
 
-## Google Stitch لتصميم الواجهات\n\nأُضيفت مهارة مشروع لتوجيه تصميم الشاشات العربية عبر Google Stitch مع الحفاظ على بنية HTML/CSS/JavaScript الحالية. راجع [دليل إعداد Stitch](docs/STITCH_SETUP_AR.md) والمهارة [.agents/skills/stitch-ui-workflow/SKILL.md](.agents/skills/stitch-ui-workflow/SKILL.md). يتطلب الاستخدام الفعلي إعداد Stitch MCP ومفتاح API محلياً؛ لم تُضف أي مفاتيح إلى المستودع.\n\n## البيانات والأمان
+## Google Stitch لتصميم الواجهات\n\nأُضيفت مهارة مشروع لتوجيه تصميم الشاشات العربية عبر Google Stitch مع الحفاظ على بنية HTML/CSS/JavaScript الحالية. راجع [دليل إعداد Stitch](docs/STITCH_SETUP_AR.md) والمهارة [.agents/skills/stitch-ui-workflow/SKILL.md](.agents/skills/stitch-ui-workflow/SKILL.md). وموجز الشاشة التجريبية [الرئيسية](docs/STITCH_HOME_SCREEN_BRIEF_AR.md). يتطلب الاستخدام الفعلي إعداد Stitch MCP ومفتاح API محلياً؛ لم تُضف أي مفاتيح إلى المستودع.\n\n## البيانات والأمان
 
 البيانات محفوظة داخل مساحة التطبيق المحمية بنظام Android، ويمكن تصديرها في ملف مشفّر AES‑256‑GCM. لا توجد بيانات دخول افتراضية؛ ينشئ المدير حسابه عند أول تشغيل. مفتاح Gemini المباشر يبقى في جلسة التطبيق الحالية فقط ويجب إدخاله مجدداً بعد إغلاق التطبيق. لا تعتمد على نسخة واحدة؛ اختبر الاستعادة واحتفظ بنسختين في مكانين مختلفين.
 
