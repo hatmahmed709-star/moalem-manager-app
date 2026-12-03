@@ -33,7 +33,7 @@ jobs:
         run: npm install --global agent-browser
 
       - name: Install Chrome for Testing
-        run: agent-browser install
+        run: agent-browser install --with-deps
 
       - name: Start application server
         shell: bash
