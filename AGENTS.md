@@ -13,3 +13,14 @@
 - Browser actions must be read-only unless the task explicitly authorizes a test mutation. Restore any test data created during an authorized test.
 - Capture console errors and screenshots when useful, but redact secrets and personal information before sharing artifacts.
 - Do not claim a browser test passed unless the browser actually launched and the requested checks completed.
+
+## Google Stitch design workflow
+
+- Follow [docs/STITCH_SETUP_AR.md](docs/STITCH_SETUP_AR.md) and [.agents/skills/stitch-ui-workflow/SKILL.md](.agents/skills/stitch-ui-workflow/SKILL.md) for Stitch-related design work.
+- Treat the repository root `DESIGN.md` as the visual source of truth. Preserve Arabic RTL, the 16 themes, dark mode, existing font stack, and print layouts.
+- The application is vanilla HTML/CSS/JavaScript. Do not migrate it to React or React Native because a Stitch skill suggests those targets.
+- Do not claim Stitch is connected or has generated a design unless Stitch MCP tools are actually available and the operation succeeds.
+- Keep Stitch credentials in user-level configuration or environment variables; never commit API keys, OAuth secrets, or authentication headers.
+- Use synthetic data only. Never upload real pupil/guardian records, credentials, backups, or private school documents to Stitch.
+- Obtain explicit user approval before creating a new Stitch project, uploading a design system, or applying bulk changes to existing Stitch screens.
+- Visual-only changes must not alter app logic, storage schemas, authentication, Supabase, Android bridge, or educational calculations. Keep screen-only CSS separate from print CSS.
