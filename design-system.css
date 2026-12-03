@@ -866,3 +866,117 @@
     white-space: nowrap;
   }
 }
+
+
+/* Transitions.dev-inspired motion layer — screen only.
+   Keep motion subtle and preserve the existing layout and print rules. */
+:root {
+  --motion-fast: 250ms;
+  --motion-close: 150ms;
+  --motion-toast-open: 350ms;
+  --motion-toast-close: 250ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-modal-scale: .96;
+  --motion-toast-distance: 16px;
+  --motion-toast-scale: .97;
+  --motion-toast-blur: 2px;
+}
+
+@media screen {
+  /* Centered/bottom-sheet dialogs: fade the backdrop and scale the card. */
+  .modal-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) var(--motion-ease);
+  }
+  .modal-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal-backdrop.is-closing {
+    opacity: 0;
+    pointer-events: none;
+    transition-duration: var(--motion-close);
+  }
+  .modal-backdrop .modal-card {
+    opacity: 0;
+    transform: scale(var(--motion-modal-scale));
+    animation: none !important;
+    transition:
+      opacity var(--motion-fast) var(--motion-ease),
+      transform var(--motion-fast) var(--motion-ease);
+    will-change: opacity, transform;
+  }
+  .modal-backdrop.is-open .modal-card {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .modal-backdrop.is-closing .modal-card {
+    opacity: 0;
+    transform: scale(var(--motion-modal-scale));
+    transition-duration: var(--motion-close);
+  }
+
+  /* Toasts rise into view and leave faster than they arrive. */
+  .toast.t-toast {
+    opacity: 0;
+    transform: translateY(var(--motion-toast-distance)) scale(var(--motion-toast-scale));
+    filter: blur(var(--motion-toast-blur));
+    animation: none !important;
+    transition:
+      opacity var(--motion-toast-close) var(--motion-ease),
+      transform var(--motion-toast-close) var(--motion-ease),
+      filter var(--motion-toast-close) var(--motion-ease);
+    will-change: opacity, transform, filter;
+  }
+  .toast.t-toast.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+    transition-duration: var(--motion-toast-open);
+  }
+
+  /* The notification trigger remains still; only its badge pops in. */
+  @keyframes t-badge-slide-in {
+    from { transform: translate(-8px, 8px) scale(.72); opacity: 0; filter: blur(2px); }
+    72% { transform: translate(0, 0) scale(1.08); opacity: 1; filter: blur(0); }
+    to { transform: translate(0, 0) scale(1); opacity: 1; filter: blur(0); }
+  }
+  .alerts-button .badge:not(.hidden) {
+    transform-origin: center;
+    animation: t-badge-slide-in 350ms var(--motion-ease) both;
+  }
+
+  /* Existing tab markup is retained; the active state eases without
+     introducing a new wrapper or changing the navigation behavior. */
+  .tabs .tab,
+  .grade-tabs button,
+  .settings-inner-tabs .tab {
+    transition:
+      color var(--motion-fast) var(--motion-ease),
+      background-color var(--motion-fast) var(--motion-ease),
+      border-color var(--motion-fast) var(--motion-ease),
+      box-shadow var(--motion-fast) var(--motion-ease),
+      transform 160ms var(--motion-ease);
+  }
+  .tabs .tab:active,
+  .grade-tabs button:active,
+  .settings-inner-tabs .tab:active {
+    transform: scale(.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .modal-backdrop,
+    .modal-backdrop .modal-card,
+    .toast.t-toast,
+    .alerts-button .badge:not(.hidden),
+    .tabs .tab,
+    .grade-tabs button,
+    .settings-inner-tabs .tab {
+      animation: none !important;
+      transition: none !important;
+      filter: none !important;
+      transform: none !important;
+    }
+  }
+}
