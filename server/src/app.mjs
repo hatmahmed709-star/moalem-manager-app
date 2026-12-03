@@ -30,8 +30,9 @@ function isPublicRoute(request) {
 
 function applyCors(request, reply) {
   const origin = request.headers.origin;
-  if (!origin || !config.corsOrigins.includes(origin)) return;
-  reply.header('Access-Control-Allow-Origin', origin);
+  const allowedOrigin = config.corsOrigins.find((configuredOrigin) => configuredOrigin === origin);
+  if (!allowedOrigin) return;
+  reply.header('Access-Control-Allow-Origin', allowedOrigin);
   reply.header('Vary', 'Origin');
   reply.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Server-API-Key');
   reply.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');

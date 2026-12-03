@@ -280,6 +280,16 @@ public class MainActivity extends Activity {
         return result.toString();
     }
 
-    private Document parseXml(byte[] xml) throws Exception {DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(false);return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));}
+    private Document parseXml(byte[] xml) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(false);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+    }
     private int columnIndex(String reference){int value=0;for(int i=0;i<reference.length();i++){char c=reference.charAt(i);if(c<'A'||c>'Z')break;value=value*26+(c-'A'+1);}return Math.max(0,value-1);}
 }

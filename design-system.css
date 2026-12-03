@@ -1,0 +1,868 @@
+/* Impeccable-inspired visual refinement layer.
+   Screen-only by design: existing school-register and report print styles remain authoritative. */
+@media screen {
+  :root {
+    --ui-radius-sm: 10px;
+    --ui-radius-md: 15px;
+    --ui-radius-lg: 21px;
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 24px;
+    --ui-shadow-soft: 0 5px 18px color-mix(in srgb, var(--primary) 10%, transparent);
+    --ui-shadow-raised: 0 12px 28px color-mix(in srgb, var(--primary) 15%, transparent);
+  }
+
+  html { text-rendering: optimizeLegibility; }
+  body { line-height: 1.55; }
+  .app-shell {
+    box-shadow: 0 0 48px rgba(13, 35, 58, .07);
+  }
+  .app-header {
+    min-height: 68px;
+    gap: 10px;
+    padding-inline: 14px;
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+  .school-brand small { letter-spacing: .01em; }
+  .teacher-name-banner {
+    max-height: 58px;
+    border-radius: 9px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  }
+  .icon-button {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    transition: background-color .16s ease, transform .16s ease;
+  }
+  .icon-button:active { transform: scale(.96); }
+  .main-content {
+    padding: 22px 18px 112px;
+  }
+  .page-title {
+    font-size: clamp(1.28rem, 4vw, 1.58rem);
+    line-height: 1.35;
+    letter-spacing: -.02em;
+  }
+  .page-subtitle {
+    max-width: 66ch;
+    line-height: 1.75;
+  }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 27px;
+    font-size: 1.02rem;
+    line-height: 1.45;
+  }
+  .section-title::before {
+    content: "";
+    width: 4px;
+    height: 1.15em;
+    flex: 0 0 4px;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+  .dashboard-grid, .grid { gap: 14px; }
+  .card {
+    border-radius: var(--ui-radius-lg);
+    box-shadow: var(--ui-shadow-soft);
+    padding: 16px;
+  }
+  .stat-card {
+    min-height: 116px;
+    gap: 10px;
+  }
+  .stat-card .value {
+    font-size: clamp(1.45rem, 5vw, 1.8rem);
+    line-height: 1.15;
+  }
+  .feature-card {
+    min-height: 76px;
+    border-radius: var(--ui-radius-md);
+    padding: 14px;
+    gap: 12px;
+    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  }
+  .feature-card .emoji {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+  }
+  .btn {
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 10px 16px;
+    transition: filter .16s ease, transform .16s ease, box-shadow .16s ease;
+  }
+  .btn.primary {
+    box-shadow: 0 3px 9px color-mix(in srgb, var(--primary-2) 22%, transparent);
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .58; cursor: not-allowed; }
+  .btn.warning { background: color-mix(in srgb, var(--warning) 82%, #000); color: #fff; }
+  .field { gap: 7px; margin-bottom: 14px; }
+  .field label { line-height: 1.5; }
+  .field input, .field select, .field textarea {
+    min-height: 46px;
+    border-radius: 11px;
+    padding: 11px 13px;
+    transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  .field textarea { min-height: 100px; }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 82%, white);
+    outline-offset: 2px;
+  }
+  .tabs { gap: 8px; padding-bottom: 7px; }
+  .tab {
+    min-height: 42px;
+    padding: 8px 15px;
+    font-weight: 750;
+  }
+  .list { gap: 10px; }
+  .list-item {
+    border-radius: var(--ui-radius-md);
+    padding: 13px 14px;
+  }
+  .table-wrap {
+    border-radius: var(--ui-radius-md);
+    box-shadow: var(--ui-shadow-soft);
+  }
+  .bottom-nav {
+    padding: 8px 12px max(9px, env(safe-area-inset-bottom));
+    box-shadow: 0 -5px 20px color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+  .nav-item {
+    min-height: 52px;
+    align-content: center;
+    gap: 3px;
+    border-radius: 12px;
+    transition: background-color .16s ease, color .16s ease;
+  }
+  .nav-item span { font-size: 1.18rem; }
+  .nav-item small { font-size: .68rem; font-weight: 700; }
+  .nav-item.active {
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.32);
+  }
+  .hero {
+    border-radius: var(--ui-radius-lg);
+    box-shadow: var(--ui-shadow-raised);
+    padding: 24px;
+  }
+  .hero h1 { line-height: 1.4; }
+  .modal-card {
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -14px 42px rgba(0,0,0,.22);
+  }
+  .modal-header { padding: 15px 17px; }
+  .modal-body { padding: 16px; }
+  .toast {
+    border-radius: 13px;
+    box-shadow: var(--ui-shadow-raised);
+  }
+
+  @media (min-width: 760px) {
+    .main-content { padding: 26px 24px 112px; }
+    .dashboard-grid { gap: 16px; }
+    .card { padding: 18px; }
+    .modal-card { border-radius: 22px; }
+  }
+  @media (max-width: 520px) {
+    .main-content { padding: 18px 13px 108px; }
+    .app-header { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 6px; }
+    .teacher-name-banner { width: min(100%, 178px); }
+    .school-brand small { font-size: .55rem; }
+    .dashboard-grid { gap: 10px; }
+    .card { padding: 14px; }
+    .stat-card { min-height: 104px; }
+    .feature-card { padding: 11px; gap: 9px; }
+    .feature-card .emoji { width: 42px; height: 42px; }
+    .hero { padding: 19px; }
+    .bottom-nav { padding-inline: 7px; }
+    .nav-item { min-height: 50px; }
+    .nav-item small { font-size: .62rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+}
+
+
+/* Second-pass polish: stronger hierarchy, clearer interaction states and resilient layouts.
+   This layer changes presentation only; it does not alter application behavior or print output. */
+@media screen {
+  :root {
+    --ui-focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 34%, transparent);
+    --ui-border-subtle: color-mix(in srgb, var(--border) 72%, transparent);
+    --ui-surface-glass: color-mix(in srgb, var(--surface) 90%, transparent);
+  }
+
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .app-shell {
+    isolation: isolate;
+    overflow: visible;
+  }
+
+  .app-header {
+    backdrop-filter: saturate(1.25) blur(16px);
+    -webkit-backdrop-filter: saturate(1.25) blur(16px);
+    border-bottom: 1px solid color-mix(in srgb, white 13%, transparent);
+  }
+
+  .school-brand {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+  }
+
+  .teacher-name-banner {
+    transition: transform .2s ease, filter .2s ease;
+  }
+
+  .app-header .icon-button {
+    background: color-mix(in srgb, white 13%, transparent);
+    border: 1px solid color-mix(in srgb, white 15%, transparent);
+  }
+
+  .app-header .icon-button:hover {
+    background: color-mix(in srgb, white 22%, transparent);
+    transform: translateY(-1px);
+  }
+
+  .main-content {
+    min-width: 0;
+    animation: ui-page-enter .24s ease both;
+  }
+
+  @keyframes ui-page-enter {
+    from { opacity: .72; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .page-title {
+    font-weight: 900;
+    text-wrap: balance;
+  }
+
+  .page-subtitle {
+    margin-top: 5px;
+    color: var(--muted);
+  }
+
+  .card,
+  .feature-card,
+  .class-card,
+  .list-item,
+  .stat-card {
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+
+  .card:hover,
+  .feature-card:hover,
+  .list-item:hover {
+    border-color: color-mix(in srgb, var(--primary-2) 42%, var(--border));
+    box-shadow: var(--ui-shadow-raised);
+  }
+
+  .feature-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .stat-card {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .stat-card::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 88px;
+    height: 88px;
+    inset-inline-start: -34px;
+    bottom: -43px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .stat-card .label {
+    font-weight: 700;
+    line-height: 1.55;
+  }
+
+  .stat-card .value {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.035em;
+  }
+
+  .btn,
+  .tab,
+  .nav-item,
+  .theme-swatch {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.045);
+    box-shadow: 0 7px 16px color-mix(in srgb, var(--primary-2) 18%, transparent);
+  }
+
+  .btn.secondary {
+    border: 1px solid var(--ui-border-subtle);
+  }
+
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .field input::placeholder,
+  .field textarea::placeholder {
+    color: var(--muted);
+    opacity: .78;
+  }
+
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus {
+    outline: none;
+    border-color: var(--primary-2);
+    box-shadow: var(--ui-focus-ring);
+  }
+
+  .tabs {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .tab {
+    border-radius: 999px;
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+  }
+
+  .tab:hover {
+    border-color: color-mix(in srgb, var(--primary-2) 45%, var(--border));
+  }
+
+  .table-wrap {
+    max-width: 100%;
+    overflow: auto;
+    border: 1px solid var(--ui-border-subtle);
+    background: var(--surface);
+  }
+
+  .table-wrap table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table-wrap th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 850;
+  }
+
+  .table-wrap th,
+  .table-wrap td {
+    border-color: var(--ui-border-subtle);
+    line-height: 1.65;
+  }
+
+  .table-wrap tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--surface-2) 38%, transparent);
+  }
+
+  .table-wrap tbody tr:hover {
+    background: color-mix(in srgb, var(--primary-2) 8%, var(--surface));
+  }
+
+  .modal-backdrop {
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    background: rgba(5, 15, 28, .58);
+  }
+
+  .modal-card {
+    max-height: min(88dvh, 900px);
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    background: var(--surface);
+  }
+
+  .modal-header {
+    background: color-mix(in srgb, var(--surface-2) 75%, var(--surface));
+    border-bottom: 1px solid var(--ui-border-subtle);
+  }
+
+  .modal-body {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal-close {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  .bottom-nav {
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  }
+
+  .nav-item {
+    position: relative;
+  }
+
+  .nav-item.active::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    width: 20px;
+    height: 3px;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+
+  .nav-item:active {
+    transform: scale(.97);
+  }
+
+  .chip {
+    border-color: var(--ui-border-subtle);
+    font-weight: 700;
+  }
+
+  .toast-root {
+    padding-inline: 12px;
+  }
+
+  :where(input, select, textarea, button) {
+    accent-color: var(--primary-2);
+  }
+
+  :where(button, .feature-card, .class-card, .nav-item) {
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    color: white;
+    background: var(--primary-2);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--primary-2) 42%, var(--border)) transparent;
+  }
+
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--primary-2) 38%, var(--border));
+    background-clip: padding-box;
+  }
+
+  body.dark .table-wrap th {
+    background: var(--surface-2);
+  }
+
+  body.dark .table-wrap tbody tr:nth-child(even) {
+    background: color-mix(in srgb, white 3%, transparent);
+  }
+
+  @media (hover: none) {
+    .card:hover,
+    .feature-card:hover,
+    .list-item:hover {
+      transform: none;
+      box-shadow: var(--ui-shadow-soft);
+    }
+  }
+
+  @media (max-width: 380px) {
+    .main-content { padding-inline: 10px; }
+    .page-title { font-size: 1.22rem; }
+    .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-card { min-width: 0; }
+    .stat-card .label { font-size: .72rem; }
+    .bottom-nav { padding-inline: 4px; }
+    .nav-item small { font-size: .58rem; }
+  }
+
+  @media (min-width: 900px) {
+    .app-shell { min-height: 100dvh; }
+    .main-content { padding-inline: 28px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .main-content { animation: none; }
+    .teacher-name-banner,
+    .app-header .icon-button,
+    .card,
+    .feature-card,
+    .class-card,
+    .list-item,
+    .stat-card,
+    .btn,
+    .tab,
+    .nav-item {
+      transition: none !important;
+    }
+  }
+}
+
+
+/* Screen pass 3 — focused polish for the real daily workflows and data-heavy views. */
+@media screen {
+  /* The shell contains fixed navigation; do not clip fixed descendants. */
+  .app-shell { overflow: visible; }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    isolation: isolate;
+    background:
+      radial-gradient(circle at 12% 110%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 34%),
+      linear-gradient(132deg, var(--primary), var(--primary-2));
+  }
+
+  .hero .today {
+    display: inline-flex;
+    align-items: center;
+    min-height: 27px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, white 22%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, white 10%, transparent);
+    font-size: .76rem;
+    font-weight: 750;
+  }
+
+  .hero h1 {
+    max-width: 24ch;
+    margin: 8px 0 2px;
+    font-size: clamp(1.22rem, 4.8vw, 1.72rem);
+    font-weight: 900;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+
+  .hero > p {
+    max-width: 58ch;
+    line-height: 1.8;
+    font-size: .86rem;
+  }
+
+  .hero .chip-row { gap: 7px; }
+  .hero .chip {
+    min-height: 31px;
+    display: inline-flex;
+    align-items: center;
+    border-color: color-mix(in srgb, white 22%, transparent);
+    background: color-mix(in srgb, white 11%, transparent);
+    font-weight: 700;
+  }
+
+  .current-lessons-summary {
+    width: 100%;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, white 25%, transparent);
+  }
+
+  .current-lessons-summary > strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: .85rem;
+  }
+
+  .current-lessons-summary .list { gap: 7px; }
+  .current-lessons-summary .list-item {
+    color: var(--text);
+    border: 1px solid color-mix(in srgb, white 35%, transparent);
+    background: color-mix(in srgb, white 94%, var(--surface));
+    box-shadow: none;
+  }
+
+  .current-lessons-summary .list-item small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .home-daily-check {
+    gap: 13px;
+    padding: clamp(14px, 3.5vw, 19px);
+    border: 1px solid color-mix(in srgb, var(--primary-2) 30%, var(--border));
+    background:
+      radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 48%),
+      linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--primary-2) 8%, var(--surface)));
+    box-shadow: var(--ui-shadow-raised);
+  }
+
+  .home-daily-check .daily-launch-heading {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .home-daily-check .daily-launch-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    box-shadow: 0 5px 13px color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+
+  .home-daily-check h2 {
+    font-size: 1.02rem;
+    font-weight: 900;
+  }
+
+  .home-daily-check p {
+    font-size: .76rem;
+    line-height: 1.7;
+  }
+
+  .home-daily-check .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    font-size: .65rem;
+    font-weight: 800;
+  }
+
+  .home-daily-check .home-check-controls {
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .home-daily-check .field select {
+    min-height: 44px;
+    font-size: .82rem;
+  }
+
+  .home-daily-check .home-check-progress {
+    min-width: 84px;
+    min-height: 62px;
+    padding: 8px;
+    border: 1px solid color-mix(in srgb, white 18%, transparent);
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+
+  .home-daily-check .home-check-progress strong {
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .home-daily-check .compact-check-button {
+    width: 100%;
+    min-height: 46px;
+    justify-self: stretch;
+    border-radius: 13px;
+    font-size: .84rem;
+    letter-spacing: .005em;
+  }
+
+  .dashboard-grid { align-items: stretch; }
+
+  .dashboard-grid .stat-card {
+    min-width: 0;
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    gap: 8px;
+  }
+
+  .dashboard-grid .stat-card .hint {
+    align-self: end;
+    line-height: 1.6;
+  }
+
+  .feature-grid { align-items: stretch; }
+  .feature-grid .feature-card {
+    min-width: 0;
+    min-height: 78px;
+    grid-template-columns: 44px minmax(0, 1fr) 14px;
+    text-align: start;
+  }
+
+  .feature-grid .feature-card > span:nth-child(2) {
+    min-width: 0;
+  }
+
+  .feature-grid .feature-card strong,
+  .feature-grid .feature-card small {
+    overflow-wrap: anywhere;
+  }
+
+  .class-grid { gap: 12px; }
+  .class-card {
+    min-height: 82px;
+    padding: 12px 14px;
+    border-radius: 17px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 6px 16px color-mix(in srgb, var(--accent) 20%, transparent);
+    transition: transform .16s ease, box-shadow .16s ease;
+  }
+
+  .class-card:hover {
+    transform: translateY(-2px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 10px 22px color-mix(in srgb, var(--accent) 27%, transparent);
+  }
+
+  .class-card strong { font-size: .92rem; }
+  .class-card small { font-size: .7rem; }
+  .class-number { width: 48px; height: 48px; }
+
+  .grade-level-overview {
+    border: 1px solid var(--ui-border-subtle);
+    background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--primary-2) 5%, var(--surface)));
+  }
+
+  .level-filter-card {
+    min-height: 86px;
+    border-radius: 15px;
+    background: var(--surface);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--primary) 6%, transparent);
+    transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+
+  .level-filter-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--primary-2) 50%, var(--border));
+    box-shadow: var(--ui-shadow-soft);
+  }
+
+  .level-filter-card strong {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .level-filter-card span { font-weight: 750; }
+
+  .table-wrap {
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-wrap td,
+  .table-wrap th {
+    min-width: 66px;
+    padding: 10px 9px;
+  }
+
+  .table-wrap td:first-child,
+  .table-wrap th:first-child {
+    min-width: 42px;
+  }
+
+  .table-wrap td strong { font-weight: 850; }
+
+  .toolbar {
+    align-items: end;
+    row-gap: 10px;
+  }
+
+  .toolbar .field { min-width: min(100%, 150px); }
+
+  @media (max-width: 520px) {
+    .hero { padding: 18px 16px; }
+    .hero h1 { font-size: 1.25rem; }
+    .home-daily-check .home-check-controls {
+      grid-template-columns: minmax(0, 1fr) 82px;
+    }
+    .home-daily-check .home-check-progress { min-width: 0; }
+    .feature-grid .feature-card { grid-template-columns: 40px minmax(0, 1fr) 12px; }
+    .table-wrap td, .table-wrap th { padding: 8px 7px; }
+  }
+
+  @media (max-width: 360px) {
+    .home-daily-check .daily-launch-heading { grid-template-columns: 42px minmax(0, 1fr); }
+    .home-daily-check .daily-launch-icon { width: 42px; height: 42px; }
+    .home-daily-check .home-check-controls { grid-template-columns: minmax(0, 1fr) 72px; }
+    .home-daily-check .home-check-progress { min-height: 56px; }
+  }
+}
+
+
+/* Hallmark follow-up: responsive containment and accessible control states. */
+@media screen {
+  html, body { overflow-x: clip; }
+  :root { --ui-border-strong: color-mix(in srgb, var(--text) 55%, var(--surface)); }
+  .field input, .field select, .field textarea {
+    border-color: var(--ui-border-strong);
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 1px var(--surface);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus,
+  .quota-row input:focus, .quota-row select:focus {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+  .google-sign-in { white-space: nowrap; font-size: .78rem; padding-inline: 10px; }
+  .subject-setting-controls select:disabled,
+  .google-sign-in:disabled {
+    cursor: not-allowed;
+    filter: saturate(.65);
+  }
+}
+
+@media screen and (max-width: 520px) {
+  .auth-screen {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  .auth-card {
+    width: min(100%, 440px);
+    min-width: 0;
+    padding: 18px;
+  }
+  .auth-card > *,
+  .auth-card .field,
+  .auth-card .field input,
+  .auth-card .field select,
+  .auth-card .field textarea,
+  .auth-card .btn {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .auth-card .google-sign-in {
+    width: 100%;
+    font-size: clamp(.68rem, 2.7vw, .78rem);
+    white-space: nowrap;
+  }
+}
