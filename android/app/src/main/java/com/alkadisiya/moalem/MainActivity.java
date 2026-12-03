@@ -116,21 +116,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        if (intent != null && intent.getData() != null) { pendingAuthCallback = intent.getDataString(); dispatchPendingAuthCallback(); }
-    }
-
-    private void dispatchPendingAuthCallback() {
-        if (pendingAuthCallback == null || webView == null) return;
-        final String callback = pendingAuthCallback;
-        pendingAuthCallback = null;
-        String encoded = Base64.encodeToString(callback.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-        webView.post(() -> webView.evaluateJavascript("if(window.__handleSupabaseAuthCallback){window.__handleSupabaseAuthCallback(atob('" + encoded + "'));}", null));
-    }
-
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == BACKUP_CREATE_REQUEST) {
