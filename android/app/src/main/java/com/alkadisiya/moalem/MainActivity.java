@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private String pendingAuthCallback;
+    private String pendingAuthCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,7 +74,10 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new AppBridge(), "Android");
         pendingAuthCallback = getIntent() != null && getIntent().getData() != null ? getIntent().getDataString() : null;
+        pendingAuthCallback = getIntent() != null && getIntent().getData() != null ? getIntent().getDataString() : null;
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); dispatchPendingAuthCallback(); }
             @Override
             public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); dispatchPendingAuthCallback(); }
             @Override
@@ -98,6 +102,21 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getData() != null) { pendingAuthCallback = intent.getDataString(); dispatchPendingAuthCallback(); }
+    }
+
+    private void dispatchPendingAuthCallback() {
+        if (pendingAuthCallback == null || webView == null) return;
+        final String callback = pendingAuthCallback;
+        pendingAuthCallback = null;
+        String encoded = Base64.encodeToString(callback.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        webView.post(() -> webView.evaluateJavascript("if(window.__handleSupabaseAuthCallback){window.__handleSupabaseAuthCallback(atob('" + encoded + "'));}", null));
     }
 
     @Override
