@@ -216,7 +216,7 @@
 
   .app-shell {
     isolation: isolate;
-    overflow: clip;
+    overflow: visible;
   }
 
   .app-header {
@@ -534,5 +534,278 @@
     .nav-item {
       transition: none !important;
     }
+  }
+}
+
+
+/* Screen pass 3 — focused polish for the real daily workflows and data-heavy views. */
+@media screen {
+  /* The shell contains fixed navigation; do not clip fixed descendants. */
+  .app-shell { overflow: visible; }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    isolation: isolate;
+    background:
+      radial-gradient(circle at 12% 110%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 34%),
+      linear-gradient(132deg, var(--primary), var(--primary-2));
+  }
+
+  .hero .today {
+    display: inline-flex;
+    align-items: center;
+    min-height: 27px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, white 22%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, white 10%, transparent);
+    font-size: .76rem;
+    font-weight: 750;
+  }
+
+  .hero h1 {
+    max-width: 24ch;
+    margin: 8px 0 2px;
+    font-size: clamp(1.22rem, 4.8vw, 1.72rem);
+    font-weight: 900;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+
+  .hero > p {
+    max-width: 58ch;
+    line-height: 1.8;
+    font-size: .86rem;
+  }
+
+  .hero .chip-row { gap: 7px; }
+  .hero .chip {
+    min-height: 31px;
+    display: inline-flex;
+    align-items: center;
+    border-color: color-mix(in srgb, white 22%, transparent);
+    background: color-mix(in srgb, white 11%, transparent);
+    font-weight: 700;
+  }
+
+  .current-lessons-summary {
+    width: 100%;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, white 25%, transparent);
+  }
+
+  .current-lessons-summary > strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: .85rem;
+  }
+
+  .current-lessons-summary .list { gap: 7px; }
+  .current-lessons-summary .list-item {
+    color: var(--text);
+    border: 1px solid color-mix(in srgb, white 35%, transparent);
+    background: color-mix(in srgb, white 94%, var(--surface));
+    box-shadow: none;
+  }
+
+  .current-lessons-summary .list-item small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .home-daily-check {
+    gap: 13px;
+    padding: clamp(14px, 3.5vw, 19px);
+    border: 1px solid color-mix(in srgb, var(--primary-2) 30%, var(--border));
+    background:
+      radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 48%),
+      linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--primary-2) 8%, var(--surface)));
+    box-shadow: var(--ui-shadow-raised);
+  }
+
+  .home-daily-check .daily-launch-heading {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .home-daily-check .daily-launch-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    box-shadow: 0 5px 13px color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+
+  .home-daily-check h2 {
+    font-size: 1.02rem;
+    font-weight: 900;
+  }
+
+  .home-daily-check p {
+    font-size: .76rem;
+    line-height: 1.7;
+  }
+
+  .home-daily-check .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    font-size: .65rem;
+    font-weight: 800;
+  }
+
+  .home-daily-check .home-check-controls {
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .home-daily-check .field select {
+    min-height: 44px;
+    font-size: .82rem;
+  }
+
+  .home-daily-check .home-check-progress {
+    min-width: 84px;
+    min-height: 62px;
+    padding: 8px;
+    border: 1px solid color-mix(in srgb, white 18%, transparent);
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--primary) 16%, transparent);
+  }
+
+  .home-daily-check .home-check-progress strong {
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .home-daily-check .compact-check-button {
+    width: 100%;
+    min-height: 46px;
+    justify-self: stretch;
+    border-radius: 13px;
+    font-size: .84rem;
+    letter-spacing: .005em;
+  }
+
+  .dashboard-grid { align-items: stretch; }
+
+  .dashboard-grid .stat-card {
+    min-width: 0;
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    gap: 8px;
+  }
+
+  .dashboard-grid .stat-card .hint {
+    align-self: end;
+    line-height: 1.6;
+  }
+
+  .feature-grid { align-items: stretch; }
+  .feature-grid .feature-card {
+    min-width: 0;
+    min-height: 78px;
+    grid-template-columns: 44px minmax(0, 1fr) 14px;
+    text-align: start;
+  }
+
+  .feature-grid .feature-card > span:nth-child(2) {
+    min-width: 0;
+  }
+
+  .feature-grid .feature-card strong,
+  .feature-grid .feature-card small {
+    overflow-wrap: anywhere;
+  }
+
+  .class-grid { gap: 12px; }
+  .class-card {
+    min-height: 82px;
+    padding: 12px 14px;
+    border-radius: 17px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 6px 16px color-mix(in srgb, var(--accent) 20%, transparent);
+    transition: transform .16s ease, box-shadow .16s ease;
+  }
+
+  .class-card:hover {
+    transform: translateY(-2px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 10px 22px color-mix(in srgb, var(--accent) 27%, transparent);
+  }
+
+  .class-card strong { font-size: .92rem; }
+  .class-card small { font-size: .7rem; }
+  .class-number { width: 48px; height: 48px; }
+
+  .grade-level-overview {
+    border: 1px solid var(--ui-border-subtle);
+    background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--primary-2) 5%, var(--surface)));
+  }
+
+  .level-filter-card {
+    min-height: 86px;
+    border-radius: 15px;
+    background: var(--surface);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--primary) 6%, transparent);
+    transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+
+  .level-filter-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--primary-2) 50%, var(--border));
+    box-shadow: var(--ui-shadow-soft);
+  }
+
+  .level-filter-card strong {
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .level-filter-card span { font-weight: 750; }
+
+  .table-wrap {
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-wrap td,
+  .table-wrap th {
+    min-width: 66px;
+    padding: 10px 9px;
+  }
+
+  .table-wrap td:first-child,
+  .table-wrap th:first-child {
+    min-width: 42px;
+  }
+
+  .table-wrap td strong { font-weight: 850; }
+
+  .toolbar {
+    align-items: end;
+    row-gap: 10px;
+  }
+
+  .toolbar .field { min-width: min(100%, 150px); }
+
+  @media (max-width: 520px) {
+    .hero { padding: 18px 16px; }
+    .hero h1 { font-size: 1.25rem; }
+    .home-daily-check .home-check-controls {
+      grid-template-columns: minmax(0, 1fr) 82px;
+    }
+    .home-daily-check .home-check-progress { min-width: 0; }
+    .feature-grid .feature-card { grid-template-columns: 40px minmax(0, 1fr) 12px; }
+    .table-wrap td, .table-wrap th { padding: 8px 7px; }
+  }
+
+  @media (max-width: 360px) {
+    .home-daily-check .daily-launch-heading { grid-template-columns: 42px minmax(0, 1fr); }
+    .home-daily-check .daily-launch-icon { width: 42px; height: 42px; }
+    .home-daily-check .home-check-controls { grid-template-columns: minmax(0, 1fr) 72px; }
+    .home-daily-check .home-check-progress { min-height: 56px; }
   }
 }
