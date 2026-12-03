@@ -103,7 +103,7 @@ body.dark .app-shell::before { opacity: .055; filter: grayscale(1) brightness(1.
   height: 21px;
   padding: 0 5px;
   border-radius: 11px;
-  background: #ef3e59;
+  background: #c62843;
   color: white;
   font-size: .68rem;
   display: grid;
@@ -877,4 +877,4 @@ tr:last-child td { border-bottom: 0; }
   .daily-inspection-card, .assessment-card, .attendance-card { break-inside:avoid !important; }
 }
 
-.auth-divider{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:.8rem}.auth-divider:before,.auth-divider:after{content:'';height:1px;flex:1;background:var(--border)}.google-sign-in{background:#fff!important;color:#202124!important;border:1px solid #dadce0!important;font-weight:800;box-shadow:0 1px 2px rgba(0,0,0,.08)}.google-sign-in:before{content:'G';display:inline-grid;place-items:center;width:22px;height:22px;margin-inline-end:8px;border-radius:50%;font-family:Arial,sans-serif;font-size:1rem;font-weight:900;color:#4285f4;background:#f1f3f4}.google-sign-in:disabled{background:var(--surface-2)!important;color:var(--muted)!important;cursor:not-allowed;opacity:1}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:14px 0;color:var(--muted);font-size:.8rem}.auth-divider:before,.auth-divider:after{content:'';height:1px;flex:1;background:var(--border)}.google-sign-in{background:#fff!important;color:#202124!important;border:1px solid #dadce0!important;font-weight:800;box-shadow:0 1px 2px rgba(0,0,0,.08)}.google-sign-in:before{content:'G';display:inline-grid;place-items:center;width:22px;height:22px;margin-inline-end:8px;border-radius:50%;font-family:Arial,sans-serif;font-size:1rem;font-weight:900;color:#1a5bd7;background:#f1f3f4}.google-sign-in:disabled{background:var(--surface-2)!important;color:var(--muted)!important;cursor:not-allowed;opacity:1}
