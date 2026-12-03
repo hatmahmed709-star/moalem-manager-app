@@ -235,10 +235,16 @@ function notify(title, message, kind = "info") {
 
 function toast(message) {
   const node = document.createElement("div");
-  node.className = "toast";
+  node.className = "toast t-toast";
   node.textContent = message;
   el("toast-root").appendChild(node);
-  setTimeout(() => node.remove(), 2700);
+  requestAnimationFrame(() => node.classList.add("is-open"));
+  setTimeout(() => {
+    node.classList.remove("is-open");
+    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) node.remove();
+    else setTimeout(() => node.remove(), 260);
+  }, 2700);
 }
 
 async function legacyHashPassword(value) {
@@ -2747,9 +2753,30 @@ function openAlerts() {
 }
 
 function openModal(title, body, onReady) {
-  closeModal();const tpl=el("modal-template").content.cloneNode(true);tpl.querySelector(".modal-title").textContent=title;tpl.querySelector(".modal-body").innerHTML=body;el("modal-root").appendChild(tpl);const root=el("modal-root").firstElementChild;root.querySelector(".modal-close").onclick=closeModal;root.addEventListener("click",e=>{if(e.target===root)closeModal();});onReady?.(root);
+  closeModal();
+  const tpl = el("modal-template").content.cloneNode(true);
+  tpl.querySelector(".modal-title").textContent = title;
+  tpl.querySelector(".modal-body").innerHTML = body;
+  const root = tpl.querySelector(".modal-backdrop");
+  el("modal-root").appendChild(tpl);
+  root.querySelector(".modal-close").onclick = closeModal;
+  root.addEventListener("click", event => {
+    if (event.target === root) closeModal();
+  });
+  requestAnimationFrame(() => {
+    if (root.isConnected) root.classList.add("is-open");
+  });
+  onReady?.(root);
 }
-function closeModal(){el("modal-root").innerHTML="";}
+function closeModal() {
+  const root = el("modal-root").lastElementChild;
+  if (!root) return;
+  root.classList.remove("is-open");
+  root.classList.add("is-closing");
+  root.setAttribute("aria-hidden", "true");
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  window.setTimeout(() => root.remove(), reducedMotion ? 0 : 170);
+}
 function printModal(){document.body.classList.add("printing-modal");window.print();setTimeout(()=>document.body.classList.remove("printing-modal"),700);}
 
 function showStorageRecovery() {

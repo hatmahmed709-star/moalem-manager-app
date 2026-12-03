@@ -32,3 +32,11 @@
 - Do not add Semgrep tokens or other secrets to the repository. The current Community Edition workflow needs no token.
 - Do not auto-fix findings or change application behavior as part of a scan. Propose targeted fixes separately and preserve existing app logic, storage, authentication, Supabase, Android, and offline behavior.
 - Treat Semgrep Community Edition as a first-pass static scan, not a complete security audit.
+
+## Transitions.dev motion workflow
+
+- Follow [the project-specific transitions skill](.agents/skills/transitions-dev/SKILL.md) and [Arabic integration notes](docs/TRANSITIONS_DEV_AR.md) before adding or changing interface motion.
+- Use the installed reference snippets under `.agents/skills/transitions-dev/references/` only as implementation references; adapt them to the existing vanilla DOM and theme tokens.
+- Keep new motion in `design-system.css` and scope it to `@media screen`; never modify print behavior for animation work.
+- Preserve reduced-motion support, RTL, all themes, modal behavior, and the app's existing business logic.
+- Run `npm test`, `./sync-assets.sh`, browser smoke tests, and the Android build where available. Never claim visual testing on a physical device without actually doing it.
