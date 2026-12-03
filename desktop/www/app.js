@@ -360,60 +360,6 @@ async function signInWithGoogle() {
   }
 }
 
-const SUPABASE_AUTH_URL = "https://lofdfmjzoeqqijdvuljm.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_NMBPrHXeOiS1-noWroXtcQ_a";
-let googleAuthClient = null;
-function getGoogleAuthClient() {
-  if (googleAuthClient) return googleAuthClient;
-  if (!window.supabase?.createClient) throw new Error("تعذر تحميل مكتبة Google. تحقق من اتصال الإنترنت.");
-  googleAuthClient = window.supabase.createClient(SUPABASE_AUTH_URL, SUPABASE_PUBLISHABLE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: location.protocol !== "file:", flowType: "pkce" }
-  });
-  googleAuthClient.auth.onAuthStateChange((event, session) => { if (event === "SIGNED_IN" && session) finishGoogleSignIn(session); });
-  return googleAuthClient;
-}
-function finishGoogleSignIn(session) {
-  if (!session?.user) return;
-  if (!state.security.configured) {
-    sessionStorage.setItem("moalem_google_pending", "1");
-    showAuth();
-    const message = el("auth-error");
-    if (message) message.textContent = "تم التحقق من Google. أكمل إعداد كلمة مرور المدير المحلية لحماية بيانات التطبيق.";
-    return;
-  }
-  sessionStorage.setItem("moalem_session", "1");
-  sessionStorage.removeItem("moalem_google_pending");
-  startApp();
-}
-window.__handleSupabaseAuthCallback = async function(callbackUrl) {
-  try {
-    const client = getGoogleAuthClient();
-    const code = new URL(callbackUrl).searchParams.get("code");
-    if (!code) throw new Error("لم يصل رمز التحقق من Google.");
-    const { data, error } = await client.auth.exchangeCodeForSession(code);
-    if (error) throw error;
-    finishGoogleSignIn(data.session);
-  } catch (error) {
-    const message = el("auth-error");
-    if (message) message.textContent = error?.message || "تعذر إكمال تسجيل Google.";
-    else toast(error?.message || "تعذر إكمال تسجيل Google.");
-  }
-};
-async function signInWithGoogle() {
-  const button = el("google-sign-in");
-  if (button) { button.disabled = true; button.textContent = "جارٍ الاتصال بـ Google..."; }
-  try {
-    const client = getGoogleAuthClient();
-    const redirectTo = location.protocol === "file:" ? "com.alkadisiya.moalem://auth/callback" : location.href.split("#")[0].split("?")[0];
-    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { access_type: "offline", prompt: "select_account" } } });
-    if (error) throw error;
-  } catch (error) {
-    const message = el("auth-error");
-    if (message) message.textContent = error?.message || "تعذر بدء تسجيل Google.";
-    if (button) { button.disabled = false; button.textContent = "🌐 تسجيل الدخول بواسطة Google"; }
-  }
-}
-
 async function showAuth() {
   el("app").classList.add("hidden");
   const screen = el("auth-screen");
@@ -435,12 +381,8 @@ async function showAuth() {
       <div class="auth-divider"><span>أو</span></div>
       <button id="google-sign-in" class="btn google-sign-in block" type="button">🌐 تسجيل الدخول بواسطة Google</button>
       ${!first ? '<button id="recover-account" class="btn secondary block" style="margin-top:9px">استعادة الدخول برمز الطوارئ</button>' : ""}
-      <div class="auth-divider"><span>أو</span></div>
-      <button id="google-sign-in" class="btn google-sign-in block" type="button">🌐 تسجيل الدخول بواسطة Google</button>
       <p class="hint">لا تُحفظ كلمة المرور كنص مقروء. احتفظ بنسخة احتياطية من بياناتك بصورة دورية.</p>
     </section>`;
-  el("google-sign-in").addEventListener("click", signInWithGoogle);
-  try { const client=getGoogleAuthClient(); client.auth.getSession().then(({data})=>{if(data?.session&&state.security.configured)finishGoogleSignIn(data.session);}).catch(()=>{}); } catch(error) { const button=el("google-sign-in"); if(button){button.disabled=true;button.title=error.message;} }
   el("google-sign-in").addEventListener("click", signInWithGoogle);
   try { const client=getGoogleAuthClient(); client.auth.getSession().then(({data})=>{if(data?.session&&state.security.configured)finishGoogleSignIn(data.session);}).catch(()=>{}); } catch(error) { const button=el("google-sign-in"); if(button){button.disabled=true;button.title=error.message;} }
   el("auth-form").addEventListener("submit", async event => {
