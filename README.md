@@ -81,3 +81,8 @@ npm run serve
 ## Windows EXE لاحقاً
 
 غلاف Electron موجود في `desktop`. راجع `desktop/README-EXE.md` بعد اعتماد تجربة الهاتف.
+
+
+## فحص الأمان باستخدام Semgrep
+
+أُضيف فحص ساكن أولي للكود يعمل عبر GitHub Actions عند تحديث فرع العمل أو طلب الدمج. لا يحتاج إلى مفتاح API ولا يغيّر ملفات التطبيق. نزّل تقرير `semgrep-security-report` من Artifacts في نتيجة التشغيل. راجع [دليل Semgrep بالعربية](docs/SEMGREP_SETUP_AR.md) لمعرفة طريقة التشغيل وحدود الفحص.
