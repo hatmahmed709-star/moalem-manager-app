@@ -50,7 +50,6 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private String pendingAuthCallback;
-    private String pendingAuthCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,10 +73,7 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new AppBridge(), "Android");
         pendingAuthCallback = getIntent() != null && getIntent().getData() != null ? getIntent().getDataString() : null;
-        pendingAuthCallback = getIntent() != null && getIntent().getData() != null ? getIntent().getDataString() : null;
         webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); dispatchPendingAuthCallback(); }
             @Override
             public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); dispatchPendingAuthCallback(); }
             @Override
