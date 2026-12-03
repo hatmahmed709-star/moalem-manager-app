@@ -24,3 +24,11 @@
 - Use synthetic data only. Never upload real pupil/guardian records, credentials, backups, or private school documents to Stitch.
 - Obtain explicit user approval before creating a new Stitch project, uploading a design system, or applying bulk changes to existing Stitch screens.
 - Visual-only changes must not alter app logic, storage schemas, authentication, Supabase, Android bridge, or educational calculations. Keep screen-only CSS separate from print CSS.
+
+## Semgrep security scanning
+
+- Follow [docs/SEMGREP_SETUP_AR.md](docs/SEMGREP_SETUP_AR.md) for the repository's Semgrep workflow and report retrieval.
+- Keep the initial scan advisory; review and triage findings before making the workflow blocking.
+- Do not add Semgrep tokens or other secrets to the repository. The current Community Edition workflow needs no token.
+- Do not auto-fix findings or change application behavior as part of a scan. Propose targeted fixes separately and preserve existing app logic, storage, authentication, Supabase, Android, and offline behavior.
+- Treat Semgrep Community Edition as a first-pass static scan, not a complete security audit.
