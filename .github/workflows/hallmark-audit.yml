@@ -1,6 +1,15 @@
 name: Hallmark UI audit
 
 on:
+  push:
+    branches:
+      - codex/impeccable-ui-refresh-20261203
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'design-system.css'
+      - 'app.js'
+      - '.github/workflows/hallmark-audit.yml'
   pull_request:
     branches:
       - codex/google-services-settings-20261203
