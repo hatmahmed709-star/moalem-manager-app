@@ -1,0 +1,83 @@
+name: agent-browser smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-browser-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-smoke:
+    name: Real browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out application
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Install agent-browser CLI
+        run: npm install --global agent-browser
+
+      - name: Install Chrome for Testing
+        run: agent-browser install
+
+      - name: Start application server
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run serve > "$RUNNER_TEMP/moalem-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/moalem-server.pid"
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/moalem-server.log"
+          echo "Application server did not become ready."
+          exit 1
+
+      - name: Open app and capture browser evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          agent-browser open http://127.0.0.1:4173
+          agent-browser snapshot -i > agent-browser-snapshot.txt
+          agent-browser errors > agent-browser-errors.txt
+          agent-browser screenshot agent-browser-smoke.png
+          agent-browser close
+
+      - name: Stop application server
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/moalem-server.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/moalem-server.pid")" 2>/dev/null || true
+          fi
+
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-browser-smoke-evidence
+          path: |
+            agent-browser-snapshot.txt
+            agent-browser-errors.txt
+            agent-browser-smoke.png
+            ${{ runner.temp }}/moalem-server.log
+          if-no-files-found: warn
+          retention-days: 7
