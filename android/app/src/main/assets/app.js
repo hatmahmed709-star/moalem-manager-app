@@ -5,21 +5,12 @@ const SAFETY_KEY = "moalem_manager_safety_v2";
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const SUBJECTS = ["الرياضيات", "القراءة", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
-const CURRICULUM_SUBJECTS = Object.freeze([
-  {key:"MATHEMATICS_GRADE_1",subject:"الرياضيات",grade:1,gradeName:"الأول",icon:"➗"},
-  {key:"ISLAMIC_GRADE_2",subject:"التربية الإسلامية",grade:2,gradeName:"الثاني",icon:"📖"},
-  {key:"SCIENCE_GRADE_3",subject:"العلوم",grade:3,gradeName:"الثالث",icon:"🔬"},
-  {key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"}
-]);
-const CURRICULUM_BOOK_CATALOG = Object.freeze([
-  {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK"},
-  {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK"},
-  {title:"كتاب التربية الإسلامية – الصف الثاني الابتدائي",subjectEnum:"ISLAMIC_GRADE_2",role:"TEXTBOOK"},
-  {title:"كتاب العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"TEXTBOOK"},
-  {title:"كتاب نشاط العلوم – الصف الثالث الابتدائي",subjectEnum:"SCIENCE_GRADE_3",role:"ACTIVITY_BOOK"},
-  {title:"كتاب العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"TEXTBOOK"},
-  {title:"كتاب نشاط العلوم – الصف الرابع الابتدائي",subjectEnum:"SCIENCE_GRADE_4",role:"ACTIVITY_BOOK"}
-]);
+const CURRICULUM_SUBJECTS = Object.freeze(GRADES.flatMap((gradeName,gradeIndex)=>SUBJECTS.map((subject,subjectIndex)=>{
+  const grade=gradeIndex+1;
+  const canonical=subject==="الرياضيات"&&grade===1?"MATHEMATICS_GRADE_1":subject==="التربية الإسلامية"&&grade===2?"ISLAMIC_GRADE_2":subject==="العلوم"&&grade===3?"SCIENCE_GRADE_3":subject==="العلوم"&&grade===4?"SCIENCE_GRADE_4":"";
+  const icon=({"الرياضيات":"➗","القراءة":"📖","التربية الإسلامية":"📗","العلوم":"🔬","اللغة العربية":"✒️","اللغة الإنجليزية":"🔤","الاجتماعيات":"🌍","الفنية":"🎨","الرياضة":"⚽","الأخلاقية":"🤝","مادة إضافية":"➕"})[subject]||"📘";
+  return {key:canonical||`SUBJECT_G${grade}_S${subjectIndex+1}`,subject,grade,gradeName,icon};
+})));
 const GEMINI_MODELS = Object.freeze([
   {key:"gemini-3.5-flash-lite",name:"Gemini 3.5 Flash-Lite — مجاني وسريع"},
   {key:"gemini-3.1-flash-lite",name:"Gemini 3.1 Flash-Lite — توافق حديث"},
@@ -35,7 +26,8 @@ const SMART_TEACHER_TOOLS = Object.freeze([
   {key:"story",icon:"📚",title:"صانع القصة التعليمية",description:"تحويل المفهوم إلى رحلة قصصية مشوقة"},
   {key:"game",icon:"🎲",title:"مصمم لعبة صفية",description:"لعبة سريعة من خمس دقائق بأدوات متاحة"},
   {key:"voice",icon:"🎙️",title:"الملاحظات الصوتية",description:"تحويل كلام المعلم إلى تقرير تقييم منظم"},
-  {key:"abstract",icon:"📊",title:"مبسّط المفهوم المجرد",description:"تحويل الخط البياني والفكرة المجردة إلى محسوس"}
+  {key:"abstract",icon:"📊",title:"مبسّط المفهوم المجرد",description:"تحويل الخط البياني والفكرة المجردة إلى محسوس"},
+  {key:"plan",icon:"🗂️",title:"مولد خطة الدرس",description:"يجمع طرائق التدريس وعناصر الخطة والمسارات الثلاثة"}
 ]);
 const MASTER_AI_PROMPT = `أنت خبير تربوي متخصص في مناهج المرحلة الابتدائية العراقية للرياضيات والعلوم والتربية الإسلامية. حوّل الدرس إلى تجربة تفاعلية ممتعة، وابتعد عن التلقين والحفظ المباشر. اعتمد التعلم باللعب والقصص والتفكير البصري والأنشطة الحركية، وقسّم الدعم دائماً إلى ثلاثة مستويات: متقدم، متوسط، ويحتاج دعماً مكثفاً. استخدم لغة عربية مبسطة ومشجعة ومناسبة لعمر 6 إلى 10 سنوات، ولا تخترع معلومة غير موجودة في سياق الكتاب.`;
 const ATTENDANCE_STATUSES = ["غير مسجل", "حاضر", "غائب", "غائب بعذر", "إجازة", "استئذان", "متأخر", "مريض"];
@@ -312,6 +304,62 @@ function planFontValue(key) {
   })[key] || 'Tahoma, Arial, sans-serif';
 }
 
+const SUPABASE_AUTH_URL = "https://lofdfmjzoeqqijdvuljm.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_NMBPrHXeOiS1-noWroXtcQ_a";
+let googleAuthClient = null;
+function getGoogleAuthClient() {
+  if (googleAuthClient) return googleAuthClient;
+  if (!window.supabase?.createClient) throw new Error("تعذر تحميل مكتبة Google. تحقق من اتصال الإنترنت.");
+  googleAuthClient = window.supabase.createClient(SUPABASE_AUTH_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: location.protocol !== "file:", flowType: "pkce" }
+  });
+  googleAuthClient.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_IN" && session) finishGoogleSignIn(session);
+  });
+  return googleAuthClient;
+}
+function finishGoogleSignIn(session) {
+  if (!session?.user) return;
+  if (!state.security.configured) {
+    sessionStorage.setItem("moalem_google_pending", "1");
+    showAuth();
+    const message = el("auth-error");
+    if (message) message.textContent = "تم التحقق من Google. أكمل إعداد كلمة مرور المدير المحلية لحماية بيانات التطبيق.";
+    return;
+  }
+  sessionStorage.setItem("moalem_session", "1");
+  sessionStorage.removeItem("moalem_google_pending");
+  startApp();
+}
+window.__handleSupabaseAuthCallback = async function(callbackUrl) {
+  try {
+    const client = getGoogleAuthClient();
+    const code = new URL(callbackUrl).searchParams.get("code");
+    if (!code) throw new Error("لم يصل رمز التحقق من Google.");
+    const { data, error } = await client.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    finishGoogleSignIn(data.session);
+  } catch (error) {
+    const message = el("auth-error");
+    if (message) message.textContent = error?.message || "تعذر إكمال تسجيل Google.";
+    else toast(error?.message || "تعذر إكمال تسجيل Google.");
+  }
+};
+async function signInWithGoogle() {
+  const button = el("google-sign-in");
+  if (button) { button.disabled = true; button.textContent = "جارٍ الاتصال بـ Google..."; }
+  try {
+    const client = getGoogleAuthClient();
+    const redirectTo = location.protocol === "file:" ? "com.alkadisiya.moalem://auth/callback" : location.href.split("#")[0].split("?")[0];
+    const { error } = await client.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { access_type: "offline", prompt: "select_account" } } });
+    if (error) throw error;
+  } catch (error) {
+    const message = el("auth-error");
+    if (message) message.textContent = error?.message || "تعذر بدء تسجيل Google.";
+    if (button) { button.disabled = false; button.textContent = "🌐 تسجيل الدخول بواسطة Google"; }
+  }
+}
+
 async function showAuth() {
   el("app").classList.add("hidden");
   const screen = el("auth-screen");
@@ -330,9 +378,13 @@ async function showAuth() {
         <p id="auth-error" class="error-text">${lockedMs > 0 ? `الدخول مقفل مؤقتاً. حاول بعد ${Math.ceil(lockedMs/60000)} دقيقة.` : ""}</p>
         <button class="btn primary block" type="submit" ${lockedMs > 0 ? "disabled" : ""}>${first ? "حفظ وبدء الاستخدام" : "دخول"}</button>
       </form>
+      <div class="auth-divider"><span>أو</span></div>
+      <button id="google-sign-in" class="btn google-sign-in block" type="button">🌐 تسجيل الدخول بواسطة Google</button>
       ${!first ? '<button id="recover-account" class="btn secondary block" style="margin-top:9px">استعادة الدخول برمز الطوارئ</button>' : ""}
       <p class="hint">لا تُحفظ كلمة المرور كنص مقروء. احتفظ بنسخة احتياطية من بياناتك بصورة دورية.</p>
     </section>`;
+  el("google-sign-in").addEventListener("click", signInWithGoogle);
+  try { const client=getGoogleAuthClient(); client.auth.getSession().then(({data})=>{if(data?.session&&state.security.configured)finishGoogleSignIn(data.session);}).catch(()=>{}); } catch(error) { const button=el("google-sign-in"); if(button){button.disabled=true;button.title=error.message;} }
   el("auth-form").addEventListener("submit", async event => {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
@@ -665,7 +717,7 @@ function defaultSubjectForClass(classId) {
 }
 
 function curriculumSubjectMeta(subjectEnum) {
-  return CURRICULUM_SUBJECTS.find(item=>item.key===subjectEnum)||{key:subjectEnum,subject:subjectEnum,grade:0,gradeName:"غير محدد",icon:"📄"};
+  return CURRICULUM_SUBJECTS.find(item=>item.key===subjectEnum)||{key:subjectEnum,subject:"مادة غير محددة",grade:0,gradeName:"غير محدد",icon:"📄"};
 }
 
 function backendIsConnected() {
@@ -818,8 +870,9 @@ function chunkEducationalText(value,maxLength=1800,overlap=180) {
 
 async function loadPdfJs() {
   if(pdfJsModule)return pdfJsModule;
-  pdfJsModule=await import("./vendor/pdf.mjs");
-  pdfJsModule.GlobalWorkerOptions.workerSrc="./vendor/pdf.worker.mjs";
+  const base=document.baseURI||window.location.href;
+  pdfJsModule=await import(new URL("./vendor/pdf.mjs",base).href);
+  pdfJsModule.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker.mjs",base).href;
   return pdfJsModule;
 }
 
@@ -896,7 +949,12 @@ function renderHome() {
   const period = getCurrentPeriod();
   const todayDay = new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(new Date());
   const dayIndex = DAYS.indexOf(todayDay);
-  const scheduleEntry = period && dayIndex >= 0 ? Object.entries(state.schedule).find(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===period.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===period.number;})?.[1] : null;
+  const currentLessons = period && dayIndex >= 0 ? state.classes.map(cls=>{
+    const key=`${period.shift}|${cls.id}|${dayIndex}|${period.number}|slot`;
+    const item=scheduleItemForDate(key,todayISO());
+    return item?{...item,classLabel:classLabel(cls)}:null;
+  }).filter(Boolean) : [];
+  const remainingMinutes = period ? Math.max(0,period.endMin-(new Date().getHours()*60+new Date().getMinutes())) : 0;
   const incompleteClasses = state.classes.filter(c => {
     const key = `${todayISO()}|${c.id}`;
     const pupils = state.students.filter(s => s.classId === c.id);
@@ -924,8 +982,9 @@ function renderHome() {
     <section class="hero">
       <div class="today">${fmtDate()}</div>
       <h1>${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : "لا توجد حصة جارية الآن"}</h1>
-      <p>${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")}` : period ? `${period.start} – ${period.end}` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
+      <p>${period ? `من ${period.start} إلى ${period.end} • متبقٍ ${remainingMinutes} دقيقة` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
       <div class="chip-row"><span class="chip">⏱️ مدة الحصة ${state.settings.periodMinutes} دقيقة</span><span class="chip">📅 ${escapeHTML(state.settings.academicYear)}</span></div>
+      ${period?`<div class="current-lessons-summary"><strong>الحصص الجارية الآن</strong>${currentLessons.length?`<div class="list">${currentLessons.map(item=>`<div class="list-item"><div><strong>${escapeHTML(item.classLabel)}</strong><small>${escapeHTML(item.subject||"مادة غير محددة")} • المعلم: ${escapeHTML(item.teacher||"غير محدد")}</small></div><span class="pill success">${period.start} – ${period.end}</span></div>`).join("")}</div>`:'<p class="hint">لا توجد حصص مسجلة لهذه الفترة في الجدول.</p>'}</div>`:""}
     </section>
 
     <section class="card daily-launch home-daily-check no-print">
