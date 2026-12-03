@@ -113,8 +113,9 @@
   }
   .field textarea { min-height: 100px; }
   .field input:focus, .field select:focus, .field textarea:focus {
-    border-color: var(--primary-2);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-2) 18%, transparent);
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+    box-shadow: none;
   }
   :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 3px solid color-mix(in srgb, var(--accent) 82%, white);
@@ -807,5 +808,32 @@
     .home-daily-check .daily-launch-icon { width: 42px; height: 42px; }
     .home-daily-check .home-check-controls { grid-template-columns: minmax(0, 1fr) 72px; }
     .home-daily-check .home-check-progress { min-height: 56px; }
+  }
+}
+
+
+/* Hallmark follow-up: responsive containment and accessible control states. */
+@media screen {
+  html, body { overflow-x: clip; }
+  :root { --ui-border-strong: color-mix(in srgb, var(--text) 55%, var(--surface)); }
+  .field input, .field select, .field textarea {
+    border-color: var(--ui-border-strong);
+  }
+  :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 1px var(--surface);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus,
+  .quota-row input:focus, .quota-row select:focus {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+  .google-sign-in { white-space: nowrap; font-size: .78rem; padding-inline: 10px; }
+  .subject-setting-controls select:disabled,
+  .google-sign-in:disabled {
+    cursor: not-allowed;
+    filter: saturate(.65);
   }
 }
