@@ -112,10 +112,22 @@
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
+  function readCachedSession() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || "null");
+      return stored && stored.access_token && stored.user ? stored : stored?.currentSession || stored?.session || null;
+    } catch (_) { return null; }
+  }
+
   async function currentSession() {
     const { data, error } = await getClient().auth.getSession();
+    if (data && data.session) return data.session;
+    if (navigator.onLine === false) {
+      const cached = readCachedSession();
+      if (cached) return cached;
+    }
     if (error) throw error;
-    return data.session || null;
+    return null;
   }
 
   async function signInWithGoogle() {
@@ -199,6 +211,10 @@
     if (!payload || typeof payload !== "object") throw new Error("بيانات السحابة غير صالحة.");
     if (!window.MoalemApp || typeof window.MoalemApp.replaceState !== "function") {
       throw new Error("لم تكتمل تهيئة التطبيق لاستعادة البيانات.");
+    }
+    const current = localState();
+    if (payload.settings && current.settings?.telegramBotToken) {
+      payload.settings.telegramBotToken = current.settings.telegramBotToken;
     }
     window.MoalemApp.replaceState(payload);
   }
@@ -298,7 +314,7 @@
       }
 
       const pending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
-      if (pending || !remote) {
+      if (pending || !remote || Number(remote.revision || 0) < Number(meta.revision || 0)) {
         const result = await writeSnapshot(userId, localPayload, Number(meta.revision || 0));
         if (result.status === "conflict") {
           storeConflict(userId, localPayload, result);
