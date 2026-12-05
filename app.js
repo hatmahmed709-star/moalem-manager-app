@@ -282,6 +282,7 @@ let appStarted = false;
 function startApp() {
   const firstStart = !appStarted;
   appStarted = true;
+  if (window.__authQuoteTimer) clearInterval(window.__authQuoteTimer);
   el("auth-root")?.replaceChildren();
   el("app").classList.remove("hidden");
   applySettings();
