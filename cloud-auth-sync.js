@@ -453,6 +453,21 @@
 
       if (!meta.initialized) {
         if (remote && !localHasData()) {
+          if (Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") !== syncGeneration) {
+            const latestPayload = cleanPayload(localState());
+            const firstWrite = await writeSnapshot(userId, latestPayload, 0);
+            if (firstWrite.status === "conflict") {
+              storeConflict(userId, latestPayload, firstWrite);
+              return getStatus();
+            }
+            setMeta(userId, {
+              initialized: true,
+              revision: Number(firstWrite.revision),
+              lastSuccessAt: firstWrite.updated_at || new Date().toISOString()
+            }, syncGeneration);
+            await finishSync(userId, latestPayload, firstWrite.updated_at);
+            return getStatus();
+          }
           applyCloudState(remote.payload);
           setMeta(userId, {
             initialized: true,
@@ -493,6 +508,21 @@
       }
 
       if (Number(remote.revision || 0) > Number(meta.revision || 0)) {
+        if (Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") !== syncGeneration) {
+          const latestPayload = cleanPayload(localState());
+          const result = await writeSnapshot(userId, latestPayload, Number(meta.revision || 0));
+          if (result.status === "conflict") {
+            storeConflict(userId, latestPayload, result);
+            return getStatus();
+          }
+          setMeta(userId, {
+            initialized: true,
+            revision: Number(result.revision),
+            lastSuccessAt: result.updated_at || new Date().toISOString()
+          }, syncGeneration);
+          await finishSync(userId, latestPayload, result.updated_at);
+          return getStatus();
+        }
         applyCloudState(remote.payload);
         setMeta(userId, {
           initialized: true,
