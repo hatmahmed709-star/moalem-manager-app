@@ -376,6 +376,8 @@ function initializeAuthGate() {
 }
 window.MoalemApp = {
   getState: () => state,
+  getCurriculumFile,
+  putCurriculumFile,
   hasLocalData: () => accountHadLocalData,
   markCloudInitialized: () => { accountHadLocalData = hasMeaningfulLocalData(state); },
   replaceState: incoming => {
@@ -1022,6 +1024,7 @@ async function openStoredCurriculum(id) {
 async function deleteCurriculumDocument(id) {
   const item=byId(state.curriculumDocuments,id);if(!item||!confirm(`حذف ${item.title} من قائمة التطبيق؟`))return;
   try{if(item.serverDocumentId&&backendIsConnected())await backendRequest(`/api/v1/curriculum/documents/${item.serverDocumentId}`,{method:"DELETE"});}catch(error){toast(`حُذف محلياً، وتعذر حذفه من الخادم: ${error.message}`);}
+  try{await window.MoalemCloud?.queueCurriculumFileDeletion(id);}catch(error){toast("تعذر تجهيز حذف نسخة PDF السحابية: "+error.message);return;}
   try{await removeCurriculumFile(id);}catch{/* قد يكون الكتاب موجوداً على الخادم فقط */}
   state.curriculumDocuments=state.curriculumDocuments.filter(value=>value.id!==id);logOperation("حذف كتاب منهجي",item.title);renderCurriculumDocuments();
 }
