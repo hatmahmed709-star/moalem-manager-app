@@ -41,7 +41,7 @@
         storage: window.localStorage
       },
       global: {
-        headers: { "X-Client-Info": "moalem-manager-android/2.6.0" }
+        clientInfo: { via: "moalem-manager-android/2.6.0" }
       }
     });
     return client;
