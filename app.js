@@ -2,6 +2,9 @@
 
 const DB_KEY = "moalem_manager_v1";
 const SAFETY_KEY = "moalem_manager_safety_v2";
+const LEGACY_OWNER_KEY = "moalem_manager_legacy_owner_v1";
+let activeDbKey = DB_KEY;
+let activeSafetyKey = SAFETY_KEY;
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
 const SUBJECTS = ["الرياضيات", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
@@ -148,16 +151,16 @@ const fmtDate = value => new Intl.DateTimeFormat("ar-IQ", {weekday:"long", year:
 const escapeHTML = value => String(value ?? "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
 const byId = (items, id) => items.find(item => item.id === id);
 
-function loadState() {
+function loadState(storageKey = activeDbKey) {
   try {
-    const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "null");
+    const parsed = JSON.parse(localStorage.getItem(storageKey) || "null");
     if (!parsed) return structuredClone(DEFAULT_STATE);
     if (Object.prototype.hasOwnProperty.call(parsed, "security")) {
       delete parsed.security;
-      localStorage.setItem(DB_KEY, JSON.stringify(parsed));
+      localStorage.setItem(storageKey, JSON.stringify(parsed));
     }
     try {
-      const snapshots = JSON.parse(localStorage.getItem(SAFETY_KEY) || "[]");
+      const snapshots = JSON.parse(localStorage.getItem(activeSafetyKey) || "[]");
       let snapshotsChanged = false;
       for (const snapshot of snapshots) {
         if (snapshot?.data && Object.prototype.hasOwnProperty.call(snapshot.data, "security")) {
@@ -165,7 +168,7 @@ function loadState() {
           snapshotsChanged = true;
         }
       }
-      if (snapshotsChanged) localStorage.setItem(SAFETY_KEY, JSON.stringify(snapshots));
+      if (snapshotsChanged) localStorage.setItem(activeSafetyKey, JSON.stringify(snapshots));
     } catch { /* تجاهل النسخ القديمة التالفة دون المساس ببيانات المدرسة */ }
     return {
       ...structuredClone(DEFAULT_STATE),
@@ -178,21 +181,22 @@ function loadState() {
   }
 }
 
-function persist() {
+function persist(options = {}) {
   state.version = 9;
   delete state.security;
-  localStorage.setItem(DB_KEY, JSON.stringify(state));
+  localStorage.setItem(activeDbKey, JSON.stringify(state));
   applySettings();
   refreshBadge();
+  if (!options.skipCloud) window.MoalemCloud?.markPending();
 }
 
 function safetySnapshot(reason = "حفظ تلقائي") {
   try {
-    const previous = JSON.parse(localStorage.getItem(SAFETY_KEY) || "[]");
+    const previous = JSON.parse(localStorage.getItem(activeSafetyKey) || "[]");
     const copy = structuredClone(state);
     delete copy.security;
     previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
-    localStorage.setItem(SAFETY_KEY, JSON.stringify(previous.slice(0,5)));
+    localStorage.setItem(activeSafetyKey, JSON.stringify(previous.slice(0,5)));
   } catch { /* لا توقف العمل إذا امتلأت مساحة التخزين */ }
 }
 
@@ -249,19 +253,135 @@ function planFontValue(key) {
   })[key] || 'Tahoma, Arial, sans-serif';
 }
 
+
+function hasMeaningfulLocalData(value = state) {
+  const collectionKeys = ["classes","students","teachers","grades","plans","curriculumDocuments","aiPlans","aiToolHistory","interventionFeedback","scheduleHistory","announcements","dailySessions","calendar","teacherAbsences","substitutions","schoolArchives","trash","operations"];
+  if (collectionKeys.some(key => Array.isArray(value?.[key]) ? value[key].length > 0 : value?.[key] && Object.keys(value[key]).length > 0)) return true;
+  return Object.keys(DEFAULT_STATE.settings).some(key => JSON.stringify(value?.settings?.[key]) !== JSON.stringify(DEFAULT_STATE.settings[key]));
+}
+function activateAccount(user) {
+  if (!user?.id) throw new Error("تعذر تحديد حساب المستخدم.");
+  const userKey = DB_KEY + "_user_" + user.id;
+  if (!localStorage.getItem(userKey)) {
+    const legacyData = localStorage.getItem(DB_KEY);
+    const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
+    if (legacyData && (!legacyOwner || legacyOwner === user.id)) {
+      localStorage.setItem(userKey, legacyData);
+      if (!legacyOwner) localStorage.setItem(LEGACY_OWNER_KEY, user.id);
+    }
+  }
+  activeDbKey = userKey;
+  activeSafetyKey = SAFETY_KEY + "_user_" + user.id;
+  state = loadState(activeDbKey);
+  applySettings();
+  return state;
+}
+let appStarted = false;
 function startApp() {
+  const firstStart = !appStarted;
+  appStarted = true;
+  el("auth-root")?.replaceChildren();
   el("app").classList.remove("hidden");
   applySettings();
   ensurePrimaryClasses();
-  ensureAutomaticSafetySnapshot();
-  bindGlobalEvents();
+  if (firstStart) {
+    ensureAutomaticSafetySnapshot();
+    bindGlobalEvents();
+    if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
   generateAbsenceAlerts(false);
   generateSmartAlerts(false);
   ensureDailyAttendanceReminder();
   syncNativeBellSchedule();
   navigate("home");
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
+function renderAuthScreen(mode = "home", message = "", success = false) {
+  const root = el("auth-root");
+  if (!root) return;
+  el("app").classList.add("hidden");
+  const quotes = ["نحو تعليم أذكى وأيسر","لأن لكل معلم رسالة، ولكل تلميذ مستقبل","بالأهداف الواضحة والتنظيم نرتقي","خطوة اليوم... إنجاز الغد","وقت أقل في التنظيم، ووقت أكثر للتعليم","كل تلميذ يستحق اهتماماً وتميزاً","تنظيم دقيق... وعطاء مستمر","رسالتك التعليمية تستحق الأفضل","لأن نجاح التلميذ يبدأ باهتمام المعلم","التعليم رسالة، والإبداع طريقها"];
+  if (window.__authQuoteTimer) clearInterval(window.__authQuoteTimer);
+  const signup = mode === "signup", login = mode === "login", form = signup || login;
+  root.innerHTML = `
+    <div class="auth-layout">
+      <header class="auth-brand"><div class="auth-brand-mark">📘</div><h1>مساعد المعلم</h1><p>مدرسة القادسية الابتدائية للبنين</p><div id="auth-quote" class="auth-quote">${quotes[0]}</div></header>
+      <section class="auth-card">
+        <h2>${signup ? "إنشاء حساب جديد" : login ? "تسجيل الدخول إلى حسابك" : "حسابك التعليمي"}</h2>
+        <p class="auth-subtitle">${signup ? "أنشئ حساباً لحماية بيانات المدرسة ومزامنتها بين أجهزتك." : login ? "أدخل بيانات حسابك للمتابعة إلى الصفحة الرئيسية." : "سجّل الدخول للوصول إلى بيانات المدرسة المحفوظة ومزامنتها بأمان."}</p>
+        <button id="auth-google" type="button" class="auth-google"><span class="auth-google-mark">G</span><span>المتابعة بواسطة Google</span></button>
+        ${form ? `
+          <div class="auth-divider">أو باستخدام البريد الإلكتروني</div>
+          <form id="auth-form" class="auth-form">
+            ${signup ? `<label class="auth-field">الاسم الكامل<input name="fullName" autocomplete="name" required maxlength="100" placeholder="اسم صاحب الحساب"></label>` : ""}
+            <label class="auth-field">البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" dir="ltr"></label>
+            <label class="auth-field">كلمة المرور<input name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" required minlength="6" maxlength="128" placeholder="${signup ? "ستة أحرف على الأقل" : "كلمة مرور الحساب"}" dir="ltr"></label>
+            <button class="auth-submit" type="submit">${signup ? "إنشاء الحساب" : "تسجيل الدخول"}</button>
+          </form>
+          <button id="auth-switch" type="button" class="auth-switch">${signup ? "لدي حساب بالفعل — تسجيل الدخول" : "إنشاء حساب جديد"}</button>
+        ` : `
+          <div class="auth-divider">أو</div><button id="auth-create" type="button" class="auth-submit">إنشاء حساب جديد</button><button id="auth-existing" type="button" class="auth-switch">لدي حساب بالفعل — تسجيل الدخول</button>
+        `}
+        <p id="auth-message" class="auth-message ${success ? "success" : ""}" role="status" aria-live="polite">${escapeHTML(message)}</p>
+      </section>
+      <footer class="auth-foot">إعداد وتصميم الأستاذ أكرم حاتم الغزالي<br>نحو تعليم أذكى وأيسر</footer>
+    </div>`;
+  let quoteIndex = 0;
+  window.__authQuoteTimer = setInterval(() => { const q = el("auth-quote"); if (!q) return; quoteIndex = (quoteIndex + 1) % quotes.length; q.textContent = quotes[quoteIndex]; }, 4000);
+  const setMessage = (text, ok = false) => { const node = el("auth-message"); if (node) { node.textContent = text; node.classList.toggle("success", !!ok); } };
+  const busy = (value, text = "") => { root.querySelectorAll("button").forEach(button => button.disabled = value); if (text) setMessage(text); };
+  root.querySelector("#auth-google")?.addEventListener("click", async () => {
+    try { busy(true, "جارٍ فتح صفحة Google الآمنة..."); await window.MoalemCloud.signInWithGoogle(); }
+    catch (error) { busy(false); setMessage(error.message || "تعذر بدء تسجيل الدخول بواسطة Google."); }
+  });
+  root.querySelector("#auth-create")?.addEventListener("click", () => renderAuthScreen("signup"));
+  root.querySelector("#auth-existing")?.addEventListener("click", () => renderAuthScreen("login"));
+  root.querySelector("#auth-switch")?.addEventListener("click", () => renderAuthScreen(signup ? "login" : "signup"));
+  root.querySelector("#auth-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const fd = new FormData(event.currentTarget);
+    const values = { fullName:String(fd.get("fullName")||"").trim(), email:String(fd.get("email")||"").trim(), password:String(fd.get("password")||"") };
+    try {
+      busy(true, signup ? "جارٍ إنشاء الحساب..." : "جارٍ التحقق من بيانات الحساب...");
+      if (signup) {
+        const result = await window.MoalemCloud.signUp(values);
+        if (result.session?.user) { activateAccount(result.session.user); startApp(); window.MoalemCloud.syncNow(); }
+        else renderAuthScreen("login", "تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.", true);
+      } else {
+        const result = await window.MoalemCloud.signInWithPassword(values);
+        if (result.session?.user) { activateAccount(result.session.user); startApp(); window.MoalemCloud.syncNow(); }
+      }
+    } catch (error) { busy(false); setMessage(error.message || "تعذر إكمال العملية."); }
+  });
+}
+function initializeAuthGate() {
+  renderAuthScreen("home");
+  window.addEventListener("moalem-auth-state", event => {
+    const d = event.detail || {};
+    if (d.session?.user) {
+      try { activateAccount(d.session.user); startApp(); if (d.event !== "INITIAL_SESSION") window.MoalemCloud.syncNow(); }
+      catch (error) { renderAuthScreen("home", error.message); }
+    } else if (d.event === "SIGNED_OUT") renderAuthScreen("home");
+  });
+  window.addEventListener("moalem-auth-error", event => renderAuthScreen("home", event.detail?.message || "تعذر إكمال تسجيل الدخول."));
+  window.MoalemCloud?.consumeNativeCallback();
+  window.MoalemCloud?.getSession().then(session => {
+    if (session?.user) { activateAccount(session.user); startApp(); window.MoalemCloud.syncNow(); }
+    else renderAuthScreen("home");
+  }).catch(error => renderAuthScreen("home", error.message || "تعذر التحقق من جلسة الحساب."));
+}
+window.MoalemApp = {
+  getState: () => state,
+  hasLocalData: () => hasMeaningfulLocalData(state),
+  replaceState: incoming => {
+    const next = { ...structuredClone(DEFAULT_STATE), ...(incoming || {}), settings:{...DEFAULT_STATE.settings,...(incoming?.settings||{})} };
+    delete next.security;
+    if (next.settings) { delete next.settings.telegramBotToken; delete next.settings.geminiApiKey; delete next.settings.backendPassword; delete next.settings.serviceRoleKey; }
+    state = next;
+    persist({ skipCloud:true });
+    applySettings();
+    navigate("home");
+  }
+};
 
 function syncNativeBellSchedule() {
   if (!window.Android?.syncBellSchedule) return;
@@ -2254,7 +2374,7 @@ function openArchive(archive) {
 }
 
 function renderDataSafety() {
-  let snapshots=[];try{snapshots=JSON.parse(localStorage.getItem(SAFETY_KEY)||"[]");}catch{}
+  let snapshots=[];try{snapshots=JSON.parse(localStorage.getItem(activeSafetyKey)||"[]");}catch{}
   el("main-content").innerHTML=`${renderHeader("حماية البيانات وسلة المحذوفات","استعادة الأخطاء والنسخ الداخلية قبل العمليات الكبيرة")}
     <section class="card"><h2>نسخ الأمان الداخلية</h2><p class="hint">تحفظ داخل الهاتف قبل الحذف أو ترحيل السنة، ولا تغني عن النسخة المشفرة الخارجية.</p><button id="manual-snapshot" class="btn primary">إنشاء نقطة استعادة الآن</button>${snapshots.length?`<div class="list" style="margin-top:12px">${snapshots.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.reason)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.at))}</small></div><button class="btn small secondary" data-restore-snapshot="${x.id}">استعادة</button></article>`).join("")}</div>`:""}</section>
     <h2 class="section-title">سلة المحذوفات</h2>${state.trash.length?`<div class="list">${state.trash.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.student.fullName)}</strong><small>حُذف ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.deletedAt))}</small></div><button class="btn small success" data-restore-student="${x.id}">استعادة</button></article>`).join("")}</div>`:emptyState("🗑️","السلة فارغة","يمكن استعادة التلميذ المحذوف وجميع سجلاته من هنا.")}`;
@@ -2374,40 +2494,38 @@ function openSettings() {
 
 
 function openSyncSettings() {
-  const lastSnapshot=state.settings.lastAutoSnapshotAt?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(state.settings.lastAutoSnapshotAt)):"لا توجد معلومات مسجلة";
-  openModal("المزامنة",`
+  const cloud = window.MoalemCloud;
+  const status = cloud?.getStatus?.() || {};
+  const lastSnapshot = state.settings.lastAutoSnapshotAt ? new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(state.settings.lastAutoSnapshotAt)) : "لا توجد معلومات مسجلة";
+  const lastSync = status.lastSuccessAt ? new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(status.lastSuccessAt)) : "لم تسجل مزامنة ناجحة بعد";
+  openModal("الحساب والمزامنة", \`
     <section class="card">
-      <div class="feature-card" style="margin:0">
-        <span class="emoji">☁️</span>
-        <span><strong>المزامنة السحابية</strong><small>Supabase وGoogle Drive</small></span>
-        <span class="badge" style="position:static;background:var(--warning)">قيد الإعداد</span>
-      </div>
-      <p class="hint" style="margin-top:12px">ربط Google وحده لا يعني أن بيانات المدرسة تُزامَن. يلزم إكمال ربط Supabase لمزامنة السجلات وGoogle Drive لحفظ النسخ المشفرة. لن نعرض حالة «متصل» أو «تمت المزامنة» قبل التحقق الفعلي.</p>
-      <div class="grid two" style="margin-top:12px">
-        <div class="stat-card"><span class="label">حساب Google / Drive</span><strong>غير مربوط من هذا القسم</strong></div>
-        <div class="stat-card"><span class="label">مزامنة Supabase</span><strong>لم تُفعّل بعد</strong></div>
-      </div>
+      <div class="feature-card" style="margin:0"><span class="emoji">☁️</span><span><strong>حساب التطبيق</strong><small id="sync-account">جارٍ قراءة بيانات الحساب...</small></span><span id="sync-state-badge" class="badge" style="position:static;background:var(--warning)">\${escapeHTML(status.state || "جارٍ التحقق")}</span></div>
+      <div class="grid two" style="margin-top:12px"><div class="stat-card"><span class="label">حالة المزامنة</span><strong id="sync-state-text">\${escapeHTML(status.state || "غير معروف")}</strong></div><div class="stat-card"><span class="label">آخر مزامنة ناجحة</span><strong id="sync-last-success">\${escapeHTML(lastSync)}</strong></div></div>
+      <p id="sync-error" class="hint" style="margin-top:10px">\${escapeHTML(status.lastError || (navigator.onLine ? "التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال." : "لا يوجد اتصال بالإنترنت؛ ستبقى التغييرات محفوظة على الجهاز."))}</p>
+      <div class="form-actions"><button id="sync-now" class="btn primary">مزامنة الآن</button><button id="sync-signout" class="btn secondary">تسجيل الخروج</button></div>
     </section>
-    <section class="card" style="margin-top:12px">
-      <h3 class="section-title" style="margin-top:0">النسخ الاحتياطي المحلي</h3>
-      <p class="hint">يمكنك حالياً إنشاء نسخة مشفرة وحفظها خارج الهاتف. هذه النسخة اليدوية ليست مزامنة تلقائية مع Google Drive.</p>
-      <p class="hint">آخر نقطة أمان محلية مسجلة: <strong>${escapeHTML(lastSnapshot)}</strong></p>
-      <div class="form-actions">
-        <button id="sync-export-backup" class="btn primary">تنزيل نسخة مشفّرة</button>
-        <label class="btn secondary">استعادة نسخة<input id="sync-import-backup" type="file" accept="application/json" class="hidden"></label>
-      </div>
-    </section>
-    <section class="card" style="margin-top:12px">
-      <h3 class="section-title" style="margin-top:0">المراحل المعتمدة</h3>
-      <ul class="hint">
-        <li>مزامنة بيانات التطبيق عبر Supabase.</li>
-        <li>نسخ احتياطي مشفر تلقائي إلى Google Drive.</li>
-        <li>مزامنة مؤجلة عند انقطاع الإنترنت ومعالجة التعارضات.</li>
-        <li>استعادة كاملة أو انتقائية بعد إعادة تثبيت التطبيق.</li>
-      </ul>
-    </section>`,root=>{
+    <section id="sync-conflict" class="card \${status.conflict ? "" : "hidden"}" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">تعارض بين نسختين</h3><p class="hint">حُفظت النسخة المحلية والنسخة السحابية دون استبدال أي منهما. اختر النسخة التي تريد اعتمادها بعد مراجعة البيانات.</p><div class="form-actions"><button id="sync-use-cloud" class="btn primary">اعتماد النسخة السحابية</button><button id="sync-use-local" class="btn secondary">رفع النسخة المحلية</button></div></section>
+    <section class="card" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">Google Drive</h3><p class="hint">تسجيل الدخول بواسطة Google لا يمنح التطبيق صلاحية Google Drive تلقائياً. النسخ الاحتياطي المشفر إلى Drive يحتاج تفويضاً منفصلاً؛ لم يُفعّل بعد، ولن نعرضه كخدمة متصلة قبل إكماله واختباره.</p></section>
+    <section class="card" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">النسخ الاحتياطي المحلي</h3><p class="hint">آخر نقطة أمان محلية: <strong>\${escapeHTML(lastSnapshot)}</strong></p><div class="form-actions"><button id="sync-export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><label class="btn secondary">استعادة نسخة<input id="sync-import-backup" type="file" accept="application/json" class="hidden"></label></div></section>\`, root => {
+      const refresh = nextStatus => {
+        const s = nextStatus || cloud?.getStatus?.() || {};
+        const badge=root.querySelector("#sync-state-badge"), stateText=root.querySelector("#sync-state-text"), last=root.querySelector("#sync-last-success"), error=root.querySelector("#sync-error");
+        if(badge)badge.textContent=s.state||"غير معروف";
+        if(stateText)stateText.textContent=s.state||"غير معروف";
+        if(last)last.textContent=s.lastSuccessAt?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(s.lastSuccessAt)):"لم تسجل مزامنة ناجحة بعد";
+        if(error)error.textContent=s.lastError||(s.pending?"توجد تغييرات بانتظار الإرسال.":"التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال.");
+        root.querySelector("#sync-conflict")?.classList.toggle("hidden",!s.conflict);
+      };
+      cloud?.getSession().then(session=>{const account=root.querySelector("#sync-account");if(!account)return;const user=session?.user;const name=user?.user_metadata?.full_name||user?.user_metadata?.name||"";account.textContent=user?[name,user.email].filter(Boolean).join(" • "):"لا يوجد حساب متصل";}).catch(()=>{});
+      root.querySelector("#sync-now").onclick=async()=>{const button=root.querySelector("#sync-now");button.disabled=true;try{await cloud.syncNow();refresh();}finally{button.disabled=false;}};
+      root.querySelector("#sync-signout").onclick=async()=>{if(!confirm("تسجيل الخروج من حساب التطبيق؟ ستبقى البيانات المحلية محفوظة على هذا الجهاز."))return;try{await cloud.signOut();closeModal();}catch(error){toast(error.message||"تعذر تسجيل الخروج.");}};
+      root.querySelector("#sync-use-cloud")?.addEventListener("click",async()=>{if(!confirm("سيتم اعتماد النسخة السحابية على هذا الجهاز. تبقى النسخة المحلية محفوظة في سجل التعارض."))return;try{await cloud.resolveConflict("cloud");refresh();toast("تم اعتماد النسخة السحابية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
+      root.querySelector("#sync-use-local")?.addEventListener("click",async()=>{if(!confirm("سيتم رفع النسخة المحلية فوق النسخة السحابية الحالية. هل راجعت البيانات وتؤكد ذلك؟"))return;try{await cloud.resolveConflict("local");refresh();toast("تم رفع النسخة المحلية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
       root.querySelector("#sync-export-backup").onclick=()=>exportBackup();
       root.querySelector("#sync-import-backup").onchange=event=>importBackup(event);
+      window.addEventListener("moalem-sync-status",event=>refresh(event.detail));
+      refresh(status);
     });
 }
 
@@ -2465,5 +2583,5 @@ function printModal(){document.body.classList.add("printing-modal");window.print
 
 document.addEventListener("DOMContentLoaded",()=>{
   if (window.Android?.printPage) window.print = () => window.Android.printPage();
-  startApp();
+  initializeAuthGate();
 });
