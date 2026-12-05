@@ -123,10 +123,9 @@
   async function currentSession() {
     const { data, error } = await getClient().auth.getSession();
     if (data && data.session) return data.session;
-    if (navigator.onLine === false) {
-      const cached = readCachedSession();
-      if (cached) return cached;
-    }
+    const cached = readCachedSession();
+    const networkFailure = error && (error.name === "AuthRetryableFetchError" || /fetch|network|timeout|connection/i.test(error.message || ""));
+    if (cached && (navigator.onLine === false || networkFailure)) return cached;
     if (error) throw error;
     return null;
   }
@@ -166,6 +165,12 @@
     });
     if (error) throw error;
     return data;
+  }
+
+  async function refreshUser() {
+    const { data, error } = await getClient().auth.getUser();
+    if (error) throw error;
+    return data.user;
   }
 
   async function signOut() {
@@ -264,7 +269,12 @@
 
   async function syncNow() {
     if (syncing) return getStatus();
-    const session = await currentSession();
+    let session = null;
+    try { session = await currentSession(); }
+    catch (error) {
+      emitStatus({ state: "تعذر التحقق من الحساب", pending: true, lastError: error.message || "تعذر قراءة جلسة الحساب." });
+      return getStatus();
+    }
     if (!session || !session.user) {
       emitStatus({ state: "بانتظار تسجيل الدخول", pending: false });
       return getStatus();
@@ -443,6 +453,7 @@
     init,
     getClient,
     getSession: currentSession,
+    refreshUser,
     signInWithGoogle,
     signUp,
     signInWithPassword,
