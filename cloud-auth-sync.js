@@ -73,6 +73,7 @@
     const next = { ...getMeta(userId), ...values };
     localStorage.setItem(userKey(META_PREFIX, userId), JSON.stringify(next));
     localStorage.removeItem(userKey(PENDING_PREFIX, userId));
+    window.MoalemApp?.markCloudInitialized?.();
     emitStatus({
       state: "تمت المزامنة",
       pending: false,
@@ -422,11 +423,8 @@
     const auth = getClient().auth;
     auth.onAuthStateChange((event, session) => {
       window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
-        if (session && session.user) {
-          getConflict();
-          if (event !== "INITIAL_SESSION") setTimeout(() => syncNow(), 350);
-        }
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) {
+        getConflict();
       }
       if (event === "SIGNED_OUT") emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" });
     });
