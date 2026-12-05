@@ -92,8 +92,5 @@ context.salt=webcrypto.getRandomValues(new Uint8Array(16));context.iv=webcrypto.
 const key=await vm.runInContext(`backupKey("strong-pass",salt)`,context);
 const raw=new TextEncoder().encode('{"students":[]}');const encrypted=await webcrypto.subtle.encrypt({name:"AES-GCM",iv:context.iv},key,raw);const decrypted=await webcrypto.subtle.decrypt({name:"AES-GCM",iv:context.iv},key,encrypted);
 if(new TextDecoder().decode(decrypted)!=='{"students":[]}')throw new Error("تشفير النسخة الاحتياطية");
-const accountRecord=await vm.runInContext(`createSecretRecord("test-password",1000)`,context);
-context.accountRecord=accountRecord;
-if(!await vm.runInContext(`verifySecret("test-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("حماية كلمة المرور");
-if(await vm.runInContext(`verifySecret("wrong-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("رفض كلمة المرور الخاطئة");
+// اختبارات إنشاء حساب محلي أزيلت مع إلغاء تسجيل الدخول المحلي نهائياً.
 console.log("تم اجتياز اختبارات المنطق والتشفير",result);
