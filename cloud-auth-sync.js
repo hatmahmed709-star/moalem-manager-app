@@ -318,6 +318,7 @@
   }
 
   function finishSync(userId, payload, lastSuccessAt) {
+    if (activeUserId !== userId) return;
     if (filesSyncing) {
       filesSyncRequested = true;
       return;
@@ -336,6 +337,7 @@
     (async () => {
       try {
         const files = await syncCurriculumFiles(userId, payload);
+        if (activeUserId !== userId) return;
         const newerChangesPending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
         if (files.failed.length || newerChangesPending) {
           emitStatus({
