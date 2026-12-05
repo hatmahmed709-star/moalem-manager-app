@@ -260,8 +260,10 @@ function hasMeaningfulLocalData(value = state) {
   return Object.keys(DEFAULT_STATE.settings).some(key => JSON.stringify(value?.settings?.[key]) !== JSON.stringify(DEFAULT_STATE.settings[key]));
 }
 let accountHadLocalData = false;
+let activeAccountId = null;
 function activateAccount(user) {
   if (!user?.id) throw new Error("تعذر تحديد حساب المستخدم.");
+  activeAccountId = String(user.id);
   const userKey = DB_KEY + "_user_" + user.id;
   if (!localStorage.getItem(userKey)) {
     const legacyData = localStorage.getItem(DB_KEY);
@@ -280,6 +282,7 @@ function activateAccount(user) {
   return state;
 }
 let appStarted = false;
+let accountEntryPromise = null;
 function startApp() {
   const firstStart = !appStarted;
   appStarted = true;
@@ -303,13 +306,13 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   el("app").classList.add("hidden");
   const quotes = ["نحو تعليم أذكى وأيسر","لأن لكل معلم رسالة، ولكل تلميذ مستقبل","بالأهداف الواضحة والتنظيم نرتقي","خطوة اليوم... إنجاز الغد","وقت أقل في التنظيم، ووقت أكثر للتعليم","كل تلميذ يستحق اهتماماً وتميزاً","تنظيم دقيق... وعطاء مستمر","رسالتك التعليمية تستحق الأفضل","لأن نجاح التلميذ يبدأ باهتمام المعلم","التعليم رسالة، والإبداع طريقها"];
   if (window.__authQuoteTimer) clearInterval(window.__authQuoteTimer);
-  const signup = mode === "signup", login = mode === "login", form = signup || login;
+  const signup = mode === "signup", login = mode === "login", loading = mode === "loading", form = signup || login;
   root.innerHTML = `
     <div class="auth-layout">
       <header class="auth-brand"><div class="auth-brand-mark">📘</div><h1>مساعد المعلم</h1><p>مدرسة القادسية الابتدائية للبنين</p><div id="auth-quote" class="auth-quote">${quotes[0]}</div></header>
       <section class="auth-card">
-        <h2>${signup ? "إنشاء حساب جديد" : login ? "تسجيل الدخول إلى حسابك" : "حسابك التعليمي"}</h2>
-        <p class="auth-subtitle">${signup ? "أنشئ حساباً لحماية بيانات المدرسة ومزامنتها بين أجهزتك." : login ? "أدخل بيانات حسابك للمتابعة إلى الصفحة الرئيسية." : "سجّل الدخول للوصول إلى بيانات المدرسة المحفوظة ومزامنتها بأمان."}</p>
+        <h2>${loading ? "جارٍ تجهيز بيانات المدرسة" : signup ? "إنشاء حساب جديد" : login ? "تسجيل الدخول إلى حسابك" : "حسابك التعليمي"}</h2>
+        <p class="auth-subtitle">${loading ? "نستعيد بيانات حسابك ونتحقق من آخر مزامنة قبل فتح الصفحة الرئيسية." : signup ? "أنشئ حساباً لحماية بيانات المدرسة ومزامنتها بين أجهزتك." : login ? "أدخل بيانات حسابك للمتابعة إلى الصفحة الرئيسية." : "سجّل الدخول للوصول إلى بيانات المدرسة المحفوظة ومزامنتها بأمان."}</p>
         <button id="auth-google" type="button" class="auth-google"><span class="auth-google-mark">G</span><span>المتابعة بواسطة Google</span></button>
         ${form ? `
           <div class="auth-divider">أو باستخدام البريد الإلكتروني</div>
@@ -327,6 +330,11 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
       </section>
       <footer class="auth-foot">إعداد وتصميم الأستاذ أكرم حاتم الغزالي<br>نحو تعليم أذكى وأيسر</footer>
     </div>`;
+  if (loading) {
+    ["#auth-google","#auth-create","#auth-existing","#auth-form","#auth-switch"].forEach(selector => root.querySelector(selector)?.remove());
+    const messageNode = el("auth-message");
+    if (messageNode) { messageNode.textContent = message || "جارٍ استعادة بيانات حسابك..."; messageNode.classList.add("success"); }
+  }
   let quoteIndex = 0;
   window.__authQuoteTimer = setInterval(() => { const q = el("auth-quote"); if (!q) return; quoteIndex = (quoteIndex + 1) % quotes.length; q.textContent = quotes[quoteIndex]; }, 4000);
   const setMessage = (text, ok = false) => { const node = el("auth-message"); if (node) { node.textContent = text; node.classList.toggle("success", !!ok); } };
@@ -353,29 +361,45 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
     } catch (error) { busy(false); setMessage(error.message || "تعذر إكمال العملية."); }
   });
 }
+function enterAccount(user) {
+  if (!user?.id) return Promise.reject(new Error("تعذر تحديد حساب المستخدم."));
+  const userId = String(user.id);
+  if (activeAccountId === userId && appStarted) {
+    window.MoalemCloud.syncNow();
+    return Promise.resolve();
+  }
+  if (activeAccountId === userId && accountEntryPromise) return accountEntryPromise;
+  activateAccount(user);
+  renderAuthScreen("loading", "جارٍ التحقق من بيانات المدرسة ومزامنتها...");
+  const promise = window.MoalemCloud.syncNow().then(() => {
+    if (activeAccountId === userId) startApp();
+  });
+  accountEntryPromise = promise;
+  return promise.finally(() => {
+    if (accountEntryPromise === promise) accountEntryPromise = null;
+  });
+}
+
 function initializeAuthGate() {
   renderAuthScreen("home");
   window.addEventListener("moalem-auth-state", event => {
     const d = event.detail || {};
     if (d.session?.user && d.event === "SIGNED_IN") {
-      try {
-        activateAccount(d.session.user);
-        renderAuthScreen("home", "جارٍ التحقق من بيانات المدرسة...");
-        window.MoalemCloud.syncNow().finally(() => startApp());
-      } catch (error) { renderAuthScreen("home", error.message); }
-    } else if (d.event === "SIGNED_OUT") renderAuthScreen("home");
+      enterAccount(d.session.user).catch(error => renderAuthScreen("home", error.message || "تعذر فتح الحساب."));
+    } else if (d.event === "SIGNED_OUT") {
+      activeAccountId = null;
+      accountEntryPromise = null;
+      renderAuthScreen("home");
+    }
   });
   window.addEventListener("moalem-auth-error", event => renderAuthScreen("home", event.detail?.message || "تعذر إكمال تسجيل الدخول."));
   window.MoalemCloud?.consumeNativeCallback();
-  window.MoalemCloud?.getSession().then(async session => {
-    if (session?.user) {
-      activateAccount(session.user);
-      renderAuthScreen("home", "جارٍ التحقق من بيانات المدرسة...");
-      await window.MoalemCloud.syncNow();
-      startApp();
-    } else renderAuthScreen("home");
+  window.MoalemCloud?.getSession().then(session => {
+    if (session?.user) return enterAccount(session.user);
+    renderAuthScreen("home");
   }).catch(error => renderAuthScreen("home", error.message || "تعذر التحقق من جلسة الحساب."));
 }
+
 window.MoalemApp = {
   getState: () => state,
   getCurriculumFile,
