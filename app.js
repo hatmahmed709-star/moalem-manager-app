@@ -972,7 +972,7 @@ function openCurriculumUpload(catalog=null) {
   openModal("رفع كتاب أو نشاط PDF",`<form id="curriculum-upload-form">
     <div class="grid two"><div class="field"><label>المادة والصف</label><select name="subjectEnum">${CURRICULUM_SUBJECTS.map(item=>`<option value="${item.key}" ${item.key===selected?"selected":""}>${item.subject} – الصف ${item.gradeName}</option>`).join("")}</select></div><div class="field"><label>نوع الكتاب</label><select name="role"><option value="TEXTBOOK" ${catalog?.role==="TEXTBOOK"?"selected":""}>كتاب المنهج</option><option value="ACTIVITY_BOOK" ${catalog?.role==="ACTIVITY_BOOK"?"selected":""}>كتاب النشاط</option><option value="EXERCISE_BOOK" ${catalog?.role==="EXERCISE_BOOK"?"selected":""}>كتاب التمرينات</option></select></div></div>
     <div class="field"><label>عنوان الكتاب</label><input name="title" required value="${escapeHTML(catalog?.title||"")}" placeholder="مثال: كتاب العلوم – الصف الثالث"></div>
-    <div class="field"><label>ملف PDF</label><input name="file" type="file" accept="application/pdf,.pdf" required><span class="hint">الحد الأعلى 50 ميغابايت للملف الواحد.</span></div>
+    <div class="field"><label>ملف PDF</label><input name="file" type="file" accept="application/pdf,.pdf" required><span class="hint">الحد الأعلى 50 ميغابايت. يُحفظ محلياً ويُزامن تلقائياً مع حسابك عند توفر الإنترنت.</span></div>
     <div class="form-actions"><button class="btn primary" type="submit">حفظ${backendIsConnected()?" ورفع وفهرسة":" على الجهاز"}</button></div>
   </form>`,root=>{
     root.querySelector("#curriculum-upload-form").onsubmit=async event=>{
@@ -982,7 +982,7 @@ function openCurriculumUpload(catalog=null) {
       const meta=curriculumSubjectMeta(String(fd.get("subjectEnum"))),id=uid("book");
       const item={id,title:String(fd.get("title")||"").trim(),catalogTitle:catalog?.title||"",subjectEnum:meta.key,gradeLevel:meta.grade,role:String(fd.get("role")),fileName:file.name,sizeBytes:file.size,status:"LOCAL_READY",uploadedAt:new Date().toISOString(),serverDocumentId:"",nodeCount:0,error:""};
       button.disabled=true;button.textContent="جارٍ حفظ الكتاب...";
-      try{await putCurriculumFile(id,file);state.curriculumDocuments.push(item);logOperation("حفظ كتاب منهجي",`${item.title} • ${item.fileName}`);closeModal();if(backendIsConnected())await uploadCurriculumDocument(item,file);else{notify("كتاب محفوظ",`${item.title} محفوظ على الجهاز وبانتظار ربط الخادم للفهرسة.`);renderCurriculumDocuments();}}
+      try{await putCurriculumFile(id,file);state.curriculumDocuments.push(item);logOperation("حفظ كتاب منهجي",`${item.title} • ${item.fileName}`);closeModal();if(backendIsConnected())await uploadCurriculumDocument(item,file);else{notify("كتاب محفوظ",`${item.title} محفوظ محلياً وتتم مزامنته تلقائياً مع حسابك. فهرسة الذكاء الاصطناعي تحتاج ربط الخادم بشكل منفصل.`);renderCurriculumDocuments();}}
       catch(error){toast(error.message);button.disabled=false;button.textContent="حفظ الكتاب";}
     };
   });
@@ -1018,7 +1018,12 @@ async function syncCurriculumDocuments() {
 async function openStoredCurriculum(id) {
   const item=byId(state.curriculumDocuments,id);if(!item)return;
   if(item.status==="LOCAL_READY"&&backendIsConnected()){await uploadCurriculumDocument(item);return;}
-  try{const file=await getCurriculumFile(id);if(!file){toast(item.status==="READY"?"الكتاب محفوظ على الخادم ومفهرس":"نسخة الملف غير موجودة على هذا الجهاز");return;}const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=item.fileName||`${item.title}.pdf`;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}catch(error){toast(error.message);}
+  try{
+    let file=await getCurriculumFile(id);
+    if(!file){await window.MoalemCloud?.syncNow();file=await getCurriculumFile(id);}
+    if(!file){toast("نسخة الكتاب غير موجودة محلياً أو في التخزين السحابي. أعد المزامنة من الإعدادات.");return;}
+    const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=item.fileName||`${item.title}.pdf`;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  }catch(error){toast(error.message);}
 }
 
 async function deleteCurriculumDocument(id) {
