@@ -152,7 +152,7 @@
     const { data, error } = await getClient().auth.getSession();
     if (data && data.session) return data.session;
     const cached = readCachedSession();
-    const networkFailure = error && (error.name === "AuthRetryableFetchError" || /fetch|network|timeout|connection/i.test(error.message || ""));
+    const networkFailure = error && (error.name === "AuthRetryableFetchError" || error.name === "AbortError" || /fetch|network|timeout|connection|abort/i.test(error.message || ""));
     if (cached && (navigator.onLine === false || networkFailure)) return cached;
     if (error) throw error;
     return null;
