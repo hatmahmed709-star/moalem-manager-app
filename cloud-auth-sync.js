@@ -16,6 +16,7 @@
 
   let client = null;
   let syncTimer = null;
+  let activeUserId = null;
   let syncing = false;
   let syncRequested = false;
   let filesSyncing = false;
@@ -422,6 +423,10 @@
       emitStatus({ state: "بانتظار تسجيل الدخول", pending: false });
       return getStatus();
     }
+    if (!activeUserId || activeUserId !== session.user.id) {
+      emitStatus({ state: "جارٍ تهيئة بيانات الحساب", pending: false });
+      return getStatus();
+    }
     if (navigator.onLine === false) {
       emitStatus({ state: "محفوظ محلياً — بانتظار الإنترنت", pending: true });
       return getStatus();
@@ -517,16 +522,18 @@
     }
   }
 
+  function setActiveUserId(userId) {
+    activeUserId = userId ? String(userId) : null;
+  }
+
   function markPending() {
+    if (!activeUserId) return;
     const generation = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") + 1;
     localStorage.setItem(PENDING_VERSION_KEY, String(generation));
-    currentSession().then(session => {
-      if (!session || !session.user) return;
-      localStorage.setItem(userKey(PENDING_PREFIX, session.user.id), "1");
-      emitStatus({ state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تغييرات بانتظار المزامنة", pending: true });
-      if (syncTimer) clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => syncNow(), 2200);
-    }).catch(error => emitStatus({ state: "تعذرت قراءة جلسة الحساب", pending: true, lastError: error.message }));
+    localStorage.setItem(userKey(PENDING_PREFIX, activeUserId), "1");
+    emitStatus({ state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تغييرات بانتظار المزامنة", pending: true });
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncNow(), 2200);
   }
 
   async function resolveConflict(choice) {
@@ -586,7 +593,7 @@
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
         if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) getConflict();
-        if (event === "SIGNED_OUT") emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" });
+        if (event === "SIGNED_OUT") { activeUserId = null; emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" }); }
       }, 0);
     });
 
@@ -604,6 +611,7 @@
     init,
     getClient,
     getSession: currentSession,
+    setActiveUserId,
     refreshUser,
     signInWithGoogle,
     signUp,
