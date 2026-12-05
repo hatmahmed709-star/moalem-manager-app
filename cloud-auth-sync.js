@@ -531,11 +531,11 @@
   function init() {
     const auth = getClient().auth;
     auth.onAuthStateChange((event, session) => {
-      window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
-      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) {
-        getConflict();
-      }
-      if (event === "SIGNED_OUT") emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" });
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
+        if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) getConflict();
+        if (event === "SIGNED_OUT") emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" });
+      }, 0);
     });
 
     window.addEventListener("online", () => syncNow());
