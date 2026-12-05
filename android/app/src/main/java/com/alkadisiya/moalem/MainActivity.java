@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
-    private String pendingOAuthCallback;
+    private volatile String pendingOAuthCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
