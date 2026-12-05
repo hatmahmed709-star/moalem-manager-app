@@ -8,9 +8,19 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
+const cloudAuthSyncJS=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
+const androidManifest=fs.readFileSync(path.join(root,"android/app/src/main/AndroidManifest.xml"),"utf8");
+const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205230606_moalem_app_state_sync_foundation.sql"),"utf8");
+
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
+if(!indexHTML.includes('id="auth-root"')||!indexHTML.includes('vendor/supabase.js')||!indexHTML.includes('cloud-auth-sync.js'))throw new Error("بوابة الدخول أو تحميل مكتبة المصادقة");
+if(!applicationJS.includes("initializeAuthGate()")||!applicationJS.includes("activateAccount")||!applicationJS.includes("window.MoalemApp"))throw new Error("حماية الوصول وربط بيانات الحساب");
+if(!cloudAuthSyncJS.includes('flowType: "pkce"')||!cloudAuthSyncJS.includes('sync_moalem_app_state')||!cloudAuthSyncJS.includes("markPending")||!cloudAuthSyncJS.includes("resolveConflict"))throw new Error("المصادقة الآمنة أو المزامنة أو معالجة التعارض");
+if(!androidManifest.includes('android:scheme="com.alkadisiya.moalem"')||!androidManifest.includes('android:host="auth"')||!androidManifest.includes('android:path="/callback"'))throw new Error("مسار عودة Google إلى Android");
+if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
+
 if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route="homework"')||indexHTML.includes('data-route="behavior"'))throw new Error("قسم متابعة ظاهر في التنقل الرئيسي");
 if(!applicationJS.includes('id="teacher-releases"')||!applicationJS.includes('assessment:"نصف السنة"')||!applicationJS.includes('assessment:"نهاية السنة"'))throw new Error("روابط الجدول أو الامتحانات النهائية");
 if(!indexHTML.includes('class="teacher-name-banner"')||!applicationJS.includes('id="home-start-daily"')||!applicationJS.includes('id="class-primary-subject"'))throw new Error("واجهة الاسم أو التفقد أو المادة المثبتة");
