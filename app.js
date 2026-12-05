@@ -152,6 +152,7 @@ function loadState() {
   try {
     const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "null");
     if (!parsed) return structuredClone(DEFAULT_STATE);
+    delete parsed.security;
     return {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
@@ -165,6 +166,7 @@ function loadState() {
 
 function persist() {
   state.version = 9;
+  delete state.security;
   localStorage.setItem(DB_KEY, JSON.stringify(state));
   applySettings();
   refreshBadge();
