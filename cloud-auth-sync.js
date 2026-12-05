@@ -385,6 +385,7 @@
       return getStatus();
     }
 
+    if (syncing) { syncRequested = true; return getStatus(); }
     syncing = true;
     const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
     emitStatus({ state: "جارٍ مزامنة البيانات", lastError: "" });
