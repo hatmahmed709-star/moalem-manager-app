@@ -254,13 +254,19 @@ function planFontValue(key) {
 }
 
 
-function hasMeaningfulLocalData(value = state) {
-  const collectionKeys = ["classes","students","teachers","grades","plans","curriculumDocuments","aiPlans","aiToolHistory","interventionFeedback","scheduleHistory","announcements","dailySessions","calendar","teacherAbsences","substitutions","schoolArchives","trash","operations"];
-  if (collectionKeys.some(key => Array.isArray(value?.[key]) ? value[key].length > 0 : value?.[key] && Object.keys(value[key]).length > 0)) return true;
-  return Object.keys(DEFAULT_STATE.settings).some(key => JSON.stringify(value?.settings?.[key]) !== JSON.stringify(DEFAULT_STATE.settings[key]));
+function stableStateStringify(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableStateStringify).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableStateStringify(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value);
 }
-let accountHadLocalData = false;
-let activeAccountId = null;
+
+function hasMeaningfulLocalData(value = state) {
+  const comparable = source => Object.fromEntries(Object.entries(source || {}).filter(([key]) => key !== "version" && key !== "security"));
+  return stableStateStringify(comparable(value)) !== stableStateStringify(comparable(DEFAULT_STATE));
+}
+
 function activateAccount(user) {
   if (!user?.id) throw new Error("تعذر تحديد حساب المستخدم.");
   activeAccountId = String(user.id);
