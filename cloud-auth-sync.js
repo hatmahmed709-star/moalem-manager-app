@@ -161,7 +161,7 @@
     const { data, error } = await getClient().auth.signUp({
       email: String(email || "").trim(),
       password: String(password || ""),
-      options: { data: { full_name: String(fullName || "").trim() } }
+      options: { data: { full_name: String(fullName || "").trim() }, emailRedirectTo: REDIRECT_URL }
     });
     if (error) throw error;
     return data;
