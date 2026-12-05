@@ -259,6 +259,7 @@ function hasMeaningfulLocalData(value = state) {
   if (collectionKeys.some(key => Array.isArray(value?.[key]) ? value[key].length > 0 : value?.[key] && Object.keys(value[key]).length > 0)) return true;
   return Object.keys(DEFAULT_STATE.settings).some(key => JSON.stringify(value?.settings?.[key]) !== JSON.stringify(DEFAULT_STATE.settings[key]));
 }
+let accountHadLocalData = false;
 function activateAccount(user) {
   if (!user?.id) throw new Error("تعذر تحديد حساب المستخدم.");
   const userKey = DB_KEY + "_user_" + user.id;
@@ -273,6 +274,7 @@ function activateAccount(user) {
   activeDbKey = userKey;
   activeSafetyKey = SAFETY_KEY + "_user_" + user.id;
   state = loadState(activeDbKey);
+  accountHadLocalData = hasMeaningfulLocalData(state);
   applySettings();
   return state;
 }
@@ -284,11 +286,9 @@ function startApp() {
   el("app").classList.remove("hidden");
   applySettings();
   ensurePrimaryClasses();
-  if (firstStart) {
-    ensureAutomaticSafetySnapshot();
-    bindGlobalEvents();
-    if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
-  }
+  ensureAutomaticSafetySnapshot();
+  bindGlobalEvents();
+  if (firstStart && "serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("./sw.js").catch(() => {});
   generateAbsenceAlerts(false);
   generateSmartAlerts(false);
   ensureDailyAttendanceReminder();
@@ -344,11 +344,9 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
       busy(true, signup ? "جارٍ إنشاء الحساب..." : "جارٍ التحقق من بيانات الحساب...");
       if (signup) {
         const result = await window.MoalemCloud.signUp(values);
-        if (result.session?.user) { activateAccount(result.session.user); startApp(); window.MoalemCloud.syncNow(); }
-        else renderAuthScreen("login", "تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.", true);
+        if (!result.session?.user) renderAuthScreen("login", "تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.", true);
       } else {
-        const result = await window.MoalemCloud.signInWithPassword(values);
-        if (result.session?.user) { activateAccount(result.session.user); startApp(); window.MoalemCloud.syncNow(); }
+        await window.MoalemCloud.signInWithPassword(values);
       }
     } catch (error) { busy(false); setMessage(error.message || "تعذر إكمال العملية."); }
   });
@@ -357,25 +355,34 @@ function initializeAuthGate() {
   renderAuthScreen("home");
   window.addEventListener("moalem-auth-state", event => {
     const d = event.detail || {};
-    if (d.session?.user) {
-      try { activateAccount(d.session.user); startApp(); if (d.event !== "INITIAL_SESSION") window.MoalemCloud.syncNow(); }
-      catch (error) { renderAuthScreen("home", error.message); }
+    if (d.session?.user && d.event === "SIGNED_IN") {
+      try {
+        activateAccount(d.session.user);
+        renderAuthScreen("home", "جارٍ التحقق من بيانات المدرسة...");
+        window.MoalemCloud.syncNow().finally(() => startApp());
+      } catch (error) { renderAuthScreen("home", error.message); }
     } else if (d.event === "SIGNED_OUT") renderAuthScreen("home");
   });
   window.addEventListener("moalem-auth-error", event => renderAuthScreen("home", event.detail?.message || "تعذر إكمال تسجيل الدخول."));
   window.MoalemCloud?.consumeNativeCallback();
-  window.MoalemCloud?.getSession().then(session => {
-    if (session?.user) { activateAccount(session.user); startApp(); window.MoalemCloud.syncNow(); }
-    else renderAuthScreen("home");
+  window.MoalemCloud?.getSession().then(async session => {
+    if (session?.user) {
+      activateAccount(session.user);
+      renderAuthScreen("home", "جارٍ التحقق من بيانات المدرسة...");
+      await window.MoalemCloud.syncNow();
+      startApp();
+    } else renderAuthScreen("home");
   }).catch(error => renderAuthScreen("home", error.message || "تعذر التحقق من جلسة الحساب."));
 }
 window.MoalemApp = {
   getState: () => state,
-  hasLocalData: () => hasMeaningfulLocalData(state),
+  hasLocalData: () => accountHadLocalData,
+  markCloudInitialized: () => { accountHadLocalData = hasMeaningfulLocalData(state); },
   replaceState: incoming => {
+    const localTelegramToken = state.settings?.telegramBotToken || "";
     const next = { ...structuredClone(DEFAULT_STATE), ...(incoming || {}), settings:{...DEFAULT_STATE.settings,...(incoming?.settings||{})} };
     delete next.security;
-    if (next.settings) { delete next.settings.telegramBotToken; delete next.settings.geminiApiKey; delete next.settings.backendPassword; delete next.settings.serviceRoleKey; }
+    if (next.settings) { if (localTelegramToken) next.settings.telegramBotToken = localTelegramToken; delete next.settings.geminiApiKey; delete next.settings.backendPassword; delete next.settings.serviceRoleKey; }
     state = next;
     persist({ skipCloud:true });
     applySettings();
