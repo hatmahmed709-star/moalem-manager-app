@@ -2507,10 +2507,10 @@ function openSyncSettings() {
   const lastSync = status.lastSuccessAt ? new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(status.lastSuccessAt)) : "لم تسجل مزامنة ناجحة بعد";
   openModal("الحساب والمزامنة", `
     <section class="card">
-      <div class="feature-card" style="margin:0"><span class="emoji">☁️</span><span><strong>حساب التطبيق</strong><small id="sync-account">جارٍ قراءة بيانات الحساب...</small></span><span id="sync-state-badge" class="badge" style="position:static;background:var(--warning)">${escapeHTML(status.state || "جارٍ التحقق")}</span></div>
+      <div class="feature-card" style="margin:0"><img id="sync-avatar" class="sync-avatar" src="assets/icon.svg" alt="صورة الحساب"><span><strong>حساب التطبيق</strong><small id="sync-account">جارٍ قراءة بيانات الحساب...</small></span><span id="sync-state-badge" class="badge" style="position:static;background:var(--warning)">${escapeHTML(status.state || "جارٍ التحقق")}</span></div>
       <div class="grid two" style="margin-top:12px"><div class="stat-card"><span class="label">حالة المزامنة</span><strong id="sync-state-text">${escapeHTML(status.state || "غير معروف")}</strong></div><div class="stat-card"><span class="label">آخر مزامنة ناجحة</span><strong id="sync-last-success">${escapeHTML(lastSync)}</strong></div></div>
       <p id="sync-error" class="hint" style="margin-top:10px">${escapeHTML(status.lastError || (navigator.onLine ? "التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال." : "لا يوجد اتصال بالإنترنت؛ ستبقى التغييرات محفوظة على الجهاز."))}</p>
-      <div class="form-actions"><button id="sync-now" class="btn primary">مزامنة الآن</button><button id="sync-signout" class="btn secondary">تسجيل الخروج</button></div>
+      <div class="form-actions"><button id="sync-now" class="btn primary">مزامنة الآن</button><button id="sync-refresh-account" class="btn secondary">تحديث الحساب</button><button id="sync-signout" class="btn secondary">تسجيل الخروج / تبديل الحساب</button></div>
     </section>
     <section id="sync-conflict" class="card ${status.conflict ? "" : "hidden"}" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">تعارض بين نسختين</h3><p class="hint">حُفظت النسخة المحلية والنسخة السحابية دون استبدال أي منهما. اختر النسخة التي تريد اعتمادها بعد مراجعة البيانات.</p><div class="form-actions"><button id="sync-use-cloud" class="btn primary">اعتماد النسخة السحابية</button><button id="sync-use-local" class="btn secondary">رفع النسخة المحلية</button></div></section>
     <section class="card" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">Google Drive</h3><p class="hint">تسجيل الدخول بواسطة Google لا يمنح التطبيق صلاحية Google Drive تلقائياً. النسخ الاحتياطي المشفر إلى Drive يحتاج تفويضاً منفصلاً؛ لم يُفعّل بعد، ولن نعرضه كخدمة متصلة قبل إكماله واختباره.</p></section>
@@ -2524,7 +2524,21 @@ function openSyncSettings() {
         if(error)error.textContent=s.lastError||(s.pending?"توجد تغييرات بانتظار الإرسال.":"التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال.");
         root.querySelector("#sync-conflict")?.classList.toggle("hidden",!s.conflict);
       };
-      cloud?.getSession().then(session=>{const account=root.querySelector("#sync-account");if(!account)return;const user=session?.user;const name=user?.user_metadata?.full_name||user?.user_metadata?.name||"";account.textContent=user?[name,user.email].filter(Boolean).join(" • "):"لا يوجد حساب متصل";}).catch(()=>{});
+      const renderAccount = user => {
+        const account=root.querySelector("#sync-account"), avatar=root.querySelector("#sync-avatar");
+        if(!account)return;
+        const name=user?.user_metadata?.full_name||user?.user_metadata?.name||"";
+        account.textContent=user?[name,user.email].filter(Boolean).join(" • "):"لا يوجد حساب متصل";
+        const photo=user?.user_metadata?.avatar_url||user?.user_metadata?.picture||"";
+        if(avatar)avatar.src=/^https:\/\//i.test(photo)?photo:"assets/icon.svg";
+      };
+      cloud?.getSession().then(session=>renderAccount(session?.user)).catch(()=>{});
+      root.querySelector("#sync-refresh-account").onclick=async()=>{
+        const button=root.querySelector("#sync-refresh-account");button.disabled=true;
+        try{renderAccount(await cloud.refreshUser());toast("تم تحديث بيانات الحساب.");}
+        catch(error){toast(error.message||"تعذر تحديث بيانات الحساب.");}
+        finally{button.disabled=false;}
+      };
       root.querySelector("#sync-now").onclick=async()=>{const button=root.querySelector("#sync-now");button.disabled=true;try{await cloud.syncNow();refresh();}finally{button.disabled=false;}};
       root.querySelector("#sync-signout").onclick=async()=>{if(!confirm("تسجيل الخروج من حساب التطبيق؟ ستبقى البيانات المحلية محفوظة على هذا الجهاز."))return;try{await cloud.signOut();closeModal();}catch(error){toast(error.message||"تعذر تسجيل الخروج.");}};
       root.querySelector("#sync-use-cloud")?.addEventListener("click",async()=>{if(!confirm("سيتم اعتماد النسخة السحابية على هذا الجهاز. تبقى النسخة المحلية محفوظة في سجل التعارض."))return;try{await cloud.resolveConflict("cloud");refresh();toast("تم اعتماد النسخة السحابية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
