@@ -7,6 +7,9 @@
   const META_PREFIX = "moalem_sync_meta_v1_";
   const PENDING_PREFIX = "moalem_sync_pending_v1_";
   const CONFLICT_PREFIX = "moalem_sync_conflict_v1_";
+  const FILE_DELETE_PREFIX = "moalem_sync_file_deletions_v1_";
+  const FILE_MARKER_PREFIX = "moalem_sync_files_v1_";
+  const CURRICULUM_BUCKET = "moalem-curriculum";
   const DEVICE_KEY = "moalem_sync_device_v1";
   const AUTH_STORAGE_KEY = "moalem_supabase_auth_v1";
 
@@ -250,6 +253,87 @@
     return data || null;
   }
 
+  async function syncCurriculumFiles(userId, payload) {
+    const docs = Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments.filter(item => item && item.id) : [];
+    const markerKey = userKey(FILE_MARKER_PREFIX, userId);
+    const deleteKey = userKey(FILE_DELETE_PREFIX, userId);
+    let markers = {};
+    let deletions = [];
+    try { markers = JSON.parse(localStorage.getItem(markerKey) || "{}") || {}; } catch (_) {}
+    try { deletions = JSON.parse(localStorage.getItem(deleteKey) || "[]") || []; } catch (_) {}
+
+    const failed = [];
+    if (deletions.length) {
+      const paths = deletions.map(id => userId + "/" + encodeURIComponent(id) + ".pdf");
+      const { error } = await getClient().storage.from(CURRICULUM_BUCKET).remove(paths);
+      if (error) failed.push("حذف ملفات PDF: " + error.message);
+      else {
+        deletions.forEach(id => delete markers[id]);
+        localStorage.removeItem(deleteKey);
+      }
+    }
+
+    for (const item of docs) {
+      const id = String(item.id);
+      const path = userId + "/" + encodeURIComponent(id) + ".pdf";
+      try {
+        const localFile = await window.MoalemApp.getCurriculumFile(id);
+        const marker = String(item.sizeBytes || localFile?.size || 0) + "|" + String(item.uploadedAt || "");
+        if (localFile) {
+          if (markers[id] === marker) continue;
+          const { error } = await getClient().storage.from(CURRICULUM_BUCKET).upload(path, localFile, {
+            contentType: "application/pdf",
+            cacheControl: "3600",
+            upsert: true
+          });
+          if (error) throw error;
+          markers[id] = marker;
+        } else {
+          const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
+          if (error) throw error;
+          await window.MoalemApp.putCurriculumFile(id, data);
+          markers[id] = marker;
+        }
+      } catch (error) {
+        failed.push((item.title || item.fileName || id) + ": " + (error.message || "تعذر مزامنة الملف"));
+      }
+    }
+
+    localStorage.setItem(markerKey, JSON.stringify(markers));
+    return { total: docs.length, failed };
+  }
+
+  async function finishSync(userId, payload, lastSuccessAt) {
+    const files = await syncCurriculumFiles(userId, payload);
+    if (files.failed.length) {
+      emitStatus({
+        state: "بيانات المدرسة متزامنة — بعض ملفات PDF معلّقة",
+        pending: true,
+        lastError: files.failed.slice(0, 3).join(" • "),
+        lastSuccessAt: lastSuccessAt || new Date().toISOString()
+      });
+    } else {
+      emitStatus({
+        state: "تمت مزامنة البيانات والملفات",
+        pending: false,
+        conflict: null,
+        lastError: "",
+        lastSuccessAt: lastSuccessAt || new Date().toISOString()
+      });
+    }
+    return files;
+  }
+
+  async function queueCurriculumFileDeletion(documentId) {
+    const session = await currentSession();
+    if (!session?.user) return;
+    const key = userKey(FILE_DELETE_PREFIX, session.user.id);
+    let ids = [];
+    try { ids = JSON.parse(localStorage.getItem(key) || "[]") || []; } catch (_) {}
+    if (!ids.includes(String(documentId))) ids.push(String(documentId));
+    localStorage.setItem(key, JSON.stringify(ids));
+  }
+
   function storeConflict(userId, localPayload, result) {
     const conflict = {
       localPayload,
@@ -309,6 +393,7 @@
             revision: Number(remote.revision || 0),
             lastSuccessAt: remote.updated_at || new Date().toISOString()
           });
+          await finishSync(userId, remote.payload, remote.updated_at);
           return getStatus();
         }
         const firstWrite = await writeSnapshot(userId, localPayload, 0);
@@ -321,6 +406,7 @@
           revision: Number(firstWrite.revision),
           lastSuccessAt: firstWrite.updated_at || new Date().toISOString()
         });
+        await finishSync(userId, localPayload, firstWrite.updated_at);
         return getStatus();
       }
 
@@ -336,6 +422,7 @@
           revision: Number(result.revision),
           lastSuccessAt: result.updated_at || new Date().toISOString()
         });
+        await finishSync(userId, localPayload, result.updated_at);
         return getStatus();
       }
 
@@ -346,16 +433,11 @@
           revision: Number(remote.revision),
           lastSuccessAt: remote.updated_at || new Date().toISOString()
         });
+        await finishSync(userId, remote.payload, remote.updated_at);
         return getStatus();
       }
 
-      emitStatus({
-        state: "متزامن",
-        pending: false,
-        conflict: null,
-        lastError: "",
-        lastSuccessAt: remote.updated_at || meta.lastSuccessAt || ""
-      });
+      await finishSync(userId, localPayload, remote.updated_at || meta.lastSuccessAt || "");
       return getStatus();
     } catch (error) {
       const message = error && error.message ? error.message : "تعذر إكمال المزامنة.";
@@ -397,6 +479,7 @@
         lastSuccessAt: new Date().toISOString()
       });
       localStorage.removeItem(key);
+      await finishSync(userId, conflict.serverPayload, new Date().toISOString());
       return getStatus();
     }
 
@@ -412,6 +495,7 @@
         revision: Number(result.revision),
         lastSuccessAt: result.updated_at || new Date().toISOString()
       });
+      await finishSync(userId, localState(), result.updated_at);
       return getStatus();
     }
     throw new Error("خيار معالجة التعارض غير معروف.");
@@ -464,7 +548,8 @@
     markPending,
     getStatus,
     getConflict,
-    resolveConflict
+    resolveConflict,
+    queueCurriculumFileDeletion
   };
 
   try { init(); } catch (error) {
