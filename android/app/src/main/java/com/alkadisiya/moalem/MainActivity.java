@@ -42,7 +42,6 @@ import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import org.json.JSONObject;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -122,9 +121,8 @@ public class MainActivity extends Activity {
         if (callback == null) return;
         pendingOAuthCallback = callback;
         if (webView != null) {
-            final String quoted = JSONObject.quote(callback);
             webView.post(() -> webView.evaluateJavascript(
-                    "if(window.MoalemCloud&&window.MoalemCloud.handleNativeAuthCallback){window.MoalemCloud.handleNativeAuthCallback(" + quoted + ").catch(function(e){window.dispatchEvent(new CustomEvent('moalem-auth-error',{detail:{message:e.message}}));});}",
+                    "if(window.MoalemCloud&&window.MoalemCloud.consumeNativeCallback){window.MoalemCloud.consumeNativeCallback();}",
                     null));
         }
     }
