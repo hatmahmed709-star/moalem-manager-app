@@ -6,6 +6,7 @@
   const REDIRECT_URL = "com.alkadisiya.moalem://auth/callback";
   const META_PREFIX = "moalem_sync_meta_v1_";
   const PENDING_PREFIX = "moalem_sync_pending_v1_";
+  const PENDING_VERSION_KEY = "moalem_sync_pending_version_v1_";
   const CONFLICT_PREFIX = "moalem_sync_conflict_v1_";
   const FILE_DELETE_PREFIX = "moalem_sync_file_deletions_v1_";
   const FILE_MARKER_PREFIX = "moalem_sync_files_v1_";
@@ -16,6 +17,7 @@
   let client = null;
   let syncTimer = null;
   let syncing = false;
+  let syncRequested = false;
   let lastStatus = {
     state: "غير متصل",
     lastSuccessAt: "",
@@ -72,14 +74,18 @@
     }
   }
 
-  function setMeta(userId, values) {
+  function setMeta(userId, values, syncedGeneration = null) {
     const next = { ...getMeta(userId), ...values };
     localStorage.setItem(userKey(META_PREFIX, userId), JSON.stringify(next));
-    localStorage.removeItem(userKey(PENDING_PREFIX, userId));
+    const pendingKey = userKey(PENDING_PREFIX, userId);
+    const currentGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    const hasNewerChanges = syncedGeneration !== null && currentGeneration !== syncedGeneration;
+    if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
+    else localStorage.removeItem(pendingKey);
     window.MoalemApp?.markCloudInitialized?.();
     emitStatus({
-      state: "تمت المزامنة",
-      pending: false,
+      state: hasNewerChanges ? "تغييرات أحدث بانتظار المزامنة" : "تمت المزامنة",
+      pending: hasNewerChanges,
       conflict: null,
       lastError: "",
       lastSuccessAt: next.lastSuccessAt || new Date().toISOString()
@@ -305,11 +311,12 @@
 
   async function finishSync(userId, payload, lastSuccessAt) {
     const files = await syncCurriculumFiles(userId, payload);
-    if (files.failed.length) {
+    const newerChangesPending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
+    if (files.failed.length || newerChangesPending) {
       emitStatus({
-        state: "بيانات المدرسة متزامنة — بعض ملفات PDF معلّقة",
+        state: files.failed.length ? "بيانات المدرسة متزامنة — بعض ملفات PDF معلّقة" : "تغييرات أحدث بانتظار المزامنة",
         pending: true,
-        lastError: files.failed.slice(0, 3).join(" • "),
+        lastError: files.failed.length ? files.failed.slice(0, 3).join(" • ") : "هناك تعديلات أحدث من آخر دفعة مزامنة.",
         lastSuccessAt: lastSuccessAt || new Date().toISOString()
       });
     } else {
@@ -352,7 +359,7 @@
   }
 
   async function syncNow() {
-    if (syncing) return getStatus();
+    if (syncing) { syncRequested = true; return getStatus(); }
     let session = null;
     try { session = await currentSession(); }
     catch (error) {
@@ -379,6 +386,7 @@
     }
 
     syncing = true;
+    const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
     emitStatus({ state: "جارٍ مزامنة البيانات", lastError: "" });
     try {
       const meta = getMeta(userId);
@@ -392,7 +400,7 @@
             initialized: true,
             revision: Number(remote.revision || 0),
             lastSuccessAt: remote.updated_at || new Date().toISOString()
-          });
+          }, syncGeneration);
           await finishSync(userId, remote.payload, remote.updated_at);
           return getStatus();
         }
@@ -405,7 +413,7 @@
           initialized: true,
           revision: Number(firstWrite.revision),
           lastSuccessAt: firstWrite.updated_at || new Date().toISOString()
-        });
+        }, syncGeneration);
         await finishSync(userId, localPayload, firstWrite.updated_at);
         return getStatus();
       }
@@ -421,7 +429,7 @@
           initialized: true,
           revision: Number(result.revision),
           lastSuccessAt: result.updated_at || new Date().toISOString()
-        });
+        }, syncGeneration);
         await finishSync(userId, localPayload, result.updated_at);
         return getStatus();
       }
@@ -432,7 +440,7 @@
           initialized: true,
           revision: Number(remote.revision),
           lastSuccessAt: remote.updated_at || new Date().toISOString()
-        });
+        }, syncGeneration);
         await finishSync(userId, remote.payload, remote.updated_at);
         return getStatus();
       }
@@ -449,10 +457,16 @@
       return getStatus();
     } finally {
       syncing = false;
+      if (syncRequested) {
+        syncRequested = false;
+        setTimeout(() => syncNow(), 350);
+      }
     }
   }
 
   function markPending() {
+    const generation = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") + 1;
+    localStorage.setItem(PENDING_VERSION_KEY, String(generation));
     currentSession().then(session => {
       if (!session || !session.user) return;
       localStorage.setItem(userKey(PENDING_PREFIX, session.user.id), "1");
