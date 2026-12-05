@@ -45,7 +45,22 @@
         storage: window.localStorage
       },
       global: {
-        clientInfo: { via: "moalem-manager-android/2.6.0" }
+        clientInfo: { via: "moalem-manager-android/2.6.0" },
+        fetch: (input, init = {}) => {
+          const requestUrl = typeof input === "string" ? input : input?.url || "";
+          const timeoutMs = requestUrl.includes("/storage/v1/object") ? 120000 : 15000;
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), timeoutMs);
+          const abortFromCaller = () => controller.abort();
+          if (init.signal) {
+            if (init.signal.aborted) controller.abort();
+            else init.signal.addEventListener("abort", abortFromCaller, { once: true });
+          }
+          return fetch(input, { ...init, signal: controller.signal }).finally(() => {
+            clearTimeout(timeout);
+            init.signal?.removeEventListener("abort", abortFromCaller);
+          });
+        }
       }
     });
     return client;
