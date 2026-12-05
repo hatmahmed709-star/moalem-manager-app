@@ -27,20 +27,25 @@ alter table public.moalem_sync_conflicts enable row level security;
 grant select, insert, update on public.moalem_app_state to authenticated;
 grant select, insert on public.moalem_sync_conflicts to authenticated;
 
+drop policy if exists "Users can read own app state" on public.moalem_app_state;
 create policy "Users can read own app state"
   on public.moalem_app_state for select to authenticated
   using ((select auth.uid()) = user_id);
+drop policy if exists "Users can insert own app state" on public.moalem_app_state;
 create policy "Users can insert own app state"
   on public.moalem_app_state for insert to authenticated
   with check ((select auth.uid()) = user_id);
+drop policy if exists "Users can update own app state" on public.moalem_app_state;
 create policy "Users can update own app state"
   on public.moalem_app_state for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+drop policy if exists "Users can read own sync conflicts" on public.moalem_sync_conflicts;
 create policy "Users can read own sync conflicts"
   on public.moalem_sync_conflicts for select to authenticated
   using ((select auth.uid()) = user_id);
+drop policy if exists "Users can create own sync conflicts" on public.moalem_sync_conflicts;
 create policy "Users can create own sync conflicts"
   on public.moalem_sync_conflicts for insert to authenticated
   with check ((select auth.uid()) = user_id);
