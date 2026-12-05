@@ -42,6 +42,7 @@ import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONObject;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -57,10 +58,12 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
+    private String pendingOAuthCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        pendingOAuthCallback = validatedOAuthCallback(getIntent());
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 902);
         }
@@ -99,6 +102,31 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+
+    private String validatedOAuthCallback(Intent intent) {
+        if (intent == null || intent.getData() == null) return null;
+        Uri uri = intent.getData();
+        if (!"com.alkadisiya.moalem".equals(uri.getScheme())
+                || !"auth".equals(uri.getHost())
+                || !"/callback".equals(uri.getPath())) return null;
+        return uri.toString();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String callback = validatedOAuthCallback(intent);
+        if (callback == null) return;
+        pendingOAuthCallback = callback;
+        if (webView != null) {
+            final String quoted = JSONObject.quote(callback);
+            webView.post(() -> webView.evaluateJavascript(
+                    "if(window.MoalemCloud&&window.MoalemCloud.handleNativeAuthCallback){window.MoalemCloud.handleNativeAuthCallback(" + quoted + ").catch(function(e){window.dispatchEvent(new CustomEvent('moalem-auth-error',{detail:{message:e.message}}));});}",
+                    null));
+        }
     }
 
     @Override
@@ -146,6 +174,13 @@ public class MainActivity extends Activity {
     }
 
     private class AppBridge {
+        @JavascriptInterface
+        public synchronized String consumeOAuthCallback() {
+            String value = pendingOAuthCallback;
+            pendingOAuthCallback = null;
+            return value == null ? "" : value;
+        }
+
         @JavascriptInterface
         public void printPage() {
             runOnUiThread(() -> {
