@@ -152,7 +152,21 @@ function loadState() {
   try {
     const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "null");
     if (!parsed) return structuredClone(DEFAULT_STATE);
-    delete parsed.security;
+    if (Object.prototype.hasOwnProperty.call(parsed, "security")) {
+      delete parsed.security;
+      localStorage.setItem(DB_KEY, JSON.stringify(parsed));
+    }
+    try {
+      const snapshots = JSON.parse(localStorage.getItem(SAFETY_KEY) || "[]");
+      let snapshotsChanged = false;
+      for (const snapshot of snapshots) {
+        if (snapshot?.data && Object.prototype.hasOwnProperty.call(snapshot.data, "security")) {
+          delete snapshot.data.security;
+          snapshotsChanged = true;
+        }
+      }
+      if (snapshotsChanged) localStorage.setItem(SAFETY_KEY, JSON.stringify(snapshots));
+    } catch { /* تجاهل النسخ القديمة التالفة دون المساس ببيانات المدرسة */ }
     return {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
@@ -176,6 +190,7 @@ function safetySnapshot(reason = "حفظ تلقائي") {
   try {
     const previous = JSON.parse(localStorage.getItem(SAFETY_KEY) || "[]");
     const copy = structuredClone(state);
+    delete copy.security;
     previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
     localStorage.setItem(SAFETY_KEY, JSON.stringify(previous.slice(0,5)));
   } catch { /* لا توقف العمل إذا امتلأت مساحة التخزين */ }
@@ -2312,6 +2327,7 @@ async function importBackup(event) {
       const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);next=JSON.parse(new TextDecoder().decode(plain));
     }
     if(!next.settings||!Array.isArray(next.students))throw new Error("invalid");
+    delete next.security;
     state={...structuredClone(DEFAULT_STATE),...next,settings:{...DEFAULT_STATE.settings,...next.settings}};persist();syncNativeBellSchedule();logOperation("استعادة نسخة احتياطية",file.name);toast("تمت استعادة النسخة");navigate("home");
   }catch(error){toast(error.message==="cancelled"?"أُلغيت الاستعادة":"تعذرت الاستعادة: الملف أو كلمة الحماية غير صحيحة");}
   event.target.value="";
