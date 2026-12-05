@@ -590,18 +590,21 @@
     const session = await currentSession();
     if (!session || !session.user) throw new Error("سجّل الدخول أولاً.");
     const userId = session.user.id;
+    if (activeUserId !== userId) throw new Error("تغير الحساب؛ أعد فتح شاشة المزامنة.");
+    const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
     const key = userKey(CONFLICT_PREFIX, userId);
     const conflict = JSON.parse(localStorage.getItem(key) || "null");
     if (!conflict) return getStatus();
 
     if (choice === "cloud") {
       if (!conflict.serverPayload) throw new Error("لا توجد نسخة سحابية متاحة لهذا التعارض.");
+      if (activeUserId !== userId) throw new Error("تغير الحساب أثناء معالجة التعارض.");
       applyCloudState(conflict.serverPayload);
       setMeta(userId, {
         initialized: true,
         revision: conflict.serverRevision,
         lastSuccessAt: new Date().toISOString()
-      });
+      }, syncGeneration);
       localStorage.removeItem(key);
       await finishSync(userId, conflict.serverPayload, new Date().toISOString());
       return getStatus();
@@ -609,6 +612,7 @@
 
     if (choice === "local") {
       const result = await writeSnapshot(userId, cleanPayload(localState()), conflict.serverRevision);
+      if (activeUserId !== userId) return getStatus();
       if (result.status === "conflict") {
         storeConflict(userId, cleanPayload(localState()), result);
         return getStatus();
@@ -618,7 +622,7 @@
         initialized: true,
         revision: Number(result.revision),
         lastSuccessAt: result.updated_at || new Date().toISOString()
-      });
+      }, syncGeneration);
       await finishSync(userId, localState(), result.updated_at);
       return getStatus();
     }
