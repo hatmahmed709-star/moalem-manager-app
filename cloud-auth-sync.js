@@ -19,6 +19,7 @@
   let activeUserId = null;
   let syncing = false;
   let syncRequested = false;
+  let syncWaiters = [];
   let filesSyncing = false;
   let filesSyncRequested = false;
   let lastStatus = {
@@ -85,7 +86,7 @@
     const hasNewerChanges = syncedGeneration !== null && currentGeneration !== syncedGeneration;
     if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
     else localStorage.removeItem(pendingKey);
-    window.MoalemApp?.markCloudInitialized?.();
+    if (activeUserId === userId) window.MoalemApp?.markCloudInitialized?.();
     emitStatus({
       state: hasNewerChanges ? "تغييرات أحدث بانتظار المزامنة" : "تمت المزامنة",
       pending: hasNewerChanges,
@@ -238,6 +239,10 @@
   }
 
   async function writeSnapshot(userId, payload, expectedRevision) {
+    const session = await currentSession();
+    if (!session?.user || session.user.id !== userId || activeUserId !== userId) {
+      throw new Error("تغير الحساب أثناء المزامنة؛ أُبقيت التغييرات محلياً.");
+    }
     const serialized = JSON.stringify(payload);
     const digest = await sha256(serialized);
     const { data, error } = await getClient().rpc("sync_moalem_app_state", {
@@ -245,7 +250,7 @@
       p_expected_revision: expectedRevision,
       p_device_id: getDeviceId(),
       p_payload_sha256: digest
-    });
+    }, { headers: { Authorization: "Bearer " + session.access_token } });
     if (error) throw error;
     const result = Array.isArray(data) ? data[0] : data;
     if (!result || !result.status) throw new Error("لم يصل تأكيد واضح من خادم المزامنة.");
@@ -412,7 +417,7 @@
   }
 
   async function syncNow() {
-    if (syncing) { syncRequested = true; return getStatus(); }
+    if (syncing) return waitForCurrentSync();
     let session = null;
     try { session = await currentSession(); }
     catch (error) {
@@ -442,7 +447,7 @@
       return getStatus();
     }
 
-    if (syncing) { syncRequested = true; return getStatus(); }
+    if (syncing) return waitForCurrentSync();
     syncing = true;
     const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
     emitStatus({ state: "جارٍ مزامنة البيانات", lastError: "" });
@@ -450,6 +455,7 @@
       const meta = getMeta(userId);
       const localPayload = cleanPayload(localState());
       const remote = await readRemoteState(userId);
+      if (activeUserId !== userId) return getStatus();
 
       if (!meta.initialized) {
         if (remote && !localHasData()) {
@@ -545,15 +551,27 @@
       return getStatus();
     } finally {
       syncing = false;
+      const waiters = syncWaiters.splice(0);
       if (syncRequested) {
         syncRequested = false;
-        setTimeout(() => syncNow(), 350);
+        setTimeout(() => {
+          syncNow().then(status => waiters.forEach(resolve => resolve(status))).catch(() => waiters.forEach(resolve => resolve(getStatus())));
+        }, 350);
+      } else {
+        waiters.forEach(resolve => resolve(getStatus()));
       }
     }
   }
 
   function setActiveUserId(userId) {
-    activeUserId = userId ? String(userId) : null;
+    const nextUserId = userId ? String(userId) : null;
+    if (activeUserId && activeUserId !== nextUserId && syncing) syncRequested = true;
+    activeUserId = nextUserId;
+  }
+
+  function waitForCurrentSync() {
+    syncRequested = true;
+    return new Promise(resolve => syncWaiters.push(resolve));
   }
 
   function markPending() {
@@ -623,7 +641,7 @@
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
         if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) getConflict();
-        if (event === "SIGNED_OUT") { activeUserId = null; emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" }); }
+        if (event === "SIGNED_OUT") { setActiveUserId(null); emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" }); }
       }, 0);
     });
 
