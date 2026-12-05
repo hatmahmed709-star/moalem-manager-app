@@ -18,6 +18,8 @@
   let syncTimer = null;
   let syncing = false;
   let syncRequested = false;
+  let filesSyncing = false;
+  let filesSyncRequested = false;
   let lastStatus = {
     state: "غير متصل",
     lastSuccessAt: "",
@@ -309,26 +311,73 @@
     return { total: docs.length, failed };
   }
 
-  async function finishSync(userId, payload, lastSuccessAt) {
-    const files = await syncCurriculumFiles(userId, payload);
-    const newerChangesPending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
-    if (files.failed.length || newerChangesPending) {
-      emitStatus({
-        state: files.failed.length ? "بيانات المدرسة متزامنة — بعض ملفات PDF معلّقة" : "تغييرات أحدث بانتظار المزامنة",
-        pending: true,
-        lastError: files.failed.length ? files.failed.slice(0, 3).join(" • ") : "هناك تعديلات أحدث من آخر دفعة مزامنة.",
-        lastSuccessAt: lastSuccessAt || new Date().toISOString()
-      });
-    } else {
-      emitStatus({
-        state: "تمت مزامنة البيانات والملفات",
-        pending: false,
-        conflict: null,
-        lastError: "",
-        lastSuccessAt: lastSuccessAt || new Date().toISOString()
-      });
+  function finishSync(userId, payload, lastSuccessAt) {
+    if (filesSyncing) {
+      filesSyncRequested = true;
+      return;
     }
-    return files;
+    filesSyncing = true;
+    const docs = Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : [];
+    emitStatus({
+      state: docs.length ? "تمت مزامنة بيانات المدرسة — جارٍ نقل ملفات PDF" : "تمت مزامنة البيانات",
+      pending: docs.length > 0,
+      lastError: "",
+      lastSuccessAt: lastSuccessAt || new Date().toISOString()
+    });
+    (async () => {
+      try {
+        const files = await syncCurriculumFiles(userId, payload);
+        const newerChangesPending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
+        if (files.failed.length || newerChangesPending) {
+          emitStatus({
+            state: files.failed.length ? "بيانات المدرسة متزامنة — بعض ملفات PDF معلّقة" : "تغييرات أحدث بانتظار المزامنة",
+            pending: true,
+            lastError: files.failed.length ? files.failed.slice(0, 3).join(" • ") : "هناك تعديلات أحدث من آخر دفعة مزامنة.",
+            lastSuccessAt: lastSuccessAt || new Date().toISOString()
+          });
+        } else {
+          emitStatus({
+            state: "تمت مزامنة البيانات والملفات",
+            pending: false,
+            conflict: null,
+            lastError: "",
+            lastSuccessAt: lastSuccessAt || new Date().toISOString()
+          });
+        }
+      } catch (error) {
+        emitStatus({
+          state: "تمت مزامنة البيانات — تعذرت مزامنة ملفات PDF",
+          pending: true,
+          lastError: error.message || "تعذر نقل ملفات الكتب.",
+          lastSuccessAt: lastSuccessAt || new Date().toISOString()
+        });
+      } finally {
+        filesSyncing = false;
+        if (filesSyncRequested) {
+          filesSyncRequested = false;
+          setTimeout(() => syncNow(), 500);
+        }
+      }
+    })();
+  }
+
+  async function ensureCurriculumFile(documentId) {
+    const session = await currentSession();
+    if (!session?.user) throw new Error("سجّل الدخول أولاً لتنزيل الكتاب.");
+    const id = String(documentId);
+    const localFile = await window.MoalemApp.getCurriculumFile(id);
+    if (localFile) return localFile;
+    const path = session.user.id + "/" + encodeURIComponent(id) + ".pdf";
+    const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
+    if (error) throw error;
+    await window.MoalemApp.putCurriculumFile(id, data);
+    const markerKey = userKey(FILE_MARKER_PREFIX, session.user.id);
+    let markers = {};
+    try { markers = JSON.parse(localStorage.getItem(markerKey) || "{}") || {}; } catch (_) {}
+    const item = (localState().curriculumDocuments || []).find(doc => String(doc.id) === id);
+    markers[id] = String(item?.sizeBytes || data.size || 0) + "|" + String(item?.uploadedAt || "");
+    localStorage.setItem(markerKey, JSON.stringify(markers));
+    return data;
   }
 
   async function queueCurriculumFileDeletion(documentId) {
@@ -564,7 +613,8 @@
     getStatus,
     getConflict,
     resolveConflict,
-    queueCurriculumFileDeletion
+    queueCurriculumFileDeletion,
+    ensureCurriculumFile
   };
 
   try { init(); } catch (error) {
