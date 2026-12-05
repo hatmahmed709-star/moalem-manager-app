@@ -1021,7 +1021,7 @@ async function openStoredCurriculum(id) {
   if(item.status==="LOCAL_READY"&&backendIsConnected()){await uploadCurriculumDocument(item);return;}
   try{
     let file=await getCurriculumFile(id);
-    if(!file){await window.MoalemCloud?.syncNow();file=await getCurriculumFile(id);}
+    if(!file)file=await window.MoalemCloud.ensureCurriculumFile(id);
     if(!file){toast("نسخة الكتاب غير موجودة محلياً أو في التخزين السحابي. أعد المزامنة من الإعدادات.");return;}
     const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=item.fileName||`${item.title}.pdf`;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
   }catch(error){toast(error.message);}
