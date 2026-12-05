@@ -2506,11 +2506,50 @@ function renderOperations() {
 }
 
 function openSettings() {
-  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","تغيير كلمة المرور","تحديث كلمة مرور المدير","password"]];
+  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["☁️","المزامنة","حالة المزامنة والنسخ الاحتياطي والاستعادة","sync"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"],["🔐","تغيير كلمة المرور","تحديث كلمة مرور المدير","password"]];
   openModal("الإعدادات",`<div class="settings-menu">${items.map(([e,t,s,a])=>`<button class="feature-card" data-settings-action="${a}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</div><div class="form-actions"><button id="logout" class="btn danger">تسجيل الخروج</button></div><p class="hint">نظام الدوام وأوقات الحصص والاستراحة داخل «معلومات المدرسة» في تبويب مستقل.</p>`,root=>{
-    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else if(a==="password")openPasswordChange();else navigate(a);});
+    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="sync")openSyncSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else if(a==="password")openPasswordChange();else navigate(a);});
     root.querySelector("#logout").onclick=()=>{if(!confirm("تسجيل الخروج من التطبيق؟"))return;sessionStorage.removeItem("moalem_session");closeModal();showAuth();};
   });
+}
+
+
+function openSyncSettings() {
+  const lastSnapshot=state.settings.lastAutoSnapshotAt?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(state.settings.lastAutoSnapshotAt)):"لا توجد معلومات مسجلة";
+  openModal("المزامنة",`
+    <section class="card">
+      <div class="feature-card" style="margin:0">
+        <span class="emoji">☁️</span>
+        <span><strong>المزامنة السحابية</strong><small>Supabase وGoogle Drive</small></span>
+        <span class="badge" style="position:static;background:var(--warning)">قيد الإعداد</span>
+      </div>
+      <p class="hint" style="margin-top:12px">ربط Google وحده لا يعني أن بيانات المدرسة تُزامَن. يلزم إكمال ربط Supabase لمزامنة السجلات وGoogle Drive لحفظ النسخ المشفرة. لن نعرض حالة «متصل» أو «تمت المزامنة» قبل التحقق الفعلي.</p>
+      <div class="grid two" style="margin-top:12px">
+        <div class="stat-card"><span class="label">حساب Google / Drive</span><strong>غير مربوط من هذا القسم</strong></div>
+        <div class="stat-card"><span class="label">مزامنة Supabase</span><strong>لم تُفعّل بعد</strong></div>
+      </div>
+    </section>
+    <section class="card" style="margin-top:12px">
+      <h3 class="section-title" style="margin-top:0">النسخ الاحتياطي المحلي</h3>
+      <p class="hint">يمكنك حالياً إنشاء نسخة مشفرة وحفظها خارج الهاتف. هذه النسخة اليدوية ليست مزامنة تلقائية مع Google Drive.</p>
+      <p class="hint">آخر نقطة أمان محلية مسجلة: <strong>${escapeHTML(lastSnapshot)}</strong></p>
+      <div class="form-actions">
+        <button id="sync-export-backup" class="btn primary">تنزيل نسخة مشفّرة</button>
+        <label class="btn secondary">استعادة نسخة<input id="sync-import-backup" type="file" accept="application/json" class="hidden"></label>
+      </div>
+    </section>
+    <section class="card" style="margin-top:12px">
+      <h3 class="section-title" style="margin-top:0">المراحل المعتمدة</h3>
+      <ul class="hint">
+        <li>مزامنة بيانات التطبيق عبر Supabase.</li>
+        <li>نسخ احتياطي مشفر تلقائي إلى Google Drive.</li>
+        <li>مزامنة مؤجلة عند انقطاع الإنترنت ومعالجة التعارضات.</li>
+        <li>استعادة كاملة أو انتقائية بعد إعادة تثبيت التطبيق.</li>
+      </ul>
+    </section>`,root=>{
+      root.querySelector("#sync-export-backup").onclick=()=>exportBackup();
+      root.querySelector("#sync-import-backup").onchange=event=>importBackup(event);
+    });
 }
 
 function openSchoolInfoSettings(initialTab="identity") {
