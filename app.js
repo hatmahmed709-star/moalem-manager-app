@@ -339,7 +339,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   if (loading) {
     ["#auth-google","#auth-create","#auth-existing","#auth-form","#auth-switch"].forEach(selector => root.querySelector(selector)?.remove());
     const messageNode = el("auth-message");
-    if (messageNode) { messageNode.textContent = message || "جارٍ استعادة بيانات حسابك..."; messageNode.classList.add("success"); }
+    if (messageNode) { messageNode.textContent = message || "جارٍ استعادة بيانات حسابك..."; messageNode.classList.remove("success", "error"); }
   }
   let quoteIndex = 0;
   window.__authQuoteTimer = setInterval(() => { const q = el("auth-quote"); if (!q) return; quoteIndex = (quoteIndex + 1) % quotes.length; q.textContent = quotes[quoteIndex]; }, 4000);
