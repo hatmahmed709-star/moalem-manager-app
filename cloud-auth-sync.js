@@ -318,9 +318,12 @@
     }
     filesSyncing = true;
     const docs = Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : [];
+    let pendingDeletes = [];
+    try { pendingDeletes = JSON.parse(localStorage.getItem(userKey(FILE_DELETE_PREFIX, userId)) || "[]") || []; } catch (_) {}
+    const hasFileWork = docs.length > 0 || pendingDeletes.length > 0;
     emitStatus({
-      state: docs.length ? "تمت مزامنة بيانات المدرسة — جارٍ نقل ملفات PDF" : "تمت مزامنة البيانات",
-      pending: docs.length > 0,
+      state: hasFileWork ? "تمت مزامنة بيانات المدرسة — جارٍ نقل ملفات PDF" : "تمت مزامنة البيانات",
+      pending: hasFileWork,
       lastError: "",
       lastSuccessAt: lastSuccessAt || new Date().toISOString()
     });
