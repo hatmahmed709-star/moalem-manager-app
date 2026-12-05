@@ -273,6 +273,7 @@ function activateAccount(user) {
   }
   activeDbKey = userKey;
   activeSafetyKey = SAFETY_KEY + "_user_" + user.id;
+  window.MoalemCloud?.setActiveUserId(user.id);
   state = loadState(activeDbKey);
   accountHadLocalData = hasMeaningfulLocalData(state);
   applySettings();
