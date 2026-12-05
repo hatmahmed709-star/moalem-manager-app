@@ -833,3 +833,5 @@ tr:last-child td { border-bottom: 0; }
 .auth-loading::before { content:""; width:16px; height:16px; border:2px solid #d7e0ea; border-top-color:#1d5d96; border-radius:50%; animation:authSpin .7s linear infinite; }
 @keyframes authSpin { to{transform:rotate(360deg)} }
 @media(max-width:380px){.auth-card{padding:18px}.auth-brand h1{font-size:1.35rem}.auth-root{padding-inline:12px}}
+
+.sync-avatar { width:42px; height:42px; flex:0 0 42px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:var(--surface-2); }
