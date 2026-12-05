@@ -11,6 +11,7 @@ const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const cloudAuthSyncJS=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
 const androidManifest=fs.readFileSync(path.join(root,"android/app/src/main/AndroidManifest.xml"),"utf8");
 const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205230606_moalem_app_state_sync_foundation.sql"),"utf8");
+const storageMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205231412_moalem_curriculum_storage.sql"),"utf8");
 
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
@@ -20,6 +21,9 @@ if(!applicationJS.includes("initializeAuthGate()")||!applicationJS.includes("act
 if(!cloudAuthSyncJS.includes('flowType: "pkce"')||!cloudAuthSyncJS.includes('sync_moalem_app_state')||!cloudAuthSyncJS.includes("markPending")||!cloudAuthSyncJS.includes("resolveConflict"))throw new Error("المصادقة الآمنة أو المزامنة أو معالجة التعارض");
 if(!androidManifest.includes('android:scheme="com.alkadisiya.moalem"')||!androidManifest.includes('android:host="auth"')||!androidManifest.includes('android:path="/callback"'))throw new Error("مسار عودة Google إلى Android");
 if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
+if(!storageMigration.includes("public, false")&&!storageMigration.includes("false, 104857600"))throw new Error("حاوية الكتب ليست خاصة");
+if(!storageMigration.includes("storage.foldername(name)")||!storageMigration.includes("moalem-curriculum"))throw new Error("سياسات عزل ملفات الكتب");
+if(!cloudAuthSyncJS.includes("syncCurriculumFiles")||!cloudAuthSyncJS.includes(".storage.from(CURRICULUM_BUCKET)")||!applicationJS.includes("getCurriculumFile")||!applicationJS.includes("queueCurriculumFileDeletion"))throw new Error("مزامنة ملفات PDF من مخزن IndexedDB");
 
 if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route="homework"')||indexHTML.includes('data-route="behavior"'))throw new Error("قسم متابعة ظاهر في التنقل الرئيسي");
 if(!applicationJS.includes('id="teacher-releases"')||!applicationJS.includes('assessment:"نصف السنة"')||!applicationJS.includes('assessment:"نهاية السنة"'))throw new Error("روابط الجدول أو الامتحانات النهائية");
