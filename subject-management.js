@@ -36,7 +36,7 @@ function ensureSubjectRegistry(){
   if(!Array.isArray(state.subjects))state.subjects=[];
   let changed=false;
   if(!state.subjectsInitialized){
-    state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
+    if(!state.subjects.length)state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
     state.subjectsInitialized=true;changed=true;
   }
   const addLegacy=(name,grades=[])=>{
@@ -101,7 +101,7 @@ function openSubjectEditor(id=""){
     root.querySelector("#subject-editor-form").onsubmit=event=>{
       event.preventDefault();const fd=new FormData(event.currentTarget),name=normalizeSubjectName(fd.get("name")),gradeIds=fd.getAll("gradeIds").map(Number),icon=String(fd.get("icon")||"📚").trim()||"📚";
       if(!name||!gradeIds.length){toast("أدخل اسم المادة وحدد صفاً واحداً على الأقل");return;}
-      const duplicate=state.subjects.find(item=>item.id!==subject.id&&item.active!==false&&normalizeSubjectName(item.name).toLocaleLowerCase("ar")===name.toLocaleLowerCase("ar"));
+      const duplicate=state.subjects.find(item=>item.id!==subject.id&&([item.name,...(item.aliases||[])].some(value=>normalizeSubjectName(value).toLocaleLowerCase("ar")===name.toLocaleLowerCase("ar")) ));
       if(duplicate){toast("هذه المادة موجودة بالفعل");return;}
       const oldName=normalizeSubjectName(subject.name);
       if(existing){subject.aliases=[...new Set([...(subject.aliases||[]),oldName].filter(Boolean))];subject.name=name;subject.gradeIds=gradeIds;subject.icon=icon;subject.updatedAt=new Date().toISOString();renameSubjectReferences(subject,oldName,name);}
