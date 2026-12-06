@@ -6,6 +6,8 @@ import path from "node:path";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
+const assetSyncScript=fs.readFileSync(path.join(root,"sync-assets.sh"),"utf8");
+const serviceWorkerJS=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
@@ -19,6 +21,7 @@ const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-r
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
 if(!indexHTML.includes('subject-management.js')||!applicationJS.includes("subjectsInitialized")||!applicationJS.includes("subjectId:row.subjectId||subjectIdForName(row.subject)"))throw new Error("سجل المواد الديناميكي أو تحميله");
+if(!assetSyncScript.includes('cp "$project_dir/subject-management.js" "$asset_dir/subject-management.js"')||!serviceWorkerJS.includes('"./subject-management.js"')||!serviceWorkerJS.includes('"./cloud-auth-sync.js"'))throw new Error("تضمين ملفات المواد والمصادقة في Android والعمل دون إنترنت");
 if(!indexHTML.includes('id="auth-root"')||!indexHTML.includes('vendor/supabase.js')||!indexHTML.includes('cloud-auth-sync.js'))throw new Error("بوابة الدخول أو تحميل مكتبة المصادقة");
 if(!applicationJS.includes("initializeAuthGate()")||!applicationJS.includes("activateAccount")||!applicationJS.includes("window.MoalemApp"))throw new Error("حماية الوصول وربط بيانات الحساب");
 if(!cloudAuthSyncJS.includes('flowType: "pkce"')||!cloudAuthSyncJS.includes('sync_moalem_app_state')||!cloudAuthSyncJS.includes("emailRedirectTo")||!cloudAuthSyncJS.includes("markPending")||!cloudAuthSyncJS.includes("syncRequested")||!cloudAuthSyncJS.includes("filesSyncing")||!cloudAuthSyncJS.includes("waitForCurrentSync")||!cloudAuthSyncJS.includes("resolveConflict")||!applicationJS.includes("setActiveUserId")||!applicationJS.includes("enterAccount"))throw new Error("المصادقة الآمنة أو المزامنة التلقائية أو معالجة التعارض");
