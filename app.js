@@ -585,7 +585,7 @@ function ensurePrimaryClasses() {
     cls.subjectAssignments=[...assignmentMap.values()].slice(0,MAX_CLASS_SUBJECTS);
     cls.subjectQuotas=Object.fromEntries(cls.subjectAssignments.filter(row=>row.weeklyCount>0).map(row=>[row.subject,row.weeklyCount]));
     cls.weeklyTarget=classWeeklyTarget(cls);
-    if(!cls.primarySubject)cls.primarySubject=defaultSubjectForGrade(grade);
+    if(!cls.primarySubject||subjectByName(cls.primarySubject)?.active===false)cls.primarySubject=defaultSubjectForGrade(grade);
     canonical.push(cls);
   }
   for(const item of source){
@@ -942,6 +942,7 @@ function renderMaterials() {
 function gradeLabelFromNumber(gradeLevel) {return GRADES[Math.max(1,Math.min(6,Number(gradeLevel)||1))-1];}
 
 function renderGradeMaterials() {
+  ensurePrimaryClasses();
   const gradeLevel=Math.max(1,Math.min(6,Number(routeContext.gradeLevel)||1)),grade=gradeLabelFromNumber(gradeLevel),cls=state.classes[gradeLevel-1];
   const assignments=classSubjectAssignments(cls),active=activeSubjectsForGrade(gradeLevel),visibleAssignments=assignments.filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false&&active.some(item=>item.id===subject.id):Number(row.weeklyCount)>0||!!row.teacherId;}),localDocuments=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===gradeLevel);
   const subjectRows=visibleAssignments.map(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject),name=subject?.name||row.subject,teacher=byId(state.teachers,row.teacherId);return `<article class="grade-subject-row"><span>${subjectEmoji(name)}</span><div><strong>${escapeHTML(name)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row.weeklyCount)||0} حصة أسبوعية</small></div><b>${Number(row.weeklyCount)||0}</b></article>`;}).join("");
@@ -1592,6 +1593,7 @@ function validateScheduleAssignment({key,shift,classId,day,period,subject,teache
 }
 
 function openQuotaForm(classId) {
+  ensurePrimaryClasses();
   const cls=byId(state.classes,classId); if(!cls)return;
   const returnRoute=currentRoute,returnContext={...routeContext};
   const activeForClass=activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1),existing=classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false&&activeForClass.some(item=>item.id===subject.id):Number(row.weeklyCount)>0||!!row.teacherId;});
