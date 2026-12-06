@@ -9,7 +9,6 @@ let activeAccountId = null;
 let accountHadLocalData = false;
 const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const GRADES = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
-const SUBJECTS = ["الرياضيات", "التربية الإسلامية", "العلوم", "اللغة العربية", "اللغة الإنجليزية", "الاجتماعيات", "الفنية", "الرياضة", "الأخلاقية", "مادة إضافية"];
 const CURRICULUM_SUBJECTS = Object.freeze([
   {key:"MATHEMATICS_GRADE_1",subject:"الرياضيات",grade:1,gradeName:"الأول",icon:"➗"},
   {key:"ISLAMIC_GRADE_2",subject:"التربية الإسلامية",grade:2,gradeName:"الثاني",icon:"📖"},
@@ -1425,7 +1424,7 @@ function renderScheduleGenerator() {
     setTimeout(()=>{
       const result=buildWholeSchoolSchedule();
       if(!result?.schedule||result.unresolved.length){button.disabled=false;button.textContent="⚙️ توليد الجدول الكامل وحفظه";toast(`تعذر توزيع ${result?.unresolved?.length||readiness.totalLessons} حصة؛ راجع أنصبة المعلمين والتفريغ`);return;}
-      rememberSchedule("قبل توليد الجدول الكامل");state.schedule=result.schedule;storeFullSchedule("توليد آلي كامل");
+      rememberSchedule("قبل توليد الجدول الكامل");state.schedule=Object.fromEntries(Object.entries(result.schedule).map(([key,item])=>[key,{...item,subjectId:item.subjectId||subjectIdForName(item.subject)}]));storeFullSchedule("توليد آلي كامل");
       notify("اكتمل توليد الجدول",`تم توزيع وحفظ ${Object.keys(state.schedule).length} حصة لجميع الصفوف.`,"info");toast("تم توليد الجدول الكامل وحفظه بنجاح");renderScheduleGenerator();
     },60);
   });
@@ -1564,7 +1563,7 @@ function openScheduleEditor(key) {
       const problem=validateScheduleAssignment({key,shift,classId,day:Number(day),period:Number(period),subject,teacherId});
       if(problem.hard){toast(problem.hard);return;} if(problem.warning&&!confirm(`${problem.warning}\nهل تريد الحفظ رغم ذلك؟`))return;
       rememberSchedule(current.subject ? "تعديل حصة" : "إضافة حصة");
-      state.schedule[key] = {subject,classId,teacherId,teacher:teacher?.name||"",updatedAt:new Date().toISOString()};
+      state.schedule[key] = {subject,subjectId:subjectIdForName(subject),classId,teacherId,teacher:teacher?.name||"",updatedAt:new Date().toISOString()};
       logOperation(current.subject ? "تعديل حصة" : "إضافة حصة", `${DAYS[Number(day)]}، ${ordinal(Number(period))}: ${subject}`);
       notify("تغيير الجدول",`${classLabel(cls)} • ${DAYS[Number(day)]} • الحصة ${ordinal(Number(period))}: ${subject}`);
       closeModal(); routeContext.classId?renderSchedule():renderWeeklySchedule();
@@ -1643,19 +1642,21 @@ function openQuotaForm(classId) {
     root.querySelector("#copy-quota-to-all").onclick=()=>{
       const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity,state.teachers,GRADES.indexOf(cls.grade)+1);
       if(result.error){toast(`أكمل بيانات الصف الحالي أولاً: ${result.error}`);return;}
-      if(!confirm(`نسخ مواد ومعلمي وحصص ${classLabel(cls)} إلى الصفوف الستة؟\nيمكن تعديل كل صف بعد النسخ.`))return;
-      for(const targetClass of state.classes){
+      const eligible=state.classes.filter(targetClass=>result.rows.every(row=>(subjectById(row.subjectId)||subjectByName(row.subject))?.gradeIds?.includes(GRADES.indexOf(targetClass.grade)+1)));
+      if(!eligible.length){toast("لا يوجد صف آخر يدرس مجموعة المواد نفسها.");return;}
+      if(!confirm(`نسخ مواد ومعلمي وحصص ${classLabel(cls)} إلى ${eligible.length} صفوف متوافقة فقط؟\nلن تتغير الصفوف التي لا تدرس هذه المواد.`))return;
+      for(const targetClass of eligible){
         targetClass.weeklyTarget=result.target;
         targetClass.subjectAssignments=result.rows.map(row=>({...row,id:uid("subject")}));
         targetClass.subjectQuotas=Object.fromEntries(result.activeRows.map(row=>[row.subject,row.weeklyCount]));
       }
-      logOperation("نسخ مواد وحصص إلى جميع الصفوف",`${classLabel(cls)} ← الصفوف الستة`);closeModal();navigate(returnRoute,returnContext);toast("تم النسخ ويمكن تعديل كل صف بصورة مستقلة");
+      logOperation("نسخ مواد وحصص إلى الصفوف المتوافقة",`${classLabel(cls)} ← ${eligible.length} صفوف`);closeModal();navigate(returnRoute,returnContext);toast(`تم النسخ إلى ${eligible.length} صفوف متوافقة`);
     };
     targetInput.oninput=updateSummary;
     root.querySelector("#cancel-quota").onclick=closeModal;
     root.querySelector("#quota-form").onsubmit=e=>{
       e.preventDefault();
-      const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity);
+      const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity,state.teachers,GRADES.indexOf(cls.grade)+1);
       if(result.error){toast(result.error);return;}
       cls.weeklyTarget=result.target;
       cls.subjectAssignments=result.rows;
@@ -1708,7 +1709,7 @@ function generateClassSchedule(classId) {
     }
     candidates.sort((a,b)=>a.score-b.score||a.day-b.day||a.period-b.period);
     const pick=candidates[0];if(!pick){unresolved.push(task.subject);continue;}
-    state.schedule[pick.key]={subject:task.subject,classId,teacherId:pick.teacher.id,teacher:pick.teacher.name,generated:true,updatedAt:new Date().toISOString()};
+    state.schedule[pick.key]={subject:task.subject,subjectId:subjectIdForName(task.subject),classId,teacherId:pick.teacher.id,teacher:pick.teacher.name,generated:true,updatedAt:new Date().toISOString()};
   }
   const message=unresolved.length?`تعذر توزيع ${unresolved.length} حصة: ${unresolved.join("، ")}`:`تم توزيع ${total} حصة بنجاح.`;
   if(unresolved.length)notify("حصص غير موزعة",`${classLabel(cls)}: ${message}`,"danger");
@@ -2312,7 +2313,7 @@ function openPlanForm(plan=null) {
     root.querySelector("#plan-form").onsubmit=event=>{
       event.preventDefault();const fd=new FormData(event.currentTarget),now=new Date().toISOString();
       const fiveE={unitGeneralIdea:String(fd.get("unitGeneralIdea")||""),chapterGeneralIdea:String(fd.get("chapterGeneralIdea")||""),lessonMainIdea:String(fd.get("lessonMainIdea")||""),kwlKnow:String(fd.get("kwlKnow")||""),kwlWant:String(fd.get("kwlWant")||""),kwlLearned:String(fd.get("kwlLearned")||""),engageOutcomes:String(fd.get("engageOutcomes")||""),engageWarmup:String(fd.get("engageWarmup")||""),engagePrior:String(fd.get("engagePrior")||""),engageInterest:String(fd.get("engageInterest")||""),exploreGoal:String(fd.get("exploreGoal")||""),exploreMaterials:String(fd.get("exploreMaterials")||""),explorePreparation:String(fd.get("explorePreparation")||""),exploreSteps:String(fd.get("exploreSteps")||""),exploreInquiry:String(fd.get("exploreInquiry")||"GUIDED"),activityBookReference:String(fd.get("activityBookReference")||""),explainMain:String(fd.get("explainMain")||""),textbookQuestions:String(fd.get("textbookQuestions")||""),boardVocabulary:String(fd.get("boardVocabulary")||""),visualQuestions:String(fd.get("visualQuestions")||""),causeEffect:String(fd.get("causeEffect")||""),criticalThinking:String(fd.get("criticalThinking")||""),evaluateVocabulary:String(fd.get("evaluateVocabulary")||""),scientificBackground:String(fd.get("scientificBackground")||""),elaborateLesson:String(fd.get("elaborateLesson")||""),elaborateChapter:String(fd.get("elaborateChapter")||""),enrichmentTasks:String(fd.get("enrichmentTasks")||"")};
-      const item={...p,id:p.id||uid("plan"),subject:String(fd.get("subject")),grade:String(fd.get("grade")),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")),unit:String(fd.get("unit")),chapter:String(fd.get("chapter")),pages:String(fd.get("pages")),font:String(fd.get("font")),status:String(fd.get("status")),objectives:String(fd.get("objectives")||""),intro:String(fd.get("intro")||""),aids:String(fd.get("aids")||""),method:String(fd.get("method")||""),activity:String(fd.get("activity")||""),evaluation:String(fd.get("evaluation")||""),stage1:fiveE.engageOutcomes,stage2:fiveE.exploreSteps,stage3:fiveE.textbookQuestions,stage4:String(fd.get("stage4")||""),stage5:fiveE.elaborateLesson,fiveE,homework:String(fd.get("homework")||""),notes:String(fd.get("notes")||""),mathActivities:fd.getAll("mathActivities"),image:imageData,createdAt:p.createdAt||now,updatedAt:now};
+      const item={...p,id:p.id||uid("plan"),subject:String(fd.get("subject")),subjectId:subjectIdForName(String(fd.get("subject"))),grade:String(fd.get("grade")),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")),unit:String(fd.get("unit")),chapter:String(fd.get("chapter")),pages:String(fd.get("pages")),font:String(fd.get("font")),status:String(fd.get("status")),objectives:String(fd.get("objectives")||""),intro:String(fd.get("intro")||""),aids:String(fd.get("aids")||""),method:String(fd.get("method")||""),activity:String(fd.get("activity")||""),evaluation:String(fd.get("evaluation")||""),stage1:fiveE.engageOutcomes,stage2:fiveE.exploreSteps,stage3:fiveE.textbookQuestions,stage4:String(fd.get("stage4")||""),stage5:fiveE.elaborateLesson,fiveE,homework:String(fd.get("homework")||""),notes:String(fd.get("notes")||""),mathActivities:fd.getAll("mathActivities"),image:imageData,createdAt:p.createdAt||now,updatedAt:now};
       const ix=state.plans.findIndex(x=>x.id===item.id);if(ix>=0)state.plans[ix]=item;else state.plans.push(item);logOperation(plan?"تعديل خطة دراسية":"إضافة خطة دراسية",`${item.subject}: ${item.title}`);closeModal();renderPlans();
     };
     const del=root.querySelector("#delete-plan");if(del)del.onclick=()=>{if(!confirm("حذف هذه الخطة؟"))return;state.plans=state.plans.filter(x=>x.id!==p.id);logOperation("حذف خطة دراسية",p.title);closeModal();renderPlans();};
