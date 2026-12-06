@@ -105,6 +105,7 @@ const DEFAULT_STATE = {
   },
   classes: [],
   subjects: [],
+  subjectsInitialized: false,
   students: [],
   teachers: [],
   attendance: {},
@@ -922,7 +923,7 @@ function renderMaterials() {
   const aiPlans=(state.aiPlans||[]).length;
   el("main-content").innerHTML=`${renderHeader("المواد الدراسية", "المناهج والكتب والخطط التدريسية المدعومة بالذكاء الاصطناعي")}
     <section class="card materials-hero"><div><span class="pill success">PDF + RAG + تعليم متمايز</span><h2>مركز المواد والتخطيط الذكي</h2><p>ارفع الكتاب الرسمي، اختر المفهوم، ثم أنشئ عشر طرائق تدريسية وثلاثة مسارات تراعي الفروق الفردية.</p></div><span class="materials-hero-icon">🧠</span></section>
-    <section class="materials-stats"><article><strong>${SUBJECTS.length}</strong><span>مواد أساسية</span></article><article><strong>${readyBooks}/${Math.max(CURRICULUM_BOOK_CATALOG.length,localBooks)}</strong><span>كتب جاهزة</span></article><article><strong>${aiPlans}</strong><span>خطط ذكية</span></article></section>
+    <section class="materials-stats"><article><strong>${(state.subjects||[]).filter(item=>item.active!==false).length}</strong><span>مواد مفعلة</span></article><article><strong>${readyBooks}/${Math.max(CURRICULUM_BOOK_CATALOG.length,localBooks)}</strong><span>كتب جاهزة</span></article><article><strong>${aiPlans}</strong><span>خطط ذكية</span></article></section>
     <section class="materials-actions">
       <button class="material-action-card" data-go="curriculumDocuments"><span>📚</span><div><strong>إدارة الكتب والمناهج</strong><small>رفع ملفات PDF وفهرستها إلى مفاهيم</small></div><b>‹</b></button>
       <button class="material-action-card featured" data-go="aiPlanner"><span>✨</span><div><strong>توليد خطة بالذكاء الاصطناعي</strong><small>10 طرائق و3 مسارات متمايزة</small></div><b>‹</b></button>
@@ -930,7 +931,7 @@ function renderMaterials() {
       <button class="material-action-card" data-go="subjectsPeriods"><span>🔁</span><div><strong>مواد وحصص الصفوف</strong><small>عشر مواد مع النسخ إلى الصفوف الستة</small></div><b>‹</b></button>
     </section>
     <h2 class="section-title">المواد حسب الصف</h2>
-    <section class="grade-material-grid">${GRADES.map((grade,index)=>{const count=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===index+1).length;return `<button class="grade-material-card" data-material-grade="${index+1}"><span>${index+1}</span><div><strong>الصف ${grade}</strong><small>${SUBJECTS.length} مواد • ${count} كتاب مرفوع</small></div><b>‹</b></button>`;}).join("")}</section>
+    <section class="grade-material-grid">${GRADES.map((grade,index)=>{const count=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===index+1).length;return `<button class="grade-material-card" data-material-grade="${index+1}"><span>${index+1}</span><div><strong>الصف ${grade}</strong><small>${activeSubjectsForGrade(index+1).length} مواد مفعلة • ${count} كتاب مرفوع</small></div><b>‹</b></button>`;}).join("")}</section>
     <section class="card backend-status ${backendIsConnected()?"connected":""}"><div><strong>${backendIsConnected()?"المحرك متصل":"المحرك غير متصل"}</strong><small>${backendIsConnected()?escapeHTML(normalizedBackendUrl()):"يمكن إدارة المواد محلياً؛ التوليد والفهرسة يحتاجان خادماً منشوراً."}</small></div><button id="materials-connect" class="btn ${backendIsConnected()?"secondary":"primary"}">${backendIsConnected()?"إدارة الاتصال":"ربط الخادم"}</button></section>`;
   el("materials-connect").onclick=openBackendConnection;
   document.querySelectorAll("[data-material-grade]").forEach(button=>button.onclick=()=>navigate("gradeMaterials",{gradeLevel:Number(button.dataset.materialGrade)}));
