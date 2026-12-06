@@ -541,6 +541,7 @@ function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity
   if(target>capacity)return {error:`الحد الأعلى ${capacity} حصة وفق أيام وحصص الأسبوع`};
   const rows=sourceRows.map(row=>({
     id:row.id||uid("subject"),
+    subjectId:row.subjectId||subjectIdForName(row.subject),
     subject:String(row.subject||"").replace(/\s+/g," ").trim(),
     teacherId:String(row.teacherId||""),
     weeklyCount:Math.max(0,Number(row.weeklyCount)||0)
@@ -548,6 +549,9 @@ function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity
   if(!rows.length)return {error:"أضف مادة واحدة على الأقل"};
   if(rows.length>MAX_CLASS_SUBJECTS)return {error:"الحد الأعلى عشر مواد"};
   if(rows.some(row=>!row.subject))return {error:"اكتب اسم المادة في جميع الخانات المستخدمة"};
+  const unknownSubject=rows.find(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return !subject||subject.active===false;});
+  if(unknownSubject)return {error:`المادة «${unknownSubject.subject}» غير مسجلة أو متوقفة. أضفها أو فعّلها من قسم المواد التي أدرسها أولاً.`};
+  rows.forEach(row=>row.subjectId=subjectIdForName(row.subject));
   if(rows.some(row=>row.weeklyCount>15))return {error:"الحد الأعلى للمادة الواحدة 15 حصة"};
   const names=rows.map(row=>row.subject.toLocaleLowerCase("ar"));
   if(new Set(names).size!==names.length)return {error:"لا يمكن تكرار المادة نفسها مرتين"};
