@@ -52,9 +52,11 @@ function ensureSubjectRegistry(){
     for(const [name,count] of Object.entries(cls.subjectQuotas||{}))if(Number(count)>0)addLegacy(name,grade?[grade]:[]);
   }
   for(const [key,item] of Object.entries(state.schedule||{})){const parts=key.split("|"),cls=(state.classes||[]).find(c=>c.id===parts[1]),grade=GRADES.indexOf(cls?.grade)+1;addLegacy(item?.subject,grade?[grade]:[]);}
-  for(const row of state.grades||[]){const cls=(state.classes||[]).find(c=>c.id===row.classId);const grade=GRADES.indexOf(cls?.grade)+1;addLegacy(row.subject,grade?[grade]:[]);}
+  for(const row of state.grades||[]){const cls=(state.classes||[]).find(c=>c.id===row.classId);const grade=GRADES.indexOf(cls?.grade)+1;addLegacy(row.subjectName||row.subject,grade?[grade]:[]);}
+  for(const key of Object.keys(state.homework||{})){const parts=key.split("|"),cls=(state.classes||[]).find(c=>c.id===parts[1]),grade=GRADES.indexOf(cls?.grade)+1;addLegacy(parts.at(-1),grade?[grade]:[]);}
+  for(const [key,item] of Object.entries(state.scheduleHistory||{}))for(const [scheduleKey,slot] of Object.entries(item.schedule||{})){const cls=(state.classes||[]).find(c=>c.id===scheduleKey.split("|")[1]),grade=GRADES.indexOf(cls?.grade)+1;addLegacy(slot?.subject,grade?[grade]:[]);}
   for(const row of state.curriculumDocuments||[]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));addLegacy(row.subjectName||meta?.subject||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:meta?[meta.grade]:[]);}
-  for(const row of [...(state.aiPlans||[]),...(state.plans||[])]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));if(meta)addLegacy(meta.subject,[meta.grade]);else addLegacy(row.subjectName||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:[]);}
+  for(const row of [...(state.aiPlans||[]),...(state.plans||[]),...(state.questionBank||[]),...(state.assessments||[]),...(state.educationalAids||[])]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));const registered=subjectById(row.subjectId);if(meta)addLegacy(row.subjectName||meta.subject,[Number(row.gradeLevel)||meta.grade]);else addLegacy(row.subjectName||registered?.name||row.subject,Number(row.gradeLevel||row.grade)?[Number(row.gradeLevel||row.grade)]:[]);}
   for(const subject of state.subjects){
     subject.name=normalizeSubjectName(subject.name);subject.gradeIds=[...new Set((subject.gradeIds||[]).map(Number).filter(n=>n>=1&&n<=6))];subject.aliases=Array.isArray(subject.aliases)?subject.aliases:[];
     subject.active=subject.active!==false;subject.icon=subject.icon||"📚";
