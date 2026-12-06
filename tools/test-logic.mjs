@@ -8,6 +8,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
+const assessmentPrintStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
 const cloudAuthSyncJS=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
 const androidManifest=fs.readFileSync(path.join(root,"android/app/src/main/AndroidManifest.xml"),"utf8");
 const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205230606_moalem_app_state_sync_foundation.sql"),"utf8");
@@ -37,13 +38,21 @@ if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes(
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
-const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null},window:{},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
+const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},head:{appendChild:()=>{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]},window:{scrollTo:()=>{}},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);
 const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
 for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
+
+const islamicQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("ISLAMIC_GRADE_2","الحديث الشريف",6,"متوسط",123)',context);
+if(islamicQuestions.length!==6||islamicQuestions.some(q=>!q.requiresTeacherReview||!q.sourceNote||["قصير","مقارنة","رسم"].includes(q.type)))throw new Error("توليد أسئلة الإسلامية يجب أن يستخدم قوالب إسلامية مع مراجعة النص المقرر");
+const mathQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("MATHEMATICS_GRADE_1","الجمع",4,"متوسط",123)',context);
+if(mathQuestions.length!==4||mathQuestions.some(q=>q.grade!==1||q.type!=="جمع"))throw new Error("توليد أسئلة رياضيات الأول");
+const scienceQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("SCIENCE_GRADE_3","دورة حياة النبات",3,"متوسط",123)',context);
+if(scienceQuestions.length!==3||scienceQuestions.some(q=>q.grade!==3))throw new Error("توليد أسئلة علوم الثالث");
+if(!assessmentPrintStudioJS.includes('escapeHTML(s.fullName)')||!assessmentPrintStudioJS.includes('key:gradeKey(s.id,subject,assessment,date)')||!assessmentPrintStudioJS.includes('(rawScore/a.questionsPerForm)*10'))throw new Error("ربط اسم التلميذ أو ترحيل درجة الاختبار إلى سجل الدرجات من 10");
 
 
 const result=vm.runInContext(`(()=>{
