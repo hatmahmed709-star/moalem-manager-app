@@ -55,7 +55,7 @@ function ensureSubjectRegistry(){
   for(const row of state.grades||[]){const cls=(state.classes||[]).find(c=>c.id===row.classId);const grade=GRADES.indexOf(cls?.grade)+1;addLegacy(row.subjectName||row.subject,grade?[grade]:[]);}
   for(const key of Object.keys(state.homework||{})){const parts=key.split("|"),cls=(state.classes||[]).find(c=>c.id===parts[1]),grade=GRADES.indexOf(cls?.grade)+1;addLegacy(parts.at(-1),grade?[grade]:[]);}
   for(const [key,item] of Object.entries(state.scheduleHistory||{}))for(const [scheduleKey,slot] of Object.entries(item.schedule||{})){const cls=(state.classes||[]).find(c=>c.id===scheduleKey.split("|")[1]),grade=GRADES.indexOf(cls?.grade)+1;addLegacy(slot?.subject,grade?[grade]:[]);}
-  for(const row of state.curriculumDocuments||[]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));addLegacy(row.subjectName||meta?.subject||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:meta?[meta.grade]:[]);}
+  for(const row of state.curriculumDocuments||[]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject)),registered=subjectById(row.subjectId);addLegacy(row.subjectName||meta?.subject||registered?.name||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:meta?[meta.grade]:[]);}
   for(const row of [...(state.aiPlans||[]),...(state.plans||[]),...(state.questionBank||[]),...(state.assessments||[]),...(state.educationalAids||[])]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));const registered=subjectById(row.subjectId);if(meta)addLegacy(row.subjectName||meta.subject,[Number(row.gradeLevel)||meta.grade]);else addLegacy(row.subjectName||registered?.name||row.subject,Number(row.gradeLevel||row.grade)?[Number(row.gradeLevel||row.grade)]:[]);}
   for(const subject of state.subjects){
     subject.name=normalizeSubjectName(subject.name);subject.gradeIds=[...new Set((subject.gradeIds||[]).map(Number).filter(n=>n>=1&&n<=6))];subject.aliases=Array.isArray(subject.aliases)?subject.aliases:[];
@@ -64,7 +64,7 @@ function ensureSubjectRegistry(){
   const mapId=name=>subjectIdForName(name);
   for(const cls of state.classes||[])for(const row of cls.subjectAssignments||[]){const id=mapId(row.subject);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
   for(const [key,item] of Object.entries(state.schedule||{})){const id=mapId(item?.subject);if(id&&item.subjectId!==id){item.subjectId=id;changed=true;}}
-  for(const collection of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of collection||[]){const name=row.subjectName||CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject))?.subject||row.subject;const id=row.subjectId||mapId(name);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
+  for(const collection of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of collection||[]){const name=row.subjectName||CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject))?.subject||subjectById(row.subjectId)?.name||row.subject;const id=row.subjectId||mapId(name);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
   if(changed)persist();
   return state.subjects;
 }
