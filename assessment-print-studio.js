@@ -56,7 +56,51 @@
       return {text:advanced?`فسر كيف تستمر ${topic} ولا تتوقف عند الفرد الواحد.`:`أكمل مخطط ${topic} برسم المراحل ووضع أسهم بينها.`,answer:advanced?"بالتكاثر وبدء جيل جديد.":stages.join(" ← "),type:advanced?"تفكير":"رسم"};}
     const base=[{text:`اكتب مثالين مرتبطين بموضوع «${topic}».`,answer:"تراجع وفق الكتاب",type:"قصير"},{text:`قارن بين عنصرين من «${topic}» بصفة واحدة.`,answer:"تراجع وفق الكتاب",type:"مقارنة"},{text:`ارسم مخططاً بسيطاً يوضح «${topic}».`,answer:"رسم صحيح وفق الدرس",type:"رسم"}];return base[i%base.length];
   }
-  function generateQuestions(subject,topic,count,difficulty,seed){const r=rand(seed),meta=subjectMeta(subject),out=[];for(let i=0;i<count;i++){const q=meta.grade===1?mathQuestion(topic,i,r,difficulty):scienceQuestion(topic,i,r,difficulty);out.push({...q,id:uid("q"),subject,grade:meta.grade,topic,difficulty,score:1,createdAt:new Date().toISOString()});}return out;}
+  function islamicQuestion(topic,i){
+    const prompts={
+      "القرآن الكريم":[
+        {text:"اقرأ الآيات المقررة ثم اكتب اسم السورة.",answer:"يُراجع وفق السورة المقررة في الكتاب.",type:"قرآن"},
+        {text:"اكتب آية من النص المقرر تدل على المعنى الذي درسته.",answer:"تُراجع حرفياً من النص المقرر.",type:"استشهاد"},
+        {text:"ما الفكرة أو التوجيه الذي تعلمته من الآيات المقررة؟",answer:"إجابة التلميذ وفق شرح الدرس.",type:"فهم"}
+      ],
+      "الحديث الشريف":[
+        {text:"أكمل الحديث الشريف المقرر في الكتاب.",answer:"يُراجع حرفياً من نص الحديث المقرر.",type:"حديث"},
+        {text:"اذكر توجيهاً واحداً ورد في الحديث المقرر.",answer:"وفق نص الحديث وشرحه في الكتاب.",type:"فهم"},
+        {text:"كيف تطبق ما تعلمته من الحديث في المدرسة؟",answer:"إجابة مناسبة مرتبطة بمعنى الحديث المقرر.",type:"تطبيق"}
+      ],
+      "العقائد والعبادات":[
+        {text:"عرّف المفهوم الذي درسته في هذا الموضوع.",answer:"وفق التعريف الوارد في الكتاب.",type:"تعريف"},
+        {text:"اذكر مثالاً صحيحاً من الدرس يوضح الموضوع.",answer:"وفق أمثلة الكتاب.",type:"تذكر"},
+        {text:"لماذا نلتزم بما تعلمناه في هذا الموضوع؟",answer:"إجابة مناسبة وفق شرح الدرس.",type:"تعليل"}
+      ],
+      "السيرة":[
+        {text:"اذكر حدثاً من أحداث السيرة الواردة في الدرس.",answer:"وفق تسلسل أحداث الدرس في الكتاب.",type:"تذكر"},
+        {text:"ما الصفة التي نتعلمها من الموقف الوارد في الدرس؟",answer:"وفق الموقف المقرر.",type:"قيمة"},
+        {text:"رتب حدثين من أحداث الدرس كما وردا في الكتاب.",answer:"وفق ترتيب النص المقرر.",type:"ترتيب"}
+      ],
+      "الآداب":[
+        {text:"اذكر أدباً من الآداب التي تعلمتها في الدرس.",answer:"وفق الآداب الواردة في الكتاب.",type:"تذكر"},
+        {text:"اختر موقفاً مدرسياً وبيّن كيف تطبق الأدب الذي درسته.",answer:"تطبيق صحيح لمعنى الدرس.",type:"تطبيق"},
+        {text:"ما أثر الالتزام بهذا الأدب في التعامل مع الآخرين؟",answer:"إجابة مناسبة لمعنى الدرس.",type:"فهم"}
+      ],
+      "الحفظ":[
+        {text:"اكتب أو سمّع المقطع المطلوب حفظه من النص المقرر.",answer:"مطابقة النص المقرر دون تغيير.",type:"حفظ"},
+        {text:"أكمل موضعاً يحدده المعلم من النص المحفوظ.",answer:"وفق النص المقرر.",type:"إكمال"}
+      ],
+      "التلاوة":[
+        {text:"اقرأ المقطع المحدد من النص المقرر قراءة سليمة.",answer:"تُقيّم سلامة التلاوة وفق النص المقرر.",type:"تلاوة"},
+        {text:"اقرأ الكلمات التي يحددها المعلم من النص المقرر.",answer:"وفق ضبط الكلمات في المصحف/الكتاب.",type:"قراءة"}
+      ],
+      "المعاني":[
+        {text:"اشرح معنى مفردة يحددها المعلم من النص المقرر.",answer:"وفق معاني المفردات في الكتاب.",type:"معاني"},
+        {text:"صل المفردة بمعناها الصحيح من درس اليوم.",answer:"وفق مفردات الدرس المقرر.",type:"مطابقة"}
+      ]
+    };
+    const list=prompts[topic]||[{text:`أجب عن سؤال من موضوع «${topic}» بالرجوع إلى النص المقرر.`,answer:"وفق الكتاب المقرر.",type:"إجابة قصيرة"}];
+    const base=list[i%list.length];
+    return {...base,requiresTeacherReview:true,sourceNote:"يلزم مراجعة النص الحرفي في الكتاب قبل اعتماد السؤال."};
+  }
+  function generateQuestions(subject,topic,count,difficulty,seed){const r=rand(seed),meta=subjectMeta(subject),out=[];for(let i=0;i<count;i++){const q=meta.key==="ISLAMIC_GRADE_2"?islamicQuestion(topic,i):meta.grade===1?mathQuestion(topic,i,r,difficulty):scienceQuestion(topic,i,r,difficulty);out.push({...q,id:uid("q"),subject,grade:meta.grade,topic,difficulty,score:1,createdAt:new Date().toISOString()});}return out;}
 
   function renderAssessmentStudio(){ensureStudioState();
     el("main-content").innerHTML=`${renderHeader("استوديو الأسئلة والاختبارات","اختر الموضوع وأنشئ حتى 10 نماذج مع ربط الصف والدرجات")}${studioBack()}
@@ -70,7 +114,7 @@
     document.querySelectorAll("[data-open-assessment]").forEach(b=>b.onclick=()=>openAssessment(state.assessments.find(x=>x.id===b.dataset.openAssessment)));
   }
   function openAssessment(a){if(!a)return;openModal(`${a.kind} – ${a.topic}`,`<div class="no-print"><label>النموذج <select id="exam-form-select">${a.forms.map((f,i)=>`<option value="${i}">${f.label}</option>`).join("")}</select></label> <button id="exam-print" class="btn primary">🖨️ طباعة A4</button> <button id="exam-grades" class="btn secondary">📚 إدخال الدرجات</button></div><div id="exam-preview"></div>`,root=>{const select=root.querySelector("#exam-form-select"),preview=root.querySelector("#exam-preview");const draw=()=>{const f=a.forms[Number(select.value)];preview.innerHTML=`<article class="exam-sheet"><header><strong>${escapeHTML(state.settings.schoolName)}</strong><span>${escapeHTML(a.kind)} – ${escapeHTML(a.topic)} – نموذج ${f.label}</span><small>الاسم: ____________________ الصف: ${subjectMeta(a.subject).gradeName} التاريخ: __________</small></header><ol>${f.questions.map(q=>`<li>${escapeHTML(q.text)} <span class="answer-space">________________</span></li>`).join("")}</ol><details><summary>مفتاح الإجابة للمعلم</summary><ol>${f.questions.map(q=>`<li>${escapeHTML(q.answer)}</li>`).join("")}</ol></details></article>`;};draw();select.onchange=draw;root.querySelector("#exam-print").onclick=()=>printHtml(preview.innerHTML,`${a.kind} - ${a.topic}`);root.querySelector("#exam-grades").onclick=()=>openAssessmentGrades(a);});}
-  function openAssessmentGrades(a){const pupils=state.students.filter(s=>s.classId===a.classId);openModal("درجات الاختبار",pupils.length?`<form id="assessment-grades-form"><p>${escapeHTML(a.kind)} • ${escapeHTML(a.topic)} — الدرجة من ${a.questionsPerForm}</p>${pupils.map(s=>`<div class="field inline-grade"><label>${escapeHTML(s.name)}</label><input type="number" min="0" max="${a.questionsPerForm}" step="0.5" name="${s.id}"><select name="form_${s.id}">${a.forms.map(f=>`<option>${f.label}</option>`).join("")}</select></div>`).join("")}<button class="btn primary block">اعتماد وإضافة لسجل الدرجات</button></form>`:emptyState("👦🏻","لا يوجد تلاميذ في الصف","أضف التلاميذ أولاً."),root=>{root.querySelector("#assessment-grades-form")?.addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.currentTarget);for(const s of pupils){const raw=fd.get(s.id);if(raw==="")continue;const old=state.grades.find(g=>g.assessmentId===a.id&&g.studentId===s.id);const record={id:old?.id||uid("grade"),studentId:s.id,classId:a.classId,subject:subjectMeta(a.subject).subject,type:a.kind,date:todayISO(),score:Number(raw),maxScore:a.questionsPerForm,assessmentId:a.id,assessmentForm:String(fd.get(`form_${s.id}`)||"A"),topic:a.topic};if(old)Object.assign(old,record);else state.grades.push(record);}a.status="APPROVED";logOperation("اعتماد درجات اختبار",`${a.kind} • ${a.topic}`);closeModal();toast("أضيفت الدرجات إلى سجل الدرجات");});});}
+  function openAssessmentGrades(a){const pupils=state.students.filter(s=>s.classId===a.classId);openModal("درجات الاختبار",pupils.length?`<form id="assessment-grades-form"><p>${escapeHTML(a.kind)} • ${escapeHTML(a.topic)} — الدرجة من ${a.questionsPerForm}</p>${pupils.map(s=>`<div class="field inline-grade"><label>${escapeHTML(s.fullName)}</label><input type="number" min="0" max="${a.questionsPerForm}" step="0.5" name="${s.id}"><select name="form_${s.id}">${a.forms.map(f=>`<option>${f.label}</option>`).join("")}</select></div>`).join("")}<button class="btn primary block">اعتماد وإضافة لسجل الدرجات</button></form>`:emptyState("👦🏻","لا يوجد تلاميذ في الصف","أضف التلاميذ أولاً."),root=>{root.querySelector("#assessment-grades-form")?.addEventListener("submit",e=>{e.preventDefault();const fd=new FormData(e.currentTarget);for(const s of pupils){const raw=fd.get(s.id);if(raw==="")continue;const old=state.grades.find(g=>g.assessmentId===a.id&&g.studentId===s.id);const rawScore=Number(raw);if(!Number.isFinite(rawScore)||rawScore<0||rawScore>a.questionsPerForm){toast(`درجة غير صالحة للتلميذ ${s.fullName}`);return;}const subject=subjectMeta(a.subject).subject,date=todayISO(),assessment=({ "اختبار أسبوعي":"أسبوعي","اختبار شهري":"شهري","اختبار يومي":"يومي","ورقة عمل":"يومي","مراجعة":"يومي","علاجي":"يومي","إثرائي":"يومي" })[a.kind]||"يومي",score=Math.round((rawScore/a.questionsPerForm)*10*100)/100;const record={id:old?.id||uid("grade"),key:gradeKey(s.id,subject,assessment,date),studentId:s.id,classId:a.classId,subject,assessment,type:a.kind,date,score,rawScore,maxScore:10,rawMaxScore:a.questionsPerForm,assessmentId:a.id,assessmentForm:String(fd.get(`form_${s.id}`)||"A"),topic:a.topic,source:"استوديو الاختبارات"};if(old)Object.assign(old,record);else state.grades.push(record);}a.status="APPROVED";logOperation("اعتماد درجات اختبار",`${a.kind} • ${a.topic}`);closeModal();toast("أضيفت الدرجات إلى سجل الدرجات");});});}
 
   function aidTemplates(subject,topic){const science=subject.startsWith("SCIENCE"),life=topic.includes("دورة حياة");if(science&&life)return [
     {name:`ملصق ${topic}`,kind:"ملصق جداري",materials:"صور المراحل، ورق A4، لاصق",steps:"اطبع المراحل بحجم كبير، رتبها بأسهم، ثم ناقش انتقال الكائن من مرحلة إلى أخرى."},
