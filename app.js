@@ -520,13 +520,13 @@ function classSubjectAssignments(cls) {
 }
 
 function classSubjectOptions(cls) {
-  const configured=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject).filter(Boolean);
+  const configured=classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false:Number(row.weeklyCount)>0||!!row.teacherId;}).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject).filter(Boolean);
   const active=activeSubjectsForGrade(GRADES.indexOf(cls?.grade)+1).map(item=>item.name);
   return [...new Set([...active,...configured])];
 }
 
 function allSubjectOptions() {
-  const configured=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject)).filter(Boolean);
+  const configured=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false:Number(row.weeklyCount)>0||!!row.teacherId;}).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject)).filter(Boolean);
   return [...new Set([...(state.subjects||[]).filter(item=>item.active!==false).map(item=>item.name),...configured])];
 }
 
@@ -946,7 +946,7 @@ function renderGradeMaterials() {
   el("main-content").innerHTML=`${renderHeader(`مواد الصف ${grade}`, "المناهج والمفاهيم وربط الصف والخطة والجدول")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="grade-subject-manager" class="btn secondary">📚 إدارة المواد</button><button id="grade-material-settings" class="btn primary">⚙️ مواد وحصص هذا الصف</button></div>
     <nav class="grade-tabs" aria-label="اختيار الصف">${GRADES.map((name,index)=>`<button class="${index+1===gradeLevel?"active":""}" data-grade-tab="${index+1}">${index+1}<small>${name}</small></button>`).join("")}</nav>
-    <section class="card grade-material-summary"><div><span class="pill success">الصف ${grade}</span><h2>${assignments.length} مواد مرتبطة</h2><p>${localDocuments.length} كتاب محفوظ • ترتبط هذه الصفحة بسجل الصف والخطة اليومية والحصة في الجدول.</p></div><span>${gradeLevel}</span></section>
+    <section class="card grade-material-summary"><div><span class="pill success">الصف ${grade}</span><h2>${visibleAssignments.length} مواد مرتبطة</h2><p>${localDocuments.length} كتاب محفوظ • ترتبط هذه الصفحة بسجل الصف والخطة اليومية والحصة في الجدول.</p></div><span>${gradeLevel}</span></section>
     <section class="grade-integration-actions no-print"><button id="grade-open-class" class="btn secondary">👦🏻 التلاميذ والمتابعة</button><button id="grade-open-plans" class="btn secondary">📝 الخطط الدراسية</button><button id="grade-open-schedule" class="btn secondary">🗓️ الجدول اليومي</button></section>
     <h2 class="section-title">مواد الصف</h2><section class="grade-subject-list">${subjectRows}</section>
     <h2 class="section-title">الكتب والمفاهيم المستخرجة</h2><section id="grade-curriculum-outline">${backendIsConnected()?'<div class="loading-state">جارٍ تحميل فهرس الصف الكامل...</div>':localDocuments.length?localDocuments.map(item=>`<article class="curriculum-book"><span class="curriculum-book-icon">📚</span><div><strong>${escapeHTML(item.title)}</strong><small>${curriculumStatusLabel(item.status)}</small></div></article>`).join(""):emptyState("📖","لا توجد كتب مفهرسة لهذا الصف","يمكن رفع الكتب المتاحة، وتبقى المواد العشر قابلة للإدارة حتى للصفين الخامس والسادس.")}</section>`;
@@ -1007,9 +1007,9 @@ async function indexAllCurriculumDocuments() {
 }
 
 function openCurriculumUpload(catalog=null) {
-  const selected=catalog?.subjectEnum||CURRICULUM_SUBJECTS[0].key;
+  const availableSubjects=curriculumSubjectOptions(),selected=catalog?.subjectEnum||availableSubjects[0]?.key||"";
   openModal("رفع كتاب أو نشاط PDF",`<form id="curriculum-upload-form">
-    <div class="grid two"><div class="field"><label>المادة والصف</label><select name="subjectEnum">${CURRICULUM_SUBJECTS.map(item=>`<option value="${item.key}" ${item.key===selected?"selected":""}>${item.subject} – الصف ${item.gradeName}</option>`).join("")}</select></div><div class="field"><label>نوع الكتاب</label><select name="role"><option value="TEXTBOOK" ${catalog?.role==="TEXTBOOK"?"selected":""}>كتاب المنهج</option><option value="ACTIVITY_BOOK" ${catalog?.role==="ACTIVITY_BOOK"?"selected":""}>كتاب النشاط</option><option value="EXERCISE_BOOK" ${catalog?.role==="EXERCISE_BOOK"?"selected":""}>كتاب التمرينات</option></select></div></div>
+    <div class="grid two"><div class="field"><label>المادة والصف</label><select name="subjectEnum">${curriculumSubjectOptions().map(item=>`<option value="${item.key}" ${item.key===selected?"selected":""}>${item.subject} – الصف ${item.gradeName}</option>`).join("")}</select></div><div class="field"><label>نوع الكتاب</label><select name="role"><option value="TEXTBOOK" ${catalog?.role==="TEXTBOOK"?"selected":""}>كتاب المنهج</option><option value="ACTIVITY_BOOK" ${catalog?.role==="ACTIVITY_BOOK"?"selected":""}>كتاب النشاط</option><option value="EXERCISE_BOOK" ${catalog?.role==="EXERCISE_BOOK"?"selected":""}>كتاب التمرينات</option></select></div></div>
     <div class="field"><label>عنوان الكتاب</label><input name="title" required value="${escapeHTML(catalog?.title||"")}" placeholder="مثال: كتاب العلوم – الصف الثالث"></div>
     <div class="field"><label>ملف PDF</label><input name="file" type="file" accept="application/pdf,.pdf" required><span class="hint">الحد الأعلى 50 ميغابايت. يُحفظ محلياً ويُزامن تلقائياً مع حسابك عند توفر الإنترنت.</span></div>
     <div class="form-actions"><button class="btn primary" type="submit">حفظ${backendIsConnected()?" ورفع وفهرسة":" على الجهاز"}</button></div>
@@ -1019,7 +1019,7 @@ function openCurriculumUpload(catalog=null) {
       if(!(file instanceof File)||!file.name.toLowerCase().endsWith(".pdf")){toast("اختر ملف PDF صحيحاً");return;}
       if(file.size>50*1024*1024){toast("حجم الملف أكبر من 50 ميغابايت");return;}
       const meta=curriculumSubjectMeta(String(fd.get("subjectEnum"))),id=uid("book");
-      const item={id,title:String(fd.get("title")||"").trim(),catalogTitle:catalog?.title||"",subjectEnum:meta.key,gradeLevel:meta.grade,role:String(fd.get("role")),fileName:file.name,sizeBytes:file.size,status:"LOCAL_READY",uploadedAt:new Date().toISOString(),serverDocumentId:"",nodeCount:0,error:""};
+      const item={id,title:String(fd.get("title")||"").trim(),catalogTitle:catalog?.title||"",subjectId:meta.subjectId,subjectName:meta.subject,subjectEnum:meta.key,gradeLevel:meta.grade,role:String(fd.get("role")),fileName:file.name,sizeBytes:file.size,status:"LOCAL_READY",uploadedAt:new Date().toISOString(),serverDocumentId:"",nodeCount:0,error:""};
       button.disabled=true;button.textContent="جارٍ حفظ الكتاب...";
       try{await putCurriculumFile(id,file);state.curriculumDocuments.push(item);logOperation("حفظ كتاب منهجي",`${item.title} • ${item.fileName}`);closeModal();if(backendIsConnected())await uploadCurriculumDocument(item,file);else{notify("كتاب محفوظ",`${item.title} محفوظ محلياً وتتم مزامنته تلقائياً مع حسابك. فهرسة الذكاء الاصطناعي تحتاج ربط الخادم بشكل منفصل.`);renderCurriculumDocuments();}}
       catch(error){toast(error.message);button.disabled=false;button.textContent="حفظ الكتاب";}
@@ -1592,7 +1592,7 @@ function validateScheduleAssignment({key,shift,classId,day,period,subject,teache
 function openQuotaForm(classId) {
   const cls=byId(state.classes,classId); if(!cls)return;
   const returnRoute=currentRoute,returnContext={...routeContext};
-  const activeForClass=activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1),existing=classSubjectAssignments(cls).filter(row=>activeForClass.some(subject=>subject.id===row.subjectId)||Number(row.weeklyCount)>0||row.teacherId);
+  const activeForClass=activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1),existing=classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false&&activeForClass.some(item=>item.id===subject.id):Number(row.weeklyCount)>0||!!row.teacherId;});
   const starterSubjects=activeForClass.map(subject=>({id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0}));
   const draft=(existing.length?existing:starterSubjects).map(row=>({...row}));
   const capacity=Number(state.settings.periodsPerDay)*DAYS.length;
@@ -1605,7 +1605,7 @@ function openQuotaForm(classId) {
     <div class="notice compact-notice">تظهر المواد المفعلة لهذا الصف فقط. أضف المادة من قسم «المواد التي أدرسها» أولاً، ثم حدد المعلم وعدد الحصص.</div>
     <div class="quota-columns" aria-hidden="true"><span>اسم المادة</span><span>اسم المعلم</span><span>الحصص</span><span></span></div>
     <div id="quota-rows" class="quota-rows"></div>
-    <datalist id="subject-suggestions">${SUBJECTS.map(subject=>`<option value="${escapeHTML(subject)}"></option>`).join("")}</datalist>
+    <datalist id="subject-suggestions">${allSubjectOptions().map(subject=>`<option value="${escapeHTML(subject)}"></option>`).join("")}</datalist>
     <div class="quota-footer"><button id="add-quota-row" class="btn secondary" type="button">＋ إضافة مادة</button><small id="quota-row-count" class="hint"></small></div>
     <div class="form-actions"><button class="btn primary" type="submit">حفظ مواد وحصص الصف</button><button class="btn secondary" type="button" id="cancel-quota">إلغاء</button></div>
   </form>`,root=>{
