@@ -64,7 +64,7 @@ const THEMES = [
 ];
 
 const DEFAULT_STATE = {
-  version: 9,
+  version: 10,
   settings: {
     schoolName: "مدرسة القادسية الابتدائية للبنين",
     teacherName: "الأستاذ أكرم حاتم الغزالي",
@@ -104,6 +104,7 @@ const DEFAULT_STATE = {
     geminiRememberKey: true
   },
   classes: [],
+  subjects: [],
   students: [],
   teachers: [],
   attendance: {},
@@ -184,7 +185,7 @@ function loadState(storageKey = activeDbKey) {
 }
 
 function persist(options = {}) {
-  state.version = 9;
+  state.version = 10;
   delete state.security;
   localStorage.setItem(activeDbKey, JSON.stringify(state));
   applySettings();
@@ -474,9 +475,9 @@ function bindGlobalEvents() {
 function navigate(route, context = {}) {
   currentRoute = route;
   routeContext = context;
-  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","curriculumDocuments","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
+  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","subjectsManagement","curriculumDocuments","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
   document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.route === rootRoute));
-  const renders = {home:renderHome, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
+  const renders = {home:renderHome, subjectsManagement:renderSubjectManagement, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
   (renders[route] || renderHome)();
   el("main-content").focus({preventScroll:true});
   window.scrollTo({top:0, behavior:"smooth"});
@@ -507,9 +508,10 @@ function teacherForLegacySubject(classId, subject) {
 function classSubjectAssignments(cls) {
   if (!cls) return [];
   const rows = Array.isArray(cls.subjectAssignments) ? cls.subjectAssignments : [];
-  if (rows.length) return rows.slice(0, MAX_CLASS_SUBJECTS);
+  if (rows.length) return rows.slice(0, MAX_CLASS_SUBJECTS).map(row=>({...row,subjectId:row.subjectId||subjectIdForName(row.subject)}));
   return Object.entries(cls.subjectQuotas || {}).slice(0, MAX_CLASS_SUBJECTS).map(([subject,weeklyCount])=>({
     id:uid("subject"),
+    subjectId:subjectIdForName(subject),
     subject,
     teacherId:teacherForLegacySubject(cls.id,subject),
     weeklyCount:Number(weeklyCount)||0
@@ -517,13 +519,14 @@ function classSubjectAssignments(cls) {
 }
 
 function classSubjectOptions(cls) {
-  const names=classSubjectAssignments(cls).map(row=>row.subject).filter(Boolean);
-  return [...new Set([...names,...SUBJECTS])];
+  const configured=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject).filter(Boolean);
+  const active=activeSubjectsForGrade(GRADES.indexOf(cls?.grade)+1).map(item=>item.name);
+  return [...new Set([...active,...configured])];
 }
 
 function allSubjectOptions() {
-  const configured=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).map(row=>row.subject)).filter(Boolean);
-  return [...new Set([...configured,...SUBJECTS])];
+  const configured=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject)).filter(Boolean);
+  return [...new Set([...(state.subjects||[]).filter(item=>item.active!==false).map(item=>item.name),...configured])];
 }
 
 function classWeeklyTarget(cls) {
@@ -556,6 +559,7 @@ function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity
 }
 
 function ensurePrimaryClasses() {
+  ensureSubjectRegistry();
   const before=JSON.stringify(state.classes||[]),source=Array.isArray(state.classes)?state.classes:[];
   const canonical=[],remap=new Map();
   for(const grade of GRADES){
@@ -567,12 +571,12 @@ function ensurePrimaryClasses() {
       for(const [subject,count] of Object.entries(item.subjectQuotas||{}))quotas[subject]=Math.max(Number(quotas[subject]||0),Number(count||0));
       for(const row of Array.isArray(item.subjectAssignments)?item.subjectAssignments:[]){
         const subject=String(row.subject||"").trim();if(!subject||assignmentMap.has(subject))continue;
-        assignmentMap.set(subject,{id:row.id||uid("subject"),subject,teacherId:String(row.teacherId||""),weeklyCount:Math.max(0,Number(row.weeklyCount)||0)});
+        assignmentMap.set(subject,{id:row.id||uid("subject"),subjectId:row.subjectId||subjectIdForName(subject),subject,teacherId:String(row.teacherId||""),weeklyCount:Math.max(0,Number(row.weeklyCount)||0)});
       }
     }
     cls.grade=grade;cls.section="";cls.shift="متناوب";cls.subjectQuotas=Object.keys(quotas).length?quotas:(cls.subjectQuotas||{});
-    for(const [subject,count] of Object.entries(cls.subjectQuotas||{}))if(!assignmentMap.has(subject))assignmentMap.set(subject,{id:uid("subject"),subject,teacherId:teacherForLegacySubject(cls.id,subject),weeklyCount:Number(count)||0});
-    for(const subject of SUBJECTS)if(!assignmentMap.has(subject))assignmentMap.set(subject,{id:uid("subject"),subject,teacherId:"",weeklyCount:0});
+    for(const [subject,count] of Object.entries(cls.subjectQuotas||{}))if(!assignmentMap.has(subject))assignmentMap.set(subject,{id:uid("subject"),subjectId:subjectIdForName(subject),subject,teacherId:teacherForLegacySubject(cls.id,subject),weeklyCount:Number(count)||0});
+    for(const subject of activeSubjectsForGrade(GRADES.indexOf(grade)+1))if(!assignmentMap.has(subject.name))assignmentMap.set(subject.name,{id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0});
     cls.subjectAssignments=[...assignmentMap.values()].slice(0,MAX_CLASS_SUBJECTS);
     cls.subjectQuotas=Object.fromEntries(cls.subjectAssignments.filter(row=>row.weeklyCount>0).map(row=>[row.subject,row.weeklyCount]));
     cls.weeklyTarget=classWeeklyTarget(cls);
@@ -657,7 +661,7 @@ function defaultSubjectForClass(classId) {
 }
 
 function curriculumSubjectMeta(subjectEnum) {
-  return CURRICULUM_SUBJECTS.find(item=>item.key===subjectEnum)||{key:subjectEnum,subject:subjectEnum,grade:0,gradeName:"غير محدد",icon:"📄"};
+  return subjectMetaFromKey(subjectEnum)||{key:subjectEnum,subject:subjectEnum,subjectId:"",grade:0,gradeName:"غير محدد",icon:"📄"};
 }
 
 function backendIsConnected() {
@@ -936,17 +940,17 @@ function gradeLabelFromNumber(gradeLevel) {return GRADES[Math.max(1,Math.min(6,N
 
 function renderGradeMaterials() {
   const gradeLevel=Math.max(1,Math.min(6,Number(routeContext.gradeLevel)||1)),grade=gradeLabelFromNumber(gradeLevel),cls=state.classes[gradeLevel-1];
-  const assignments=classSubjectAssignments(cls),localDocuments=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===gradeLevel);
-  const subjectRows=SUBJECTS.map(subject=>{const row=assignments.find(item=>item.subject===subject),teacher=byId(state.teachers,row?.teacherId);return `<article class="grade-subject-row"><span>${subjectEmoji(subject)}</span><div><strong>${escapeHTML(subject)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row?.weeklyCount)||0} حصة أسبوعية</small></div><b>${Number(row?.weeklyCount)||0}</b></article>`;}).join("");
+  const assignments=classSubjectAssignments(cls),active=activeSubjectsForGrade(gradeLevel),visibleAssignments=assignments.filter(row=>active.some(subject=>subject.id===row.subjectId)||Number(row.weeklyCount)>0||row.teacherId),localDocuments=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===gradeLevel);
+  const subjectRows=visibleAssignments.map(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject),name=subject?.name||row.subject,teacher=byId(state.teachers,row.teacherId);return `<article class="grade-subject-row"><span>${subjectEmoji(name)}</span><div><strong>${escapeHTML(name)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row.weeklyCount)||0} حصة أسبوعية</small></div><b>${Number(row.weeklyCount)||0}</b></article>`;}).join("");
   el("main-content").innerHTML=`${renderHeader(`مواد الصف ${grade}`, "المناهج والمفاهيم وربط الصف والخطة والجدول")}
-    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="grade-material-settings" class="btn primary">⚙️ مواد وحصص هذا الصف</button></div>
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="grade-subject-manager" class="btn secondary">📚 إدارة المواد</button><button id="grade-material-settings" class="btn primary">⚙️ مواد وحصص هذا الصف</button></div>
     <nav class="grade-tabs" aria-label="اختيار الصف">${GRADES.map((name,index)=>`<button class="${index+1===gradeLevel?"active":""}" data-grade-tab="${index+1}">${index+1}<small>${name}</small></button>`).join("")}</nav>
     <section class="card grade-material-summary"><div><span class="pill success">الصف ${grade}</span><h2>${assignments.length} مواد مرتبطة</h2><p>${localDocuments.length} كتاب محفوظ • ترتبط هذه الصفحة بسجل الصف والخطة اليومية والحصة في الجدول.</p></div><span>${gradeLevel}</span></section>
     <section class="grade-integration-actions no-print"><button id="grade-open-class" class="btn secondary">👦🏻 التلاميذ والمتابعة</button><button id="grade-open-plans" class="btn secondary">📝 الخطط الدراسية</button><button id="grade-open-schedule" class="btn secondary">🗓️ الجدول اليومي</button></section>
     <h2 class="section-title">مواد الصف</h2><section class="grade-subject-list">${subjectRows}</section>
     <h2 class="section-title">الكتب والمفاهيم المستخرجة</h2><section id="grade-curriculum-outline">${backendIsConnected()?'<div class="loading-state">جارٍ تحميل فهرس الصف الكامل...</div>':localDocuments.length?localDocuments.map(item=>`<article class="curriculum-book"><span class="curriculum-book-icon">📚</span><div><strong>${escapeHTML(item.title)}</strong><small>${curriculumStatusLabel(item.status)}</small></div></article>`).join(""):emptyState("📖","لا توجد كتب مفهرسة لهذا الصف","يمكن رفع الكتب المتاحة، وتبقى المواد العشر قابلة للإدارة حتى للصفين الخامس والسادس.")}</section>`;
   document.querySelectorAll("[data-grade-tab]").forEach(button=>button.onclick=()=>navigate("gradeMaterials",{gradeLevel:Number(button.dataset.gradeTab)}));
-  el("grade-material-settings").onclick=()=>openClassQuota(cls);
+  el("grade-subject-manager").onclick=()=>navigate("subjectsManagement");el("grade-material-settings").onclick=()=>openClassQuota(cls);
   el("grade-open-class").onclick=()=>navigate("classes",{classId:cls.id});
   el("grade-open-plans").onclick=()=>navigate("plans",{subject:cls.primarySubject||defaultSubjectForGrade(grade)});
   el("grade-open-schedule").onclick=()=>navigate("todaySchedule");
@@ -1587,9 +1591,9 @@ function validateScheduleAssignment({key,shift,classId,day,period,subject,teache
 function openQuotaForm(classId) {
   const cls=byId(state.classes,classId); if(!cls)return;
   const returnRoute=currentRoute,returnContext={...routeContext};
-  const existing=classSubjectAssignments(cls);
-  const starterSubjects=[...SUBJECTS];
-  const draft=(existing.length?existing:starterSubjects.map(subject=>({id:uid("subject"),subject,teacherId:"",weeklyCount:0}))).map(row=>({...row}));
+  const activeForClass=activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1),existing=classSubjectAssignments(cls).filter(row=>activeForClass.some(subject=>subject.id===row.subjectId)||Number(row.weeklyCount)>0||row.teacherId);
+  const starterSubjects=activeForClass.map(subject=>({id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0}));
+  const draft=(existing.length?existing:starterSubjects).map(row=>({...row}));
   const capacity=Number(state.settings.periodsPerDay)*DAYS.length;
   openModal(`مواد وحصص ${classLabel(cls)}`,`<form id="quota-form" class="quota-form">
     <button id="copy-quota-to-all" class="btn copy-all-subjects" type="button"><span>🔁</span><strong>نسخ هذه المواد والمعلمين والحصص إلى جميع الصفوف</strong></button>
@@ -1597,7 +1601,7 @@ function openQuotaForm(classId) {
       <div class="field"><label for="quota-target">عدد حصص الصف في الأسبوع</label><input id="quota-target" name="weeklyTarget" type="number" min="1" max="${capacity}" value="${classWeeklyTarget(cls)}" inputmode="numeric"></div>
       <div class="quota-total"><span>مجموع المواد</span><strong id="quota-total-value">0</strong><small id="quota-total-status">من ${classWeeklyTarget(cls)} حصة</small></div>
     </section>
-    <div class="notice compact-notice">المواد العشر معبأة تلقائياً. اختر المعلم وحدد عدد الحصص، ويمكنك تعديل اسم «مادة إضافية» يدوياً.</div>
+    <div class="notice compact-notice">تظهر المواد المفعلة لهذا الصف فقط. أضف المادة من قسم «المواد التي أدرسها» أولاً، ثم حدد المعلم وعدد الحصص.</div>
     <div class="quota-columns" aria-hidden="true"><span>اسم المادة</span><span>اسم المعلم</span><span>الحصص</span><span></span></div>
     <div id="quota-rows" class="quota-rows"></div>
     <datalist id="subject-suggestions">${SUBJECTS.map(subject=>`<option value="${escapeHTML(subject)}"></option>`).join("")}</datalist>
