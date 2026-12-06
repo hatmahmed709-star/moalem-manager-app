@@ -86,7 +86,9 @@ const result=vm.runInContext(`(()=>{
   if(classSubjectAssignments(state.classes[0])[0].teacherId!=="t1"||!classSubjectOptions(state.classes[0]).includes("اللغة العربية"))throw new Error("ربط المادة بالمعلم");
   const customSubject=subjectById("subject_arabic"),customKey=subjectKeyFor(customSubject.id,1);if(subjectMetaFromKey(customKey)?.subjectId!==customSubject.id)throw new Error("توليد مفتاح مادة ديناميكي");
   renameSubjectReferences(customSubject,"اللغة العربية","اللغة الأم");if(subjectByName("اللغة الأم")?.id!==customSubject.id||state.classes[0].subjectAssignments.find(row=>row.subjectId===customSubject.id)?.subject!=="اللغة الأم")throw new Error("تغيير اسم المادة مع حفظ الارتباطات");
-  customSubject.active=false;if(curriculumSubjectOptions().some(item=>item.subjectId===customSubject.id))throw new Error("إيقاف المادة يجب أن يخفيها من الاختيارات الجديدة");customSubject.active=true;
+  customSubject.active=false;if(curriculumSubjectOptions().some(item=>item.subjectId===customSubject.id))throw new Error("إيقاف المادة يجب أن يخفيها من الاختيارات الجديدة");if(!validateClassSubjectConfiguration([{subject:"اللغة الأم",teacherId:"t1",weeklyCount:30}],30,30,state.teachers,1).error)throw new Error("منع تخصيص مادة متوقفة");customSubject.active=true;
+  if(!validateClassSubjectConfiguration([{subject:"الرياضيات",teacherId:"t1",weeklyCount:30}],30,30,state.teachers,2).error)throw new Error("منع ربط المادة بصف غير مخصص لها");
+  const preservedCount=state.subjects.length;state.subjectsInitialized=false;ensureSubjectRegistry();if(state.subjects.length<preservedCount)throw new Error("الحفاظ على سجل المواد المستورد");
   state.classes=[];ensurePrimaryClasses();
   if(state.classes.length!==6||state.classes.some(cls=>cls.subjectAssignments.length!==activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1).length))throw new Error("ربط مواد الصفوف وفق سجل المواد الديناميكي");
   state.classes=[{id:"c1",grade:"الأول",weeklyTarget:30,subjectAssignments:subjectConfig.rows,subjectQuotas:Object.fromEntries(subjectConfig.activeRows.map(row=>[row.subject,row.weeklyCount]))}];
