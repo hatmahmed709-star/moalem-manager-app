@@ -2160,7 +2160,7 @@ function renderGradebook() {
 
 function gradeLabel(score) {
   const n=Number(score);
-  if(n>=9)return "ممتاز"; if(n>=8)return "جيد جداً"; if(n>=7)return "جيد"; if(n>=6)return "متوسط"; if(n>=5)return "مقبول"; return "يحتاج متابعة";
+  if(n>=9)return "ممتاز"; if(n>=8)return "جيد جداً"; if(n>=7)return "جيد"; if(n>=6)return "متوسط"; if(n>=5)return "مقبول"; return "ضعيف";
 }
 
 function schoolYearMonthRows(selectedMonth) {
@@ -2184,8 +2184,8 @@ function monthlyRegisterData(studentId,subject,selectedMonth) {
 
 function primaryGradeRegister(student,subject,month,page) {
   const cls=byId(state.classes,student.classId),rows=monthlyRegisterData(student.id,subject,month),summary=summaryForStudent(student.id,subject,month);
-  const classification=["امتياز","جيد جداً","جيد","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
-  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=n>=9?"امتياز":n>=8?"جيد جداً":n>=7?"جيد":n>=6?"متوسط":n>=5?"مقبول":"ضعيف";counts[label]++;});
+  const classification=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
+  rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=gradeLabel(n);counts[label]++;});
   const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="7">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="6">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="6">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
   return `<div class="primary-register-viewport"><article class="primary-grade-register">
     <header class="primary-register-top"><div class="register-title-box"><strong>سجل الدرجات للصفوف الأولية</strong><span>${escapeHTML(state.settings.schoolName)}</span><small>للعام الدراسي ${escapeHTML(state.settings.academicYear)}</small></div><div class="register-side-box">إدارة المدرسة<br><strong>${escapeHTML(state.settings.schoolName)}</strong></div><div class="register-side-box">رقم الصفحة<strong class="page-number">${page}</strong></div></header>
