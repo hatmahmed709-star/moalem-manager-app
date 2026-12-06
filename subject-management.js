@@ -19,7 +19,7 @@ function subjectKeyFor(id,grade){
 }
 function subjectMetaFromKey(key){
   const legacy=CURRICULUM_SUBJECTS.find(item=>item.key===key);
-  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subjectId:registered?.id||"",active:registered?.active!==false};}
+  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subject:registered?.name||legacy.subject,subjectId:registered?.id||"",active:registered?.active!==false};}
   const match=String(key||"").match(/^SUBJECT_(.+)_GRADE_(\d+)$/);if(!match)return null;
   const subject=subjectById(match[1]),grade=Number(match[2]);if(!subject)return null;
   return {key,subject:subject.name,subjectId:subject.id,grade,gradeName:GRADES[grade-1]||"غير محدد",icon:subject.icon||"📚",active:subject.active!==false};
@@ -35,9 +35,9 @@ function activeSubjectsForGrade(grade){
 function ensureSubjectRegistry(){
   if(!Array.isArray(state.subjects))state.subjects=[];
   let changed=false;
-  if(!state.subjects.length){
+  if(!state.subjectsInitialized){
     state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
-    changed=true;
+    state.subjectsInitialized=true;changed=true;
   }
   const addLegacy=(name,grades=[])=>{
     name=normalizeSubjectName(name);if(!name)return;
@@ -53,7 +53,7 @@ function ensureSubjectRegistry(){
   }
   for(const [key,item] of Object.entries(state.schedule||{})){const parts=key.split("|"),cls=(state.classes||[]).find(c=>c.id===parts[1]),grade=GRADES.indexOf(cls?.grade)+1;addLegacy(item?.subject,grade?[grade]:[]);}
   for(const row of state.grades||[]){const cls=(state.classes||[]).find(c=>c.id===row.classId);const grade=GRADES.indexOf(cls?.grade)+1;addLegacy(row.subject,grade?[grade]:[]);}
-  for(const row of state.curriculumDocuments||[])addLegacy(row.subjectName||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:[]);
+  for(const row of state.curriculumDocuments||[]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));addLegacy(row.subjectName||meta?.subject||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:meta?[meta.grade]:[]);}
   for(const row of [...(state.aiPlans||[]),...(state.plans||[])]){const meta=CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject));if(meta)addLegacy(meta.subject,[meta.grade]);else addLegacy(row.subjectName||row.subject,Number(row.gradeLevel)?[Number(row.gradeLevel)]:[]);}
   for(const subject of state.subjects){
     subject.name=normalizeSubjectName(subject.name);subject.gradeIds=[...new Set((subject.gradeIds||[]).map(Number).filter(n=>n>=1&&n<=6))];subject.aliases=Array.isArray(subject.aliases)?subject.aliases:[];
@@ -62,7 +62,7 @@ function ensureSubjectRegistry(){
   const mapId=name=>subjectIdForName(name);
   for(const cls of state.classes||[])for(const row of cls.subjectAssignments||[]){const id=mapId(row.subject);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
   for(const [key,item] of Object.entries(state.schedule||{})){const id=mapId(item?.subject);if(id&&item.subjectId!==id){item.subjectId=id;changed=true;}}
-  for(const collection of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of collection||[]){const name=row.subjectName||row.subject;const meta=CURRICULUM_SUBJECTS.find(x=>x.key===name);const id=row.subjectId||mapId(meta?.subject||name);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
+  for(const collection of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of collection||[]){const name=row.subjectName||CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject))?.subject||row.subject;const id=row.subjectId||mapId(name);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
   if(changed)persist();
   return state.subjects;
 }
