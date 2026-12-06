@@ -520,7 +520,7 @@ function classSubjectAssignments(cls) {
 }
 
 function classSubjectOptions(cls) {
-  const configured=classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false:Number(row.weeklyCount)>0||!!row.teacherId;}).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject).filter(Boolean);
+  const configured=classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false&&(subject.gradeIds||[]).includes(GRADES.indexOf(cls?.grade)+1):Number(row.weeklyCount)>0||!!row.teacherId;}).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject).filter(Boolean);
   const active=activeSubjectsForGrade(GRADES.indexOf(cls?.grade)+1).map(item=>item.name);
   return [...new Set([...active,...configured])];
 }
@@ -536,7 +536,7 @@ function classWeeklyTarget(cls) {
   return stored>0&&stored<=capacity?stored:capacity;
 }
 
-function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity, teachers=state.teachers) {
+function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity, teachers=state.teachers, gradeNumber=null) {
   const target=Math.max(1,Number(requestedTarget)||capacity);
   if(target>capacity)return {error:`الحد الأعلى ${capacity} حصة وفق أيام وحصص الأسبوع`};
   const rows=sourceRows.map(row=>({
@@ -549,8 +549,8 @@ function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity
   if(!rows.length)return {error:"أضف مادة واحدة على الأقل"};
   if(rows.length>MAX_CLASS_SUBJECTS)return {error:`الحد الأعلى ${MAX_CLASS_SUBJECTS} مادة للصف`};
   if(rows.some(row=>!row.subject))return {error:"اكتب اسم المادة في جميع الخانات المستخدمة"};
-  const unknownSubject=rows.find(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return !subject||subject.active===false;});
-  if(unknownSubject)return {error:`المادة «${unknownSubject.subject}» غير مسجلة أو متوقفة. أضفها أو فعّلها من قسم المواد التي أدرسها أولاً.`};
+  const unknownSubject=rows.find(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return !subject||subject.active===false||(gradeNumber!==null&&!(subject.gradeIds||[]).includes(Number(gradeNumber)));});
+  if(unknownSubject)return {error:`المادة «${unknownSubject.subject}» غير مسجلة أو متوقفة أو غير مرتبطة بهذا الصف. راجع قسم «المواد التي أدرسها».`};
   rows.forEach(row=>row.subjectId=subjectIdForName(row.subject));
   if(rows.some(row=>row.weeklyCount>15))return {error:"الحد الأعلى للمادة الواحدة 15 حصة"};
   const names=rows.map(row=>row.subject.toLocaleLowerCase("ar"));
@@ -1639,7 +1639,7 @@ function openQuotaForm(classId) {
     };
     addButton.onclick=()=>{if(draft.length>=MAX_CLASS_SUBJECTS){toast("الحد الأعلى 30 مادة");return;}draft.push({id:uid("subject"),subject:"",teacherId:"",weeklyCount:0});renderRows();rowsRoot.lastElementChild?.querySelector(".quota-subject")?.focus();};
     root.querySelector("#copy-quota-to-all").onclick=()=>{
-      const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity);
+      const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity,state.teachers,GRADES.indexOf(cls.grade)+1);
       if(result.error){toast(`أكمل بيانات الصف الحالي أولاً: ${result.error}`);return;}
       if(!confirm(`نسخ مواد ومعلمي وحصص ${classLabel(cls)} إلى الصفوف الستة؟\nيمكن تعديل كل صف بعد النسخ.`))return;
       for(const targetClass of state.classes){
