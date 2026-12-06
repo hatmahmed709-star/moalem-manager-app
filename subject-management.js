@@ -19,7 +19,7 @@ function subjectKeyFor(id,grade){
 }
 function subjectMetaFromKey(key){
   const legacy=CURRICULUM_SUBJECTS.find(item=>item.key===key);
-  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subject:registered?.name||legacy.subject,subjectId:registered?.id||"",active:registered?.active!==false};}
+  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subject:registered?.name||legacy.subject,subjectId:registered?.id||"",active:registered?.active===true};}
   const match=String(key||"").match(/^SUBJECT_(.+)_GRADE_(\d+)$/);if(!match)return null;
   const subject=subjectById(match[1]),grade=Number(match[2]);if(!subject)return null;
   return {key,subject:subject.name,subjectId:subject.id,grade,gradeName:GRADES[grade-1]||"غير محدد",icon:subject.icon||"📚",active:subject.active!==false};
@@ -71,6 +71,7 @@ function subjectReferenceCount(subject){
   let count=0;
   for(const cls of state.classes||[])count+=(cls.subjectAssignments||[]).filter(row=>row.subjectId===subject.id||matches(row.subject)).length;
   for(const item of Object.values(state.schedule||{}))if(item?.subjectId===subject.id||matches(item?.subject))count++;
+  for(const book of CURRICULUM_BOOK_CATALOG)if(subjectIdForName(curriculumSubjectMeta(book.subjectEnum).subject)===subject.id)count++;
   for(const list of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])count+=(list||[]).filter(row=>row.subjectId===subject.id||matches(row.subjectName||row.subject)).length;
   for(const key of Object.keys(state.homework||{}))if(matches(key.split("|").at(-1)))count++;
   return count;
