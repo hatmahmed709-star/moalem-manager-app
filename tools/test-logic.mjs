@@ -7,6 +7,7 @@ import path from "node:path";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const assessmentPrintStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
 const cloudAuthSyncJS=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
@@ -17,6 +18,7 @@ const storageMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
+if(!indexHTML.includes('subject-management.js')||!applicationJS.includes("subjectsInitialized")||!applicationJS.includes("subjectId:row.subjectId||subjectIdForName(row.subject)"))throw new Error("سجل المواد الديناميكي أو تحميله");
 if(!indexHTML.includes('id="auth-root"')||!indexHTML.includes('vendor/supabase.js')||!indexHTML.includes('cloud-auth-sync.js'))throw new Error("بوابة الدخول أو تحميل مكتبة المصادقة");
 if(!applicationJS.includes("initializeAuthGate()")||!applicationJS.includes("activateAccount")||!applicationJS.includes("window.MoalemApp"))throw new Error("حماية الوصول وربط بيانات الحساب");
 if(!cloudAuthSyncJS.includes('flowType: "pkce"')||!cloudAuthSyncJS.includes('sync_moalem_app_state')||!cloudAuthSyncJS.includes("emailRedirectTo")||!cloudAuthSyncJS.includes("markPending")||!cloudAuthSyncJS.includes("syncRequested")||!cloudAuthSyncJS.includes("filesSyncing")||!cloudAuthSyncJS.includes("waitForCurrentSync")||!cloudAuthSyncJS.includes("resolveConflict")||!applicationJS.includes("setActiveUserId")||!applicationJS.includes("enterAccount"))throw new Error("المصادقة الآمنة أو المزامنة التلقائية أو معالجة التعارض");
@@ -39,7 +41,8 @@ if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.in
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
 const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},createElement:()=>({}),head:{appendChild:()=>{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]},window:{scrollTo:()=>{}},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
-vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
+vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
+vm.runInContext("ensureSubjectRegistry()",context);
 const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
 for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
@@ -68,6 +71,7 @@ const result=vm.runInContext(`(()=>{
   if(defaultSubjectForClass("c1")!=="العلوم")throw new Error("تثبيت مادة الصف");
   state.classes[0].primarySubject="الرياضيات";
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
+  state.subjects.push({id:"subject_arabic",name:"اللغة العربية",gradeIds:[1],icon:"📖",active:true,aliases:[]},{id:"subject_english",name:"اللغة الإنجليزية",gradeIds:[1],icon:"🔤",active:true,aliases:[]});
   const subjectConfig=validateClassSubjectConfiguration([
     {subject:"الرياضيات",teacherId:"t1",weeklyCount:6},
     {subject:"اللغة العربية",teacherId:"t1",weeklyCount:9},
@@ -80,8 +84,11 @@ const result=vm.runInContext(`(()=>{
   if(!validateClassSubjectConfiguration(subjectConfig.rows,29,30,state.teachers).error)throw new Error("مطابقة مجموع الحصص");
   state.classes[0].subjectAssignments=subjectConfig.rows;
   if(classSubjectAssignments(state.classes[0])[0].teacherId!=="t1"||!classSubjectOptions(state.classes[0]).includes("اللغة العربية"))throw new Error("ربط المادة بالمعلم");
+  const customSubject=subjectById("subject_arabic"),customKey=subjectKeyFor(customSubject.id,1);if(subjectMetaFromKey(customKey)?.subjectId!==customSubject.id)throw new Error("توليد مفتاح مادة ديناميكي");
+  renameSubjectReferences(customSubject,"اللغة العربية","اللغة الأم");if(subjectByName("اللغة الأم")?.id!==customSubject.id||state.classes[0].subjectAssignments.find(row=>row.subjectId===customSubject.id)?.subject!=="اللغة الأم")throw new Error("تغيير اسم المادة مع حفظ الارتباطات");
+  customSubject.active=false;if(curriculumSubjectOptions().some(item=>item.subjectId===customSubject.id))throw new Error("إيقاف المادة يجب أن يخفيها من الاختيارات الجديدة");customSubject.active=true;
   state.classes=[];ensurePrimaryClasses();
-  if(state.classes.length!==6||state.classes.some(cls=>cls.subjectAssignments.length!==10))throw new Error("التعبئة التلقائية للمواد العشر في الصفوف الستة");
+  if(state.classes.length!==6||state.classes.some(cls=>cls.subjectAssignments.length!==activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1).length))throw new Error("ربط مواد الصفوف وفق سجل المواد الديناميكي");
   state.classes=[{id:"c1",grade:"الأول",weeklyTarget:30,subjectAssignments:subjectConfig.rows,subjectQuotas:Object.fromEntries(subjectConfig.activeRows.map(row=>[row.subject,row.weeklyCount]))}];
   state.releases=[{teacherId:"t1",days:[2],shift:"اليوم كاملاً"}];
   state.schedule={"صباحي|c1|0|1|slot":{teacherId:"t1",subject:"الرياضيات"}};
