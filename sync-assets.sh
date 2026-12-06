@@ -9,6 +9,7 @@ fi
 cp "$project_dir/index.html" "$asset_dir/index.html"
 cp "$project_dir/styles.css" "$asset_dir/styles.css"
 cp "$project_dir/app.js" "$asset_dir/app.js"
+cp "$project_dir/subject-management.js" "$asset_dir/subject-management.js"
 cp "$project_dir/cloud-auth-sync.js" "$asset_dir/cloud-auth-sync.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/dist/umd/supabase.js" "$asset_dir/vendor/supabase.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/LICENSE" "$asset_dir/vendor/SUPABASE-LICENSE.txt"
