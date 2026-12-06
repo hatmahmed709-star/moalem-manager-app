@@ -39,6 +39,12 @@ if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إض
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
 const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null},window:{},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);
+const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
+for(const [score,expected] of expectedLevels){
+  const actual=vm.runInContext(`gradeLabel(${score})`,context);
+  if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
+}
+
 
 const result=vm.runInContext(`(()=>{
   const morning=buildPeriodTimes("صباحي"),evening=buildPeriodTimes("مسائي");
