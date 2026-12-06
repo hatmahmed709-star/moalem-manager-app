@@ -39,7 +39,7 @@ if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.in
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
 const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},head:{appendChild:()=>{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]},window:{scrollTo:()=>{}},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
-vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);
+vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
 const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
 for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
