@@ -653,7 +653,8 @@ function getCurrentPeriod() {
 }
 
 function defaultSubjectForGrade(grade) {
-  const gradeNumber=GRADES.indexOf(grade)+1;
+  const gradeNumber=GRADES.indexOf(grade)+1,preferred=DEFAULT_SUBJECT_DEFINITIONS.find(item=>item.gradeIds.includes(gradeNumber)),preferredSubject=preferred?subjectById(preferred.id):null;
+  if(preferredSubject?.active!==false&&(preferredSubject?.gradeIds||[]).includes(gradeNumber))return preferredSubject.name;
   return activeSubjectsForGrade(gradeNumber)[0]?.name||"";
 }
 
