@@ -1023,7 +1023,7 @@ function openCurriculumUpload(catalog=null) {
       if(!(file instanceof File)||!file.name.toLowerCase().endsWith(".pdf")){toast("اختر ملف PDF صحيحاً");return;}
       if(file.size>50*1024*1024){toast("حجم الملف أكبر من 50 ميغابايت");return;}
       const meta=curriculumSubjectMeta(String(fd.get("subjectEnum"))),id=uid("book");
-      const item={id,title:String(fd.get("title")||"").trim(),catalogTitle:catalog?.title||"",subjectId:meta.subjectId,subjectName:meta.subject,subjectEnum:meta.key,gradeLevel:meta.grade,role:String(fd.get("role")),fileName:file.name,sizeBytes:file.size,status:"LOCAL_READY",uploadedAt:new Date().toISOString(),serverDocumentId:"",nodeCount:0,error:""};
+      const item={id,title:String(fd.get("title")||"").trim(),catalogTitle:catalog?.title||"",subjectId:meta.subjectId,subjectName:meta.subject,subjectId:meta.subjectId,subjectName:meta.subject,subjectEnum:meta.key,gradeLevel:meta.grade,role:String(fd.get("role")),fileName:file.name,sizeBytes:file.size,status:"LOCAL_READY",uploadedAt:new Date().toISOString(),serverDocumentId:"",nodeCount:0,error:""};
       button.disabled=true;button.textContent="جارٍ حفظ الكتاب...";
       try{await putCurriculumFile(id,file);state.curriculumDocuments.push(item);logOperation("حفظ كتاب منهجي",`${item.title} • ${item.fileName}`);closeModal();if(backendIsConnected())await uploadCurriculumDocument(item,file);else{notify("كتاب محفوظ",`${item.title} محفوظ محلياً وتتم مزامنته تلقائياً مع حسابك. فهرسة الذكاء الاصطناعي تحتاج ربط الخادم بشكل منفصل.`);renderCurriculumDocuments();}}
       catch(error){toast(error.message);button.disabled=false;button.textContent="حفظ الكتاب";}
