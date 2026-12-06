@@ -73,7 +73,6 @@ function subjectReferenceCount(subject){
   let count=0;
   for(const cls of state.classes||[])count+=(cls.subjectAssignments||[]).filter(row=>row.subjectId===subject.id||matches(row.subject)).length;
   for(const item of Object.values(state.schedule||{}))if(item?.subjectId===subject.id||matches(item?.subject))count++;
-  for(const book of CURRICULUM_BOOK_CATALOG)if(subjectIdForName(curriculumSubjectMeta(book.subjectEnum).subject)===subject.id)count++;
   for(const list of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])count+=(list||[]).filter(row=>row.subjectId===subject.id||matches(row.subjectName||row.subject)).length;
   for(const key of Object.keys(state.homework||{}))if(matches(key.split("|").at(-1)))count++;
   return count;
