@@ -49,6 +49,23 @@ const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
 const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},createElement:()=>({}),head:{appendChild:()=>{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]},window:{scrollTo:()=>{}},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
 vm.runInContext("ensureSubjectRegistry()",context);
+
+const plainBackupCheck=vm.runInContext(`(()=> {
+  const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],security:{privateKey:"must-not-export"}};
+  const backup=createPlainBackupPayload(sample,"2026-12-07T12:00:00.000Z");
+  if(backup.format!=="moalem-json-backup"||backup.schemaVersion!==1||backup.appVersion!=="2.6.0"||backup.exportedAt!=="2026-12-07T12:00:00.000Z")throw new Error("بيانات تعريف نسخة JSON");
+  if(!backup.state.students[0]||!backup.state.subjects[0]||backup.state.settings.schoolName!=="مدرسة اختبار")throw new Error("الحفاظ على بيانات المدرسة في نسخة JSON");
+  for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(backup.state.settings,key))throw new Error("تسريب سر إلى JSON: "+key);
+  if(Object.hasOwn(backup.state,"security"))throw new Error("تسريب security إلى JSON");
+  if(!sample.settings.telegramBotToken||!sample.security.privateKey)throw new Error("تعديل المصدر الأصلي أثناء التصدير");
+  let invalidRejected=false;try{createPlainBackupPayload(null)}catch{invalidRejected=true;}if(!invalidRejected)throw new Error("قبول حالة مصدر غير صالحة");
+  const encoded=JSON.stringify(backup),decoded=JSON.parse(encoded);
+  if(decoded.state.students[0].fullName!=="تلميذ اختبار")throw new Error("قابلية قراءة JSON");
+  return {format:backup.format,schemaVersion:backup.schemaVersion,students:backup.state.students.length,subjects:backup.state.subjects.length,secretsExcluded:true,sourceUnchanged:true};
+})()`,context);
+if(!plainBackupCheck.secretsExcluded||!plainBackupCheck.sourceUnchanged)throw new Error("اختبار أمان نسخة JSON");
+if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.includes('id="export-plain-backup"')||!applicationJS.includes("exportPlainBackup"))throw new Error("واجهة تصدير JSON العادي");
+
 const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
 if(dynamicResourceCheck!==6)throw new Error("اختبار كتالوج الموارد الديناميكي");
 const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
