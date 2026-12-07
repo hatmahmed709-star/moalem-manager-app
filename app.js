@@ -868,9 +868,9 @@ function renderHome() {
   const dailyPupils=state.students.filter(s=>s.classId===dailyClass?.id);
   const dailySession=state.dailySessions?.[`${todayISO()}|${dailyClass?.id}`];
   const checkedCount=dailySession?Object.keys(dailySession.records||{}).filter(id=>dailyPupils.some(s=>s.id===id)).length:0;
-  const homeSubjects=["الأول","الثاني","الثالث","الرابع"].map((grade,index)=>{
-    const cls=state.classes.find(c=>c.grade===grade);
-    return {grade,cls,subject:defaultSubjectForClass(cls?.id),emoji:["🔢","📖","🔬","🌱"][index]};
+  const homeSubjects=state.classes.flatMap(cls=>{
+    const gradeLevel=GRADES.indexOf(cls.grade)+1;
+    return activeSubjectsForGrade(gradeLevel).map(subject=>({grade:cls.grade,cls,subject:subject.name,subjectId:subject.id,emoji:subject.icon||subjectEmoji(subject.name)}));
   });
   el("main-content").innerHTML = `
     <section class="hero">
@@ -903,7 +903,7 @@ function renderHome() {
     <section class="grid two feature-grid">
       ${homeSubjects.map(({grade,subject,emoji}) => `
         <button class="feature-card" data-go="gradebook" data-grade="${grade}" data-subject="${escapeHTML(subject)}">
-          <span class="emoji">${emoji}</span><span><strong>${escapeHTML(subject)}</strong><small>الصف ${grade} • المادة المثبتة • تقييم من 10</small></span><span>‹</span>
+          <span class="emoji">${emoji}</span><span><strong>${escapeHTML(subject)}</strong><small>الصف ${grade} • مادة مفعّلة • تقييم من 10</small></span><span>‹</span>
         </button>`).join("")}
     </section>
 
