@@ -2461,9 +2461,10 @@ function restoreTrashedStudent(id) {
 function renderReports() {
   el("main-content").innerHTML=`${renderHeader("التقارير والنسخ الاحتياطي", "طباعة وتصدير واستعادة بيانات التطبيق")}
     <section class="card"><h2 class="section-title" style="margin-top:0">التقارير</h2><div class="grid two"><button class="btn secondary" data-go="classes">قائمة التلاميذ</button><button class="btn secondary" data-go="attendance">سجل الحضور</button><button class="btn secondary" data-go="gradebook">سجل الدرجات</button><button class="btn secondary" data-go="behavior">سجل السلوك</button><button class="btn secondary" data-go="plans">الخطط الدراسية</button><button class="btn secondary" data-go="schedule">الجدول الأسبوعي</button><button class="btn secondary" data-go="schoolYear">إدارة السنة والأرشيف</button><button class="btn secondary" data-go="dataSafety">سلة المحذوفات والاستعادة</button><button class="btn secondary" onclick="window.print()">طباعة الصفحة الحالية</button></div></section>
-    <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">النسخ الاحتياطي</h2><p class="hint">تحتوي النسخة على الصفوف والتلاميذ والحضور والدرجات والخطط والإعدادات. احفظها في Google Drive أو أرسلها عبر Gmail.</p><div class="field"><label>تكرار نسخ الأمان المحلية على الجهاز</label><select id="backup-frequency"><option ${state.settings.backupFrequency==="يومي"?"selected":""}>يومي</option><option ${state.settings.backupFrequency==="أسبوعي"?"selected":""}>أسبوعي</option><option ${state.settings.backupFrequency==="معطل"?"selected":""}>معطل</option></select></div><div class="form-actions"><button id="export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><label class="btn secondary">استعادة نسخة<input id="import-backup" type="file" accept="application/json" class="hidden"></label><button id="share-email" class="btn secondary">فتح Gmail</button></div><p class="hint">تُشفّر النسخة محلياً بكلمة حماية تختارها أنت. لا يمكن استعادتها إذا فُقدت كلمة الحماية. النسخ الاحتياطي التلقائي إلى Google Drive غير مفعّل بعد؛ تسجيل الدخول بواسطة Google لا يمنح التطبيق صلاحية Drive تلقائياً. مزامنة بيانات التطبيق بين الأجهزة تتم عبر Supabase.</p></section>
+    <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">النسخ الاحتياطي</h2><p class="hint">تحتوي النسخة على الصفوف والتلاميذ والحضور والدرجات والخطط والإعدادات. احفظها في Google Drive أو أرسلها عبر Gmail.</p><div class="field"><label>تكرار نسخ الأمان المحلية على الجهاز</label><select id="backup-frequency"><option ${state.settings.backupFrequency==="يومي"?"selected":""}>يومي</option><option ${state.settings.backupFrequency==="أسبوعي"?"selected":""}>أسبوعي</option><option ${state.settings.backupFrequency==="معطل"?"selected":""}>معطل</option></select></div><div class="form-actions"><button id="export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><button id="export-plain-backup" class="btn secondary">تصدير JSON عادي</button><label class="btn secondary">استعادة نسخة<input id="import-backup" type="file" accept="application/json" class="hidden"></label><button id="share-email" class="btn secondary">فتح Gmail</button></div><p class="hint">تُشفّر النسخة محلياً بكلمة حماية تختارها أنت. لا يمكن استعادتها إذا فُقدت كلمة الحماية. النسخ الاحتياطي التلقائي إلى Google Drive غير مفعّل بعد؛ تسجيل الدخول بواسطة Google لا يمنح التطبيق صلاحية Drive تلقائياً. مزامنة بيانات التطبيق بين الأجهزة تتم عبر Supabase.</p></section>
     <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">Telegram</h2><p>الحساب: ${escapeHTML(state.settings.telegramUsername||"غير مربوط")} • المجموعة: ${escapeHTML(state.settings.telegramGroup||"غير محددة")}</p><button class="btn secondary" id="test-telegram">اختبار فتح Telegram</button></section>`;
   el("export-backup").onclick=exportBackup;
+  el("export-plain-backup").onclick=exportPlainBackup;
   el("backup-frequency").onchange=e=>{state.settings.backupFrequency=e.target.value;state.settings.lastAutoSnapshotAt="";logOperation("تغيير تكرار النسخ الداخلية",e.target.value);};
   el("import-backup").onchange=importBackup;
   el("share-email").onclick=()=>{const subject=encodeURIComponent(`نسخة احتياطية - ${state.settings.schoolName}`);const body=encodeURIComponent("أرفق ملف النسخة الاحتياطية الذي تم تنزيله من تطبيق مساعد المعلم.");location.href=`mailto:?subject=${subject}&body=${body}`;};
@@ -2489,6 +2490,52 @@ function requestSecret(title,{confirmEntry=false,minLength=1}={}) {
       root.querySelector("#secret-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),secret=String(fd.get("secret")||"");if(secret.length<minLength){root.querySelector("#secret-error").textContent=`اكتب ${minLength} أحرف على الأقل.`;return;}if(confirmEntry&&secret!==String(fd.get("confirm")||"")){root.querySelector("#secret-error").textContent="كلمتا الحماية غير متطابقتين.";return;}finish(secret);};
     });
   });
+}
+
+function createPlainBackupPayload(source = state, exportedAt = new Date().toISOString()) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("بيانات النسخة غير صالحة");
+  const snapshot = structuredClone(source);
+  delete snapshot.security;
+  if (snapshot.settings && typeof snapshot.settings === "object") {
+    for (const key of ["telegramBotToken", "geminiApiKey", "backendPassword", "serviceRoleKey"]) delete snapshot.settings[key];
+  }
+  return {
+    format: "moalem-json-backup",
+    schemaVersion: 1,
+    appVersion: "2.6.0",
+    exportedAt,
+    state: snapshot
+  };
+}
+
+async function exportPlainBackup() {
+  try {
+    const payload = createPlainBackupPayload(state);
+    const content = JSON.stringify(payload, null, 2);
+    const filename = `moalem-backup-${todayISO()}.json`;
+    if (window.Android?.saveTextFile) {
+      const saved = await new Promise(resolve => {
+        nativeSaveResolver = resolve;
+        window.Android.saveTextFile(filename, content);
+      });
+      if (!saved) { toast("أُلغي حفظ ملف JSON"); return false; }
+    } else {
+      const blob = new Blob([content], {type:"application/json;charset=utf-8"});
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    }
+    logOperation("تصدير نسخة JSON عادية", todayISO());
+    toast("تم تجهيز نسخة JSON العادية");
+    return true;
+  } catch (error) {
+    console.error("Plain JSON backup failed", error);
+    toast("تعذر تصدير نسخة JSON");
+    return false;
+  }
 }
 
 async function exportBackup() {
