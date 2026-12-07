@@ -80,11 +80,31 @@ function curriculumBookMarkup(item,catalog,index){
   return `<article class="curriculum-book ${status==="LOCAL_INDEXED"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(item?.title||catalog.title)}</strong><small>${curriculumRoleLabel(item?.role||catalog.role)} • الصف ${meta.gradeName}</small><span class="pill ${status==="LOCAL_INDEXED"?"success":""}">${curriculumStatusLabel(status)}</span>${item?.pageCount?`<span class="pill">${item.pageCount} صفحة</span>`:""}${item?.nodeCount?`<span class="pill">${item.nodeCount} مقطع</span>`:""}${item?.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions">${item?`<button class="btn small primary" data-book-read="${item.id}">قراءة وتحليل</button><button class="btn small secondary" data-book-index="${item.id}">فهرسة</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button>`:`<button class="btn small primary" data-book-upload="${index}">رفع PDF</button>`}</div></article>`;
 }
 
+function buildDynamicCurriculumCatalog(){
+  const roles=[["TEXTBOOK","كتاب المنهج"],["ACTIVITY_BOOK","كتاب النشاط"],["EXERCISE_BOOK","كتاب التمرينات"]];
+  return curriculumSubjectOptions().flatMap(meta=>roles.map(([role,label])=>({
+    title:`${label} – ${meta.subject} – الصف ${meta.gradeName}`,
+    catalogKey:`${meta.subjectId}|${meta.grade}|${role}`,
+    subjectEnum:meta.key,subjectId:meta.subjectId,gradeLevel:meta.grade,role
+  })));
+}
+
 function renderCurriculumDocuments(){
-  const documents=state.curriculumDocuments||[],rows=CURRICULUM_BOOK_CATALOG.filter(catalog=>curriculumSubjectMeta(catalog.subjectEnum).active!==false).map((catalog,index)=>curriculumBookMarkup(documents.find(item=>item.catalogTitle===catalog.title||item.title===catalog.title),catalog,index)).join(""),extras=documents.filter(item=>!CURRICULUM_BOOK_CATALOG.some(book=>book.title===item.catalogTitle||book.title===item.title)).map(item=>curriculumBookMarkup(item,{title:item.title,subjectEnum:item.subjectEnum,role:item.role},-1)).join("");
-  el("main-content").innerHTML=`${renderHeader("الكتب والقارئ التفاعلي","الكتب الرسمية وكتب النشاط والتمرينات محفوظة على جهازك")}<div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد</button><button id="upload-curriculum" class="btn primary">＋ رفع PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة الكتب محلياً</button></div><div class="notice"><strong>لا يحتاج خادماً:</strong> يعرض التطبيق الكتاب ويستخرج نص كل صفحة ويقسمه إلى مقاطع على جهازك. عند استخدام Gemini ترسل الصفحة التي اخترتها فقط.</div><section class="curriculum-book-list">${rows}${typeof extras==="string"?extras:""}</section>`;
-  el("upload-curriculum").onclick=()=>openCurriculumUpload();el("index-all-curriculum").onclick=indexAllCurriculumDocuments;
-  document.querySelectorAll("[data-book-upload]").forEach(button=>button.onclick=()=>openCurriculumUpload(CURRICULUM_BOOK_CATALOG[Number(button.dataset.bookUpload)]));document.querySelectorAll("[data-book-read]").forEach(button=>button.onclick=()=>navigate("pdfReader",{documentId:button.dataset.bookRead,page:1}));document.querySelectorAll("[data-book-index]").forEach(button=>button.onclick=()=>indexCurriculumDocument(button.dataset.bookIndex,button));document.querySelectorAll("[data-book-delete]").forEach(button=>button.onclick=()=>deleteCurriculumDocument(button.dataset.bookDelete));
+  ensureSubjectRegistry();
+  const documents=state.curriculumDocuments||[],catalog=buildDynamicCurriculumCatalog(),used=new Set();
+  const rows=catalog.map((entry,index)=>{
+    const item=documents.find(doc=>doc.subjectId===entry.subjectId&&Number(doc.gradeLevel)===entry.gradeLevel&&doc.role===entry.role&&!used.has(doc.id));
+    if(item)used.add(item.id);
+    return curriculumBookMarkup(item,{...entry,title:item?.title||entry.title},index);
+  }).join("");
+  const extras=documents.filter(item=>!used.has(item.id)).map(item=>curriculumBookMarkup(item,{title:item.title,subjectEnum:item.subjectEnum,role:item.role},-1)).join("");
+  el("main-content").innerHTML=`${renderHeader("الكتب والقارئ التفاعلي","مكتبة موارد ديناميكية مرتبطة بالمواد والصفوف التي تدرسها")}<div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد</button><button class="btn primary" id="upload-curriculum">＋ رفع مورد PDF</button><button class="btn secondary" id="index-all-curriculum">⚡ فهرسة الكتب محلياً</button></div><div class="notice"><strong>إدارة مرنة:</strong> تظهر موارد كل مادة مفعّلة والصفوف المرتبطة بها. يمكنك رفع كتب المنهج والنشاط والتمرينات أو موارد إضافية، وتبقى ملفات المواد المتوقفة وسجلاتها محفوظة.</div><section class="curriculum-book-list">${rows}${extras}</section>`;
+  el("upload-curriculum").onclick=()=>openCurriculumUpload();
+  el("index-all-curriculum").onclick=indexAllCurriculumDocuments;
+  document.querySelectorAll("[data-book-upload]").forEach(button=>button.onclick=()=>openCurriculumUpload(catalog[Number(button.dataset.bookUpload)]));
+  document.querySelectorAll("[data-book-read]").forEach(button=>button.onclick=()=>navigate("pdfReader",{documentId:button.dataset.bookRead,page:1}));
+  document.querySelectorAll("[data-book-index]").forEach(button=>button.onclick=()=>indexCurriculumDocument(button.dataset.bookIndex,button));
+  document.querySelectorAll("[data-book-delete]").forEach(button=>button.onclick=()=>deleteCurriculumDocument(button.dataset.bookDelete));
 }
 
 function openCurriculumUpload(catalog=null){
