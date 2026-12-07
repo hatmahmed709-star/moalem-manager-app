@@ -39,6 +39,7 @@ if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes
 if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
 if(!smartToolsJS.includes('function renderMaterials()')||!smartToolsJS.includes('id="upload-curriculum"')||!smartToolsJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
 if(!smartToolsJS.includes("function buildDynamicCurriculumCatalog()")||!smartToolsJS.includes("buildDynamicCurriculumCatalog()"))throw new Error("كتالوج الموارد يجب أن يُبنى من سجل المواد الديناميكي");
+if(!applicationJS.includes("const homeSubjects=state.classes.flatMap")||!applicationJS.includes("activeSubjectsForGrade(gradeLevel)"))throw new Error("الرئيسية يجب أن تعرض المواد المفعّلة لكل الصفوف من سجل المواد");
 if(!applicationJS.includes('id="copy-quota-to-all"')||!applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('startInterventionFeedback'))throw new Error("نسخ المواد أو سجل الكتب أو حلقة التدخل");
 if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
