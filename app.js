@@ -809,7 +809,17 @@ async function getCurriculumFile(id) {
 
 async function removeCurriculumFile(id) {
   const db=await openCurriculumDatabase();
-  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readwrite");tx.objectStore("pdfs").delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(["pdfs","pageText"],"readwrite");
+    tx.objectStore("pdfs").delete(id);
+    const pageText=tx.objectStore("pageText"),prefix=`${id}|`,range=IDBKeyRange.bound(prefix,prefix+"\\uffff");
+    const cursor=pageText.openKeyCursor(range);
+    cursor.onsuccess=()=>{const current=cursor.result;if(!current)return;pageText.delete(current.primaryKey);current.continue();};
+    cursor.onerror=()=>{try{tx.abort();}catch{}};
+    tx.oncomplete=()=>{db.close();resolve();};
+    tx.onerror=()=>{db.close();reject(tx.error||new Error("تعذر حذف بيانات الكتاب المفهرسة"));};
+    tx.onabort=()=>{db.close();reject(tx.error||new Error("أُلغيت عملية حذف بيانات الكتاب"));};
+  });
 }
 
 async function putCurriculumPageText(documentId,page,value) {
@@ -1071,8 +1081,9 @@ async function openStoredCurriculum(id) {
 async function deleteCurriculumDocument(id) {
   const item=byId(state.curriculumDocuments,id);if(!item||!confirm(`حذف ${item.title} من قائمة التطبيق؟`))return;
   try{if(item.serverDocumentId&&backendIsConnected())await backendRequest(`/api/v1/curriculum/documents/${item.serverDocumentId}`,{method:"DELETE"});}catch(error){toast(`حُذف محلياً، وتعذر حذفه من الخادم: ${error.message}`);}
-  try{await window.MoalemCloud?.queueCurriculumFileDeletion(id);}catch(error){toast("تعذر تجهيز حذف نسخة PDF السحابية: "+error.message);return;}
-  try{await removeCurriculumFile(id);}catch{/* قد يكون الكتاب موجوداً على الخادم فقط */}
+  try{await removeCurriculumFile(id);}catch(error){toast("تعذر حذف ملف الكتاب وفهرسته محلياً: "+error.message);return;}
+  try{await window.MoalemCloud?.queueCurriculumFileDeletion(id);}catch(error){toast("حُذف الملف المحلي، لكن تعذر تجهيز حذف النسخة السحابية: "+error.message);return;}
+  state.curriculumAnnotations||={};delete state.curriculumAnnotations[id];
   state.curriculumDocuments=state.curriculumDocuments.filter(value=>value.id!==id);logOperation("حذف كتاب منهجي",item.title);renderCurriculumDocuments();
 }
 
