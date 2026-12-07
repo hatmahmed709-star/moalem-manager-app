@@ -812,7 +812,7 @@ async function removeCurriculumFile(id) {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(["pdfs","pageText"],"readwrite");
     tx.objectStore("pdfs").delete(id);
-    const pageText=tx.objectStore("pageText"),prefix=`${id}|`,range=IDBKeyRange.bound(prefix,prefix+"\\uffff");
+    const pageText=tx.objectStore("pageText"),prefix=`${id}|`,range=IDBKeyRange.bound(prefix,prefix+"\uffff");
     const cursor=pageText.openKeyCursor(range);
     cursor.onsuccess=()=>{const current=cursor.result;if(!current)return;pageText.delete(current.primaryKey);current.continue();};
     cursor.onerror=()=>{try{tx.abort();}catch{}};
