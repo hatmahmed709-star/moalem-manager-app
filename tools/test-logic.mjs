@@ -211,6 +211,12 @@ const result=vm.runInContext(`(()=>{
   state.grades=monthlyOverrideRows;
   const monthlyOverride=summaryForStudent("four-week","الرياضيات","2026-09").monthly;
   if(monthlyOverride!==6)throw new Error("الحفاظ على التقييم الشهري اليدوي المسجل");
+  const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
+  if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
+  for(const expected of ["٩","٧","٥"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
+  const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
+  if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,5])||registerRow.monthly!==7.5)throw new Error("مطابقة سجل الصف الأول مع الحساب الشهري");
+
 
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
   if(summaryForStudent("s1","الرياضيات","2026-09").monthly!==9)throw new Error("متوسط الدرجات");
