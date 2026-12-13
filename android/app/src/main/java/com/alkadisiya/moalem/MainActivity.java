@@ -2,6 +2,9 @@ package com.alkadisiya.moalem;
 
 import android.Manifest;
 import android.app.Activity;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -17,6 +20,18 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.widget.Toast;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
+import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -54,6 +69,7 @@ public class MainActivity extends Activity {
     private static final int VOICE_NOTE_REQUEST = 905;
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
+    private static final String GOOGLE_WEB_CLIENT_ID = "16440264535-3gj11cv3rfgssnk3do8qvoh7nms1l3rv.apps.googleusercontent.com";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
@@ -103,6 +119,79 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+
+    private void beginNativeGoogleSignIn() {
+        CredentialManager manager = CredentialManager.create(getApplicationContext());
+        requestGoogleCredential(manager, true);
+    }
+
+    private void requestGoogleCredential(CredentialManager manager, boolean authorizedOnly) {
+        GetGoogleIdOption option = new GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(authorizedOnly)
+                .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                .build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(option)
+                .build();
+        Handler mainHandler = new Handler(Looper.getMainLooper());
+        manager.getCredentialAsync(
+                this,
+                request,
+                new CancellationSignal(),
+                command -> mainHandler.post(command),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse result) {
+                        handleGoogleCredential(result);
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException error) {
+                        if (authorizedOnly && error instanceof NoCredentialException) {
+                            requestGoogleCredential(manager, false);
+                            return;
+                        }
+                        reportNativeGoogleError(error instanceof NoCredentialException
+                                ? "لم يُعثر على حساب Google مسجل على هذا الجهاز."
+                                : error.getMessage());
+                    }
+                });
+    }
+
+    private void handleGoogleCredential(GetCredentialResponse response) {
+        Credential credential = response.getCredential();
+        if (!(credential instanceof CustomCredential)
+                || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+            reportNativeGoogleError("نوع بيانات حساب Google المستلم غير مدعوم.");
+            return;
+        }
+        try {
+            GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
+                    ((CustomCredential) credential).getData());
+            reportNativeGoogleToken(googleCredential.getIdToken());
+        } catch (GoogleIdTokenParsingException error) {
+            reportNativeGoogleError("تعذر قراءة رمز حساب Google.");
+        }
+    }
+
+    private void reportNativeGoogleToken(String token) {
+        String script = "window.MoalemCloud&&window.MoalemCloud.handleNativeGoogleToken("
+                + JSONObject.quote(token) + ").catch(function(e){console.error(e);});";
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    private void reportNativeGoogleError(String message) {
+        String safeMessage = message == null || message.trim().isEmpty()
+                ? "تعذر تسجيل الدخول بحساب Google." : message;
+        String script = "window.MoalemCloud&&window.MoalemCloud.handleNativeGoogleError("
+                + JSONObject.quote(safeMessage) + ");";
+        runOnUiThread(() -> {
+            Toast.makeText(MainActivity.this, safeMessage, Toast.LENGTH_LONG).show();
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
 
     private String validatedOAuthCallback(Intent intent) {
         if (intent == null || intent.getData() == null) return null;
@@ -193,6 +282,11 @@ public class MainActivity extends Activity {
             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + getPackageName()));
             startActivity(intent);
+        }
+
+        @JavascriptInterface
+        public void signInWithGoogle() {
+            runOnUiThread(() -> beginNativeGoogleSignIn());
         }
 
         @JavascriptInterface
