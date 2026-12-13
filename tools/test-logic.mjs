@@ -84,6 +84,24 @@ if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.
 
 const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
 if(dynamicResourceCheck!==6)throw new Error("اختبار كتالوج الموارد الديناميكي");
+
+const requiredScoreRanges=[
+  {required:{},max:9},
+  {required:{notebookRequired:true},max:7},
+  {required:{activityRequired:true},max:7},
+  {required:{notebookRequired:true,activityRequired:true},max:5}
+];
+for(const item of requiredScoreRanges){
+  const actual=vm.runInContext(`calculateDailyInspectionScore(${JSON.stringify({dailyScore:99,...item.required})})`,context);
+  if(actual.availableDailyScore!==item.max||actual.dailyScore!==item.max)throw new Error("مجال درجة التقييم الأساسي غير صحيح");
+}
+const zeroScore=vm.runInContext('calculateDailyInspectionScore({dailyScore:0,notebookRequired:true,activityRequired:true,notebookCompleted:true,activityCompleted:true,attendanceStatus:"حاضر"})',context);
+if(zeroScore.totalDaily!==4||zeroScore.totalWithAttendance!==5)throw new Error("يجب قبول درجة صفر وإضافة الواجب والحضور بصورة مستقلة");
+if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
+if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-homework-complete="activity"'))throw new Error("فصل الواجب المطلوب عن المنجز");
+if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
+if(!applicationJS.includes('class="inspection-details"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"'))throw new Error("طي التفاصيل وإظهار الحضور والغياب");
+
 const inspectionScoreCases=[
   {input:{dailyScore:9},available:9,daily:9,homework:0,total:9},
   {input:{dailyScore:9,notebookRequired:true,notebookCompleted:true},available:7,daily:7,homework:2,total:9},
