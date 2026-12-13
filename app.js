@@ -347,6 +347,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
       </section>
       <footer class="auth-foot">إعداد وتصميم الأستاذ أكرم حاتم الغزالي<br>نحو تعليم أذكى وأيسر</footer>
     </div>`;
+  if (reset || recovery) root.querySelector("#auth-google")?.remove();
   if (loading) {
     ["#auth-google","#auth-create","#auth-existing","#auth-form","#auth-switch","#auth-forgot","#auth-back"].forEach(selector => root.querySelector(selector)?.remove());
     const messageNode = el("auth-message");
