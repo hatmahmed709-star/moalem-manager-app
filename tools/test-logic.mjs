@@ -68,6 +68,26 @@ if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.
 
 const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
 if(dynamicResourceCheck!==6)throw new Error("اختبار كتالوج الموارد الديناميكي");
+const inspectionScoreCases=[
+  {input:{dailyScore:9},available:9,daily:9,homework:0,total:9},
+  {input:{dailyScore:9,notebookRequired:true,notebookCompleted:true},available:7,daily:7,homework:2,total:9},
+  {input:{dailyScore:7,activityRequired:true,activityCompleted:false},available:7,daily:7,homework:0,total:7},
+  {input:{dailyScore:5,notebookRequired:true,activityRequired:true,notebookCompleted:true,activityCompleted:true},available:5,daily:5,homework:4,total:9},
+  {input:{dailyScore:9,notebookRequired:true,activityRequired:true,notebookCompleted:false,activityCompleted:false},available:5,daily:5,homework:0,total:5},
+  {input:{dailyScore:99,notebookRequired:true},available:7,daily:7,homework:0,total:7},
+  {input:{dailyScore:-4,activityRequired:true},available:7,daily:0,homework:0,total:0},
+  {input:{dailyScore:5,notebookRequired:true,notebookCompleted:true,attendanceStatus:"غائب"},available:7,daily:5,homework:2,total:7}
+];
+for(const item of inspectionScoreCases){
+  const actual=vm.runInContext(`calculateDailyInspectionScore(${JSON.stringify(item.input)})`,context);
+  if(actual.availableDailyScore!==item.available||actual.dailyScore!==item.daily||actual.homeworkScore!==item.homework||actual.totalDaily!==item.total)throw new Error("خطأ في حساب التقييم اليومي والواجبات: "+JSON.stringify(item.input));
+}
+const attendanceCase=vm.runInContext('calculateDailyInspectionScore({dailyScore:9,attendanceStatus:"حاضر"})',context);
+if(attendanceCase.attendanceScore!==1||attendanceCase.totalWithAttendance!==10)throw new Error("درجة الحضور المستقلة");
+const behaviorNoPenalty=vm.runInContext('calculateDailyInspectionScore({dailyScore:7,notebookRequired:true,notebookCompleted:true,attendanceStatus:"حاضر"})',context);
+if(behaviorNoPenalty.totalWithAttendance!==10)throw new Error("السلوك يجب ألا يخصم من مجموع التقييم");
+if(!applicationJS.includes("function calculateDailyInspectionScore("))throw new Error("دالة حساب التقييم اليومي الجديدة");
+
 const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
 for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
