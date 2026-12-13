@@ -2682,22 +2682,62 @@ async function exportBackup() {
 
 window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};
 
+function validateBackupState(candidate) {
+  if(!candidate||typeof candidate!=="object"||Array.isArray(candidate))throw new Error("invalid-state");
+  if(!candidate.settings||typeof candidate.settings!=="object"||Array.isArray(candidate.settings)||!Array.isArray(candidate.students))throw new Error("invalid-state");
+  for(const [key,defaultValue] of Object.entries(DEFAULT_STATE)) {
+    if(!Object.hasOwn(candidate,key))continue;
+    if(Array.isArray(defaultValue)&&!Array.isArray(candidate[key]))throw new Error("invalid-collection:"+key);
+    if(defaultValue&&typeof defaultValue==="object"&&!Array.isArray(defaultValue)&&(!candidate[key]||typeof candidate[key]!=="object"||Array.isArray(candidate[key])))throw new Error("invalid-object:"+key);
+  }
+  for(const collectionName of ["students","classes","subjects"]) {
+    const rows=candidate[collectionName];if(!Array.isArray(rows))continue;
+    if(rows.some(row=>!row||typeof row!=="object"||Array.isArray(row)))throw new Error("invalid-row:"+collectionName);
+    const ids=rows.map(row=>row.id).filter(id=>id!==undefined&&id!==null&&String(id).trim()!=="").map(String);
+    if(ids.length!==new Set(ids).size)throw new Error("duplicate-id:"+collectionName);
+  }
+  return structuredClone(candidate);
+}
+
+function extractBackupState(parsed) {
+  if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("invalid-file");
+  if(parsed.format==="moalem-json-backup") {
+    if(parsed.schemaVersion!==1||!parsed.state)throw new Error("unsupported-version");
+    return validateBackupState(parsed.state);
+  }
+  if(parsed.format==="moalem-encrypted-v1")throw new Error("encrypted-envelope-not-opened");
+  return validateBackupState(parsed);
+}
+
+function mergeRestoredState(imported,current=state) {
+  const next=structuredClone(imported);delete next.security;
+  const secretKeys=["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"];
+  const settings={...DEFAULT_STATE.settings,...next.settings};
+  for(const key of secretKeys) {delete settings[key];if(current?.settings&&Object.hasOwn(current.settings,key))settings[key]=current.settings[key];}
+  return {...structuredClone(DEFAULT_STATE),...next,settings};
+}
+
 async function importBackup(event) {
-  const file=event.target.files[0];if(!file)return;
-  if(!confirm("ستُستبدل البيانات الحالية بعد تنزيل نسخة أمان مشفّرة. هل تتابع؟")){event.target.value="";return;}
-  if(!await exportBackup()){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");event.target.value="";return;}
-  try{
-    const parsed=JSON.parse(await file.text());let next=parsed;
-    if(parsed.format==="moalem-encrypted-v1"){
-      const password=await requestSecret("فتح النسخة الاحتياطية",{minLength:1});if(password===null)throw new Error("cancelled");
+  const file=event.target.files?.[0];if(!file)return;
+  try {
+    if(file.size>50*1024*1024)throw new Error("file-too-large");
+    const parsed=JSON.parse(await file.text());let imported;
+    if(parsed?.format==="moalem-encrypted-v1") {
+      if(parsed.algorithm!=="AES-256-GCM"||parsed.kdf!=="PBKDF2-SHA256"||parsed.iterations!==210000)throw new Error("unsupported-encryption");
       const salt=base64ToBytes(parsed.salt),iv=base64ToBytes(parsed.iv),cipher=base64ToBytes(parsed.data);
-      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);next=JSON.parse(new TextDecoder().decode(plain));
-    }
-    if(!next.settings||!Array.isArray(next.students))throw new Error("invalid");
-    delete next.security;
-    state={...structuredClone(DEFAULT_STATE),...next,settings:{...DEFAULT_STATE.settings,...next.settings}};persist();syncNativeBellSchedule();logOperation("استعادة نسخة احتياطية",file.name);toast("تمت استعادة النسخة");navigate("home");
-  }catch(error){toast(error.message==="cancelled"?"أُلغيت الاستعادة":"تعذرت الاستعادة: الملف أو كلمة الحماية غير صحيحة");}
-  event.target.value="";
+      if(salt.length!==16||iv.length!==12||cipher.length<16)throw new Error("invalid-envelope");
+      if(!crypto?.subtle)throw new Error("crypto-unavailable");
+      const password=await requestSecret("فتح النسخة الاحتياطية",{minLength:1});if(password===null)throw new Error("cancelled");
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);
+      imported=validateBackupState(JSON.parse(new TextDecoder().decode(plain)));
+    } else imported=extractBackupState(parsed);
+    if(!confirm("تم فحص النسخة. ستُستبدل البيانات الحالية بعد إنشاء نسخة أمان مشفّرة. هل تتابع؟"))throw new Error("cancelled");
+    if(!await exportBackup()){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");return;}
+    state=mergeRestoredState(imported,state);persist();syncNativeBellSchedule();logOperation("استعادة نسخة احتياطية",file.name);toast("تمت استعادة النسخة بعد التحقق منها");navigate("home");
+  } catch(error) {
+    const messages={"cancelled":"أُلغيت الاستعادة","file-too-large":"حجم ملف النسخة يتجاوز الحد المسموح","unsupported-version":"إصدار النسخة غير مدعوم","unsupported-encryption":"صيغة التشفير غير مدعومة","crypto-unavailable":"التشفير غير مدعوم في هذا الجهاز"};
+    toast(messages[error.message]||"تعذرت الاستعادة: الملف تالف أو كلمة الحماية غير صحيحة أو بنية البيانات غير صالحة");
+  } finally {if(event.target)event.target.value="";}
 }
 
 function renderAnnouncements() {
