@@ -329,3 +329,8 @@ if(!applicationJS.includes('id="auth-forgot"')||!applicationJS.includes("sendPas
 if(!applicationJS.includes("function renderWelcomeIntro(onComplete = () => {})")||!applicationJS.includes('id="welcome-skip"')||!applicationJS.includes("renderWelcomeIntro(() =>"))throw new Error("الشاشة الترحيبية أو زر تخطي المشهد غير مربوطين ببوابة الدخول");
 if(!stylesheetCSS.includes(".welcome-stage.is-focus .welcome-board")||!stylesheetCSS.includes("@keyframes teacher-enter")||!stylesheetCSS.includes("@keyframes bag-set-down")||!stylesheetCSS.includes("@keyframes pointer-raise"))throw new Error("حركات مشهد دخول المعلم والسبورة غير موجودة");
 if(!stylesheetCSS.includes("Refined sign-in screen")||!stylesheetCSS.includes(".auth-card{position:relative"))throw new Error("تنسيق واجهة الدخول على السبورة غير موجود");
+
+if(!applicationJS.includes("window.__welcomeIntroCancel?.()")||!applicationJS.includes("window.__welcomeCaptionTimers"))throw new Error("يجب إلغاء مؤقتات الترحيب عند الانتقال للدخول لمنع تداخل الشاشات");
+if(!applicationJS.includes('class="welcome-board-fields"')||!applicationJS.includes("البريد الإلكتروني</span><span>الرمز السري"))throw new Error("يجب إظهار حقول الدخول التوضيحية على السبورة");
+if(!applicationJS.includes("دخول بالبريد الإلكتروني"))throw new Error("زر الدخول بالبريد الإلكتروني غير واضح في الواجهة");
+if(!stylesheetCSS.includes(".welcome-board-fields{")||!stylesheetCSS.includes(".welcome-bag{left:25%}"))throw new Error("تفاصيل السبورة ووضع الحقيبة على الطاولة غير مكتملة");
