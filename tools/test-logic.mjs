@@ -128,6 +128,8 @@ for(const [score,expected] of expectedLevels){
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
 
+const liveCounterCheck=vm.runInContext(`dailyInspectionCounters({a:{status:"حاضر"},b:{status:"متأخر"},c:{status:"غائب"},d:{status:"إجازة"},e:{status:"استئذان"}},7)`,context);
+if(liveCounterCheck.total!==7||liveCounterCheck.inspected!==5||liveCounterCheck.present!==2||liveCounterCheck.absent!==1||liveCounterCheck.leave!==2||liveCounterCheck.remaining!==2)throw new Error("يجب فصل المتبقين عن الغائبين والإجازات والاستئذان");
 const invalidGradeLabels=[["NaN","—"],["-1","—"],["11","—"],['""',"—"],["null","—"]];
 for(const [expression,expected] of invalidGradeLabels){const actual=vm.runInContext(`gradeLabel(${expression})`,context);if(actual!==expected)throw new Error(`يجب رفض الدرجة خارج المجال أو غير الرقمية: ${expression}`);}
 if(!applicationJS.includes('class="inspection-stats"')||!applicationJS.includes("لم يُسجلوا بعد"))throw new Error("إحصائيات التفقد يجب أن تفصل المتبقين عن الغائبين");
