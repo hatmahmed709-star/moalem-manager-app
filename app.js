@@ -1925,6 +1925,19 @@ function generateAbsenceAlerts(showToast) {
 
 function dailySessionKey(date,classId){return `${date}|${classId}`;}
 
+function dailyInspectionCounters(records,pupilCount){
+  const values=Object.values(records||{});
+  const counts=values.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{});
+  return {
+    total:pupilCount,
+    inspected:values.length,
+    present:(counts["حاضر"]||0)+(counts["متأخر"]||0),
+    absent:(counts["غائب"]||0)+(counts["غائب بعذر"]||0)+(counts["مريض"]||0),
+    leave:(counts["إجازة"]||0)+(counts["استئذان"]||0),
+    remaining:Math.max(0,pupilCount-values.length)
+  };
+}
+
 function calculateDailyInspectionScore({
   dailyScore = 0,
   notebookRequired = false,
@@ -1980,13 +1993,12 @@ function renderDailyCheckin() {
     el("start-daily-inspection").onclick=()=>{session.notebookRequired=!!draft.notebookRequired;session.activityRequired=!!draft.activityRequired;session.behaviorEnabled=!!draft.behaviorEnabled;session.setupCompleted=true;session.updatedAt=new Date().toISOString();persist();navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
     return;
   }
-  const sessionRecords=Object.values(session.records||{});
-  const sessionCounts=sessionRecords.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{});
-  const livePresent=(sessionCounts["حاضر"]||0)+(sessionCounts["متأخر"]||0);
-  const liveAbsent=(sessionCounts["غائب"]||0)+(sessionCounts["غائب بعذر"]||0)+(sessionCounts["مريض"]||0);
-  const liveLeave=(sessionCounts["إجازة"]||0)+(sessionCounts["استئذان"]||0);
-  const liveRemaining=Math.max(0,pupils.length-sessionRecords.length);
-  const liveStatsMarkup=`<section class="inspection-stats" aria-label="إحصائيات التفقد"><article class="inspection-stat"><span>إجمالي التلاميذ</span><strong>${pupils.length}</strong></article><article class="inspection-stat present"><span>الحاضرون</span><strong>${livePresent}</strong></article><article class="inspection-stat absent"><span>الغائبون</span><strong>${liveAbsent}</strong></article><article class="inspection-stat leave"><span>إجازة / استئذان</span><strong>${liveLeave}</strong></article><article class="inspection-stat remaining"><span>لم يُسجلوا بعد</span><strong>${liveRemaining}</strong></article></section>`;
+  const liveCounters=dailyInspectionCounters(session.records,pupils.length);
+  const livePresent=liveCounters.present;
+  const liveAbsent=liveCounters.absent;
+  const liveLeave=liveCounters.leave;
+  const liveRemaining=liveCounters.remaining;
+  const liveStatsMarkup=`<section class="inspection-stats" aria-label="إحصائيات التفقد"><article class="inspection-stat"><span>إجمالي التلاميذ</span><strong>${liveCounters.total}</strong></article><article class="inspection-stat present"><span>الحاضرون</span><strong>${livePresent}</strong></article><article class="inspection-stat absent"><span>الغائبون</span><strong>${liveAbsent}</strong></article><article class="inspection-stat leave"><span>إجازة / استئذان</span><strong>${liveLeave}</strong></article><article class="inspection-stat remaining"><span>لم يُسجلوا بعد</span><strong>${liveRemaining}</strong></article></section>`;
   if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
   const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=defaultSubjectForClass(classId);
   const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
