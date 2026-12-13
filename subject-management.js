@@ -2,8 +2,10 @@
 
 /* سجل المواد الموحد: المعرّف ثابت، والاسم قابل للتعديل، والسجلات التاريخية لا تُحذف عند الإيقاف. */
 const DEFAULT_SUBJECT_DEFINITIONS = [
-  {id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",legacyKeys:{1:"ARABIC_READING_GRADE_1"}},
-  {id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",legacyKeys:{4:"SCIENCE_GRADE_4"}}
+  {id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,legacyKeys:{1:"ARABIC_READING_GRADE_1"}},
+  {id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,legacyKeys:{4:"SCIENCE_GRADE_4"}},
+  {id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,legacyKeys:{1:"MATHEMATICS_GRADE_1"}},
+  {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2],icon:"📖",active:false,legacyKeys:{2:"ISLAMIC_GRADE_2"}}
 ];
 
 function normalizeSubjectName(value){return String(value||"").replace(/\s+/g," ").trim();}
@@ -57,7 +59,7 @@ function ensureSubjectRegistry(){
   if(!Array.isArray(state.subjects))state.subjects=[];
   let changed=false;
   if(!state.subjectsInitialized){
-    if(!state.subjects.length)state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
+    if(!state.subjects.length)state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:item.active!==false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
     state.subjectsInitialized=true;changed=true;
   }
   const addLegacy=(name,grades=[])=>{
