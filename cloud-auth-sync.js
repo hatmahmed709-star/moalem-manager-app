@@ -160,6 +160,10 @@
   }
 
   async function signInWithGoogle() {
+    if (window.Android && typeof window.Android.signInWithGoogle === "function") {
+      window.Android.signInWithGoogle();
+      return;
+    }
     const { data, error } = await getClient().auth.signInWithOAuth({
       provider: "google",
       options: {
@@ -170,11 +174,27 @@
     });
     if (error) throw error;
     if (!data || !data.url) throw new Error("لم يُنشئ مزود Google رابط تسجيل الدخول.");
-    if (window.Android && typeof window.Android.openExternal === "function") {
-      window.Android.openExternal(data.url);
-    } else {
-      window.location.href = data.url;
-    }
+    window.location.href = data.url;
+  }
+
+  async function handleNativeGoogleToken(idToken) {
+    const token = String(idToken || "").trim();
+    if (!token) throw new Error("لم يصل رمز Google إلى التطبيق.");
+    const { data, error } = await getClient().auth.signInWithIdToken({
+      provider: "google",
+      token
+    });
+    if (error) throw error;
+    window.dispatchEvent(new CustomEvent("moalem-native-google-signed-in", {
+      detail: { user: data?.user || data?.session?.user || null }
+    }));
+    return data;
+  }
+
+  function handleNativeGoogleError(message) {
+    const error = String(message || "تعذر تسجيل الدخول بحساب Google.");
+    window.dispatchEvent(new CustomEvent("moalem-auth-error", { detail: { message: error } }));
+    console.error("Native Google sign-in:", error);
   }
 
   async function signUp({ firstName, secondName, age, fullName, email, password }) {
@@ -713,6 +733,8 @@
     setActiveUserId,
     refreshUser,
     signInWithGoogle,
+    handleNativeGoogleToken,
+    handleNativeGoogleError,
     signUp,
     signInWithPassword,
     sendPasswordReset,
