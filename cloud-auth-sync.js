@@ -177,11 +177,17 @@
     }
   }
 
-  async function signUp({ fullName, email, password }) {
+  async function signUp({ firstName, secondName, age, fullName, email, password }) {
+    const first = String(firstName || "").trim();
+    const second = String(secondName || "").trim();
+    const displayName = [first, second].filter(Boolean).join(" ") || String(fullName || "").trim();
+    const parsedAge = Number(age);
+    if (!first || !second) throw new Error("يرجى إدخال الاسم الأول والاسم الثاني.");
+    if (!Number.isInteger(parsedAge) || parsedAge < 18 || parsedAge > 100) throw new Error("العمر يجب أن يكون بين 18 و100 سنة.");
     const { data, error } = await getClient().auth.signUp({
       email: String(email || "").trim(),
       password: String(password || ""),
-      options: { data: { full_name: String(fullName || "").trim() }, emailRedirectTo: REDIRECT_URL }
+      options: { data: { first_name: first, last_name: second, full_name: displayName, age: parsedAge }, emailRedirectTo: REDIRECT_URL }
     });
     if (error) throw error;
     return data;
@@ -193,6 +199,23 @@
       password: String(password || "")
     });
     if (error) throw error;
+    return data;
+  }
+
+  async function sendPasswordReset(email) {
+    const address = String(email || "").trim();
+    if (!address) throw new Error("أدخل البريد الإلكتروني أولاً.");
+    const { data, error } = await getClient().auth.resetPasswordForEmail(address, { redirectTo: REDIRECT_URL + "?flow=recovery" });
+    if (error) throw error;
+    return data;
+  }
+
+  async function updatePassword(password) {
+    const value = String(password || "");
+    if (value.length < 6) throw new Error("الرمز السري يجب أن يتكون من ستة أحرف على الأقل.");
+    const { data, error } = await getClient().auth.updateUser({ password: value });
+    if (error) throw error;
+    try { sessionStorage.removeItem("moalem_password_recovery"); } catch (_) {}
     return data;
   }
 
@@ -212,10 +235,13 @@
     const providerError = url.searchParams.get("error_description") || url.searchParams.get("error");
     if (providerError) throw new Error(providerError.replace(/\+/g, " "));
     const code = url.searchParams.get("code");
-    if (!code) throw new Error("لم يصل رمز إكمال تسجيل الدخول من Google.");
+    if (!code) throw new Error("لم يصل رمز إكمال تسجيل الدخول.");
+    const isRecovery = url.searchParams.get("flow") === "recovery";
+    if (isRecovery) { try { sessionStorage.setItem("moalem_password_recovery", "1"); } catch (_) {} }
     const { data, error } = await getClient().auth.exchangeCodeForSession(code);
     if (error) throw error;
-    window.dispatchEvent(new CustomEvent("moalem-auth-callback-complete", { detail: { user: data.session && data.session.user } }));
+    if (isRecovery) window.dispatchEvent(new CustomEvent("moalem-password-recovery"));
+    else window.dispatchEvent(new CustomEvent("moalem-auth-callback-complete", { detail: { user: data.session && data.session.user } }));
     return data.session;
   }
 
@@ -661,7 +687,10 @@
     const auth = getClient().auth;
     auth.onAuthStateChange((event, session) => {
       setTimeout(() => {
-        window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
+        let recovering = false;
+        try { recovering = sessionStorage.getItem("moalem_password_recovery") === "1"; } catch (_) {}
+        if (recovering && event === "SIGNED_IN") window.dispatchEvent(new CustomEvent("moalem-password-recovery"));
+        else window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
         if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) getConflict();
         if (event === "SIGNED_OUT") { setActiveUserId(null); emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" }); }
       }, 0);
@@ -686,6 +715,8 @@
     signInWithGoogle,
     signUp,
     signInWithPassword,
+    sendPasswordReset,
+    updatePassword,
     signOut,
     handleNativeAuthCallback,
     consumeNativeCallback,
