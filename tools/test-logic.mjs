@@ -182,6 +182,33 @@ const result=vm.runInContext(`(()=>{
   if(teacherScheduleSummary("t1").count!==1||teacherScheduleSummary("t1").subjects!=="الرياضيات")throw new Error("احتساب حصص المعلم من الجدول");
   if(!validateScheduleAssignment({key:"صباحي|c1|0|1|other",shift:"صباحي",classId:"c1",day:0,period:1,subject:"العلوم",teacherId:"t1"}).hard)throw new Error("تعارض المعلم");
   if(!validateScheduleAssignment({key:"صباحي|c1|2|2|slot",shift:"صباحي",classId:"c1",day:2,period:2,subject:"الرياضيات",teacherId:"t1"}).hard)throw new Error("التفريغ");
+  const fourWeekRows=[
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-07",score:10},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-08",score:6},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-14",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-15",score:10},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-21",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-22",score:4},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-29",score:6}
+  ];
+  const fourWeekSummary=vm.runInContext(`(()=>{state.grades=${JSON.stringify(fourWeekRows)};return summaryForStudent("four-week","الرياضيات","2026-09");})()`,context);
+  if(JSON.stringify(fourWeekSummary.weekly)!==JSON.stringify(7.5)||fourWeekSummary.monthly!==7.5)throw new Error("يجب احتساب الشهري من متوسط الأسابيع الأربعة (9، 7، 9، 5)");
+  const fourWeekRegister=vm.runInContext(`(()=>{state.grades=${JSON.stringify(fourWeekRows)};return monthlyRegisterData("four-week","الرياضيات","2026-09")[0];})()`,context);
+  if(JSON.stringify(fourWeekRegister.weekly)!==JSON.stringify([9,7,9,5])||fourWeekRegister.monthly!==7.5)throw new Error("توحيد الأسابيع الأربعة في سجل الصف الأول");
+  const explicitWeekRows=[...fourWeekRows,
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-07",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-14",score:6},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-21",score:10},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-28",score:4}
+  ];
+  const explicitWeekCheck=vm.runInContext(`(()=>{state.grades=${JSON.stringify(explicitWeekRows)};return {summary:summaryForStudent("four-week","الرياضيات","2026-09"),register:monthlyRegisterData("four-week","الرياضيات","2026-09")[0]};})()`,context);
+  if(explicitWeekCheck.summary.monthly!==7||JSON.stringify(explicitWeekCheck.register.weekly)!==JSON.stringify([8,6,10,4]))throw new Error("يجب اعتماد التقييم الأسبوعي المسجل عند توفره");
+  if(vm.runInContext("average([null,undefined,\"\",8,10])",context)!==9)throw new Error("القيم المفقودة لا تُحسب صفراً ضمن المتوسط");
+  const monthlyOverrideRows=[...fourWeekRows,{studentId:"four-week",subject:"الرياضيات",assessment:"شهري",date:"2026-09-30",score:6}];
+  const monthlyOverride=vm.runInContext(`(()=>{state.grades=${JSON.stringify(monthlyOverrideRows)};return summaryForStudent("four-week","الرياضيات","2026-09").monthly;})()`,context);
+  if(monthlyOverride!==6)throw new Error("الحفاظ على التقييم الشهري اليدوي المسجل");
+
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
   if(summaryForStudent("s1","الرياضيات","2026-09").monthly!==9)throw new Error("متوسط الدرجات");
   state.homework={"2026-09-01|c1|الرياضيات":{s1:{notebook:true,workbook:true}},"2026-09-02|c1|الرياضيات":{s1:{notebook:true,workbook:false}}};
