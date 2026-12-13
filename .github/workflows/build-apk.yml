@@ -61,6 +61,10 @@ jobs:
       - name: Build debug APK
         run: gradle -p android assembleDebug --stacktrace
 
+      - name: Report Android debug signing SHA-1
+        run: |
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA-1:"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
