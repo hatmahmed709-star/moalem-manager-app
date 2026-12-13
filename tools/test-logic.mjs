@@ -50,6 +50,22 @@ const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,O
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
 vm.runInContext("ensureSubjectRegistry()",context);
 
+const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
+  const active=(state.subjects||[]).filter(item=>item.active!==false).map(item=>({name:item.name,grades:[...(item.gradeIds||[])]})).sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  const arabic=subjectById("subject_arabic_reading_g1"),science=subjectById("subject_science");
+  if(active.length!==2||!active.some(item=>item.name==="اللغة العربية (القراءة الجديدة)"&&item.grades.length===1&&item.grades[0]===1)||!active.some(item=>item.name==="العلوم"&&item.grades.length===1&&item.grades[0]===4))throw new Error("يجب أن تكون المادتان المفعّلتان القراءة الجديدة للأول والعلوم للرابع فقط");
+  if(!arabic||!science)throw new Error("معرّفات مواد المعلم المطلوبة");
+  state.subjects.push({id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:true,aliases:[]});
+  state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"الرياضيات",score:8});
+  state.teacherSubjectProfileVersion=0;
+  ensureSubjectRegistry();
+  const archived=subjectById("legacy_math");
+  if(!archived||archived.active!==false||subjectReferenceCount(archived)<1)throw new Error("يجب إيقاف المواد السابقة مع الحفاظ على سجلاتها المرتبطة");
+  state.grades=state.grades.filter(row=>row.studentId!=="profile-test");
+  return {active,archivedLegacyPreserved:true};
+})()`,context);
+if(teacherSubjectProfileCheck.active.length!==2||!teacherSubjectProfileCheck.archivedLegacyPreserved)throw new Error("تطبيق مواد المعلم المعتمدة مع حماية السجلات التاريخية");
+
 const plainBackupCheck=vm.runInContext(`(()=> {
   const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],security:{privateKey:"must-not-export"}};
   const backup=createPlainBackupPayload(sample,"2026-12-07T12:00:00.000Z");
@@ -116,7 +132,7 @@ const result=vm.runInContext(`(()=>{
   if(defaultSubjectForClass("c1")!=="العلوم")throw new Error("تثبيت مادة الصف");
   state.classes[0].primarySubject="الرياضيات";
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
-  state.subjects.push({id:"subject_arabic",name:"اللغة العربية",gradeIds:[1],icon:"📖",active:true,aliases:[]},{id:"subject_english",name:"اللغة الإنجليزية",gradeIds:[1],icon:"🔤",active:true,aliases:[]});
+  state.subjects.push({id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:true,aliases:[]},{id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2],icon:"📖",active:true,aliases:[]},{id:"subject_arabic",name:"اللغة العربية",gradeIds:[1],icon:"📖",active:true,aliases:[]},{id:"subject_english",name:"اللغة الإنجليزية",gradeIds:[1],icon:"🔤",active:true,aliases:[]});
   const subjectConfig=validateClassSubjectConfiguration([
     {subject:"الرياضيات",teacherId:"t1",weeklyCount:6},
     {subject:"اللغة العربية",teacherId:"t1",weeklyCount:9},
