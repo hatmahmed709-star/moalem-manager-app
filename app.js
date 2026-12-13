@@ -1980,6 +1980,13 @@ function renderDailyCheckin() {
     el("start-daily-inspection").onclick=()=>{session.notebookRequired=!!draft.notebookRequired;session.activityRequired=!!draft.activityRequired;session.behaviorEnabled=!!draft.behaviorEnabled;session.setupCompleted=true;session.updatedAt=new Date().toISOString();persist();navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
     return;
   }
+  const sessionRecords=Object.values(session.records||{});
+  const sessionCounts=sessionRecords.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{});
+  const livePresent=(sessionCounts["حاضر"]||0)+(sessionCounts["متأخر"]||0);
+  const liveAbsent=(sessionCounts["غائب"]||0)+(sessionCounts["غائب بعذر"]||0)+(sessionCounts["مريض"]||0);
+  const liveLeave=(sessionCounts["إجازة"]||0)+(sessionCounts["استئذان"]||0);
+  const liveRemaining=Math.max(0,pupils.length-sessionRecords.length);
+  const liveStatsMarkup=`<section class="inspection-stats" aria-label="إحصائيات التفقد"><article class="inspection-stat"><span>إجمالي التلاميذ</span><strong>${pupils.length}</strong></article><article class="inspection-stat present"><span>الحاضرون</span><strong>${livePresent}</strong></article><article class="inspection-stat absent"><span>الغائبون</span><strong>${liveAbsent}</strong></article><article class="inspection-stat leave"><span>إجازة / استئذان</span><strong>${liveLeave}</strong></article><article class="inspection-stat remaining"><span>لم يُسجلوا بعد</span><strong>${liveRemaining}</strong></article></section>`;
   if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
   const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=defaultSubjectForClass(classId);
   const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
@@ -1999,6 +2006,7 @@ function renderDailyCheckin() {
   const scoreButtons=Array.from({length:availableDailyScore+1},(_,n)=>`<button type="button" class="score-button ${Number(score)===n&&score!==""?"selected":""}" data-daily-score="${n}">${n}</button>`).join("");
   const homeworkControls=`<div class="quick-picker">${session.notebookRequired?`<button type="button" class="quick-button ${notebookCompleted?"selected":""}" data-homework-complete="notebook">${notebookCompleted?"✓ أنجز واجب الدفتر":"لم ينجز واجب الدفتر"}</button>`:""}${session.activityRequired?`<button type="button" class="quick-button ${activityCompleted?"selected":""}" data-homework-complete="activity">${activityCompleted?"✓ أنجز واجب النشاط":"لم ينجز واجب النشاط"}</button>`:""}${!session.notebookRequired&&!session.activityRequired?"<span>لا توجد واجبات مطلوبة اليوم.</span>":""}</div>`;
   el("main-content").innerHTML=`${renderHeader("التفقد اليومي",`${classLabel(cls)} • ${fmtDate(date)}`)}
+    ${liveStatsMarkup}
     <section class="daily-inspection card">
       <div class="inspection-top"><span>التلميذ ${index+1} من ${pupils.length}</span><strong>${progress}%</strong></div><div class="progress"><span style="width:${progress}%"></span></div>
       <div class="attendance-actions" style="margin:12px 0"><button id="mark-present" class="btn success">✓ حاضر • درجة</button><button id="mark-absent" class="btn danger">✕ غائب</button></div>
@@ -2055,11 +2063,22 @@ function renderDailySummary(session,pupils,cls) {
   const completedHomework=values.reduce((sum,record)=>sum+(Number(record.homeworkScore)||0),0);
   const requiredHomework=values.reduce((sum,record)=>(sum+(record.notebookRequired?2:0)+(record.activityRequired?2:0)),0);
   const absentCount=(counts["غائب"]||0)+(counts["غائب بعذر"]||0)+(counts["مريض"]||0);
-  el("main-content").innerHTML=`${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
+  el("main-content").innerHTML=  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"];
+  const dailyLevelMembers=Object.fromEntries(levelOrder.map(level=>[level,[]]));
+  pupils.forEach(student=>{const record=records[student.id],value=record?.dailyTotal??record?.score;if(value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=10)dailyLevelMembers[gradeLabel(Number(value))].push(student);});
+  const dailyLevelsMarkup=`<section class="level-distribution card"><h3>توزيع مستويات التقييم اليومي</h3><p>اضغط على المستوى لعرض أسماء التلاميذ.</p><div class="level-chips">${levelOrder.map(level=>`<button type="button" class="level-chip" data-daily-level="${level}"><span>${level}</span><strong>${dailyLevelMembers[level].length}</strong></button>`).join("")}</div><div id="daily-level-members" class="level-members" hidden></div></section>`;
+`${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
     <section class="dashboard-grid"><article class="card stat-card"><span class="label">تم التفقد</span><span class="value">${values.length}/${pupils.length}</span><span class="hint">${missing.length?`${missing.length} لم يسجلوا بعد`:"اكتمل جميع التلاميذ"}</span></article><article class="card stat-card"><span class="label">الحاضرون</span><span class="value">${(counts["حاضر"]||0)+(counts["متأخر"]||0)}</span><span class="hint">درجة الحضور ${attendanceTotal}</span></article><article class="card stat-card"><span class="label">الغائبون</span><span class="value">${absentCount}</span><span class="hint">إجازة/استئذان ${(counts["إجازة"]||0)+(counts["استئذان"]||0)}</span></article><article class="card stat-card"><span class="label">متوسط التقييم اليومي</span><span class="value">${displayGrade(averageScore)}</span><span class="hint">من 9 • الواجبات المنجزة ${completedHomework} درجة</span></article></section>
+    ${dailyLevelsMarkup}
     <div class="list" style="margin-top:14px">${pupils.map((student,i)=>{const record=records[student.id];const scoreText=record&&Number.isFinite(record.dailyTotal??record.score)?`التقييم ${record.dailyTotal??record.score}/9 (أساس ${record.dailyBaseScore??"—"}/${record.availableDailyScore??9}) • واجبات ${record.homeworkScore??0}/4 • حضور ${record.attendanceScore??0}/1`:"غير مُقيّم";return`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(student.fullName)}</strong><small>${record?`${escapeHTML(record.status)} • ${scoreText} • ${escapeHTML(record.behavior||"السلوك غير مقيم")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${record&&["غائب","غائب بعذر"].includes(record.status)?`<button class="btn small secondary" data-absence-whatsapp="${student.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
     <div class="form-actions no-print"><button id="continue-daily" class="btn secondary">${missing.length?"متابعة الحالات الناقصة":"مراجعة من البداية"}</button><button id="complete-daily" class="btn primary" ${missing.length?"disabled":""}>✓ اعتماد تفقد اليوم</button><button id="print-daily" class="btn secondary">🖨️ طباعة الملخص</button></div>`;
   const reopen=index=>{if(session.completed&&!confirm("سجل اليوم معتمد. هل تريد فتحه للتعديل؟ سيُسجل ذلك في سجل العمليات."))return;if(session.completed){session.completed=false;logOperation("إعادة فتح تفقد يوم معتمد",`${classLabel(cls)} • ${session.date}`);}navigate("dailyCheckin",{classId:session.classId,date:session.date,index});};
+  document.querySelectorAll("[data-daily-level]").forEach(button=>button.onclick=()=>{
+    const level=button.dataset.dailyLevel,members=dailyLevelMembers[level]||[],container=el("daily-level-members");
+    container.hidden=false;
+    container.innerHTML=`<h4>${level} (${members.length})</h4>${members.length?members.map((student,index)=>`<div class="level-member"><span>${index+1}. ${escapeHTML(student.fullName)}</span><small>${records[student.id]?.dailyTotal??records[student.id]?.score}/10</small></div>`).join(""):"<p>لا يوجد تلاميذ في هذا المستوى.</p>"}`;
+    document.querySelectorAll("[data-daily-level]").forEach(item=>item.classList.toggle("active",item===button));
+  });
   document.querySelectorAll("[data-recheck-index]").forEach(button=>button.onclick=()=>reopen(Number(button.dataset.recheckIndex)));
   document.querySelectorAll("[data-absence-whatsapp]").forEach(button=>button.onclick=()=>sendAbsenceNotice(byId(state.students,button.dataset.absenceWhatsapp),session.date));
   el("continue-daily").onclick=()=>{const first=missing.length?pupils.findIndex(student=>student.id===missing[0].id):0;reopen(first);};
@@ -2229,12 +2248,23 @@ function renderGradebook() {
   const subject=routeContext.subject||defaultSubjectForClass(classId);
   const month=routeContext.month||todayISO().slice(0,7);
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"];
+  const gradebookLevelMembers=Object.fromEntries(levelOrder.map(level=>[level,[]]));
+  pupils.forEach(student=>{const monthlyScore=summaryForStudent(student.id,subject,month).monthly;if(monthlyScore!==null&&monthlyScore!==undefined&&Number.isFinite(Number(monthlyScore))&&Number(monthlyScore)>=0&&Number(monthlyScore)<=10)gradebookLevelMembers[gradeLabel(Number(monthlyScore))].push({student,score:Number(monthlyScore)});});
+  const gradebookLevelsMarkup=`<section class="level-distribution card"><h3>توزيع مستويات الصف – ${month}</h3><p>حسب التقدير الشهري. اضغط على المستوى لعرض الأسماء.</p><div class="level-chips">${levelOrder.map(level=>`<button type="button" class="level-chip" data-gradebook-level="${level}"><span>${level}</span><strong>${gradebookLevelMembers[level].length}</strong></button>`).join("")}</div><div id="gradebook-level-members" class="level-members" hidden></div></section>`;
   el("main-content").innerHTML=`${renderHeader("سجل الدرجات", "اليومي والأسبوعي والشهري ونصف السنة ونهاية السنة")}
     <div class="tabs gradebook-actions no-print"><button class="tab active">سجل المستويات</button><button class="tab" id="grade-entry">إدخال تقييم</button><button class="tab exam-tab" id="half-year-entry">نصف السنة</button><button class="tab exam-tab" id="end-year-entry">نهاية السنة</button></div>
     <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="book-class"><option value="">اختر الصف</option>${state.classes.map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>المادة</label><select id="book-subject">${classSubjectOptions(byId(state.classes,classId)).map(s=>`<option ${s===subject?"selected":""}>${escapeHTML(s)}</option>`).join("")}</select></div><div class="field"><label>الشهر</label><input id="book-month" type="month" value="${month}"></div></div>
     <div class="toolbar no-print"><button id="print-book" class="btn secondary">🖨️ طباعة الصف كاملاً</button></div>
+    ${gradebookLevelsMarkup}
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • سجل ${subject} • ${classLabel(byId(state.classes,classId))} • ${state.settings.academicYear}</p></div>
     ${!classId?emptyState("📚","اختر الصف","اختر الصف لعرض المستويات."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>صفحة</th><th>اسم التلميذ</th><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th><th>التقدير الشهري</th><th class="no-print">تقرير</th></tr></thead><tbody>${pupils.map((s,i)=>{const x=summaryForStudent(s.id,subject,month);return`<tr><td>${i+1}</td><td><strong>${escapeHTML(s.fullName)}</strong></td><td>${displayGrade(x.daily)}</td><td>${displayGrade(x.weekly)}</td><td class="grade-value">${displayGrade(x.monthly)}</td><td>${displayGrade(x.half)}</td><td>${displayGrade(x.end)}</td><td>${x.monthly===null?"—":gradeLabel(x.monthly)}</td><td class="no-print"><button class="btn small secondary" data-pupil-report="${s.id}">عرض/طباعة</button></td></tr>`}).join("")}</tbody></table></div>`}`;
+  document.querySelectorAll("[data-gradebook-level]").forEach(button=>button.onclick=()=>{
+    const level=button.dataset.gradebookLevel,members=gradebookLevelMembers[level]||[],container=el("gradebook-level-members");
+    container.hidden=false;
+    container.innerHTML=`<h4>${level} (${members.length})</h4>${members.length?members.map((item,index)=>`<div class="level-member"><span>${index+1}. ${escapeHTML(item.student.fullName)}</span><small>${displayGrade(item.score)} / 10</small></div>`).join(""):"<p>لا يوجد تلاميذ في هذا المستوى.</p>"}`;
+    document.querySelectorAll("[data-gradebook-level]").forEach(item=>item.classList.toggle("active",item===button));
+  });
   el("book-class").onchange=e=>{routeContext.classId=e.target.value;routeContext.subject=defaultSubjectForClass(e.target.value);renderGradebook();};
   el("book-subject").onchange=e=>{routeContext.subject=e.target.value;renderGradebook();};
   el("book-month").onchange=e=>{routeContext.month=e.target.value;renderGradebook();};
@@ -2247,7 +2277,13 @@ function renderGradebook() {
 
 function gradeLabel(score) {
   const n=Number(score);
-  if(n>=9)return "ممتاز"; if(n>=8)return "جيد جداً"; if(n>=7)return "جيد"; if(n>=6)return "متوسط"; if(n>=5)return "مقبول"; return "ضعيف";
+  if(score===null||score===undefined||String(score).trim()===""||!Number.isFinite(n)||n<0||n>10)return "—";
+  if(n>=9)return "ممتاز";
+  if(n>=8)return "جيد جداً";
+  if(n>=7)return "جيد";
+  if(n>=6)return "متوسط";
+  if(n>=5)return "مقبول";
+  return "ضعيف";
 }
 
 function schoolYearMonthRows(selectedMonth) {
