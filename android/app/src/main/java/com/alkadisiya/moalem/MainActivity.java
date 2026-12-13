@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
                     if (output == null) throw new IllegalStateException("No output stream");
                     output.write(pendingFileContent.getBytes(StandardCharsets.UTF_8));
                     saved = true;
-                    Toast.makeText(this, "تم حفظ النسخة المشفّرة", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "تم حفظ ملف النسخة الاحتياطية", Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
                     Toast.makeText(this, "تعذر حفظ النسخة", Toast.LENGTH_LONG).show();
                 }
