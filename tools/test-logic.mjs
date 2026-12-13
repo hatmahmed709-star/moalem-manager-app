@@ -80,6 +80,14 @@ const plainBackupCheck=vm.runInContext(`(()=> {
   return {format:backup.format,schemaVersion:backup.schemaVersion,students:backup.state.students.length,subjects:backup.state.subjects.length,secretsExcluded:true,sourceUnchanged:true};
 })()`,context);
 if(!plainBackupCheck.secretsExcluded||!plainBackupCheck.sourceUnchanged)throw new Error("اختبار أمان نسخة JSON");
+const encryptedPayloadCheck=vm.runInContext(`(()=> {
+  const sample={settings:{telegramBotToken:"telegram-secret",geminiApiKey:"gemini-secret",backendPassword:"backend-secret",serviceRoleKey:"service-secret",themeKey:"default"},students:[{id:"s2"}],security:{token:"private"}};
+  const payload=createEncryptedBackupPayload(sample,"2026-12-14T12:00:00.000Z");
+  const keys=["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"];
+  return {payload,sourceUnchanged:!!sample.settings.telegramBotToken&&!!sample.security};
+})()`,context);
+for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(encryptedPayloadCheck.payload.settings,key))throw new Error("تسريب سر إلى النسخة المشفرة: "+key);
+if(Object.hasOwn(encryptedPayloadCheck.payload,"security")||!encryptedPayloadCheck.sourceUnchanged)throw new Error("سلامة/عدم تعديل مصدر النسخة المشفرة");
 if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.includes('id="export-plain-backup"')||!applicationJS.includes("exportPlainBackup"))throw new Error("واجهة تصدير JSON العادي");
 
 const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
