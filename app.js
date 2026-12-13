@@ -2063,10 +2063,11 @@ function renderDailySummary(session,pupils,cls) {
   const completedHomework=values.reduce((sum,record)=>sum+(Number(record.homeworkScore)||0),0);
   const requiredHomework=values.reduce((sum,record)=>(sum+(record.notebookRequired?2:0)+(record.activityRequired?2:0)),0);
   const absentCount=(counts["غائب"]||0)+(counts["غائب بعذر"]||0)+(counts["مريض"]||0);
-  el("main-content").innerHTML=  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"];
+  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"];
   const dailyLevelMembers=Object.fromEntries(levelOrder.map(level=>[level,[]]));
   pupils.forEach(student=>{const record=records[student.id],value=record?.dailyTotal??record?.score;if(value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=10)dailyLevelMembers[gradeLabel(Number(value))].push(student);});
   const dailyLevelsMarkup=`<section class="level-distribution card"><h3>توزيع مستويات التقييم اليومي</h3><p>اضغط على المستوى لعرض أسماء التلاميذ.</p><div class="level-chips">${levelOrder.map(level=>`<button type="button" class="level-chip" data-daily-level="${level}"><span>${level}</span><strong>${dailyLevelMembers[level].length}</strong></button>`).join("")}</div><div id="daily-level-members" class="level-members" hidden></div></section>`;
+  el("main-content").innerHTML=
 `${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
     <section class="dashboard-grid"><article class="card stat-card"><span class="label">تم التفقد</span><span class="value">${values.length}/${pupils.length}</span><span class="hint">${missing.length?`${missing.length} لم يسجلوا بعد`:"اكتمل جميع التلاميذ"}</span></article><article class="card stat-card"><span class="label">الحاضرون</span><span class="value">${(counts["حاضر"]||0)+(counts["متأخر"]||0)}</span><span class="hint">درجة الحضور ${attendanceTotal}</span></article><article class="card stat-card"><span class="label">الغائبون</span><span class="value">${absentCount}</span><span class="hint">إجازة/استئذان ${(counts["إجازة"]||0)+(counts["استئذان"]||0)}</span></article><article class="card stat-card"><span class="label">متوسط التقييم اليومي</span><span class="value">${displayGrade(averageScore)}</span><span class="hint">من 9 • الواجبات المنجزة ${completedHomework} درجة</span></article></section>
     ${dailyLevelsMarkup}
