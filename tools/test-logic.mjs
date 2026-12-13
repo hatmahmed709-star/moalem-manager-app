@@ -89,6 +89,23 @@ const encryptedPayloadCheck=vm.runInContext(`(()=> {
 for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(encryptedPayloadCheck.payload.settings,key))throw new Error("تسريب سر إلى النسخة المشفرة: "+key);
 if(Object.hasOwn(encryptedPayloadCheck.payload,"security")||!encryptedPayloadCheck.sourceUnchanged)throw new Error("سلامة/عدم تعديل مصدر النسخة المشفرة");
 if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.includes('id="export-plain-backup"')||!applicationJS.includes("exportPlainBackup"))throw new Error("واجهة تصدير JSON العادي");
+const restoreCheck=vm.runInContext(`(()=>{
+  const source={settings:{schoolName:"مدرسة الاستعادة",telegramBotToken:"backup-secret"},students:[{id:"restore-1",fullName:"تلميذ تجريبي"}],classes:[{id:"class-1",grade:"الأول"}],subjects:[{id:"subject-1",name:"العلوم"}]};
+  const envelope=createPlainBackupPayload(source,"2026-12-14T10:00:00.000Z");
+  const restored=extractBackupState(envelope);
+  const merged=mergeRestoredState(restored,{settings:{telegramBotToken:"current-secret",geminiApiKey:"local-gemini"}});
+  if(restored.students[0].id!=="restore-1"||restored.subjects[0].id!=="subject-1")throw new Error("فقدان سجلات النسخة");
+  if(merged.settings.telegramBotToken!=="current-secret"||merged.settings.geminiApiKey!=="local-gemini")throw new Error("استبدال أسرار الجهاز الحالية");
+  if(Object.hasOwn(merged,"security"))throw new Error("استعادة بيانات security");
+  let future=false;try{extractBackupState({...envelope,schemaVersion:2});}catch{future=true;}if(!future)throw new Error("قبول إصدار نسخة مستقبلي غير مدعوم");
+  let duplicate=false;try{validateBackupState({...source,students:[{id:"dup"},{id:"dup"}]});}catch{duplicate=true;}if(!duplicate)throw new Error("قبول معرفات تلاميذ مكررة");
+  let invalid=false;try{extractBackupState({...envelope,state:{settings:{},students:{}}});}catch{invalid=true;}if(!invalid)throw new Error("قبول مصفوفة تلاميذ غير صالحة");
+  let legacy=false;try{legacy=extractBackupState(source).students.length===1;}catch{}if(!legacy)throw new Error("تعذر توافق النسخة القديمة الخام");
+  return {plainWrapper:true,legacyRaw:true,duplicateIdsRejected:true,futureVersionRejected:true,secretsPreserved:true};
+})()`,context);
+if(!restoreCheck.plainWrapper||!restoreCheck.legacyRaw||!restoreCheck.duplicateIdsRejected||!restoreCheck.futureVersionRejected||!restoreCheck.secretsPreserved)throw new Error("اختبارات التحقق من الاستعادة الآمنة");
+if(!applicationJS.includes("function validateBackupState")||!applicationJS.includes("function extractBackupState")||!applicationJS.includes("50*1024*1024")||!applicationJS.includes("تم فحص النسخة"))throw new Error("حواجز التحقق قبل الاستعادة");
+
 
 const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
 if(dynamicResourceCheck!==6)throw new Error("اختبار كتالوج الموارد الديناميكي");
