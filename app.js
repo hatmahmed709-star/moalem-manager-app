@@ -317,13 +317,21 @@ function renderWelcomeIntro(onComplete = () => {}) {
   if (window.__welcomeIntroTimer) clearTimeout(window.__welcomeIntroTimer);
   if (window.__welcomeFocusTimer) clearTimeout(window.__welcomeFocusTimer);
   let completed = false;
-  const finish = () => {
+  const cancel = () => {
     if (completed) return;
     completed = true;
     clearTimeout(window.__welcomeIntroTimer);
     clearTimeout(window.__welcomeFocusTimer);
+    (window.__welcomeCaptionTimers || []).forEach(clearTimeout);
+    window.__welcomeCaptionTimers = [];
+    window.__welcomeIntroCancel = null;
+  };
+  const finish = () => {
+    if (completed) return;
+    cancel();
     onComplete();
   };
+  window.__welcomeIntroCancel = cancel;
   root.innerHTML = `
     <section class="welcome-screen" aria-label="الشاشة الترحيبية">
       <button type="button" id="welcome-skip" class="welcome-skip">تخطي المشهد <span aria-hidden="true">←</span></button>
@@ -338,8 +346,9 @@ function renderWelcomeIntro(onComplete = () => {}) {
           <div class="welcome-board-content">
             <small>بوابتك التعليمية</small><strong>مساعد المعلم</strong>
             <span class="welcome-board-rule"></span><b>تسجيل الدخول</b>
+            <div class="welcome-board-fields"><span>البريد الإلكتروني</span><span>الرمز السري</span></div>
             <div class="welcome-board-options"><span>G&nbsp; Google</span><span>✉ البريد الإلكتروني</span></div>
-            <em>تنظيم • متابعة • إنجاز</em>
+            <em>إنشاء حساب جديد  •  نسيت كلمة المرور؟</em>
           </div>
         </div>
         <div class="welcome-desk"><span></span><i></i></div>
@@ -363,14 +372,15 @@ function renderWelcomeIntro(onComplete = () => {}) {
     "تقترب الصورة من السبورة لعرض بوابة الدخول..."
   ];
   const caption = root.querySelector("#welcome-caption-text");
-  [0, 1700, 3300, 4550].forEach((delay, index) => {
-    setTimeout(() => { if (!completed && caption) caption.textContent = captions[index]; }, delay);
-  });
+  window.__welcomeCaptionTimers = [0, 1700, 3300, 4550].map((delay, index) =>
+    setTimeout(() => { if (!completed && caption) caption.textContent = captions[index]; }, delay)
+  );
   window.__welcomeFocusTimer = setTimeout(() => root.querySelector(".welcome-stage")?.classList.add("is-focus"), 3900);
   window.__welcomeIntroTimer = setTimeout(finish, 6500);
 }
 
 function renderAuthScreen(mode = "home", message = "", success = false) {
+  window.__welcomeIntroCancel?.();
   const root = el("auth-root");
   if (!root) return;
   el("app").classList.add("hidden");
@@ -398,7 +408,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
             <button class="auth-submit" type="submit">${signup ? "إنشاء الحساب" : login ? "تسجيل الدخول" : reset ? "إرسال رابط الاستعادة" : "حفظ الرمز السري الجديد"}</button>
           </form>
           ${login ? '<button id="auth-forgot" type="button" class="auth-switch">نسيت كلمة المرور؟</button>' : ""}
-          ${reset || recovery ? '<button id="auth-back" type="button" class="auth-switch">العودة إلى تسجيل الدخول</button>' : '<button id="auth-switch" type="button" class="auth-switch">' + (signup ? "لدي حساب بالفعل — تسجيل الدخول" : "إنشاء حساب جديد") + '</button>'}
+          ${reset || recovery ? '<button id="auth-back" type="button" class="auth-switch">العودة إلى تسجيل الدخول</button>' : '<button id="auth-switch" type="button" class="auth-switch">' + (signup ? "دخول بالبريد الإلكتروني" : "إنشاء حساب جديد") + '</button>'}
         ` : `
           <div class="auth-divider">أو</div><button id="auth-create" type="button" class="auth-submit">إنشاء حساب جديد</button><button id="auth-existing" type="button" class="auth-switch">لدي حساب بالفعل — تسجيل الدخول</button>
         `}
