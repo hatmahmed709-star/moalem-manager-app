@@ -2,9 +2,8 @@
 
 /* سجل المواد الموحد: المعرّف ثابت، والاسم قابل للتعديل، والسجلات التاريخية لا تُحذف عند الإيقاف. */
 const DEFAULT_SUBJECT_DEFINITIONS = [
-  {id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",legacyKeys:{1:"MATHEMATICS_GRADE_1"}},
-  {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2],icon:"📖",legacyKeys:{2:"ISLAMIC_GRADE_2"}},
-  {id:"subject_science",name:"العلوم",gradeIds:[3,4],icon:"🔬",legacyKeys:{3:"SCIENCE_GRADE_3",4:"SCIENCE_GRADE_4"}}
+  {id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",legacyKeys:{1:"ARABIC_READING_GRADE_1"}},
+  {id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",legacyKeys:{4:"SCIENCE_GRADE_4"}}
 ];
 
 function normalizeSubjectName(value){return String(value||"").replace(/\s+/g," ").trim();}
@@ -12,6 +11,28 @@ function subjectNameMatches(subject,name){const target=normalizeSubjectName(name
 function subjectById(id){return (state.subjects||[]).find(item=>item.id===id)||null;}
 function subjectByName(name){return (state.subjects||[]).find(item=>subjectNameMatches(item,name))||null;}
 function subjectIdForName(name){return subjectByName(name)?.id||"";}
+function applyTeacherSubjectProfile(){
+  if(Number(state.teacherSubjectProfileVersion||0)>=1)return false;
+  const now=new Date().toISOString();
+  let arabic=state.subjects.find(item=>item.id==="subject_arabic_reading_g1")||state.subjects.find(item=>normalizeSubjectName(item.name)==="اللغة العربية (القراءة الجديدة)");
+  if(!arabic){arabic={id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,aliases:[],createdAt:now,updatedAt:now};state.subjects.push(arabic);}
+  let science=state.subjects.find(item=>item.id==="subject_science")||state.subjects.find(item=>normalizeSubjectName(item.name)==="العلوم");
+  if(!science){science={id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,aliases:[],createdAt:now,updatedAt:now};state.subjects.push(science);}
+  let changed=true;
+  for(const subject of state.subjects){
+    const isArabic=subject===arabic,isScience=subject===science,shouldBeActive=isArabic||isScience;
+    if(subject.active!==shouldBeActive){subject.active=shouldBeActive;subject.updatedAt=now;}
+    if(isArabic){subject.name="اللغة العربية (القراءة الجديدة)";subject.gradeIds=[1];subject.icon="📖";}
+    else if(isScience){subject.name="العلوم";subject.gradeIds=[4];subject.icon="🔬";}
+  }
+  for(const cls of state.classes||[]){
+    const grade=GRADES.indexOf(cls.grade)+1;
+    const preferred=grade===1?arabic.name:grade===4?science.name:"";
+    if(cls.primarySubject!==preferred)cls.primarySubject=preferred;
+  }
+  state.teacherSubjectProfileVersion=1;
+  return changed;
+}
 function subjectKeyFor(id,grade){
   const subject=subjectById(id);if(!subject)return "";
   const legacy=DEFAULT_SUBJECT_DEFINITIONS.find(item=>item.id===id)?.legacyKeys?.[grade];
@@ -19,7 +40,7 @@ function subjectKeyFor(id,grade){
 }
 function subjectMetaFromKey(key){
   const legacy=CURRICULUM_SUBJECTS.find(item=>item.key===key);
-  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subject:registered?.name||legacy.subject,subjectId:registered?.id||"",active:registered?.active===true};}
+  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subject:registered?.name||legacy.subject,subjectId:registered?.id||"",active:registered?.active===true&&(registered?.gradeIds||[]).includes(Number(legacy.grade))};}
   const match=String(key||"").match(/^SUBJECT_(.+)_GRADE_(\d+)$/);if(!match)return null;
   const subject=subjectById(match[1]),grade=Number(match[2]);if(!subject)return null;
   return {key,subject:subject.name,subjectId:subject.id,grade,gradeName:GRADES[grade-1]||"غير محدد",icon:subject.icon||"📚",active:subject.active!==false};
@@ -42,8 +63,9 @@ function ensureSubjectRegistry(){
   const addLegacy=(name,grades=[])=>{
     name=normalizeSubjectName(name);if(!name)return;
     let item=subjectByName(name);
-    if(!item){item={id:uid("subject"),name,gradeIds:[],icon:"📚",active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};state.subjects.push(item);changed=true;}
-    const next=[...new Set([...(item.gradeIds||[]),...grades.map(Number).filter(n=>n>=1&&n<=6)])].sort((a,b)=>a-b);
+    if(!item){item={id:uid("subject"),name,gradeIds:[],icon:"📚",active:false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};state.subjects.push(item);changed=true;}
+    const discoveredGrades=state.teacherSubjectProfileVersion===1&&item.active!==false?[]:grades.map(Number).filter(n=>n>=1&&n<=6);
+    const next=[...new Set([...(item.gradeIds||[]),...discoveredGrades])].sort((a,b)=>a-b);
     if(JSON.stringify(next)!==JSON.stringify(item.gradeIds||[])){item.gradeIds=next;changed=true;}
   };
   for(const cls of state.classes||[]){
@@ -66,6 +88,7 @@ function ensureSubjectRegistry(){
   for(const cls of state.classes||[])for(const row of cls.subjectAssignments||[]){const id=mapId(row.subject);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
   for(const [key,item] of Object.entries(state.schedule||{})){const id=mapId(item?.subject);if(id&&item.subjectId!==id){item.subjectId=id;changed=true;}}
   for(const collection of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of collection||[]){const name=row.subjectName||CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject))?.subject||subjectById(row.subjectId)?.name||row.subject;const id=row.subjectId||mapId(name);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
+  if(applyTeacherSubjectProfile())changed=true;
   if(changed)persist();
   return state.subjects;
 }
