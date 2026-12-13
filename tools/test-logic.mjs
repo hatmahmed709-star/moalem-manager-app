@@ -15,6 +15,9 @@ const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const assessmentPrintStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
 const cloudAuthSyncJS=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
 const androidManifest=fs.readFileSync(path.join(root,"android/app/src/main/AndroidManifest.xml"),"utf8");
+const androidMainActivity=fs.readFileSync(path.join(root,"android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java"),"utf8");
+const androidAppGradle=fs.readFileSync(path.join(root,"android/app/build.gradle"),"utf8");
+const androidGradleProperties=fs.readFileSync(path.join(root,"android/gradle.properties"),"utf8");
 const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205230606_moalem_app_state_sync_foundation.sql"),"utf8");
 const storageMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205231412_moalem_curriculum_storage.sql"),"utf8");
 
@@ -27,6 +30,10 @@ if(!indexHTML.includes('id="auth-root"')||!indexHTML.includes('vendor/supabase.j
 if(!applicationJS.includes("initializeAuthGate()")||!applicationJS.includes("activateAccount")||!applicationJS.includes("window.MoalemApp"))throw new Error("حماية الوصول وربط بيانات الحساب");
 if(!cloudAuthSyncJS.includes('flowType: "pkce"')||!cloudAuthSyncJS.includes('sync_moalem_app_state')||!cloudAuthSyncJS.includes("emailRedirectTo")||!cloudAuthSyncJS.includes("markPending")||!cloudAuthSyncJS.includes("syncRequested")||!cloudAuthSyncJS.includes("filesSyncing")||!cloudAuthSyncJS.includes("waitForCurrentSync")||!cloudAuthSyncJS.includes("resolveConflict")||!applicationJS.includes("setActiveUserId")||!applicationJS.includes("enterAccount"))throw new Error("المصادقة الآمنة أو المزامنة التلقائية أو معالجة التعارض");
 if(!androidManifest.includes('android:scheme="com.alkadisiya.moalem"')||!androidManifest.includes('android:host="auth"')||!androidManifest.includes('android:path="/callback"'))throw new Error("مسار عودة Google إلى Android");
+if(!androidAppGradle.includes('androidx.credentials:credentials:1.3.0')||!androidAppGradle.includes('androidx.credentials:credentials-play-services-auth:1.3.0')||!androidAppGradle.includes('googleid:1.1.1')||!androidGradleProperties.includes('android.useAndroidX=true'))throw new Error("مكتبات Google Credential Manager أو إعداد AndroidX");
+if(!androidMainActivity.includes('GOOGLE_WEB_CLIENT_ID = "16440264535-3gj11cv3rfgssnk3do8qvoh7nms1l3rv.apps.googleusercontent.com"')||!androidMainActivity.includes('CredentialManager.create')||!androidMainActivity.includes('setFilterByAuthorizedAccounts(authorizedOnly)')||!androidMainActivity.includes('setServerClientId(GOOGLE_WEB_CLIENT_ID)')||!androidMainActivity.includes('reportNativeGoogleToken'))throw new Error("اختيار حساب Google الأصلي داخل Android");
+if(!cloudAuthSyncJS.includes('window.Android.signInWithGoogle()')||!cloudAuthSyncJS.includes('auth.signInWithIdToken')||!cloudAuthSyncJS.includes('handleNativeGoogleToken'))throw new Error("ربط رمز Google الأصلي بمصادقة Supabase");
+
 if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
 if(!storageMigration.includes("public, false")&&!storageMigration.includes("false, 104857600"))throw new Error("حاوية الكتب ليست خاصة");
 if(!storageMigration.includes("storage.foldername(name)")||!storageMigration.includes("moalem-curriculum"))throw new Error("سياسات عزل ملفات الكتب");
