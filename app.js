@@ -1923,6 +1923,38 @@ function generateAbsenceAlerts(showToast) {
 
 function dailySessionKey(date,classId){return `${date}|${classId}`;}
 
+function calculateDailyInspectionScore({
+  dailyScore = 0,
+  notebookRequired = false,
+  activityRequired = false,
+  notebookCompleted = false,
+  activityCompleted = false,
+  attendanceStatus = "غير مسجل"
+} = {}) {
+  const availableDailyScore = 9
+    - (notebookRequired ? 2 : 0)
+    - (activityRequired ? 2 : 0);
+  const rawScore = Number(dailyScore);
+  const normalizedDailyScore = Number.isFinite(rawScore)
+    ? Math.min(availableDailyScore, Math.max(0, rawScore))
+    : 0;
+  const notebookScore = notebookRequired && notebookCompleted ? 2 : 0;
+  const activityScore = activityRequired && activityCompleted ? 2 : 0;
+  const totalDaily = normalizedDailyScore + notebookScore + activityScore;
+  const attendanceScore = attendanceStatus === "حاضر" || attendanceStatus === "متأخر" ? 1 : 0;
+
+  return {
+    availableDailyScore,
+    dailyScore: normalizedDailyScore,
+    notebookScore,
+    activityScore,
+    homeworkScore: notebookScore + activityScore,
+    totalDaily,
+    attendanceScore,
+    totalWithAttendance: totalDaily + attendanceScore
+  };
+}
+
 function renderDailyCheckin() {
   const classId=routeContext.classId||state.classes[0]?.id||"",date=routeContext.date||todayISO();
   const cls=byId(state.classes,classId),pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
