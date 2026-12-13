@@ -324,7 +324,7 @@ function renderWelcomeIntro(onComplete = () => {}) {
     clearTimeout(window.__welcomeFocusTimer);
     onComplete();
   };
-  root.innerHTML = \`
+  root.innerHTML = `
     <section class="welcome-screen" aria-label="الشاشة الترحيبية">
       <button type="button" id="welcome-skip" class="welcome-skip">تخطي المشهد <span aria-hidden="true">←</span></button>
       <header class="welcome-heading">
@@ -354,7 +354,7 @@ function renderWelcomeIntro(onComplete = () => {}) {
       <div class="welcome-caption"><span class="welcome-caption-dot"></span><span id="welcome-caption-text">يدخل المعلم إلى صفه حاملاً حقيبته...</span></div>
       <div class="welcome-progress"><span></span></div>
       <footer class="welcome-credit">إعداد وتصميم الأستاذ أكرم حاتم الغزالي</footer>
-    </section>\`;
+    </section>`;
   root.querySelector("#welcome-skip")?.addEventListener("click", finish);
   const captions = [
     "يدخل المعلم إلى صفه حاملاً حقيبته...",
