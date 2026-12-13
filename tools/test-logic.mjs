@@ -214,6 +214,7 @@ const result=vm.runInContext(`(()=>{
   const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
   if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
   for(const expected of ["٩","٧","٥"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
+  state.grades=fourWeekRows;
   const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
   if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,5])||registerRow.monthly!==7.5)throw new Error("مطابقة سجل الصف الأول مع الحساب الشهري");
 
