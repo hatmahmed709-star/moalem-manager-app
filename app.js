@@ -2662,11 +2662,16 @@ async function exportPlainBackup() {
   }
 }
 
+function createEncryptedBackupPayload(source = state, exportedAt = new Date().toISOString()) {
+  const plain = createPlainBackupPayload(source, exportedAt);
+  return { ...plain.state, exportedAt: plain.exportedAt };
+}
+
 async function exportBackup() {
   if(!crypto?.subtle){toast("التشفير غير مدعوم في هذا الجهاز");return false;}
   const password=await requestSecret("حماية النسخة الاحتياطية",{confirmEntry:true,minLength:8});if(password===null)return false;
   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
-  const plaintext=new TextEncoder().encode(JSON.stringify({...state,exportedAt:new Date().toISOString()}));
+  const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(state)));
   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
   const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
   const content=JSON.stringify(envelope),filename=`moalem-backup-${todayISO()}.encrypted.json`;
