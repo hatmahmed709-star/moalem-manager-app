@@ -835,3 +835,27 @@ tr:last-child td { border-bottom: 0; }
 @media(max-width:380px){.auth-card{padding:18px}.auth-brand h1{font-size:1.35rem}.auth-root{padding-inline:12px}}
 
 .sync-avatar { width:42px; height:42px; flex:0 0 42px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:var(--surface-2); }
+
+/* Daily inspection live counters and clickable level distribution */
+.inspection-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 auto 12px;max-width:760px}
+.inspection-stat{min-width:0;padding:10px 7px;border:1px solid var(--border);border-radius:14px;background:var(--surface);display:grid;gap:4px;text-align:center}
+.inspection-stat span{font-size:.68rem;color:var(--muted);line-height:1.45}
+.inspection-stat strong{font-size:1.25rem;color:var(--primary-2);font-weight:900}
+.inspection-stat.present strong{color:var(--success)}
+.inspection-stat.absent strong{color:var(--danger)}
+.inspection-stat.leave strong{color:var(--warning)}
+.inspection-stat.remaining strong{color:var(--primary)}
+.level-distribution{margin:14px 0}
+.level-distribution h3{margin:0 0 5px;font-size:1rem}
+.level-distribution>p{margin:0 0 12px;color:var(--muted);font-size:.78rem}
+.level-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.level-chip{display:flex;justify-content:space-between;align-items:center;gap:7px;min-height:43px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;font-size:.78rem}
+.level-chip strong{min-width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:var(--surface-strong);font-size:.8rem}
+.level-chip.active{border-color:var(--primary-2);background:var(--primary-2);color:#fff}
+.level-chip.active strong{background:rgba(255,255,255,.2)}
+.level-members{margin-top:12px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.level-members h4{margin:0 0 8px}
+.level-member{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--border);font-size:.82rem}
+.level-member:last-child{border-bottom:0}
+.level-member small{color:var(--muted);white-space:nowrap}
+@media(max-width:520px){.inspection-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.inspection-stat{padding:8px 4px}.inspection-stat span{font-size:.62rem}.level-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
