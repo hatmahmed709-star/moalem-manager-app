@@ -914,3 +914,13 @@ tr:last-child td { border-bottom: 0; }
 @keyframes welcome-progress{to{transform:scaleX(1)}}
 @media(max-width:420px){.welcome-screen{gap:9px;padding-inline:8px}.welcome-stage{height:clamp(260px,44vh,350px);min-height:260px}.welcome-board{right:8%;width:72%;height:52%}.welcome-teacher{transform:translateX(-130px) scale(.9);transform-origin:bottom left}.welcome-desk{left:15%;width:38%}.welcome-bag{left:3%}}
 @media(prefers-reduced-motion:reduce){.welcome-teacher,.welcome-bag,.welcome-progress span{animation:none!important;opacity:1;transform:none}.welcome-stage,.welcome-board{transition:none}.welcome-stage.is-focus .welcome-board{transform:none}}
+
+/* Final board detail and scene timing safeguards. */
+.welcome-board-fields{display:grid;width:min(76%,250px);gap:4px;margin:3px 0}
+.welcome-board-fields span{display:block;padding:3px 7px;border:1px solid rgba(255,255,255,.42);border-radius:4px;text-align:right;color:rgba(255,255,255,.82);font-size:clamp(.48rem,1.7vw,.62rem);background:rgba(255,255,255,.055)}
+.welcome-board-content em{font-size:clamp(.45rem,1.55vw,.6rem)}
+.welcome-bag{left:25%}
+.welcome-stage.is-focus .welcome-board{transform:scale(1.42) translate(-5%,4%)}
+.auth-card{backdrop-filter:blur(2px)}
+.auth-switch{min-height:40px;padding:7px 10px}
+@media(max-width:420px){.welcome-board-fields{width:82%}.welcome-stage.is-focus .welcome-board{transform:scale(1.24) translate(-4%,3%)}}
