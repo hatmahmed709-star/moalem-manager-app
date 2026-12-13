@@ -9,6 +9,7 @@ const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const assetSyncScript=fs.readFileSync(path.join(root,"sync-assets.sh"),"utf8");
 const serviceWorkerJS=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const stylesheetCSS=fs.readFileSync(path.join(root,"styles.css"),"utf8");
 const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
 const assessmentPrintStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
@@ -324,3 +325,7 @@ if(!cloudAuthSyncJS.includes("first_name: first")||!cloudAuthSyncJS.includes("la
 if(!cloudAuthSyncJS.includes("resetPasswordForEmail")||!cloudAuthSyncJS.includes("updateUser({ password: value })")||!cloudAuthSyncJS.includes("flow=recovery"))throw new Error("استعادة كلمة المرور يجب أن تستخدم البريد وتحديث كلمة مرور Supabase فعلياً");
 if(!applicationJS.includes('name="firstName"')||!applicationJS.includes('name="secondName"')||!applicationJS.includes('name="passwordConfirm"')||!applicationJS.includes('name="age"'))throw new Error("نموذج إنشاء الحساب لا يحتوي الحقول المطلوبة أو تأكيد الرمز");
 if(!applicationJS.includes('id="auth-forgot"')||!applicationJS.includes("sendPasswordReset(values.email)")||!applicationJS.includes("updatePassword(values.password)"))throw new Error("واجهة نسيان كلمة المرور أو تحديثها غير مربوطة بالخدمة");
+// Classroom welcome intro and accessible skip path before the sign-in screen.
+if(!applicationJS.includes("function renderWelcomeIntro(onComplete = () => {})")||!applicationJS.includes('id="welcome-skip"')||!applicationJS.includes("renderWelcomeIntro(() =>"))throw new Error("الشاشة الترحيبية أو زر تخطي المشهد غير مربوطين ببوابة الدخول");
+if(!stylesheetCSS.includes(".welcome-stage.is-focus .welcome-board")||!stylesheetCSS.includes("@keyframes teacher-enter")||!stylesheetCSS.includes("@keyframes bag-set-down")||!stylesheetCSS.includes("@keyframes pointer-raise"))throw new Error("حركات مشهد دخول المعلم والسبورة غير موجودة");
+if(!stylesheetCSS.includes("Refined sign-in screen")||!stylesheetCSS.includes(".auth-card{position:relative"))throw new Error("تنسيق واجهة الدخول على السبورة غير موجود");
