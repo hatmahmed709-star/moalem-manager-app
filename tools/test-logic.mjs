@@ -318,3 +318,9 @@ const raw=new TextEncoder().encode('{"students":[]}');const encrypted=await webc
 if(new TextDecoder().decode(decrypted)!=='{"students":[]}')throw new Error("تشفير النسخة الاحتياطية");
 // اختبارات إنشاء حساب محلي أزيلت مع إلغاء تسجيل الدخول المحلي نهائياً.
 console.log("تم اجتياز اختبارات المنطق والتشفير",result);
+
+// Cloud account registration and password recovery requirements.
+if(!cloudAuthSyncJS.includes("first_name: first")||!cloudAuthSyncJS.includes("last_name: second")||!cloudAuthSyncJS.includes("age: parsedAge"))throw new Error("بيانات الاسم والعمر يجب أن تحفظ في بيانات مستخدم Supabase");
+if(!cloudAuthSyncJS.includes("resetPasswordForEmail")||!cloudAuthSyncJS.includes("updateUser({ password: value })")||!cloudAuthSyncJS.includes("flow=recovery"))throw new Error("استعادة كلمة المرور يجب أن تستخدم البريد وتحديث كلمة مرور Supabase فعلياً");
+if(!applicationJS.includes('name="firstName"')||!applicationJS.includes('name="secondName"')||!applicationJS.includes('name="passwordConfirm"')||!applicationJS.includes('name="age"'))throw new Error("نموذج إنشاء الحساب لا يحتوي الحقول المطلوبة أو تأكيد الرمز");
+if(!applicationJS.includes('id="auth-forgot"')||!applicationJS.includes("sendPasswordReset(values.email)")||!applicationJS.includes("updatePassword(values.password)"))throw new Error("واجهة نسيان كلمة المرور أو تحديثها غير مربوطة بالخدمة");
