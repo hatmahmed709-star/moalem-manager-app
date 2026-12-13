@@ -317,23 +317,29 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   el("app").classList.add("hidden");
   const quotes = ["نحو تعليم أذكى وأيسر","لأن لكل معلم رسالة، ولكل تلميذ مستقبل","بالأهداف الواضحة والتنظيم نرتقي","خطوة اليوم... إنجاز الغد","وقت أقل في التنظيم، ووقت أكثر للتعليم","كل تلميذ يستحق اهتماماً وتميزاً","تنظيم دقيق... وعطاء مستمر","رسالتك التعليمية تستحق الأفضل","لأن نجاح التلميذ يبدأ باهتمام المعلم","التعليم رسالة، والإبداع طريقها"];
   if (window.__authQuoteTimer) clearInterval(window.__authQuoteTimer);
-  const signup = mode === "signup", login = mode === "login", loading = mode === "loading", form = signup || login;
+  const signup = mode === "signup", login = mode === "login", reset = mode === "reset", recovery = mode === "recovery", loading = mode === "loading", form = signup || login || reset || recovery;
   root.innerHTML = `
     <div class="auth-layout">
       <header class="auth-brand"><div class="auth-brand-mark">📘</div><h1>مساعد المعلم</h1><p>مدرسة القادسية الابتدائية للبنين</p><div id="auth-quote" class="auth-quote">${quotes[0]}</div></header>
       <section class="auth-card">
-        <h2>${loading ? "جارٍ تجهيز بيانات المدرسة" : signup ? "إنشاء حساب جديد" : login ? "تسجيل الدخول إلى حسابك" : "حسابك التعليمي"}</h2>
-        <p class="auth-subtitle">${loading ? "نستعيد بيانات حسابك ونتحقق من آخر مزامنة قبل فتح الصفحة الرئيسية." : signup ? "أنشئ حساباً لحماية بيانات المدرسة ومزامنتها بين أجهزتك." : login ? "أدخل بيانات حسابك للمتابعة إلى الصفحة الرئيسية." : "سجّل الدخول للوصول إلى بيانات المدرسة المحفوظة ومزامنتها بأمان."}</p>
+        <h2>${loading ? "جارٍ تجهيز بيانات المدرسة" : signup ? "إنشاء حساب جديد" : login ? "تسجيل الدخول إلى حسابك" : reset ? "استعادة كلمة المرور" : recovery ? "تعيين كلمة مرور جديدة" : "حسابك التعليمي"}</h2>
+        <p class="auth-subtitle">${loading ? "نستعيد بيانات حسابك ونتحقق من آخر مزامنة قبل فتح الصفحة الرئيسية." : signup ? "أنشئ حساباً سحابياً لحماية بيانات المدرسة ومزامنتها بين أجهزتك." : login ? "أدخل بريدك الإلكتروني والرمز السري للمتابعة." : reset ? "أدخل بريدك الإلكتروني لنرسل رابط استعادة آمن." : recovery ? "أدخل الرمز السري الجديد ثم أكّده." : "سجّل الدخول للوصول إلى بيانات المدرسة المحفوظة ومزامنتها بأمان."}</p>
         <button id="auth-google" type="button" class="auth-google"><span class="auth-google-mark">G</span><span>المتابعة بواسطة Google</span></button>
         ${form ? `
-          <div class="auth-divider">أو باستخدام البريد الإلكتروني</div>
+          ${signup || login ? '<div class="auth-divider">أو باستخدام البريد الإلكتروني</div>' : ""}
           <form id="auth-form" class="auth-form">
-            ${signup ? `<label class="auth-field">الاسم الكامل<input name="fullName" autocomplete="name" required maxlength="100" placeholder="اسم صاحب الحساب"></label>` : ""}
-            <label class="auth-field">البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" dir="ltr"></label>
-            <label class="auth-field">كلمة المرور<input name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" required minlength="6" maxlength="128" placeholder="${signup ? "ستة أحرف على الأقل" : "كلمة مرور الحساب"}" dir="ltr"></label>
-            <button class="auth-submit" type="submit">${signup ? "إنشاء الحساب" : "تسجيل الدخول"}</button>
+            ${signup ? `
+              <label class="auth-field">الاسم الأول<input name="firstName" autocomplete="given-name" required maxlength="60" placeholder="الاسم الأول"></label>
+              <label class="auth-field">الاسم الثاني<input name="secondName" autocomplete="family-name" required maxlength="60" placeholder="الاسم الثاني"></label>
+              <label class="auth-field">العمر<input name="age" type="number" inputmode="numeric" min="18" max="100" required placeholder="العمر"></label>
+            ` : ""}
+            ${reset ? '<label class="auth-field">البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" dir="ltr"></label>' : ""}
+            ${login ? '<label class="auth-field">البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" dir="ltr"></label><label class="auth-field">الرمز السري<input name="password" type="password" autocomplete="current-password" required minlength="6" maxlength="128" placeholder="الرمز السري" dir="ltr"></label>' : ""}
+            ${signup || recovery ? '<label class="auth-field">الرمز السري<input name="password" type="password" autocomplete="new-password" required minlength="6" maxlength="128" placeholder="ستة أحرف على الأقل" dir="ltr"></label><label class="auth-field">تأكيد الرمز السري<input name="passwordConfirm" type="password" autocomplete="new-password" required minlength="6" maxlength="128" placeholder="أعد إدخال الرمز السري" dir="ltr"></label>' : ""}
+            <button class="auth-submit" type="submit">${signup ? "إنشاء الحساب" : login ? "تسجيل الدخول" : reset ? "إرسال رابط الاستعادة" : "حفظ الرمز السري الجديد"}</button>
           </form>
-          <button id="auth-switch" type="button" class="auth-switch">${signup ? "لدي حساب بالفعل — تسجيل الدخول" : "إنشاء حساب جديد"}</button>
+          ${login ? '<button id="auth-forgot" type="button" class="auth-switch">نسيت كلمة المرور؟</button>' : ""}
+          ${reset || recovery ? '<button id="auth-back" type="button" class="auth-switch">العودة إلى تسجيل الدخول</button>' : '<button id="auth-switch" type="button" class="auth-switch">' + (signup ? "لدي حساب بالفعل — تسجيل الدخول" : "إنشاء حساب جديد") + '</button>'}
         ` : `
           <div class="auth-divider">أو</div><button id="auth-create" type="button" class="auth-submit">إنشاء حساب جديد</button><button id="auth-existing" type="button" class="auth-switch">لدي حساب بالفعل — تسجيل الدخول</button>
         `}
@@ -342,7 +348,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
       <footer class="auth-foot">إعداد وتصميم الأستاذ أكرم حاتم الغزالي<br>نحو تعليم أذكى وأيسر</footer>
     </div>`;
   if (loading) {
-    ["#auth-google","#auth-create","#auth-existing","#auth-form","#auth-switch"].forEach(selector => root.querySelector(selector)?.remove());
+    ["#auth-google","#auth-create","#auth-existing","#auth-form","#auth-switch","#auth-forgot","#auth-back"].forEach(selector => root.querySelector(selector)?.remove());
     const messageNode = el("auth-message");
     if (messageNode) { messageNode.textContent = message || "جارٍ استعادة بيانات حسابك..."; messageNode.classList.remove("success", "error"); }
   }
@@ -357,18 +363,21 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   root.querySelector("#auth-create")?.addEventListener("click", () => renderAuthScreen("signup"));
   root.querySelector("#auth-existing")?.addEventListener("click", () => renderAuthScreen("login"));
   root.querySelector("#auth-switch")?.addEventListener("click", () => renderAuthScreen(signup ? "login" : "signup"));
+  root.querySelector("#auth-forgot")?.addEventListener("click", () => renderAuthScreen("reset"));
+  root.querySelector("#auth-back")?.addEventListener("click", () => renderAuthScreen("login"));
   root.querySelector("#auth-form")?.addEventListener("submit", async event => {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
-    const values = { fullName:String(fd.get("fullName")||"").trim(), email:String(fd.get("email")||"").trim(), password:String(fd.get("password")||"") };
+    const values = { firstName:String(fd.get("firstName")||"").trim(), secondName:String(fd.get("secondName")||"").trim(), age:String(fd.get("age")||"").trim(), email:String(fd.get("email")||"").trim(), password:String(fd.get("password")||""), passwordConfirm:String(fd.get("passwordConfirm")||"") };
     try {
-      busy(true, signup ? "جارٍ إنشاء الحساب..." : "جارٍ التحقق من بيانات الحساب...");
+      if ((signup || recovery) && values.password !== values.passwordConfirm) throw new Error("الرمزان السريان غير متطابقين.");
+      busy(true, signup ? "جارٍ إنشاء الحساب..." : login ? "جارٍ التحقق من بيانات الحساب..." : reset ? "جارٍ إرسال رابط الاستعادة..." : "جارٍ تحديث الرمز السري...");
       if (signup) {
         const result = await window.MoalemCloud.signUp(values);
         if (!result.session?.user) renderAuthScreen("login", "تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.", true);
-      } else {
-        await window.MoalemCloud.signInWithPassword(values);
-      }
+      } else if (login) { await window.MoalemCloud.signInWithPassword(values); }
+      else if (reset) { await window.MoalemCloud.sendPasswordReset(values.email); renderAuthScreen("login", "إذا كان البريد مسجلاً، فستصلك رسالة تتضمن رابط استعادة كلمة المرور.", true); }
+      else if (recovery) { await window.MoalemCloud.updatePassword(values.password); await window.MoalemCloud.signOut(); renderAuthScreen("login", "تم تحديث الرمز السري. يمكنك تسجيل الدخول الآن.", true); }
     } catch (error) { busy(false); setMessage(error.message || "تعذر إكمال العملية."); }
   });
 }
@@ -393,7 +402,11 @@ function enterAccount(user) {
 
 function initializeAuthGate() {
   renderAuthScreen("home");
+  window.addEventListener("moalem-password-recovery", () => renderAuthScreen("recovery"));
   window.addEventListener("moalem-auth-state", event => {
+    let recoveryPending = false;
+    try { recoveryPending = sessionStorage.getItem("moalem_password_recovery") === "1"; } catch (_) {}
+    if (recoveryPending && event.detail?.event === "SIGNED_IN") { renderAuthScreen("recovery"); return; }
     const d = event.detail || {};
     if (d.session?.user && d.event === "SIGNED_IN") {
       enterAccount(d.session.user).catch(error => renderAuthScreen("home", error.message || "تعذر فتح الحساب."));
