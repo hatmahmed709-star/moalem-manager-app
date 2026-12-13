@@ -311,6 +311,65 @@ function startApp() {
   syncNativeBellSchedule();
   navigate("home");
 }
+function renderWelcomeIntro(onComplete = () => {}) {
+  const root = el("auth-root");
+  if (!root) return;
+  if (window.__welcomeIntroTimer) clearTimeout(window.__welcomeIntroTimer);
+  if (window.__welcomeFocusTimer) clearTimeout(window.__welcomeFocusTimer);
+  let completed = false;
+  const finish = () => {
+    if (completed) return;
+    completed = true;
+    clearTimeout(window.__welcomeIntroTimer);
+    clearTimeout(window.__welcomeFocusTimer);
+    onComplete();
+  };
+  root.innerHTML = \`
+    <section class="welcome-screen" aria-label="الشاشة الترحيبية">
+      <button type="button" id="welcome-skip" class="welcome-skip">تخطي المشهد <span aria-hidden="true">←</span></button>
+      <header class="welcome-heading">
+        <span class="welcome-kicker">مدرسة القادسية الابتدائية للبنين</span>
+        <h1>أهلاً بك في مساعد المعلم</h1>
+        <p>مساحة منظمة تساعدك على متابعة التعليم وإنجاز مهامك اليومية</p>
+      </header>
+      <div class="welcome-stage">
+        <div class="welcome-window"></div><div class="welcome-clock">◷</div>
+        <div class="welcome-board">
+          <div class="welcome-board-content">
+            <small>بوابتك التعليمية</small><strong>مساعد المعلم</strong>
+            <span class="welcome-board-rule"></span><b>تسجيل الدخول</b>
+            <div class="welcome-board-options"><span>G&nbsp; Google</span><span>✉ البريد الإلكتروني</span></div>
+            <em>تنظيم • متابعة • إنجاز</em>
+          </div>
+        </div>
+        <div class="welcome-desk"><span></span><i></i></div>
+        <div class="welcome-bag"><span></span><i></i></div>
+        <div class="welcome-teacher" aria-hidden="true">
+          <span class="teacher-head"><i></i></span><span class="teacher-neck"></span>
+          <span class="teacher-body"></span><span class="teacher-arm"></span><span class="teacher-pointer"></span>
+          <span class="teacher-leg teacher-leg-one"></span><span class="teacher-leg teacher-leg-two"></span>
+        </div>
+        <div class="welcome-floor"></div>
+      </div>
+      <div class="welcome-caption"><span class="welcome-caption-dot"></span><span id="welcome-caption-text">يدخل المعلم إلى صفه حاملاً حقيبته...</span></div>
+      <div class="welcome-progress"><span></span></div>
+      <footer class="welcome-credit">إعداد وتصميم الأستاذ أكرم حاتم الغزالي</footer>
+    </section>\`;
+  root.querySelector("#welcome-skip")?.addEventListener("click", finish);
+  const captions = [
+    "يدخل المعلم إلى صفه حاملاً حقيبته...",
+    "يضع حقيبته على الطاولة استعداداً للدرس...",
+    "يتجه إلى السبورة ويشير إلى بداية الرحلة التعليمية...",
+    "تقترب الصورة من السبورة لعرض بوابة الدخول..."
+  ];
+  const caption = root.querySelector("#welcome-caption-text");
+  [0, 1700, 3300, 4550].forEach((delay, index) => {
+    setTimeout(() => { if (!completed && caption) caption.textContent = captions[index]; }, delay);
+  });
+  window.__welcomeFocusTimer = setTimeout(() => root.querySelector(".welcome-stage")?.classList.add("is-focus"), 3900);
+  window.__welcomeIntroTimer = setTimeout(finish, 6500);
+}
+
 function renderAuthScreen(mode = "home", message = "", success = false) {
   const root = el("auth-root");
   if (!root) return;
@@ -358,7 +417,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   const setMessage = (text, ok = false) => { const node = el("auth-message"); if (node) { node.textContent = text; node.classList.toggle("success", !!ok); } };
   const busy = (value, text = "") => { root.querySelectorAll("button").forEach(button => button.disabled = value); if (text) setMessage(text); };
   root.querySelector("#auth-google")?.addEventListener("click", async () => {
-    try { busy(true, "جارٍ فتح صفحة Google الآمنة..."); await window.MoalemCloud.signInWithGoogle(); }
+    try { busy(true, "جارٍ بدء التحقق الآمن بواسطة Google..."); await window.MoalemCloud.signInWithGoogle(); }
     catch (error) { busy(false); setMessage(error.message || "تعذر بدء تسجيل الدخول بواسطة Google."); }
   });
   root.querySelector("#auth-create")?.addEventListener("click", () => renderAuthScreen("signup"));
@@ -402,7 +461,14 @@ function enterAccount(user) {
 }
 
 function initializeAuthGate() {
-  renderAuthScreen("home");
+  let introFinished = false;
+  let sessionResolved = false;
+  let initialSession = null;
+  let initializationError = "";
+  renderWelcomeIntro(() => {
+    introFinished = true;
+    if (sessionResolved && !initialSession?.user) renderAuthScreen("home", initializationError);
+  });
   window.addEventListener("moalem-password-recovery", () => renderAuthScreen("recovery"));
   window.addEventListener("moalem-auth-state", event => {
     let recoveryPending = false;
@@ -414,15 +480,25 @@ function initializeAuthGate() {
     } else if (d.event === "SIGNED_OUT") {
       activeAccountId = null;
       accountEntryPromise = null;
-      renderAuthScreen("home");
+      if (introFinished) renderAuthScreen("home");
     }
   });
-  window.addEventListener("moalem-auth-error", event => renderAuthScreen("home", event.detail?.message || "تعذر إكمال تسجيل الدخول."));
+  window.addEventListener("moalem-auth-error", event => {
+    const message = event.detail?.message || "تعذر إكمال تسجيل الدخول.";
+    if (introFinished) renderAuthScreen("home", message);
+    else initializationError = message;
+  });
   window.MoalemCloud?.consumeNativeCallback();
   window.MoalemCloud?.getSession().then(session => {
+    sessionResolved = true;
+    initialSession = session;
     if (session?.user) return enterAccount(session.user);
-    renderAuthScreen("home");
-  }).catch(error => renderAuthScreen("home", error.message || "تعذر التحقق من جلسة الحساب."));
+    if (introFinished) renderAuthScreen("home", initializationError);
+  }).catch(error => {
+    sessionResolved = true;
+    initializationError = error.message || "تعذر التحقق من جلسة الحساب.";
+    if (introFinished) renderAuthScreen("home", initializationError);
+  });
 }
 
 window.MoalemApp = {
