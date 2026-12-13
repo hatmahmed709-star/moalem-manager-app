@@ -132,7 +132,7 @@ const result=vm.runInContext(`(()=>{
   if(defaultSubjectForClass("c1")!=="العلوم")throw new Error("تثبيت مادة الصف");
   state.classes[0].primarySubject="الرياضيات";
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
-  state.subjects.push({id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:true,aliases:[]},{id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2],icon:"📖",active:true,aliases:[]},{id:"subject_arabic",name:"اللغة العربية",gradeIds:[1],icon:"📖",active:true,aliases:[]},{id:"subject_english",name:"اللغة الإنجليزية",gradeIds:[1],icon:"🔤",active:true,aliases:[]});
+  for(const [id,name,gradeIds,icon] of [["subject_math","الرياضيات",[1],"➗"],["subject_islamic","التربية الإسلامية",[2],"📖"],["subject_arabic","اللغة العربية",[1],"📖"],["subject_english","اللغة الإنجليزية",[1],"🔤"]]){let subject=subjectById(id);if(!subject){subject={id,name,gradeIds,icon,active:true,aliases:[]};state.subjects.push(subject);}else Object.assign(subject,{name,gradeIds,icon,active:true});}
   const subjectConfig=validateClassSubjectConfiguration([
     {subject:"الرياضيات",teacherId:"t1",weeklyCount:6},
     {subject:"اللغة العربية",teacherId:"t1",weeklyCount:9},
