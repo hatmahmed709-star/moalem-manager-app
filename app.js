@@ -2235,8 +2235,19 @@ function renderGrades() {
 }
 
 function average(values) {
-  const clean = values.filter(v => Number.isFinite(Number(v))).map(Number);
+  const clean = values.filter(v => v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))).map(Number);
   return clean.length ? Math.round((clean.reduce((a,b)=>a+b,0)/clean.length)*100)/100 : null;
+}
+
+function monthlyAssessmentBreakdown(records) {
+  const weeklyExplicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,4).map(g=>g.score);
+  const dailyGroups=[[],[],[],[]];
+  records.filter(g=>g.assessment==="يومي").forEach(g=>{
+    const day=Number(String(g.date||"").slice(8,10))||1;
+    dailyGroups[Math.min(3,Math.floor((day-1)/7))].push(g.score);
+  });
+  const weekly=[0,1,2,3].map(index=>weeklyExplicit[index]??average(dailyGroups[index]));
+  return {weekly,monthly:average(weekly)};
 }
 
 function displayGrade(value) {
@@ -2247,10 +2258,10 @@ function summaryForStudent(studentId, subject, month) {
   const records = state.grades.filter(g => g.studentId===studentId && g.subject===subject);
   const inMonth = records.filter(g => String(g.date||"").startsWith(month));
   const daily = average(inMonth.filter(g=>g.assessment==="يومي").map(g=>g.score));
-  const weeklyExplicit = inMonth.filter(g=>g.assessment==="أسبوعي").map(g=>g.score);
-  const weekly = average(weeklyExplicit.length ? weeklyExplicit : daily===null?[]:[daily]);
-  const monthlyExplicit = inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score);
-  const monthly = average(monthlyExplicit.length ? monthlyExplicit : weekly===null?[]:[weekly]);
+  const breakdown=monthlyAssessmentBreakdown(inMonth);
+  const weekly=average(breakdown.weekly);
+  const monthlyExplicit=inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score);
+  const monthly=average(monthlyExplicit)??breakdown.monthly;
   const half = records.filter(g=>g.assessment==="نصف السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
   const end = records.filter(g=>g.assessment==="نهاية السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
   return {daily,weekly,monthly,half,end,count:inMonth.length};
@@ -2307,11 +2318,10 @@ function schoolYearMonthRows(selectedMonth) {
 function monthlyRegisterData(studentId,subject,selectedMonth) {
   return schoolYearMonthRows(selectedMonth).map(info=>{
     const records=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date||"").startsWith(info.key));
-    const explicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(g=>g.score);
-    const groups=[[],[],[],[]];
-    records.filter(g=>g.assessment==="يومي").forEach(g=>{const day=Number(String(g.date).slice(8,10))||1;groups[Math.min(3,Math.floor((day-1)/7))].push(g.score);});
-    const weekly=[0,1,2,3].map((_,i)=>explicit[i]??average(groups[i]));
-    const monthly=records.filter(g=>g.assessment==="شهري").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score??average(records.filter(g=>g.assessment==="يومي").map(g=>g.score))??average(weekly);
+    const breakdown=monthlyAssessmentBreakdown(records);
+    const weekly=breakdown.weekly;
+    const monthlyExplicit=records.filter(g=>g.assessment==="شهري").map(g=>g.score);
+    const monthly=average(monthlyExplicit)??breakdown.monthly;
     const behavior=state.behavior.filter(r=>r.studentId===studentId&&String(r.date||"").startsWith(info.key));
     const points=behavior.reduce((sum,r)=>sum+Number(r.points||0),0);
     return {...info,weekly,monthly,behavior:behavior.length?(points<0?"يحتاج متابعة":"جيد"):"—"};
@@ -2352,7 +2362,7 @@ function openPupilReport(student, subject, month) {
 function legacyRegisterTable(studentId,subject,selectedMonth) {
   const selectedYear=Number(selectedMonth.slice(0,4)),selectedNumber=Number(selectedMonth.slice(5,7)),startYear=selectedNumber>=9?selectedYear:selectedYear-1;
   const months=[[9,"أيلول"],[10,"تشرين الأول"],[11,"تشرين الثاني"],[12,"كانون الأول"],[1,"كانون الثاني"],[2,"شباط"],[3,"آذار"],[4,"نيسان"],[5,"أيار"]];
-  const rows=months.map(([number,name])=>{const year=number>=9?startYear:startYear+1,key=`${year}-${String(number).padStart(2,"0")}`;const recs=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date).startsWith(key));const weekly=recs.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);const monthly=recs.filter(g=>g.assessment==="شهري").sort((a,b)=>b.date.localeCompare(a.date))[0]?.score??average(recs.filter(g=>g.assessment==="يومي").map(g=>g.score));return`<tr><td>${name}</td>${[0,1,2,3].map(i=>`<td>${displayGrade(weekly[i]?.score??null)}</td>`).join("")}<td>${displayGrade(monthly)}</td></tr>`;}).join("");
+  const rows=months.map(([number,name])=>{const year=number>=9?startYear:startYear+1,key=`${year}-${String(number).padStart(2,"0")}`;const recs=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date).startsWith(key));const breakdown=monthlyAssessmentBreakdown(recs);const weekly=breakdown.weekly.map(score=>score===null?null:{score});const monthly=average(recs.filter(g=>g.assessment==="شهري").map(g=>g.score))??breakdown.monthly;return`<tr><td>${name}</td>${[0,1,2,3].map(i=>`<td>${displayGrade(weekly[i]??null)}</td>`).join("")}<td>${displayGrade(monthly)}</td></tr>`;}).join("");
   return `<div class="table-wrap"><table><thead><tr><th>الشهر</th><th>الأسبوع الأول</th><th>الثاني</th><th>الثالث</th><th>الرابع</th><th>التقييم الشهري</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
