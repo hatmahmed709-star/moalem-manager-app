@@ -183,7 +183,7 @@
     const displayName = [first, second].filter(Boolean).join(" ") || String(fullName || "").trim();
     const parsedAge = Number(age);
     if (!first || !second) throw new Error("يرجى إدخال الاسم الأول والاسم الثاني.");
-    if (!Number.isInteger(parsedAge) || parsedAge < 18 || parsedAge > 100) throw new Error("العمر يجب أن يكون بين 18 و100 سنة.");
+    if (!Number.isInteger(parsedAge) || parsedAge < 1) throw new Error("أدخل عمراً صحيحاً بالأرقام.");
     const { data, error } = await getClient().auth.signUp({
       email: String(email || "").trim(),
       password: String(password || ""),
