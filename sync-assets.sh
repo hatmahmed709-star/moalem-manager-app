@@ -18,6 +18,9 @@ if [ ! -f "$project_dir/node_modules/tesseract.js/dist/tesseract.min.js" ]; then
 fi
 mkdir -p "$asset_dir/vendor/tesseract" "$asset_dir/vendor/tesseract-core" "$asset_dir/vendor/tessdata"
 cp "$project_dir/node_modules/tesseract.js/dist/tesseract.min.js" "$asset_dir/vendor/tesseract.min.js"
+for license in "$project_dir/node_modules/tesseract.js/LICENSE" "$project_dir/node_modules/tesseract.js-core/LICENSE"; do
+  if [ -f "$license" ]; then cp "$license" "$asset_dir/vendor/$(basename "$(dirname "$license")")-LICENSE.txt"; fi
+done
 cp "$project_dir/node_modules/tesseract.js/dist/worker.min.js" "$asset_dir/vendor/tesseract/worker.min.js"
 cp "$project_dir"/node_modules/tesseract.js-core/tesseract-core*.wasm* "$asset_dir/vendor/tesseract-core/"
 if [ ! -s "$asset_dir/vendor/tessdata/ara.traineddata.gz" ]; then
