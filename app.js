@@ -609,6 +609,11 @@ window.openCurriculumDocumentAtPage = (documentId, pageNumber) => {
   navigate("pdfReader", {documentId, pageNumber:page});
   return true;
 };
+window.openArabicLetterBookPage = pageNumber => {
+  const book = (state.curriculumDocuments || []).find(item => /قراءتي الجديدة/.test(item.title || ""));
+  if (!book) return false;
+  return window.openCurriculumDocumentAtPage(book.id, pageNumber);
+};
 
 function refreshBadge() {
   if (!el("alerts-badge")) return;
