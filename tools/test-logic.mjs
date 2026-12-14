@@ -200,7 +200,7 @@ vm.runInContext(`(()=>{
     {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2]},
     {id:"subject_science",name:"العلوم",gradeIds:[3]}
   ]){
-    const existing=subjectById(subject.id);
+    const existing=subjectById(subject.id)||subjectByName(subject.name);
     if(existing)Object.assign(existing,subject,{active:true});
     else state.subjects.push({...subject,icon:"📚",active:true,aliases:[]});
   }
