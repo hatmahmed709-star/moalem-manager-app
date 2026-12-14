@@ -2,13 +2,15 @@
 set -eu
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 asset_dir="$project_dir/android/app/src/main/assets"
-mkdir -p "$asset_dir/assets" "$asset_dir/vendor"
+mkdir -p "$asset_dir/assets" "$asset_dir/vendor" "$asset_dir/curriculum"
 if [ ! -f "$project_dir/node_modules/@supabase/supabase-js/dist/umd/supabase.js" ] || [ ! -f "$project_dir/node_modules/tesseract.js/dist/tesseract.min.js" ]; then
   npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.120.0 tesseract.js@5.1.1
 fi
 cp "$project_dir/index.html" "$asset_dir/index.html"
 cp "$project_dir/styles.css" "$asset_dir/styles.css"
 cp "$project_dir/app.js" "$asset_dir/app.js"
+cp "$project_dir/curriculum-letter-lessons.js" "$asset_dir/curriculum-letter-lessons.js"
+cp "$project_dir/curriculum/arabic-grade-1-letter-lessons.json" "$asset_dir/curriculum/arabic-grade-1-letter-lessons.json"
 cp "$project_dir/subject-management.js" "$asset_dir/subject-management.js"
 cp "$project_dir/cloud-auth-sync.js" "$asset_dir/cloud-auth-sync.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/dist/umd/supabase.js" "$asset_dir/vendor/supabase.js"
