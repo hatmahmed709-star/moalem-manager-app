@@ -13,6 +13,16 @@ cp "$project_dir/subject-management.js" "$asset_dir/subject-management.js"
 cp "$project_dir/cloud-auth-sync.js" "$asset_dir/cloud-auth-sync.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/dist/umd/supabase.js" "$asset_dir/vendor/supabase.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/LICENSE" "$asset_dir/vendor/SUPABASE-LICENSE.txt"
+if [ ! -f "$project_dir/node_modules/tesseract.js/dist/tesseract.min.js" ]; then
+  npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund tesseract.js@5.1.1
+fi
+mkdir -p "$asset_dir/vendor/tesseract" "$asset_dir/vendor/tesseract-core" "$asset_dir/vendor/tessdata"
+cp "$project_dir/node_modules/tesseract.js/dist/tesseract.min.js" "$asset_dir/vendor/tesseract.min.js"
+cp "$project_dir/node_modules/tesseract.js/dist/worker.min.js" "$asset_dir/vendor/tesseract/worker.min.js"
+cp "$project_dir"/node_modules/tesseract.js-core/tesseract-core*.wasm* "$asset_dir/vendor/tesseract-core/"
+if [ ! -s "$asset_dir/vendor/tessdata/ara.traineddata.gz" ]; then
+  curl -fL --retry 3 "https://tessdata.projectnaptha.com/4.0.0/ara.traineddata.gz" -o "$asset_dir/vendor/tessdata/ara.traineddata.gz"
+fi
 cp "$project_dir/smart-tools.js" "$asset_dir/smart-tools.js"
 cp "$project_dir/assessment-print-studio.js" "$asset_dir/assessment-print-studio.js"
 cp "$project_dir/numerals.js" "$asset_dir/numerals.js"
