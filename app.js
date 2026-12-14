@@ -1288,7 +1288,7 @@ function renderMaterials() {
   const aiPlans=(state.aiPlans||[]).length;
   el("main-content").innerHTML=`${renderHeader("المواد الدراسية", "المناهج والكتب والخطط التدريسية المدعومة بالذكاء الاصطناعي")}
     <section class="card materials-hero"><div><span class="pill success">PDF + RAG + تعليم متمايز</span><h2>مركز المواد والتخطيط الذكي</h2><p>ارفع الكتاب الرسمي، اختر المفهوم، ثم أنشئ عشر طرائق تدريسية وثلاثة مسارات تراعي الفروق الفردية.</p></div><span class="materials-hero-icon">🧠</span></section>
-    <section class="materials-stats"><article><strong>${(state.subjects||[]).filter(item=>item.active!==false).length}</strong><span>مواد مفعلة</span></article><article><strong>${readyBooks}/${Math.max(CURRICULUM_BOOK_CATALOG.length,localBooks)}</strong><span>كتب جاهزة</span></article><article><strong>${aiPlans}</strong><span>خطط ذكية</span></article></section>
+    <section class="materials-stats"><article><strong>${(state.subjects||[]).filter(item=>item.active!==false).length}</strong><span>مواد مفعلة</span></article><article><strong>${readyBooks}/${Math.max(1,localBooks)}</strong><span>كتب جاهزة</span></article><article><strong>${aiPlans}</strong><span>خطط ذكية</span></article></section>
     <section class="materials-actions">
       <button class="material-action-card" data-go="curriculumDocuments"><span>📚</span><div><strong>إدارة الكتب والمناهج</strong><small>رفع ملفات PDF وفهرستها إلى مفاهيم</small></div><b>‹</b></button>
       <button class="material-action-card featured" data-go="aiPlanner"><span>✨</span><div><strong>توليد خطة بالذكاء الاصطناعي</strong><small>10 طرائق و3 مسارات متمايزة</small></div><b>‹</b></button>
@@ -1353,22 +1353,19 @@ function curriculumProgressMarkup(document) {
 
 function renderCurriculumDocuments() {
   const documents=state.curriculumDocuments||[];
-  const rows=CURRICULUM_BOOK_CATALOG.map((catalog,index)=>{
-    const meta=curriculumSubjectMeta(catalog.subjectEnum),document=documents.find(item=>item.catalogTitle===catalog.title||item.title===catalog.title);
-    const status=document?.status||"PENDING";
-    return `<article class="curriculum-book ${status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(catalog.title)}</strong><small>${curriculumRoleLabel(catalog.role)} • الصف ${meta.gradeName}</small><span class="pill ${status==="READY"?"success":status==="FAILED"?"warning":""}">${curriculumStatusLabel(status)}</span>${document?.nodeCount?`<span class="pill">${document.nodeCount} مفهوم</span>`:""}${document?curriculumProgressMarkup(document):""}${document?.error?`<p class="field-error">${escapeHTML(document.error)}</p>`:""}</div><div class="curriculum-book-actions">${document?`<button class="btn small secondary" data-book-open="${document.id}">فتح</button><button class="btn small danger" data-book-delete="${document.id}">حذف</button>`:`<button class="btn small primary" data-book-upload="${index}">رفع PDF</button>`}</div></article>`;
+  const cards=documents.map(item=>{
+    const meta=curriculumSubjectMeta(item.subjectEnum),progress=curriculumProgressMarkup(item);
+    return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon||"📚"}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||meta.subject||"مادة غير محددة")} • الصف ${escapeHTML(meta.gradeName||item.gradeLevel||"—")} • ${curriculumRoleLabel(item.role)}</small><span class="pill ${item.status==="READY"?"success":item.status==="FAILED"?"warning":""}">${curriculumStatusLabel(item.status)}</span>${item.nodeCount?`<span class="pill">${item.nodeCount} مفهوم</span>`:""}${progress}${item.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button></div></article>`;
   }).join("");
-  const extras=documents.filter(item=>!CURRICULUM_BOOK_CATALOG.some(book=>book.title===item.catalogTitle||book.title===item.title)).map(item=>{const meta=curriculumSubjectMeta(item.subjectEnum);return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.fileName||"")} • ${curriculumRoleLabel(item.role)}</small><span class="pill">${curriculumStatusLabel(item.status)}</span>${curriculumProgressMarkup(item)}</div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button></div></article>`;}).join("");
-  el("main-content").innerHTML=`${renderHeader("الكتب والمناهج", "الكتب الرسمية وكتب النشاط والتمرينات")}
+  el("main-content").innerHTML=`${renderHeader("الكتب والمناهج", "مكتبة ديناميكية للكتب والأنشطة التي تضيفها بنفسك")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="open-arabic-letter-lessons" class="btn secondary">أبجدية الدروس والحصص</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة جميع الكتب</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button></div>
-    <div class="notice"><strong>الحفظ الآمن:</strong> يحفظ الملف المختار على الجهاز أولاً، ثم يرفعه إلى الخادم للفهرسة. لا تُرسل الكتب إلى الذكاء الاصطناعي كاملة؛ يُسترجع فقط المقطع المرتبط بالدرس.</div>
-    <section class="curriculum-book-list">${rows}${extras}</section>`;
+    <div class="notice"><strong>المكتبة غير مقيدة بكتب مثبتة:</strong> أضف المادة والصف أولاً، ثم ارفع كتاب المنهج أو النشاط أو التمرينات واربطه بالمادة المختارة.</div>
+    <section class="curriculum-book-list">${cards||emptyState("📚","المكتبة فارغة","أضف مادة من قسم «المواد التي أدرسها»، ثم ارفع كتابها أو نشاطها هنا.")}</section>`;
   el("upload-curriculum").onclick=()=>openCurriculumUpload();
   const letterLessonsButton=el("open-arabic-letter-lessons");
   if(letterLessonsButton)letterLessonsButton.onclick=()=>window.openArabicLetterLessons?.();
   el("index-all-curriculum").onclick=indexAllCurriculumDocuments;
   el("sync-curriculum").onclick=syncCurriculumDocuments;
-  document.querySelectorAll("[data-book-upload]").forEach(button=>button.onclick=()=>openCurriculumUpload(CURRICULUM_BOOK_CATALOG[Number(button.dataset.bookUpload)]));
   document.querySelectorAll("[data-book-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.bookOpen));
   document.querySelectorAll("[data-book-delete]").forEach(button=>button.onclick=()=>deleteCurriculumDocument(button.dataset.bookDelete));
 }
@@ -1384,8 +1381,9 @@ async function indexAllCurriculumDocuments() {
 
 function openCurriculumUpload(catalog=null) {
   const availableSubjects=curriculumSubjectOptions(),selected=catalog?.subjectEnum||availableSubjects[0]?.key||"";
+  if(!availableSubjects.length){toast("أضف مادة وحدد صفها أولاً من قسم المواد التي أدرسها.");navigate("subjectsManagement");return;}
   openModal("رفع كتاب أو نشاط PDF",`<form id="curriculum-upload-form">
-    <div class="grid two"><div class="field"><label>المادة والصف</label><select name="subjectEnum">${curriculumSubjectOptions().map(item=>`<option value="${item.key}" ${item.key===selected?"selected":""}>${item.subject} – الصف ${item.gradeName}</option>`).join("")}</select></div><div class="field"><label>نوع الكتاب</label><select name="role"><option value="TEXTBOOK" ${catalog?.role==="TEXTBOOK"?"selected":""}>كتاب المنهج</option><option value="ACTIVITY_BOOK" ${catalog?.role==="ACTIVITY_BOOK"?"selected":""}>كتاب النشاط</option><option value="EXERCISE_BOOK" ${catalog?.role==="EXERCISE_BOOK"?"selected":""}>كتاب التمرينات</option></select></div></div>
+    <div class="grid two"><div class="field"><label>المادة والصف</label><select name="subjectEnum">${availableSubjects.map(item=>`<option value="${item.key}" ${item.key===selected?"selected":""}>${item.subject} – الصف ${item.gradeName}</option>`).join("")}</select></div><div class="field"><label>نوع الكتاب</label><select name="role"><option value="TEXTBOOK" ${catalog?.role==="TEXTBOOK"?"selected":""}>كتاب المنهج</option><option value="ACTIVITY_BOOK" ${catalog?.role==="ACTIVITY_BOOK"?"selected":""}>كتاب النشاط</option><option value="EXERCISE_BOOK" ${catalog?.role==="EXERCISE_BOOK"?"selected":""}>كتاب التمرينات</option></select></div></div>
     <div class="field"><label>عنوان الكتاب</label><input name="title" required value="${escapeHTML(catalog?.title||"")}" placeholder="مثال: كتاب العلوم – الصف الثالث"></div>
     <div class="field"><label>ملف PDF</label><input name="file" type="file" accept="application/pdf,.pdf" required><span class="hint">الحد الأعلى 50 ميغابايت. يُحفظ محلياً ويُزامن تلقائياً مع حسابك عند توفر الإنترنت.</span></div>
     <div class="form-actions"><button class="btn primary" type="submit">حفظ${backendIsConnected()?" ورفع وفهرسة":" على الجهاز"}</button></div>
