@@ -51,7 +51,7 @@
       "كتاب النشاط"
     ],
     "rule": "تُوزع تمارين الحرف على الحصص بحسب المهارة، وتُخصص الحصة السادسة لاستكمال جميع التمارين المتبقية والتقويم.",
-    "pageNumbers": "صفحات كتاب القراءة مثبتة كأرقام مطبوعة بعد مطابقتها مع فهرس الكتاب. لا تُحوّل إلى فهارس PDF الفيزيائية قبل التحقق من إزاحة الصفحات. صفحات وتمارين كتاب النشاط غير متاحة حتى استلام نسخته."
+    "pageNumbers": "صفحات كتاب القراءة أرقامها مطبوعة ومطابقة للفهارس الفيزيائية في الصفحات التي جرى فحصها. أضيفت صفحات PDF الفيزيائية لكتاب النشاط بعد فحص تسلسل صفحاته بصرياً؛ لا تخلط بين رقم صفحة PDF ورقم الصفحة المطبوع."
   },
   "letters": [
     {
@@ -128,11 +128,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 18,
         "pdfPage": 18,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 18,
-          "end": 20
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 8,
+          "end": 10
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -209,11 +214,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 21,
         "pdfPage": 21,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 21,
-          "end": 23
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 11,
+          "end": 13
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -290,11 +300,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 24,
         "pdfPage": 24,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 24,
-          "end": 26
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 14,
+          "end": 16
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -371,11 +386,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 27,
         "pdfPage": 27,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 27,
-          "end": 29
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 17,
+          "end": 19
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -452,11 +472,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 32,
         "pdfPage": 32,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 32,
-          "end": 34
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 20,
+          "end": 22
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -533,11 +558,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 35,
         "pdfPage": 35,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 35,
-          "end": 37
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 23,
+          "end": 25
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -614,11 +644,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 38,
         "pdfPage": 38,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 38,
-          "end": 40
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 26,
+          "end": 28
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -695,11 +730,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 41,
         "pdfPage": 41,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 41,
-          "end": 43
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 29,
+          "end": 31
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -776,13 +816,18 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 44,
         "pdfPage": 44,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 44,
-          "end": 46
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
       },
-      "lessonNote": "موضوع التاء المربوطة كما ورد في تسلسل الكتاب؛ لا تُعامل هنا على أنها حرف أبجدي مستقل عن التاء في التصنيف اللغوي."
+      "lessonNote": "موضوع التاء المربوطة كما ورد في تسلسل الكتاب؛ لا تُعامل هنا على أنها حرف أبجدي مستقل عن التاء في التصنيف اللغوي.",
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 33,
+          "end": 35
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
+      }
     },
     {
       "order": 10,
@@ -858,11 +903,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 50,
         "pdfPage": 50,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 50,
-          "end": 52
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 37,
+          "end": 40
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -939,11 +989,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 53,
         "pdfPage": 53,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 53,
-          "end": 55
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 41,
+          "end": 44
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1020,11 +1075,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 56,
         "pdfPage": 56,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 56,
-          "end": 58
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 45,
+          "end": 48
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1101,11 +1161,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 59,
         "pdfPage": 59,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 59,
-          "end": 61
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 49,
+          "end": 52
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1182,11 +1247,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 62,
         "pdfPage": 62,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 62,
-          "end": 64
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 53,
+          "end": 55
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1263,11 +1333,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 65,
         "pdfPage": 65,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 65,
-          "end": 67
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 56,
+          "end": 60
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1344,11 +1419,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 72,
         "pdfPage": 72,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 72,
-          "end": 74
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 61,
+          "end": 62
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1425,11 +1505,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 75,
         "pdfPage": 75,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 75,
-          "end": 77
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 63,
+          "end": 66
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1506,11 +1591,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 78,
         "pdfPage": 78,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 78,
-          "end": 80
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 67,
+          "end": 70
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1587,11 +1677,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 81,
         "pdfPage": 81,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 81,
-          "end": 83
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 71,
+          "end": 73
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1668,11 +1763,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 84,
         "pdfPage": 84,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 84,
-          "end": 86
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 74,
+          "end": 77
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1749,11 +1849,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 90,
         "pdfPage": 90,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 90,
-          "end": 92
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 78,
+          "end": 80
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1830,11 +1935,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 93,
         "pdfPage": 93,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 93,
-          "end": 95
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 81,
+          "end": 83
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1911,11 +2021,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 96,
         "pdfPage": 96,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 96,
-          "end": 98
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 84,
+          "end": 87
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -1992,11 +2107,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 99,
         "pdfPage": 99,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 99,
-          "end": 101
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 88,
+          "end": 91
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -2073,11 +2193,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 102,
         "pdfPage": 102,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 102,
-          "end": 104
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 92,
+          "end": 93
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -2154,11 +2279,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 110,
         "pdfPage": 110,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 110,
-          "end": 112
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 96,
+          "end": 99
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -2235,11 +2365,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 114,
         "pdfPage": 114,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 114,
-          "end": 116
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 100,
+          "end": 103
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -2316,11 +2451,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 118,
         "pdfPage": 118,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 118,
-          "end": 120
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 104,
+          "end": 106
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     },
     {
@@ -2397,11 +2537,16 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 122,
         "pdfPage": 122,
-        "pageMappingStatus": "verified_pdf_physical_pages",
-        "printedPages": {
-          "start": 122,
-          "end": 124
-        }
+        "pageMappingStatus": "verified_pdf_physical_pages"
+      },
+      "activityBook": {
+        "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+        "pdfPages": {
+          "start": 107,
+          "end": 109
+        },
+        "pageMappingStatus": "verified_visual_page_sequence",
+        "note": "أرقام صفحات PDF الفيزيائية؛ لا تُعامل على أنها أرقام الصفحات المطبوعة."
       }
     }
   ],
@@ -2427,5 +2572,42 @@
       "العالم من حولي"
     ],
     "note": "ترتيب الدروس مطابق لتسلسل الحروف والموضوعات في فهرس كتاب القراءة المرفوع. أرقام الصفحات هنا هي الصفحات المطبوعة، وليست فهارس PDF الفيزيائية."
+  },
+  "activityBookStructure": {
+    "title": "النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",
+    "edition": "2026",
+    "physicalPageCount": 112,
+    "pageMappingStatus": "verified_visual_page_sequence",
+    "sections": {
+      "warmup": {
+        "pdfPages": {
+          "start": 3,
+          "end": 7
+        },
+        "note": "أنشطة التهيئة قبل دروس الحروف."
+      },
+      "tanweenDamm": {
+        "pdfPages": {
+          "start": 36,
+          "end": 36
+        },
+        "note": "نشاط تنوين الضم."
+      },
+      "shadda": {
+        "pdfPages": {
+          "start": 94,
+          "end": 95
+        },
+        "note": "أنشطة الشدة؛ تضاف إلى مرحلة الحركات اللاحقة ولا تُخلط مع نطاق الحروف."
+      },
+      "finalReview": {
+        "pdfPages": {
+          "start": 110,
+          "end": 112
+        },
+        "note": "صفحات ختامية وتطبيقات عامة."
+      }
+    },
+    "note": "تم تحديد النطاقات من معاينة صفحات PDF المصورة واستخراج النص المتاح؛ تُسجل النطاقات الفيزيائية لا أرقام الطباعة."
   }
 }
