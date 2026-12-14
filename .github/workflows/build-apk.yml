@@ -72,6 +72,11 @@ jobs:
       - name: Build debug APK
         run: gradle -p android assembleDebug --stacktrace
 
+      - name: Verify final APK assets and checksum
+        run: |
+          chmod +x tools/verify-apk-assets.sh
+          ./tools/verify-apk-assets.sh
+
       - name: Report Android debug signing SHA-1
         run: |
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
