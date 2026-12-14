@@ -108,6 +108,7 @@ const DEFAULT_STATE = {
   classes: [],
   subjects: [],
   subjectsInitialized: false,
+  userManagedSubjectsVersion: 0,
   students: [],
   teachers: [],
   attendance: {},
