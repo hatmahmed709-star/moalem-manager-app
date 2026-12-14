@@ -942,3 +942,20 @@ tr:last-child td { border-bottom: 0; }
 .pdf-search-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.pdf-search-toolbar input{flex:1;min-width:180px}.pdf-search-results{display:grid;gap:6px;max-height:220px;overflow:auto;margin-bottom:10px}.pdf-search-result{display:flex;align-items:flex-start;gap:10px;text-align:right;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer}.pdf-search-result strong{white-space:nowrap;color:var(--primary)}.pdf-search-result span{font-size:.88rem;line-height:1.6}
 
 .pdf-progress{display:grid;gap:4px;margin-top:7px;max-width:260px}.pdf-progress>div{display:flex;justify-content:space-between;gap:8px;align-items:center}.pdf-progress small,.pdf-progress-empty{font-size:.75rem;color:var(--muted)}.pdf-progress strong{font-size:.75rem;color:var(--primary)}.pdf-progress progress{width:100%;height:7px;accent-color:var(--primary)}.pdf-progress-empty{display:block;margin-top:6px}
+
+
+/* دروس الحروف العربية – الصف الأول */
+.letter-lesson-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:8px;margin:12px 0 20px}
+.letter-lesson-choice{min-height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px}
+.letter-lesson-choice strong{font-size:1.35rem;line-height:1.3}
+.letter-lesson-choice small{font-size:.72rem;opacity:.85}
+.letter-overall-progress{display:grid;gap:8px;margin:16px 0}
+.letter-overall-progress progress{width:100%;height:12px}
+.letter-selected-heading,.letter-session-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.letter-session-list{display:grid;gap:12px;margin-top:12px}
+.letter-session-card{padding:14px}
+.letter-session-head label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.letter-session-card ul{margin:12px 0;padding-inline-start:24px}
+.letter-session-card li{margin:5px 0;line-height:1.6}
+.letter-session-card .hint{margin-top:12px;line-height:1.7}
+@media(max-width:520px){.letter-lesson-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.letter-session-card{padding:11px}}
