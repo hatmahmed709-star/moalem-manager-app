@@ -55,6 +55,8 @@ assert.match(assets,/tesseract-core/);
 assert.match(assets,/curriculum-letter-lessons\.js/);
 assert.match(assets,/arabic-grade-1-letter-lessons\.json/);
 assert.match(assets,/supabase-js@2\.120\.0 tesseract\.js@5\.1\.1/);
+assert.match(assetVerifier,/vendor\/tessdata\/ara\.traineddata\.gz/);
+assert.match(assetVerifier,/arabic-grade-1-letter-lessons\.json/);
 assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
 assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
