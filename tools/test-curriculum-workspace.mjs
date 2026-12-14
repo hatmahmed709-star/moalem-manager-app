@@ -22,6 +22,8 @@ assert.match(app,/pdf-page-assistant/);
 assert.match(app,/canvas\.addEventListener\("click"/);
 assert.match(app,/page-menu-save/);
 assert.match(app,/pdf-page-ocr/);
+assert.match(app,/needsOcr\.push/);
+assert.match(app,/data-pdf-ocr-page/);
 assert.match(app,/Tesseract\.createWorker\("ara"/);
 assert.match(app,/curriculumOcrPages/);
 assert.match(app,/data-annotation-delete/);
