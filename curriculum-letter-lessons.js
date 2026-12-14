@@ -20,6 +20,11 @@
     const currentProgress = progress();
     const totalDone = Object.keys(currentProgress).filter(key => key.startsWith("AR1_LETTER_")).length;
     const totalSessions = curriculum.letters.length * curriculum.lessonModel.sessionCount;
+    const warmup = curriculum.bookStructure?.warmup;
+    const pageInfo = selected.readingBook;
+    const pageAction = pageInfo?.pdfPage
+      ? '<button type="button" class="btn secondary" id="open-letter-book-page">فتح صفحة الدرس داخل الكتاب</button>'
+      : '<span class="hint">رقم الصفحة المطبوع مثبت؛ فهرس صفحة PDF يحتاج مطابقة قبل تفعيل الفتح المباشر.</span>';
     const cards = curriculum.letters.map(lesson => {
       const done = lessonProgress(lesson);
       return '<button type="button" class="btn ' + (lesson.lessonId === selected.lessonId ? 'primary' : 'secondary') + ' letter-lesson-choice" data-letter-id="' + esc(lesson.lessonId) + '">' +
@@ -39,17 +44,24 @@
       '<div class="toolbar"><button class="btn secondary" id="letter-lessons-back">→ العودة إلى الكتب والمناهج</button></div>' +
       '<h2>دروس الحروف العربية – الصف الأول</h2>' +
       '<p>كل حرف درس مستقل، ويتكون من ست حصص. يُحفظ إنجاز الحصص لكل تلميذ ضمن سجل المدرسة والمزامنة والنسخ الاحتياطي.</p>' +
+      '<div class="notice"><strong>ترتيب الكتاب:</strong> الدروس مرتبة حسب تسلسل كتاب «قراءتي الجديدة»، وليس الترتيب الأبجدي العام. التهيئة: الصفحات المطبوعة ' + esc(warmup?.printedPages?.start || 7) + '–' + esc(warmup?.printedPages?.end || 16) + '.</div>' +
       '<div class="notice"><strong>التدرج الحالي:</strong> حروف المد (ا، و، ي)، الفتحة والضمة والكسرة، تنوين الضم، والسكون. تضاف بقية الحركات لاحقاً.</div>' +
       '<div class="letter-student-picker"><label for="letter-lesson-student">التلميذ</label><select id="letter-lesson-student" ' + (pupils.length ? "" : "disabled") + '><option value="">اختر تلميذاً</option>' + pupilOptions + '</select>' +
       (pupils.length ? "" : '<p class="hint">لا يوجد تلاميذ مسجلون في الصف الأول حالياً.</p>') + '</div>' +
       '<div class="letter-overall-progress"><strong>إنجاز التلميذ: ' + totalDone + ' من ' + totalSessions + ' حصة</strong><progress max="' + totalSessions + '" value="' + Math.min(totalDone,totalSessions) + '"></progress></div>' +
       '<h3>اختر الحرف</h3><div class="letter-lesson-grid">' + cards + '</div>' +
       '<div class="letter-selected-heading"><h3>' + esc(selected.lessonTitle) + '</h3><span class="pill">' + lessonProgress(selected) + ' من 6 حصص منجزة</span></div>' +
+      '<div class="letter-book-page"><strong>صفحة الدرس في الكتاب: ' + esc(pageInfo?.printedPage || "غير محددة") + '</strong>' + pageAction + '</div>' +
       '<div class="letter-session-list">' + sessions + '</div></section>';
     document.getElementById("letter-lessons-back").onclick = () => {
       if (typeof window.navigate === "function") window.navigate("curriculumDocuments");
       else if (typeof window.renderCurriculumDocuments === "function") window.renderCurriculumDocuments();
     };
+    document.getElementById("open-letter-book-page")?.addEventListener("click", () => {
+      const documentItem = (window.getState?.()?.curriculumDocuments || []).find(item => item.curriculumId === "ARABIC_READING_GRADE_1" || /قراءتي الجديدة/.test(item.title || ""));
+      if (!documentItem) { window.alert("لم يُعثر على كتاب «قراءتي الجديدة» ضمن الكتب المحفوظة."); return; }
+      window.openCurriculumDocumentAtPage?.(documentItem.id, pageInfo.pdfPage);
+    });
     document.getElementById("letter-lesson-student")?.addEventListener("change", event => {
       selectedStudentId = event.target.value;
       render();
