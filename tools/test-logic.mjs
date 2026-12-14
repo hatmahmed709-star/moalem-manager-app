@@ -194,6 +194,18 @@ const invalidGradeLabels=[["NaN","—"],["-1","—"],["11","—"],['""',"—"],[
 for(const [expression,expected] of invalidGradeLabels){const actual=vm.runInContext(`gradeLabel(${expression})`,context);if(actual!==expected)throw new Error(`يجب رفض الدرجة خارج المجال أو غير الرقمية: ${expression}`);}
 if(!applicationJS.includes('class="inspection-stats"')||!applicationJS.includes("لم يُسجلوا بعد"))throw new Error("إحصائيات التفقد يجب أن تفصل المتبقين عن الغائبين");
 if(!applicationJS.includes("data-daily-level")||!applicationJS.includes("data-gradebook-level"))throw new Error("توزيع المستويات القابل للضغط مفقود");
+vm.runInContext(`(()=>{
+  for(const subject of [
+    {id:"subject_math",name:"الرياضيات",gradeIds:[1]},
+    {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2]},
+    {id:"subject_science",name:"العلوم",gradeIds:[3]}
+  ]){
+    const existing=subjectById(subject.id);
+    if(existing)Object.assign(existing,subject,{active:true});
+    else state.subjects.push({...subject,icon:"📚",active:true,aliases:[]});
+  }
+  return true;
+})()`,context);
 const islamicQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("ISLAMIC_GRADE_2","الحديث الشريف",6,"متوسط",123)',context);
 if(islamicQuestions.length!==6||islamicQuestions.some(q=>!q.requiresTeacherReview||!q.sourceNote||["قصير","مقارنة","رسم"].includes(q.type)))throw new Error("توليد أسئلة الإسلامية يجب أن يستخدم قوالب إسلامية مع مراجعة النص المقرر");
 const mathQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("MATHEMATICS_GRADE_1","الجمع",4,"متوسط",123)',context);
