@@ -224,11 +224,12 @@ const result=vm.runInContext(`(()=>{
   if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(2)!=="مسائي")throw new Error("نظام ما بعد نصف السنة");
   if(!state.schedule["صباحي|phase-class|0|1|slot"])throw new Error("نقل الجدول عند عكس الدوام");
   applySchedulePhase(false);
+  const scienceSeed=subjectById("subject_science");if(scienceSeed)scienceSeed.active=false;
   state.classes=[{id:"c1",grade:"الأول",section:"أ",shift:"صباحي",primarySubject:"العلوم"}];
   if(defaultSubjectForClass("c1")!=="")throw new Error("يجب عدم اختيار مادة مؤرشفة تلقائياً للصف");
   state.classes[0].primarySubject="الرياضيات";
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
-  for(const [id,name,gradeIds,icon] of [["subject_math","الرياضيات",[1],"➗"],["subject_islamic","التربية الإسلامية",[2],"📖"],["subject_arabic","اللغة العربية",[1],"📖"],["subject_english","اللغة الإنجليزية",[1],"🔤"]]){let subject=subjectById(id);if(!subject){subject={id,name,gradeIds,icon,active:true,aliases:[]};state.subjects.push(subject);}else Object.assign(subject,{name,gradeIds,icon,active:true});}
+  for(const [id,name,gradeIds,icon] of [["subject_math","الرياضيات",[1],"➗"],["subject_islamic","التربية الإسلامية",[2],"📖"],["subject_arabic","اللغة العربية",[1],"📖"],["subject_english","اللغة الإنجليزية",[1],"🔤"],["subject_science","العلوم",[1,3],"🔬"]]){let subject=subjectById(id);if(!subject){subject={id,name,gradeIds,icon,active:true,aliases:[]};state.subjects.push(subject);}else Object.assign(subject,{name,gradeIds,icon,active:true});}
   if(defaultSubjectForClass("c1")!=="الرياضيات")throw new Error("اختيار المادة النشطة المحددة للصف");
   const subjectConfig=validateClassSubjectConfiguration([
     {subject:"الرياضيات",teacherId:"t1",weeklyCount:6},
