@@ -244,7 +244,7 @@ const result=vm.runInContext(`(()=>{
     {subject:"التربية الإسلامية",teacherId:"t1",weeklyCount:5},
     {subject:"اللغة الإنجليزية",teacherId:"t1",weeklyCount:6}
   ],30,30,state.teachers);
-  if(subjectConfig.error||subjectConfig.total!==30||subjectConfig.rows.length!==5)throw new Error("حفظ مواد وحصص الصف");
+  if(subjectConfig.error||subjectConfig.total!==30||subjectConfig.rows.length!==5)throw new Error("حفظ مواد وحصص الصف: "+JSON.stringify(subjectConfig));
   if(!validateClassSubjectConfiguration([...subjectConfig.rows,{subject:"الرياضيات",teacherId:"t1",weeklyCount:0}],30,30,state.teachers).error)throw new Error("منع تكرار المادة");
   if(!validateClassSubjectConfiguration(subjectConfig.rows,29,30,state.teachers).error)throw new Error("مطابقة مجموع الحصص");
   state.classes[0].subjectAssignments=subjectConfig.rows;
