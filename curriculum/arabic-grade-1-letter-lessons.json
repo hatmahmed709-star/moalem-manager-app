@@ -128,7 +128,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 18,
         "pdfPage": 18,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 18,
+          "end": 20
+        }
       }
     },
     {
@@ -205,7 +209,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 21,
         "pdfPage": 21,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 21,
+          "end": 23
+        }
       }
     },
     {
@@ -282,7 +290,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 24,
         "pdfPage": 24,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 24,
+          "end": 26
+        }
       }
     },
     {
@@ -359,7 +371,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 27,
         "pdfPage": 27,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 27,
+          "end": 31
+        }
       }
     },
     {
@@ -436,7 +452,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 32,
         "pdfPage": 32,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 32,
+          "end": 34
+        }
       }
     },
     {
@@ -513,7 +533,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 35,
         "pdfPage": 35,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 35,
+          "end": 37
+        }
       }
     },
     {
@@ -590,7 +614,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 38,
         "pdfPage": 38,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 38,
+          "end": 40
+        }
       }
     },
     {
@@ -667,7 +695,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 41,
         "pdfPage": 41,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 41,
+          "end": 43
+        }
       }
     },
     {
@@ -744,7 +776,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 44,
         "pdfPage": 44,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 44,
+          "end": 49
+        }
       },
       "lessonNote": "موضوع التاء المربوطة كما ورد في تسلسل الكتاب؛ لا تُعامل هنا على أنها حرف أبجدي مستقل عن التاء في التصنيف اللغوي."
     },
@@ -822,7 +858,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 50,
         "pdfPage": 50,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 50,
+          "end": 52
+        }
       }
     },
     {
@@ -899,7 +939,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 53,
         "pdfPage": 53,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 53,
+          "end": 55
+        }
       }
     },
     {
@@ -976,7 +1020,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 56,
         "pdfPage": 56,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 56,
+          "end": 58
+        }
       }
     },
     {
@@ -1053,7 +1101,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 59,
         "pdfPage": 59,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 59,
+          "end": 61
+        }
       }
     },
     {
@@ -1130,7 +1182,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 62,
         "pdfPage": 62,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 62,
+          "end": 64
+        }
       }
     },
     {
@@ -1207,7 +1263,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 65,
         "pdfPage": 65,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 65,
+          "end": 71
+        }
       }
     },
     {
@@ -1284,7 +1344,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 72,
         "pdfPage": 72,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 72,
+          "end": 74
+        }
       }
     },
     {
@@ -1361,7 +1425,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 75,
         "pdfPage": 75,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 75,
+          "end": 77
+        }
       }
     },
     {
@@ -1438,7 +1506,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 78,
         "pdfPage": 78,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 78,
+          "end": 80
+        }
       }
     },
     {
@@ -1515,7 +1587,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 81,
         "pdfPage": 81,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 81,
+          "end": 83
+        }
       }
     },
     {
@@ -1592,7 +1668,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 84,
         "pdfPage": 84,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 84,
+          "end": 89
+        }
       }
     },
     {
@@ -1669,7 +1749,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 90,
         "pdfPage": 90,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 90,
+          "end": 92
+        }
       }
     },
     {
@@ -1746,7 +1830,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 93,
         "pdfPage": 93,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 93,
+          "end": 95
+        }
       }
     },
     {
@@ -1823,7 +1911,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 96,
         "pdfPage": 96,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 96,
+          "end": 98
+        }
       }
     },
     {
@@ -1900,7 +1992,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 99,
         "pdfPage": 99,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 99,
+          "end": 101
+        }
       }
     },
     {
@@ -1977,7 +2073,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 102,
         "pdfPage": 102,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 102,
+          "end": 109
+        }
       }
     },
     {
@@ -2054,7 +2154,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 110,
         "pdfPage": 110,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 110,
+          "end": 113
+        }
       }
     },
     {
@@ -2131,7 +2235,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 114,
         "pdfPage": 114,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 114,
+          "end": 117
+        }
       }
     },
     {
@@ -2208,7 +2316,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 118,
         "pdfPage": 118,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 118,
+          "end": 121
+        }
       }
     },
     {
@@ -2285,7 +2397,11 @@
         "title": "قراءتي الجديدة – الصف الأول",
         "printedPage": 122,
         "pdfPage": 122,
-        "pageMappingStatus": "verified_pdf_physical_pages"
+        "pageMappingStatus": "verified_pdf_physical_pages",
+        "printedPages": {
+          "start": 122,
+          "end": 125
+        }
       }
     }
   ],
