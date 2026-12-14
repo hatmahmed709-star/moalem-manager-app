@@ -24,12 +24,13 @@ for (const [index, lesson] of curriculum.letters.entries()) {
   assert.equal(lesson.sessions.length, 6, `يجب أن يحتوي درس ${lesson.letter} على ست حصص`);
   assert.deepEqual(lesson.sessions.map(session => session.number), [1,2,3,4,5,6]);
   assert.ok(lesson.sessions.every(session => session.title && Array.isArray(session.focus) && session.focus.length));
-  assert.equal(lesson.readingBook.pdfPage, null, "لا تُفعّل صفحة PDF قبل إثبات الإزاحة الفعلية");
-  assert.equal(lesson.readingBook.pageMappingStatus, "pending_physical_page_verification");
+  assert.equal(lesson.readingBook.pdfPage, lesson.readingBook.printedPage, "يجب أن تطابق صفحة PDF الصفحة المطبوعة بعد التحقق");
+  assert.equal(lesson.readingBook.pageMappingStatus, "verified_pdf_physical_pages");
 }
 
 assert.deepEqual(curriculum.bookStructure?.warmup?.printedPages, {start:7,end:16});
-assert.equal(curriculum.bookStructure?.warmup?.pdfPages, null);
+assert.deepEqual(curriculum.bookStructure?.warmup?.pdfPages, {start:7,end:16});
 assert.ok(curriculum.exercisePolicy?.rule);
 assert.match(curriculum.exercisePolicy?.pageNumbers || "", /كتاب النشاط/);
-console.log("PASS: 29 درساً بترتيب الكتاب، وست حصص لكل درس، وصفحات مطبوعة موثقة، دون تخمين فهارس PDF.");
+assert.equal(curriculum.bookStructure?.warmup?.pageMappingStatus, "verified_pdf_physical_pages");
+console.log("PASS: 29 درساً، ست حصص لكل درس، وربط صفحات PDF مطابق للصفحات المطبوعة.");
