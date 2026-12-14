@@ -7,6 +7,7 @@ const subjects=fs.readFileSync(new URL("../subject-management.js",import.meta.ur
 const index=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const assets=fs.readFileSync(new URL("../sync-assets.sh",import.meta.url),"utf8");
 const workflow=fs.readFileSync(new URL("../.github/workflows/build-apk.yml",import.meta.url),"utf8");
+const assetVerifier=fs.readFileSync(new URL("../tools/verify-android-assets.sh",import.meta.url),"utf8");
 const serviceWorker=fs.readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const cloud=fs.readFileSync(new URL("../cloud-auth-sync.js",import.meta.url),"utf8");
 
