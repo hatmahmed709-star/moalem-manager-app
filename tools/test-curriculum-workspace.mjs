@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const app=fs.readFileSync(new URL("../app.js",import.meta.url),"utf8");
+const smart=fs.readFileSync(new URL("../smart-tools.js",import.meta.url),"utf8");
 const subjects=fs.readFileSync(new URL("../subject-management.js",import.meta.url),"utf8");
 const index=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const assets=fs.readFileSync(new URL("../sync-assets.sh",import.meta.url),"utf8");
@@ -14,6 +15,8 @@ assert.match(subjects,/showArchived=routeContext\.showArchived===true/);
 assert.match(app,/function renderCurriculumDocuments\(\)/);
 assert.doesNotMatch(app,/CURRICULUM_BOOK_CATALOG\.map\(/);
 assert.match(app,/if\(!availableSubjects\.length\)/);
+assert.match(smart,/if\(!availableSubjects\.length\)/);
+assert.match(smart,/smart-add-subject/);
 assert.match(app,/visitedPages/);
 assert.match(app,/progressPercent/);
 assert.match(app,/pdf-add-note/);
