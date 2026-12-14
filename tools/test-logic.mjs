@@ -224,7 +224,7 @@ const result=vm.runInContext(`(()=>{
   if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(2)!=="مسائي")throw new Error("نظام ما بعد نصف السنة");
   if(!state.schedule["صباحي|phase-class|0|1|slot"])throw new Error("نقل الجدول عند عكس الدوام");
   applySchedulePhase(false);
-  const scienceSeed=subjectById("subject_science");if(scienceSeed)scienceSeed.active=false;
+  for(const subject of state.subjects)subject.active=false;
   state.classes=[{id:"c1",grade:"الأول",section:"أ",shift:"صباحي",primarySubject:"العلوم"}];
   if(defaultSubjectForClass("c1")!=="")throw new Error("يجب عدم اختيار مادة مؤرشفة تلقائياً للصف");
   state.classes[0].primarySubject="الرياضيات";
