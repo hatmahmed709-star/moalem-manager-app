@@ -1162,7 +1162,7 @@ async function renderPdfReader() {
     if(!pdfReaderSession.pdf){if(searchStatus)searchStatus.textContent="انتظر حتى يفتح الكتاب";return;}
     if(searchStatus)searchStatus.textContent="جارٍ البحث في صفحات الكتاب...";
     if(results)results.innerHTML="";
-    const needle=query.toLocaleLowerCase("ar"),matches=[];
+    const needle=query.toLocaleLowerCase("ar"),matches=[],needsOcr=[];
     try{
       for(let pageNo=1;pageNo<=pdfReaderSession.pageCount;pageNo++){
         let textValue=await getCurriculumPageText(id,pageNo);
@@ -1173,14 +1173,18 @@ async function renderPdfReader() {
           await putCurriculumPageText(id,pageNo,textValue);
         }
         if(textValue.toLocaleLowerCase("ar").includes(needle))matches.push({page:pageNo,text:textValue});
+        else if(String(textValue||"").trim().length<3)needsOcr.push(pageNo);
       }
-      if(searchStatus)searchStatus.textContent=matches.length?"عُثر على العبارة في "+matches.length+" صفحة":"لم يُعثر على العبارة في النص المستخرج.";
+      if(searchStatus)searchStatus.textContent=matches.length?"عُثر على العبارة في "+matches.length+" صفحة":needsOcr.length?"لم يُعثر على العبارة في النص المتاح؛ توجد "+needsOcr.length+" صفحات مصورة أو تحتاج OCR.":"لم يُعثر على العبارة في النص المستخرج.";
       if(results){
-        results.innerHTML=matches.slice(0,80).map(match=>{
+        const foundMarkup=matches.slice(0,80).map(match=>{
           const at=match.text.toLocaleLowerCase("ar").indexOf(needle),start=Math.max(0,at-65),snippet=match.text.slice(start,Math.min(match.text.length,at+query.length+100));
           return '<button type="button" class="pdf-search-result" data-pdf-search-page="'+match.page+'"><strong>الصفحة '+match.page+'</strong><span>'+escapeHTML(snippet)+'</span></button>';
         }).join("");
+        const ocrMarkup=needsOcr.slice(0,40).map(page=>'<button type="button" class="pdf-search-result needs-ocr" data-pdf-ocr-page="'+page+'"><strong>الصفحة '+page+'</strong><span>لا يوجد نص مستخرج — اضغط لفتح الصفحة وتشغيل OCR</span></button>').join("");
+        results.innerHTML=foundMarkup+ocrMarkup;
         results.querySelectorAll("[data-pdf-search-page]").forEach(button=>button.onclick=()=>goToPage(Number(button.dataset.pdfSearchPage)));
+        results.querySelectorAll("[data-pdf-ocr-page]").forEach(button=>button.onclick=async()=>{await goToPage(Number(button.dataset.pdfOcrPage));el("pdf-page-ocr").click();});
       }
     }catch(error){if(searchStatus)searchStatus.textContent="تعذر إكمال البحث: "+(error?.message||"خطأ غير معروف");}
   };
