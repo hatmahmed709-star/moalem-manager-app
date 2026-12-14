@@ -26,11 +26,14 @@ for (const [index, lesson] of curriculum.letters.entries()) {
   assert.ok(lesson.sessions.every(session => session.title && Array.isArray(session.focus) && session.focus.length));
   assert.equal(lesson.readingBook.pdfPage, lesson.readingBook.printedPage, "يجب أن تطابق صفحة PDF الصفحة المطبوعة بعد التحقق");
   assert.equal(lesson.activityBook, undefined, "لا تُسجل صفحات كتاب نشاط قبل فحص ملفه الفعلي");
+  assert.ok(lesson.sessions.every((session,index) => session.exercise_scope.includes(`نشاط ${index===5?"6 وما بعده":index+1}`)), `توزيع أنشطة كتاب القراءة غير مكتمل للحرف ${lesson.letter}`);
 }
 
 assert.deepEqual(curriculum.bookStructure?.warmup?.printedPages, {start:7,end:16});
 assert.deepEqual(curriculum.bookStructure?.warmup?.pdfPages, {start:7,end:16});
 assert.ok(curriculum.exercisePolicy?.rule);
+assert.equal(curriculum.readingBookExercisePlan?.status, "verified_on_sampled_lesson_pages");
+assert.equal(curriculum.readingBookExercisePlan?.sequence?.length, 6);
 assert.match(curriculum.exercisePolicy?.pageNumbers || "", /لم يتوفر للفحص المباشر/);
 assert.equal(curriculum.bookStructure?.warmup?.pageMappingStatus, "verified_pdf_physical_pages");
 
@@ -44,4 +47,4 @@ assert.match(uiSource, /id="letter-lesson-student"/);
 assert.match(uiSource, /data-session-key/);
 assert.match(uiSource, /ينتظر فحص ملف PDF/);
 assert.doesNotMatch(uiSource, /open-letter-activity-page/);
-console.log("PASS: 29 درساً، ست حصص لكل درس، وصفحات القراءة متحققة دون ادعاء صفحات غير متاحة لكتاب النشاط.");
+console.log("PASS: 29 درساً، ست حصص لكل درس، وأنشطة القراءة موزعة وفق الصفحات التي جرى فحصها دون اختلاق صفحات النشاط.");
