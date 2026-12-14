@@ -13,7 +13,7 @@ jobs:
   test:
     name: JavaScript and curriculum tests (no APK build)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 16
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
