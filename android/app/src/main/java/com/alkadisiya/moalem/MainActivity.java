@@ -6,6 +6,7 @@ import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.content.Context;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -15,6 +16,7 @@ import android.os.Bundle;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.Settings;
+import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -319,6 +321,40 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void saveImageToGallery(String dataUrl, String filename) {
+            if (Build.VERSION.SDK_INT < 29) {
+                reportGallerySave(false, "حفظ الصور المباشر يتطلب Android 10 أو أحدث.");
+                return;
+            }
+            new Thread(() -> {
+                Uri imageUri = null;
+                try {
+                    String encoded = dataUrl != null && dataUrl.contains(",") ? dataUrl.substring(dataUrl.indexOf(",") + 1) : "";
+                    byte[] imageBytes = Base64.decode(encoded, Base64.DEFAULT);
+                    if (imageBytes.length == 0) throw new IllegalArgumentException("الصورة فارغة");
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Images.Media.DISPLAY_NAME, filename == null || filename.trim().isEmpty() ? "moalem-page.png" : filename);
+                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Moalem");
+                    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+                    imageUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    if (imageUri == null) throw new IllegalStateException("تعذر إنشاء ملف الصورة");
+                    try (OutputStream output = getContentResolver().openOutputStream(imageUri)) {
+                        if (output == null) throw new IllegalStateException("تعذر فتح ملف الصورة");
+                        output.write(imageBytes);
+                    }
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(imageUri, ready, null, null);
+                    reportGallerySave(true, null);
+                } catch (Exception error) {
+                    if (imageUri != null) getContentResolver().delete(imageUri, null, null);
+                    reportGallerySave(false, error.getMessage());
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
         public void saveTextFile(String filename, String content) {
             runOnUiThread(() -> {
                 pendingFileContent = content;
@@ -411,6 +447,12 @@ public class MainActivity extends Activity {
         String value = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String message = error == null ? "null" : "\"" + error.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
         webView.post(() -> webView.evaluateJavascript("window.__voiceNoteResult(\"" + value + "\"," + message + ")", null));
+    }
+
+    private void reportGallerySave(boolean success, String error) {
+        String message = error == null ? "null" : JSONObject.quote(error);
+        webView.post(() -> webView.evaluateJavascript(
+                "window.__gallerySaveResult&&window.__gallerySaveResult(" + success + "," + message + ")", null));
     }
 
     private void reportBackupSave(boolean success) {
