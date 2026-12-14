@@ -84,7 +84,7 @@ const plainBackupCheck=vm.runInContext(`(()=> {
   const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],curriculumArchive:[{id:"archive-1",title:"كتاب محفوظ"}],security:{privateKey:"must-not-export"}};
   const backup=createPlainBackupPayload(sample,"2026-12-07T12:00:00.000Z");
   if(backup.format!=="moalem-json-backup"||backup.schemaVersion!==1||backup.appVersion!=="2.6.0"||backup.exportedAt!=="2026-12-07T12:00:00.000Z")throw new Error("بيانات تعريف نسخة JSON");
-  if(!backup.state.students[0]||!backup.state.subjects[0]||backup.state.settings.schoolName!=="مدرسة اختبار")throw new Error("الحفاظ على بيانات المدرسة في نسخة JSON");
+  if(!backup.state.students[0]||!backup.state.subjects[0]||backup.state.settings.schoolName!=="مدرسة اختبار"||backup.state.curriculumArchive?.[0]?.id!=="archive-1")throw new Error("الحفاظ على بيانات المدرسة في نسخة JSON");
   for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(backup.state.settings,key))throw new Error("تسريب سر إلى JSON: "+key);
   if(Object.hasOwn(backup.state,"security"))throw new Error("تسريب security إلى JSON");
   if(!sample.settings.telegramBotToken||!sample.security.privateKey)throw new Error("تعديل المصدر الأصلي أثناء التصدير");
@@ -104,11 +104,11 @@ for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRo
 if(Object.hasOwn(encryptedPayloadCheck.payload,"security")||!encryptedPayloadCheck.sourceUnchanged)throw new Error("سلامة/عدم تعديل مصدر النسخة المشفرة");
 if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.includes('id="export-plain-backup"')||!applicationJS.includes("exportPlainBackup"))throw new Error("واجهة تصدير JSON العادي");
 const restoreCheck=vm.runInContext(`(()=>{
-  const source={settings:{schoolName:"مدرسة الاستعادة",telegramBotToken:"backup-secret"},students:[{id:"restore-1",fullName:"تلميذ تجريبي"}],classes:[{id:"class-1",grade:"الأول"}],subjects:[{id:"subject-1",name:"العلوم"}]};
+  const source={settings:{schoolName:"مدرسة الاستعادة",telegramBotToken:"backup-secret"},students:[{id:"restore-1",fullName:"تلميذ تجريبي"}],classes:[{id:"class-1",grade:"الأول"}],subjects:[{id:"subject-1",name:"العلوم"}],curriculumArchive:[{id:"archive-1",title:"كتاب مؤرشف"}]};
   const envelope=createPlainBackupPayload(source,"2026-12-14T10:00:00.000Z");
   const restored=extractBackupState(envelope);
   const merged=mergeRestoredState(restored,{settings:{telegramBotToken:"current-secret",geminiApiKey:"local-gemini"}});
-  if(restored.students[0].id!=="restore-1"||restored.subjects[0].id!=="subject-1")throw new Error("فقدان سجلات النسخة");
+  if(restored.students[0].id!=="restore-1"||restored.subjects[0].id!=="subject-1"||restored.curriculumArchive?.[0]?.id!=="archive-1")throw new Error("فقدان سجلات النسخة");
   if(merged.settings.telegramBotToken!=="current-secret"||merged.settings.geminiApiKey!=="local-gemini")throw new Error("استبدال أسرار الجهاز الحالية");
   if(Object.hasOwn(merged,"security"))throw new Error("استعادة بيانات security");
   let future=false;try{extractBackupState({...envelope,schemaVersion:2});}catch{future=true;}if(!future)throw new Error("قبول إصدار نسخة مستقبلي غير مدعوم");
