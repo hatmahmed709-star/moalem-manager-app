@@ -32,7 +32,7 @@ assert.match(index,/vendor\/tesseract\.min\.js/);
 assert.match(assets,/ara\.traineddata\.gz/);
 assert.match(assets,/tesseract-core/);
 assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
-assert.match(serviceWorker,/ara\.traineddata\.gz/);
+assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
 assert.doesNotMatch(workflow,/push:/);
 
