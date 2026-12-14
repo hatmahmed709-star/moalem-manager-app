@@ -1023,15 +1023,7 @@ async function renderPdfReader() {
       <div class="notice compact-notice">يُحفظ آخر موضع قراءة تلقائياً على هذا الجهاز. لا يتم تعديل ملف الكتاب الأصلي.</div>
     </section>`;
   el("pdf-reader-back").onclick=()=>navigate("curriculumDocuments");
-  canvas.addEventListener("click",()=>{
-    if(highlightMode)return;
-    openModal("خيارات صفحة "+pdfReaderSession.page,'<div class="list"><button id="page-menu-save" class="feature-card"><span class="emoji">🖼️</span><span><strong>حفظ صورة الصفحة</strong><small>إرسال الصورة إلى الاستديو على Android</small></span></button><button id="page-menu-note" class="feature-card"><span class="emoji">🗒️</span><span><strong>إضافة ملاحظة</strong><small>حفظ شرح مرتبط بهذه الصفحة</small></span></button><button id="page-menu-ocr" class="feature-card"><span class="emoji">🔎</span><span><strong>استخراج النص OCR</strong><small>للصفحات المصورة</small></span></button><button id="page-menu-ai" class="feature-card"><span class="emoji">✨</span><span><strong>تحليل الصفحة</strong><small>إنشاء وسائل وخطة وأنشطة تعليمية</small></span></button></div>',root=>{
-      root.querySelector("#page-menu-save").onclick=()=>{closeModal();el("pdf-page-save-image").click();};
-      root.querySelector("#page-menu-note").onclick=()=>{closeModal();el("pdf-add-note").click();};
-      root.querySelector("#page-menu-ocr").onclick=()=>{closeModal();el("pdf-page-ocr").click();};
-      root.querySelector("#page-menu-ai").onclick=()=>{closeModal();el("pdf-page-assistant").click();};
-    });
-  });
+
 
   document.querySelectorAll("[data-pdf-companion]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.pdfCompanion));
   const status=el("pdf-reader-status"),canvas=el("pdf-page-canvas"),wrap=el("pdf-canvas-wrap");
@@ -1090,6 +1082,15 @@ async function renderPdfReader() {
   el("pdf-fit").onclick=()=>{pdfReaderSession.scale=0;renderPage();};
   el("pdf-page-save-note").onclick=()=>{saveProgress();toast("تم حفظ موضع القراءة");};
   let highlightMode=false,dragStart=null;
+  canvas.addEventListener("click",()=>{
+    if(highlightMode)return;
+    openModal("خيارات صفحة "+pdfReaderSession.page,'<div class="list"><button id="page-menu-save" class="feature-card"><span class="emoji">🖼️</span><span><strong>حفظ صورة الصفحة</strong><small>إرسال الصورة إلى الاستديو على Android</small></span></button><button id="page-menu-note" class="feature-card"><span class="emoji">🗒️</span><span><strong>إضافة ملاحظة</strong><small>حفظ شرح مرتبط بهذه الصفحة</small></span></button><button id="page-menu-ocr" class="feature-card"><span class="emoji">🔎</span><span><strong>استخراج النص OCR</strong><small>للصفحات المصورة</small></span></button><button id="page-menu-ai" class="feature-card"><span class="emoji">✨</span><span><strong>تحليل الصفحة</strong><small>إنشاء وسائل وخطة وأنشطة تعليمية</small></span></button></div>',root=>{
+      root.querySelector("#page-menu-save").onclick=()=>{closeModal();el("pdf-page-save-image").click();};
+      root.querySelector("#page-menu-note").onclick=()=>{closeModal();el("pdf-add-note").click();};
+      root.querySelector("#page-menu-ocr").onclick=()=>{closeModal();el("pdf-page-ocr").click();};
+      root.querySelector("#page-menu-ai").onclick=()=>{closeModal();el("pdf-page-assistant").click();};
+    });
+  });
   const pageAnnotations=()=>((state.curriculumAnnotations||{})[id]||{})[pdfReaderSession.page]||[];
   const saveAnnotation=annotation=>{
     state.curriculumAnnotations||={};state.curriculumAnnotations[id]||={};
