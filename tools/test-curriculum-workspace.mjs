@@ -35,6 +35,7 @@ assert.match(app,/pdf-page-ocr/);
 assert.match(app,/needsOcr\.push/);
 assert.match(app,/data-pdf-ocr-page/);
 assert.match(app,/Tesseract\.createWorker\("ara"/);
+assert.match(app,/gzip:false/);
 assert.match(app,/curriculumOcrPages/);
 assert.match(app,/data-annotation-delete/);
 assert.match(app,/await renderPage\(\);renderPageAnnotations\(\)/);
