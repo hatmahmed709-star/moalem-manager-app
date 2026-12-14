@@ -25,10 +25,7 @@
     const pageAction = pageInfo?.pdfPage
       ? '<button type="button" class="btn secondary" id="open-letter-book-page">فتح صفحة الدرس في كتاب القراءة</button>'
       : '<span class="hint">صفحة كتاب القراءة غير محددة.</span>';
-    const activityInfo = selected.activityBook;
-    const activityAction = activityInfo?.pdfPages?.start
-      ? '<button type="button" class="btn secondary" id="open-letter-activity-page">فتح تمارين الحرف في كتاب النشاط</button>'
-      : '<span class="hint">صفحات كتاب النشاط غير محددة.</span>';
+    const activityAction = '<span class="hint">كتاب النشاط ضمن فهرس الكتب؛ ربط صفحات تمارين الحرف ينتظر فحص ملف PDF.</span>';
     const cards = curriculum.letters.map(lesson => {
       const done = lessonProgress(lesson);
       return '<button type="button" class="btn ' + (lesson.lessonId === selected.lessonId ? 'primary' : 'secondary') + ' letter-lesson-choice" data-letter-id="' + esc(lesson.lessonId) + '">' +
@@ -56,7 +53,7 @@
       '<h3>اختر الحرف</h3><div class="letter-lesson-grid">' + cards + '</div>' +
       '<div class="letter-selected-heading"><h3>' + esc(selected.lessonTitle) + '</h3><span class="pill">' + lessonProgress(selected) + ' من 6 حصص منجزة</span></div>' +
       '<div class="letter-book-page"><strong>كتاب القراءة – الصفحة المطبوعة: ' + esc(pageInfo?.printedPage || "غير محددة") + '</strong>' + pageAction + '</div>' +
-      '<div class="letter-book-page"><strong>كتاب النشاط – صفحات PDF: ' + esc(activityInfo?.pdfPages?.start || "؟") + '–' + esc(activityInfo?.pdfPages?.end || "؟") + '</strong>' + activityAction + '</div>' +
+      '<div class="letter-book-page"><strong>كتاب النشاط</strong>' + activityAction + '</div>' +
       '<div class="letter-session-list">' + sessions + '</div></section>';
     document.getElementById("letter-lessons-back").onclick = () => {
       if (typeof window.navigate === "function") window.navigate("curriculumDocuments");
@@ -64,9 +61,6 @@
     };
     document.getElementById("open-letter-book-page")?.addEventListener("click", () => {
       if (!window.openArabicLetterBookPage?.(pageInfo.pdfPage)) window.alert("لم يُعثر على كتاب «قراءتي الجديدة» ضمن الكتب المحفوظة.");
-    });
-    document.getElementById("open-letter-activity-page")?.addEventListener("click", () => {
-      if (!window.openArabicActivityBookPage?.(activityInfo.pdfPages.start)) window.alert("لم يُعثر على كتاب النشاط ضمن الكتب المحفوظة.");
     });
     document.getElementById("letter-lesson-student")?.addEventListener("change", event => {
       selectedStudentId = event.target.value;
