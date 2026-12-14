@@ -2,6 +2,8 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/cloud-sync-backup-foundation-20261205]
 
 permissions:
   contents: read
