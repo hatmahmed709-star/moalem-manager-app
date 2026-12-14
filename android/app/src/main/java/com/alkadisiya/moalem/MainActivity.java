@@ -120,8 +120,12 @@ public class MainActivity extends Activity {
 
 
     private void beginNativeGoogleSignIn() {
-        CredentialManager manager = CredentialManager.create(getApplicationContext());
-        requestGoogleCredential(manager, true);
+        try {
+            CredentialManager manager = CredentialManager.create(getApplicationContext());
+            requestGoogleCredential(manager, true);
+        } catch (Exception error) {
+            reportNativeGoogleError(error.getMessage());
+        }
     }
 
     private void requestGoogleCredential(CredentialManager manager, boolean authorizedOnly) {
