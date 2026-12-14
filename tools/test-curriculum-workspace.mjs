@@ -66,6 +66,6 @@ assert.match(apkVerifier,/sha256sum/);
 assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
 assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
-assert.ok(workflow.includes("branches: [feature/cloud-sync-backup-foundation-20261205]"));
+assert.doesNotMatch(workflow,/push:/);
 
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
