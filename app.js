@@ -17,7 +17,7 @@ const CURRICULUM_SUBJECTS = Object.freeze([
   {key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"}
 ]);
 const CURRICULUM_BOOK_CATALOG = Object.freeze([
-  {title:"كتاب القراءة الجديدة – الصف الأول الابتدائي",subjectEnum:"ARABIC_READING_GRADE_1",role:"TEXTBOOK"},
+  {title:"قراءتي الجديدة – الصف الأول الابتدائي",subjectEnum:"ARABIC_READING_GRADE_1",role:"TEXTBOOK"},
   {title:"النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",subjectEnum:"ARABIC_READING_GRADE_1",role:"ACTIVITY_BOOK"},
   {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK"},
   {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK"},
@@ -611,7 +611,7 @@ window.openCurriculumDocumentAtPage = (documentId, pageNumber) => {
   return true;
 };
 window.openArabicLetterBookPage = pageNumber => {
-  const book = (state.curriculumDocuments || []).find(item => /قراءتي الجديدة/.test(item.title || ""));
+  const book = (state.curriculumDocuments || []).find(item => item.subjectEnum === "ARABIC_READING_GRADE_1" && Number(item.gradeLevel) === 1 && item.role === "TEXTBOOK");
   if (!book) return false;
   return window.openCurriculumDocumentAtPage(book.id, pageNumber);
 };
