@@ -966,3 +966,15 @@ tr:last-child td { border-bottom: 0; }
 
 .letter-book-page{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:10px 0 16px;padding:12px;border:1px solid var(--border,#dce3eb);border-radius:12px;background:var(--surface-soft,#f6f8fb)}
 .letter-book-page .hint{font-size:.9rem;color:var(--muted,#687386)}
+
+
+/* قارئ المنهج: التعليقات والتحديدات المرتبطة بكل صفحة */
+.pdf-canvas-wrap{position:relative;isolation:isolate}
+.pdf-annotation-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pdf-annotation-layer.selecting{pointer-events:auto;touch-action:none;cursor:crosshair;background:rgba(40,120,190,.035)}
+.pdf-highlight-mark{position:absolute;background:rgba(255,220,45,.34);border:1px solid rgba(190,145,0,.7);border-radius:3px;pointer-events:none}
+.pdf-annotation-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.pdf-annotation-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line,#d9e0e8);border-radius:10px;margin:7px 0;background:var(--card,#fff)}
+.pdf-annotation-item>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.pdf-annotation-item .pill{white-space:nowrap}
+.pdf-annotation-item .btn{flex:0 0 auto}
