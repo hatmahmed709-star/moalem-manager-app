@@ -13,6 +13,9 @@ const cloud=fs.readFileSync(new URL("../cloud-auth-sync.js",import.meta.url),"ut
 assert.match(subjects,/const DEFAULT_SUBJECT_DEFINITIONS = \[\];/);
 assert.doesNotMatch(subjects,/applyTeacherSubjectProfile\(\)/);
 assert.match(subjects,/showArchived=routeContext\.showArchived===true/);
+assert.match(subjects,/userManagedSubjectsVersion!==1/);
+assert.match(subjects,/subject_arabic_reading_g1/);
+assert.match(app,/curriculumArchive: \[\]/);
 assert.match(app,/function renderCurriculumDocuments\(\)/);
 assert.doesNotMatch(app,/CURRICULUM_BOOK_CATALOG\.map\(/);
 assert.match(app,/if\(!availableSubjects\.length\)/);
