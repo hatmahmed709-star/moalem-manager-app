@@ -81,7 +81,7 @@ const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
 if(teacherSubjectProfileCheck.activeSubjects!==0||!teacherSubjectProfileCheck.archivedDefaultsPreserved)throw new Error("يجب أن يبدأ سجل المواد فارغاً مع الحفاظ على السجلات التاريخية");
 
 const plainBackupCheck=vm.runInContext(`(()=> {
-  const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],security:{privateKey:"must-not-export"}};
+  const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],curriculumArchive:[{id:"archive-1",title:"كتاب محفوظ"}],security:{privateKey:"must-not-export"}};
   const backup=createPlainBackupPayload(sample,"2026-12-07T12:00:00.000Z");
   if(backup.format!=="moalem-json-backup"||backup.schemaVersion!==1||backup.appVersion!=="2.6.0"||backup.exportedAt!=="2026-12-07T12:00:00.000Z")throw new Error("بيانات تعريف نسخة JSON");
   if(!backup.state.students[0]||!backup.state.subjects[0]||backup.state.settings.schoolName!=="مدرسة اختبار")throw new Error("الحفاظ على بيانات المدرسة في نسخة JSON");
