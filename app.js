@@ -400,6 +400,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
             ${signup ? `
               <label class="auth-field">الاسم الأول<input name="firstName" autocomplete="given-name" required maxlength="60" placeholder="الاسم الأول"></label>
               <label class="auth-field">الاسم الثاني<input name="secondName" autocomplete="family-name" required maxlength="60" placeholder="الاسم الثاني"></label>
+              <label class="auth-field">البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" dir="ltr"></label>
               <label class="auth-field">العمر<input name="age" type="number" inputmode="numeric" min="1" required placeholder="العمر"></label>
             ` : ""}
             ${reset ? '<label class="auth-field">البريد الإلكتروني<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" dir="ltr"></label>' : ""}
