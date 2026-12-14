@@ -77,7 +77,7 @@
       render();
     }));
   };
-  window.openArabicLetterLessons = async () => {
+  window.openArabicLetterLessons = async (studentId="") => {\n    if(studentId)selectedStudentId=studentId;
     const host = root();
     if (!host) return;
     host.innerHTML = '<div class="loading-state">جارٍ تحميل خطة الحروف...</div>';
