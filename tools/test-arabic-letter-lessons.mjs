@@ -33,4 +33,15 @@ assert.deepEqual(curriculum.bookStructure?.warmup?.pdfPages, {start:7,end:16});
 assert.ok(curriculum.exercisePolicy?.rule);
 assert.match(curriculum.exercisePolicy?.pageNumbers || "", /لم يتوفر للفحص المباشر/);
 assert.equal(curriculum.bookStructure?.warmup?.pageMappingStatus, "verified_pdf_physical_pages");
+
+const appSource = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const uiSource = fs.readFileSync(new URL("../curriculum-letter-lessons.js", import.meta.url), "utf8");
+assert.match(appSource, /window\.getArabicLetterLessonStudents = \(\) => state\.students/);
+assert.match(appSource, /window\.getArabicLetterLessonProgress = studentId => \(state\.curriculumLetterProgress \|\| \{\}\)\[studentId\] \|\| \{\}/);
+assert.match(appSource, /window\.setArabicLetterLessonSession = \(studentId, sessionKey, completed\) =>/);
+assert.match(appSource, /item\.subjectEnum === "ARABIC_READING_GRADE_1" && Number\(item\.gradeLevel\) === 1 && item\.role === "TEXTBOOK"/);
+assert.match(uiSource, /id="letter-lesson-student"/);
+assert.match(uiSource, /data-session-key/);
+assert.match(uiSource, /ينتظر فحص ملف PDF/);
+assert.doesNotMatch(uiSource, /open-letter-activity-page/);
 console.log("PASS: 29 درساً، ست حصص لكل درس، وصفحات القراءة متحققة دون ادعاء صفحات غير متاحة لكتاب النشاط.");
