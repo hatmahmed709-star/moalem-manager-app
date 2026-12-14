@@ -973,11 +973,18 @@ async function renderPdfReader() {
         <button id="pdf-zoom-in" class="btn secondary small" title="تكبير">＋</button>
         <button id="pdf-fit" class="btn secondary small">ملاءمة العرض</button>
       </div>
+      <div class="pdf-search-toolbar no-print">
+        <input id="pdf-search-query" type="search" placeholder="ابحث عن كلمة أو موضوع في الكتاب" aria-label="البحث داخل الكتاب">
+        <button id="pdf-search-run" class="btn secondary">بحث في الكتاب</button>
+        <span id="pdf-search-status" class="muted" role="status"></span>
+      </div>
+      <div id="pdf-search-results" class="pdf-search-results no-print" aria-live="polite"></div>
       <div id="pdf-reader-status" class="notice compact-notice" role="status">جارٍ فتح الكتاب...</div>
       <div id="pdf-canvas-wrap" class="pdf-canvas-wrap" aria-label="صفحة الكتاب"><canvas id="pdf-page-canvas"></canvas></div>
       <div class="pdf-actions no-print">
         <button id="pdf-page-prev-bottom" class="btn secondary" disabled>الصفحة السابقة</button>
         <button id="pdf-page-save-note" class="btn secondary" disabled>حفظ موضع القراءة</button>
+        <button id="pdf-page-save-image" class="btn secondary" disabled>حفظ الصفحة صورة</button>
         <button id="pdf-page-next-bottom" class="btn secondary" disabled>الصفحة التالية</button>
       </div>
       <div class="notice compact-notice">يُحفظ آخر موضع قراءة تلقائياً على هذا الجهاز. لا يتم تعديل ملف الكتاب الأصلي.</div>
@@ -990,7 +997,7 @@ async function renderPdfReader() {
     const prev=page<=1,next=page>=count;
     ["pdf-prev","pdf-page-prev-bottom"].forEach(key=>{const node=el(key);if(node)node.disabled=prev;});
     ["pdf-next","pdf-page-next-bottom"].forEach(key=>{const node=el(key);if(node)node.disabled=next;});
-    ["pdf-zoom-in","pdf-zoom-out","pdf-fit","pdf-page-save-note"].forEach(key=>{const node=el(key);if(node)node.disabled=!pdfReaderSession.pdf;});
+    ["pdf-zoom-in","pdf-zoom-out","pdf-fit","pdf-page-save-note","pdf-page-save-image"].forEach(key=>{const node=el(key);if(node)node.disabled=!pdfReaderSession.pdf;});
     if(el("pdf-page-number"))el("pdf-page-number").value=String(page);
     if(el("pdf-page-count"))el("pdf-page-count").textContent=String(count||"—");
   };
@@ -1037,6 +1044,44 @@ async function renderPdfReader() {
   el("pdf-zoom-out").onclick=()=>{pdfReaderSession.scale=Math.max(.55,(pdfReaderSession.scale||1.15)-.15);renderPage();};
   el("pdf-fit").onclick=()=>{pdfReaderSession.scale=0;renderPage();};
   el("pdf-page-save-note").onclick=()=>{saveProgress();toast("تم حفظ موضع القراءة");};
+  el("pdf-page-save-image").onclick=()=>{
+    try{
+      const dataUrl=canvas.toDataURL("image/png");
+      if(window.Android?.saveImageToGallery){window.Android.saveImageToGallery(dataUrl,String(item.title||"كتاب").replace(/[\\/:*?"<>|]/g,"-")+"-صفحة-"+pdfReaderSession.page+".png");return;}
+      toast("حفظ الصورة في الاستديو يتطلب نسخة Android من التطبيق");
+    }catch(error){toast("تعذر تجهيز صورة الصفحة");}
+  };
+  const runPdfSearch=async()=>{
+    const query=String(el("pdf-search-query")?.value||"").trim();
+    const results=el("pdf-search-results"),searchStatus=el("pdf-search-status");
+    if(!query){if(searchStatus)searchStatus.textContent="اكتب كلمة أو عبارة للبحث";return;}
+    if(!pdfReaderSession.pdf){if(searchStatus)searchStatus.textContent="انتظر حتى يفتح الكتاب";return;}
+    if(searchStatus)searchStatus.textContent="جارٍ البحث في صفحات الكتاب...";
+    if(results)results.innerHTML="";
+    const needle=query.toLocaleLowerCase("ar"),matches=[];
+    try{
+      for(let pageNo=1;pageNo<=pdfReaderSession.pageCount;pageNo++){
+        let textValue=await getCurriculumPageText(id,pageNo);
+        if(!textValue){
+          const page=await pdfReaderSession.pdf.getPage(pageNo);
+          const content=await page.getTextContent();
+          textValue=content.items.map(part=>part.str||"").join(" ").replace(/\\s+/g," ").trim();
+          await putCurriculumPageText(id,pageNo,textValue);
+        }
+        if(textValue.toLocaleLowerCase("ar").includes(needle))matches.push({page:pageNo,text:textValue});
+      }
+      if(searchStatus)searchStatus.textContent=matches.length?"عُثر على العبارة في "+matches.length+" صفحة":"لم يُعثر على العبارة في النص المستخرج.";
+      if(results){
+        results.innerHTML=matches.slice(0,80).map(match=>{
+          const at=match.text.toLocaleLowerCase("ar").indexOf(needle),start=Math.max(0,at-65),snippet=match.text.slice(start,Math.min(match.text.length,at+query.length+100));
+          return '<button type="button" class="pdf-search-result" data-pdf-search-page="'+match.page+'"><strong>الصفحة '+match.page+'</strong><span>'+escapeHTML(snippet)+'</span></button>';
+        }).join("");
+        results.querySelectorAll("[data-pdf-search-page]").forEach(button=>button.onclick=()=>goToPage(Number(button.dataset.pdfSearchPage)));
+      }
+    }catch(error){if(searchStatus)searchStatus.textContent="تعذر إكمال البحث: "+(error?.message||"خطأ غير معروف");}
+  };
+  el("pdf-search-run").onclick=runPdfSearch;
+  el("pdf-search-query").onkeydown=event=>{if(event.key==="Enter")runPdfSearch();};
   if(pdfReaderSession.documentId!==id||!pdfReaderSession.pdf){
     closePdfReaderSession();
     pdfReaderSession={documentId:id,pdf:null,page:1,pageCount:0,text:"",chunks:[],rendering:false,renderTask:null,scale:0};
