@@ -924,3 +924,16 @@ tr:last-child td { border-bottom: 0; }
 .auth-card{backdrop-filter:blur(2px)}
 .auth-switch{min-height:40px;padding:7px 10px}
 @media(max-width:420px){.welcome-board-fields{width:82%}.welcome-stage.is-focus .welcome-board{transform:scale(1.24) translate(-4%,3%)}}
+
+
+.pdf-reader-toolbar { justify-content:center; }
+.pdf-reader-toolbar button { min-width:42px; }
+.pdf-canvas-wrap { min-height:280px; max-height:72vh; overflow:auto; overscroll-behavior:contain; }
+.pdf-canvas-wrap canvas { max-width:100%; object-fit:contain; }
+.pdf-reader-toolbar label { flex-wrap:wrap; }
+.pdf-reader-toolbar label strong { color:var(--text); }
+@media (max-width:430px) {
+  .pdf-reader-toolbar { gap:5px; }
+  .pdf-reader-toolbar input { width:54px; }
+  .pdf-canvas-wrap { padding:4px; min-height:220px; }
+}
