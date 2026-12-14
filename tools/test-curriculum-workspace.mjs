@@ -8,6 +8,7 @@ const index=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const assets=fs.readFileSync(new URL("../sync-assets.sh",import.meta.url),"utf8");
 const workflow=fs.readFileSync(new URL("../.github/workflows/build-apk.yml",import.meta.url),"utf8");
 const assetVerifier=fs.readFileSync(new URL("../tools/verify-android-assets.sh",import.meta.url),"utf8");
+const apkVerifier=fs.readFileSync(new URL("../tools/verify-apk-assets.sh",import.meta.url),"utf8");
 const serviceWorker=fs.readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const cloud=fs.readFileSync(new URL("../cloud-auth-sync.js",import.meta.url),"utf8");
 
@@ -60,6 +61,8 @@ assert.match(assets,/arabic-grade-1-letter-lessons\.json/);
 assert.match(assets,/supabase-js@2\.120\.0 tesseract\.js@5\.1\.1/);
 assert.match(assetVerifier,/vendor\/tessdata\/ara\.traineddata\.gz/);
 assert.match(assetVerifier,/arabic-grade-1-letter-lessons\.json/);
+assert.match(apkVerifier,/assets\/vendor\/tessdata\/ara\.traineddata/);
+assert.match(apkVerifier,/sha256sum/);
 assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
 assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
