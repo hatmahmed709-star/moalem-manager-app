@@ -2885,50 +2885,83 @@ function openSyncSettings() {
   const status = cloud?.getStatus?.() || {};
   const lastSnapshot = state.settings.lastAutoSnapshotAt ? new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(state.settings.lastAutoSnapshotAt)) : "لا توجد معلومات مسجلة";
   const lastSync = status.lastSuccessAt ? new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(status.lastSuccessAt)) : "لم تسجل مزامنة ناجحة بعد";
-  openModal("الحساب والمزامنة", `
+  openModal("حساب Google والمزامنة", `
     <section class="card">
-      <div class="feature-card" style="margin:0"><img id="sync-avatar" class="sync-avatar" src="assets/icon.svg" alt="صورة الحساب"><span><strong>حساب التطبيق</strong><small id="sync-account">جارٍ قراءة بيانات الحساب...</small></span><span id="sync-state-badge" class="badge" style="position:static;background:var(--warning)">${escapeHTML(status.state || "جارٍ التحقق")}</span></div>
-      <div class="grid two" style="margin-top:12px"><div class="stat-card"><span class="label">حالة المزامنة</span><strong id="sync-state-text">${escapeHTML(status.state || "غير معروف")}</strong></div><div class="stat-card"><span class="label">آخر مزامنة ناجحة</span><strong id="sync-last-success">${escapeHTML(lastSync)}</strong></div></div>
+      <h3 class="section-title" style="margin-top:0">حساب Google المرتبط</h3>
+      <div class="feature-card" style="margin:0">
+        <img id="sync-avatar" class="sync-avatar" src="assets/icon.svg" alt="صورة الحساب">
+        <span><strong id="sync-account-name">حساب التطبيق</strong><small id="sync-account">جارٍ قراءة بيانات الحساب...</small></span>
+        <span id="sync-state-badge" class="badge" style="position:static;background:var(--warning)">${escapeHTML(status.state || "جارٍ التحقق")}</span>
+      </div>
+      <p id="sync-account-hint" class="hint">يمكنك ربط حساب Google من هنا، وستظهر بيانات الحساب المرتبط بعد نجاح تسجيل الدخول.</p>
+      <div class="form-actions">
+        <button id="sync-connect-google" class="btn primary">ربط / تبديل حساب Google</button>
+        <button id="sync-signout" class="btn secondary hidden">تسجيل الخروج</button>
+      </div>
+      <div class="grid two" style="margin-top:12px">
+        <div class="stat-card"><span class="label">حالة المزامنة</span><strong id="sync-state-text">${escapeHTML(status.state || "غير معروف")}</strong></div>
+        <div class="stat-card"><span class="label">آخر مزامنة ناجحة</span><strong id="sync-last-success">${escapeHTML(lastSync)}</strong></div>
+      </div>
       <p id="sync-error" class="hint" style="margin-top:10px">${escapeHTML(status.lastError || (navigator.onLine ? "التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال." : "لا يوجد اتصال بالإنترنت؛ ستبقى التغييرات محفوظة على الجهاز."))}</p>
-      <div class="form-actions"><button id="sync-now" class="btn primary">مزامنة الآن</button><button id="sync-refresh-account" class="btn secondary">تحديث الحساب</button><button id="sync-signout" class="btn secondary">تسجيل الخروج / تبديل الحساب</button></div>
+      <div class="form-actions"><button id="sync-now" class="btn primary">مزامنة الآن</button><button id="sync-refresh-account" class="btn secondary">تحديث بيانات الحساب</button></div>
     </section>
     <section id="sync-conflict" class="card ${status.conflict ? "" : "hidden"}" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">تعارض بين نسختين</h3><p class="hint">حُفظت النسخة المحلية والنسخة السحابية دون استبدال أي منهما. اختر النسخة التي تريد اعتمادها بعد مراجعة البيانات.</p><div class="form-actions"><button id="sync-use-cloud" class="btn primary">اعتماد النسخة السحابية</button><button id="sync-use-local" class="btn secondary">رفع النسخة المحلية</button></div></section>
-    <section class="card" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">Google Drive</h3><p class="hint">تسجيل الدخول بواسطة Google لا يمنح التطبيق صلاحية Google Drive تلقائياً. النسخ الاحتياطي المشفر إلى Drive يحتاج تفويضاً منفصلاً؛ لم يُفعّل بعد، ولن نعرضه كخدمة متصلة قبل إكماله واختباره.</p></section>
+    <section class="card" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">Google Drive</h3><p class="hint">تسجيل الدخول بواسطة Google لا يمنح التطبيق صلاحية Google Drive تلقائياً. النسخ الاحتياطي المشفر إلى Drive يحتاج تفويضاً منفصلاً؛ لم يُفعّل بعد.</p></section>
     <section class="card" style="margin-top:12px"><h3 class="section-title" style="margin-top:0">النسخ الاحتياطي المحلي</h3><p class="hint">آخر نقطة أمان محلية: <strong>${escapeHTML(lastSnapshot)}</strong></p><div class="form-actions"><button id="sync-export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><label class="btn secondary">استعادة نسخة<input id="sync-import-backup" type="file" accept="application/json" class="hidden"></label></div></section>`, root => {
-      const refresh = nextStatus => {
-        const s = nextStatus || cloud?.getStatus?.() || {};
-        const badge=root.querySelector("#sync-state-badge"), stateText=root.querySelector("#sync-state-text"), last=root.querySelector("#sync-last-success"), error=root.querySelector("#sync-error");
-        if(badge)badge.textContent=s.state||"غير معروف";
-        if(stateText)stateText.textContent=s.state||"غير معروف";
-        if(last)last.textContent=s.lastSuccessAt?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(s.lastSuccessAt)):"لم تسجل مزامنة ناجحة بعد";
-        if(error)error.textContent=s.lastError||(s.pending?"توجد تغييرات بانتظار الإرسال.":"التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال.");
-        root.querySelector("#sync-conflict")?.classList.toggle("hidden",!s.conflict);
-      };
-      const renderAccount = user => {
-        const account=root.querySelector("#sync-account"), avatar=root.querySelector("#sync-avatar");
-        if(!account)return;
-        const name=user?.user_metadata?.full_name||user?.user_metadata?.name||"";
-        account.textContent=user?[name,user.email].filter(Boolean).join(" • "):"لا يوجد حساب متصل";
-        const photo=user?.user_metadata?.avatar_url||user?.user_metadata?.picture||"";
-        if(avatar)avatar.src=/^https:\/\//i.test(photo)?photo:"assets/icon.svg";
-      };
-      cloud?.getSession().then(session=>renderAccount(session?.user)).catch(()=>{});
-      root.querySelector("#sync-refresh-account").onclick=async()=>{
-        const button=root.querySelector("#sync-refresh-account");button.disabled=true;
-        try{renderAccount(await cloud.refreshUser());toast("تم تحديث بيانات الحساب.");}
-        catch(error){toast(error.message||"تعذر تحديث بيانات الحساب.");}
-        finally{button.disabled=false;}
-      };
-      root.querySelector("#sync-now").onclick=async()=>{const button=root.querySelector("#sync-now");button.disabled=true;try{await cloud.syncNow();refresh();}finally{button.disabled=false;}};
-      root.querySelector("#sync-signout").onclick=async()=>{if(!confirm("تسجيل الخروج من حساب التطبيق؟ ستبقى البيانات المحلية محفوظة على هذا الجهاز."))return;try{await cloud.signOut();closeModal();}catch(error){toast(error.message||"تعذر تسجيل الخروج.");}};
-      root.querySelector("#sync-use-cloud")?.addEventListener("click",async()=>{if(!confirm("سيتم اعتماد النسخة السحابية على هذا الجهاز. تبقى النسخة المحلية محفوظة في سجل التعارض."))return;try{await cloud.resolveConflict("cloud");refresh();toast("تم اعتماد النسخة السحابية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
-      root.querySelector("#sync-use-local")?.addEventListener("click",async()=>{if(!confirm("سيتم رفع النسخة المحلية فوق النسخة السحابية الحالية. هل راجعت البيانات وتؤكد ذلك؟"))return;try{await cloud.resolveConflict("local");refresh();toast("تم رفع النسخة المحلية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
-      root.querySelector("#sync-export-backup").onclick=()=>exportBackup();
-      root.querySelector("#sync-import-backup").onchange=event=>importBackup(event);
-      window.addEventListener("moalem-sync-status",event=>refresh(event.detail));
-      refresh(status);
-    });
+    const connectButton=root.querySelector("#sync-connect-google");
+    const signoutButton=root.querySelector("#sync-signout");
+    const refresh = nextStatus => {
+      const s = nextStatus || cloud?.getStatus?.() || {};
+      const badge=root.querySelector("#sync-state-badge"), stateText=root.querySelector("#sync-state-text"), last=root.querySelector("#sync-last-success"), error=root.querySelector("#sync-error");
+      if(badge)badge.textContent=s.state||"غير معروف";
+      if(stateText)stateText.textContent=s.state||"غير معروف";
+      if(last)last.textContent=s.lastSuccessAt?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(s.lastSuccessAt)):"لم تسجل مزامنة ناجحة بعد";
+      if(error)error.textContent=s.lastError||(s.pending?"توجد تغييرات بانتظار الإرسال.":"التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال.");
+      root.querySelector("#sync-conflict")?.classList.toggle("hidden",!s.conflict);
+    };
+    const renderAccount = user => {
+      const account=root.querySelector("#sync-account"), nameNode=root.querySelector("#sync-account-name"), avatar=root.querySelector("#sync-avatar"), hint=root.querySelector("#sync-account-hint");
+      if(!account)return;
+      const name=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.user_metadata?.fullName||"";
+      account.textContent=user?.email||user?.phone||"لا يوجد حساب متصل";
+      if(nameNode)nameNode.textContent=user?name||"الحساب المرتبط":"لا يوجد حساب مرتبط";
+      const photo=user?.user_metadata?.avatar_url||user?.user_metadata?.picture||"";
+      if(avatar)avatar.src=/^https:\/\//i.test(photo)?photo:"assets/icon.svg";
+      if(signoutButton)signoutButton.classList.toggle("hidden",!user);
+      if(connectButton)connectButton.textContent=user?"تبديل حساب Google":"ربط حساب Google";
+      if(hint)hint.textContent=user?"هذا هو الحساب المستخدم للمزامنة السحابية. تسجيل الخروج لا يحذف البيانات المحفوظة محلياً.":"لا يوجد حساب مرتبط حالياً. اربط حساب Google لتفعيل المزامنة السحابية.";
+    };
+    const loadAccount = async () => {
+      try { const session=await cloud?.getSession(); renderAccount(session?.user||null); }
+      catch (_) { renderAccount(null); }
+    };
+    loadAccount();
+    connectButton.onclick=async()=>{
+      if(!cloud?.signInWithGoogle){toast("خدمة ربط Google غير متاحة في هذه النسخة.");return;}
+      connectButton.disabled=true;
+      try{await cloud.signInWithGoogle();toast("تم بدء اختيار حساب Google.");}
+      catch(error){toast(error.message||"تعذر بدء ربط Google.");}
+      finally{connectButton.disabled=false;}
+    };
+    root.querySelector("#sync-refresh-account").onclick=async()=>{
+      const button=root.querySelector("#sync-refresh-account");button.disabled=true;
+      try{renderAccount(await cloud.refreshUser());toast("تم تحديث بيانات الحساب.");}
+      catch(error){toast(error.message||"تعذر تحديث بيانات الحساب.");}
+      finally{button.disabled=false;}
+    };
+    root.querySelector("#sync-now").onclick=async()=>{const button=root.querySelector("#sync-now");button.disabled=true;try{await cloud.syncNow();refresh();}catch(error){toast(error.message||"تعذرت المزامنة.");}finally{button.disabled=false;}};
+    signoutButton.onclick=async()=>{if(!confirm("تسجيل الخروج من حساب Google؟ ستبقى البيانات المحلية محفوظة على هذا الجهاز."))return;signoutButton.disabled=true;try{await cloud.signOut();renderAccount(null);refresh();toast("تم تسجيل الخروج. بقيت بياناتك المحلية محفوظة.");}catch(error){toast(error.message||"تعذر تسجيل الخروج.");}finally{signoutButton.disabled=false;}};
+    root.querySelector("#sync-use-cloud")?.addEventListener("click",async()=>{if(!confirm("سيتم اعتماد النسخة السحابية على هذا الجهاز. تبقى النسخة المحلية محفوظة في سجل التعارض."))return;try{await cloud.resolveConflict("cloud");refresh();toast("تم اعتماد النسخة السحابية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
+    root.querySelector("#sync-use-local")?.addEventListener("click",async()=>{if(!confirm("سيتم رفع النسخة المحلية فوق النسخة السحابية الحالية. هل راجعت البيانات وتؤكد ذلك؟"))return;try{await cloud.resolveConflict("local");refresh();toast("تم رفع النسخة المحلية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
+    root.querySelector("#sync-export-backup").onclick=()=>exportBackup();
+    root.querySelector("#sync-import-backup").onchange=event=>importBackup(event);
+    window.addEventListener("moalem-sync-status",event=>refresh(event.detail));
+    window.addEventListener("moalem-native-google-signed-in",event=>renderAccount(event.detail?.user||null));
+    window.addEventListener("moalem-auth-state",event=>renderAccount(event.detail?.user||null));
+    refresh(status);
+  });
 }
+
 
 function openSchoolInfoSettings(initialTab="identity") {
   const s=state.settings;
