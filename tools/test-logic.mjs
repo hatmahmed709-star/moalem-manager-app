@@ -228,6 +228,7 @@ const result=vm.runInContext(`(()=>{
   state.classes=[{id:"c1",grade:"الأول",section:"أ",shift:"صباحي",primarySubject:"العلوم"}];
   if(defaultSubjectForClass("c1")!=="")throw new Error("يجب عدم اختيار مادة مؤرشفة تلقائياً للصف");
   state.classes[0].primarySubject="الرياضيات";
+  state.subjects=state.subjects.filter((subject,index,all)=>all.findIndex(other=>other.name===subject.name)===index);
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
   for(const [id,name,gradeIds,icon] of [["subject_math","الرياضيات",[1],"➗"],["subject_islamic","التربية الإسلامية",[2],"📖"],["subject_arabic","اللغة العربية",[1],"📖"],["subject_english","اللغة الإنجليزية",[1],"🔤"],["subject_science","العلوم",[1,3],"🔬"]]){let subject=subjectById(id);if(!subject){subject={id,name,gradeIds,icon,active:true,aliases:[]};state.subjects.push(subject);}else Object.assign(subject,{name,gradeIds,icon,active:true});}
   if(defaultSubjectForClass("c1")!=="الرياضيات")throw new Error("اختيار المادة النشطة المحددة للصف");
