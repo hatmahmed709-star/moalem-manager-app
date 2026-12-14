@@ -30,7 +30,6 @@ import androidx.credentials.exceptions.GetCredentialException;
 import androidx.credentials.exceptions.NoCredentialException;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -165,13 +164,14 @@ public class MainActivity extends Activity {
             reportNativeGoogleError("نوع بيانات حساب Google المستلم غير مدعوم.");
             return;
         }
-        try {
-            GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
-                    ((CustomCredential) credential).getData());
-            reportNativeGoogleToken(googleCredential.getIdToken());
-        } catch (GoogleIdTokenParsingException error) {
-            reportNativeGoogleError("تعذر قراءة رمز حساب Google.");
+        GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
+                ((CustomCredential) credential).getData());
+        String idToken = googleCredential.getIdToken();
+        if (idToken == null || idToken.trim().isEmpty()) {
+            reportNativeGoogleError("لم يُرجع Google رمز تحقق صالحاً.");
+            return;
         }
+        reportNativeGoogleToken(idToken);
     }
 
     private void reportNativeGoogleToken(String token) {
