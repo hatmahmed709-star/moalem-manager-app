@@ -330,7 +330,7 @@
   }
 
   async function syncCurriculumFiles(userId, payload) {
-    const docs = Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments.filter(item => item && item.id) : [];
+    const docs = [...(Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : []), ...(Array.isArray(payload?.curriculumArchive) ? payload.curriculumArchive : [])].filter((item,index,all)=>item&&item.id&&all.findIndex(row=>row?.id===item.id)===index);
     const markerKey = userKey(FILE_MARKER_PREFIX, userId);
     const deleteKey = userKey(FILE_DELETE_PREFIX, userId);
     let markers = {};
@@ -386,7 +386,7 @@
       return;
     }
     filesSyncing = true;
-    const docs = Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : [];
+    const docs = [...(Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : []), ...(Array.isArray(payload?.curriculumArchive) ? payload.curriculumArchive : [])];
     let pendingDeletes = [];
     try { pendingDeletes = JSON.parse(localStorage.getItem(userKey(FILE_DELETE_PREFIX, userId)) || "[]") || []; } catch (_) {}
     const hasFileWork = docs.length > 0 || pendingDeletes.length > 0;
