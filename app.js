@@ -964,7 +964,7 @@ async function renderPdfReader() {
   if(!item){root.innerHTML=`${renderHeader("قارئ الكتب","اختر كتاباً محفوظاً لفتحه داخل التطبيق")}<button class="btn secondary" data-go="curriculumDocuments">العودة إلى الكتب</button>`;return;}
   const companionBook=(state.curriculumDocuments||[]).find(book=>book.id!==id&&book.subjectEnum===item.subjectEnum&&Number(book.gradeLevel)===Number(item.gradeLevel)&&book.role==="ACTIVITY_BOOK");
   root.innerHTML=`${renderHeader(item.title,"قارئ PDF داخلي • يعمل من النسخة المحلية المحفوظة")} 
-    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span>${companionBook?`<button id="pdf-open-activity" class="btn secondary">📘 فتح كتاب النشاط المرتبط</button>`:""}</div>`;
+    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span>${companionBook?`<button id="pdf-open-activity" class="btn secondary">📘 فتح كتاب النشاط المرتبط</button>`:""}</div>
     <section class="card">
       <div class="pdf-reader-toolbar no-print">
         <button id="pdf-prev" class="btn secondary small" disabled>السابق</button>
