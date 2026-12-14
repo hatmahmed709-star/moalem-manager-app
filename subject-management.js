@@ -36,6 +36,13 @@ function ensureSubjectRegistry(){
     if(!state.subjects.length)state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:item.active!==false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
     state.subjectsInitialized=true;changed=true;
   }
+  if(state.userManagedSubjectsVersion!==1){
+    for(const id of ["subject_arabic_reading_g1","subject_science"]){
+      const seeded=subjectById(id);
+      if(seeded&&seeded.active!==false){seeded.active=false;seeded.updatedAt=new Date().toISOString();changed=true;}
+    }
+    state.userManagedSubjectsVersion=1;changed=true;
+  }
   const addLegacy=(name,grades=[])=>{
     name=normalizeSubjectName(name);if(!name)return;
     let item=subjectByName(name);
