@@ -118,6 +118,7 @@ const DEFAULT_STATE = {
   curriculumDocuments: [],
   curriculumAnnotations: {},
   curriculumReadingProgress: {},
+  curriculumLetterProgress: {},
   aiPlans: [],
   aiToolHistory: [],
   interventionFeedback: [],
@@ -186,6 +187,20 @@ function loadState(storageKey = activeDbKey) {
     return structuredClone(DEFAULT_STATE);
   }
 }
+
+window.getArabicLetterLessonStudents = () => state.students
+  .filter(student => byId(state.classes, student.classId)?.grade === "الأول")
+  .map(student => ({id:student.id, name:student.fullName, className:classLabel(byId(state.classes, student.classId))}));
+window.getArabicLetterLessonProgress = studentId => (state.curriculumLetterProgress || {})[studentId] || {};
+window.setArabicLetterLessonSession = (studentId, sessionKey, completed) => {
+  if (!state.students.some(student => student.id === studentId)) return false;
+  state.curriculumLetterProgress ||= {};
+  state.curriculumLetterProgress[studentId] ||= {};
+  if (completed) state.curriculumLetterProgress[studentId][sessionKey] = true;
+  else delete state.curriculumLetterProgress[studentId][sessionKey];
+  persist();
+  return true;
+};
 
 function persist(options = {}) {
   state.version = 10;
