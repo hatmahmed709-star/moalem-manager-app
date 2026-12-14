@@ -18,6 +18,7 @@ const CURRICULUM_SUBJECTS = Object.freeze([
 ]);
 const CURRICULUM_BOOK_CATALOG = Object.freeze([
   {title:"كتاب القراءة الجديدة – الصف الأول الابتدائي",subjectEnum:"ARABIC_READING_GRADE_1",role:"TEXTBOOK"},
+  {title:"النشاط (قراءتي الجديدة) – الصف الأول الابتدائي",subjectEnum:"ARABIC_READING_GRADE_1",role:"ACTIVITY_BOOK"},
   {title:"كتاب الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"TEXTBOOK"},
   {title:"كتاب تمرينات الرياضيات – الصف الأول الابتدائي",subjectEnum:"MATHEMATICS_GRADE_1",role:"EXERCISE_BOOK"},
   {title:"كتاب التربية الإسلامية – الصف الثاني الابتدائي",subjectEnum:"ISLAMIC_GRADE_2",role:"TEXTBOOK"},
