@@ -1271,10 +1271,12 @@ function renderCurriculumDocuments() {
   }).join("");
   const extras=documents.filter(item=>!CURRICULUM_BOOK_CATALOG.some(book=>book.title===item.catalogTitle||book.title===item.title)).map(item=>{const meta=curriculumSubjectMeta(item.subjectEnum);return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.fileName||"")} • ${curriculumRoleLabel(item.role)}</small><span class="pill">${curriculumStatusLabel(item.status)}</span>${curriculumProgressMarkup(item)}</div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button></div></article>`;}).join("");
   el("main-content").innerHTML=`${renderHeader("الكتب والمناهج", "الكتب الرسمية وكتب النشاط والتمرينات")}
-    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة جميع الكتب</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button></div>
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="open-arabic-letter-lessons" class="btn secondary">أبجدية الدروس والحصص</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة جميع الكتب</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button></div>
     <div class="notice"><strong>الحفظ الآمن:</strong> يحفظ الملف المختار على الجهاز أولاً، ثم يرفعه إلى الخادم للفهرسة. لا تُرسل الكتب إلى الذكاء الاصطناعي كاملة؛ يُسترجع فقط المقطع المرتبط بالدرس.</div>
     <section class="curriculum-book-list">${rows}${extras}</section>`;
   el("upload-curriculum").onclick=()=>openCurriculumUpload();
+  const letterLessonsButton=el("open-arabic-letter-lessons");
+  if(letterLessonsButton)letterLessonsButton.onclick=()=>window.openArabicLetterLessons?.();
   el("index-all-curriculum").onclick=indexAllCurriculumDocuments;
   el("sync-curriculum").onclick=syncCurriculumDocuments;
   document.querySelectorAll("[data-book-upload]").forEach(button=>button.onclick=()=>openCurriculumUpload(CURRICULUM_BOOK_CATALOG[Number(button.dataset.bookUpload)]));
