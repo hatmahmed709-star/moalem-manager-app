@@ -117,6 +117,7 @@ const DEFAULT_STATE = {
   plans: [],
   curriculumDocuments: [],
   curriculumAnnotations: {},
+  curriculumReadingProgress: {},
   aiPlans: [],
   aiToolHistory: [],
   interventionFeedback: [],
@@ -576,6 +577,7 @@ function bindGlobalEvents() {
 }
 
 function navigate(route, context = {}) {
+  if (currentRoute === "pdfReader" && (route !== "pdfReader" || context.documentId !== pdfReaderSession.documentId)) closePdfReaderSession();
   currentRoute = route;
   routeContext = context;
   const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","subjectsManagement","curriculumDocuments","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
@@ -949,6 +951,118 @@ async function loadPdfJs() {
   return pdfJsModule;
 }
 
+function closePdfReaderSession() {
+  const session=pdfReaderSession;
+  try{session.renderTask?.cancel();}catch{}
+  try{session.pdf?.destroy();}catch{}
+  pdfReaderSession={documentId:"",pdf:null,page:1,pageCount:0,text:"",chunks:[],rendering:false,renderTask:null,scale:1.15};
+}
+
+async function renderPdfReader() {
+  const root=el("main-content"),id=String(routeContext.documentId||"");
+  const item=byId(state.curriculumDocuments||[],id);
+  if(!item){root.innerHTML=`${renderHeader("قارئ الكتب","اختر كتاباً محفوظاً لفتحه داخل التطبيق")}<button class="btn secondary" data-go="curriculumDocuments">العودة إلى الكتب</button>`;return;}
+  root.innerHTML=`${renderHeader(item.title,"قارئ PDF داخلي • يعمل من النسخة المحلية المحفوظة")} 
+    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span></div>
+    <section class="card">
+      <div class="pdf-reader-toolbar no-print">
+        <button id="pdf-prev" class="btn secondary small" disabled>السابق</button>
+        <label>الصفحة <input id="pdf-page-number" type="number" min="1" value="1" inputmode="numeric"> / <strong id="pdf-page-count">—</strong></label>
+        <button id="pdf-next" class="btn secondary small" disabled>التالي</button>
+        <button id="pdf-zoom-out" class="btn secondary small" title="تصغير">−</button>
+        <button id="pdf-zoom-in" class="btn secondary small" title="تكبير">＋</button>
+        <button id="pdf-fit" class="btn secondary small">ملاءمة العرض</button>
+      </div>
+      <div id="pdf-reader-status" class="notice compact-notice" role="status">جارٍ فتح الكتاب...</div>
+      <div id="pdf-canvas-wrap" class="pdf-canvas-wrap" aria-label="صفحة الكتاب"><canvas id="pdf-page-canvas"></canvas></div>
+      <div class="pdf-actions no-print">
+        <button id="pdf-page-prev-bottom" class="btn secondary" disabled>الصفحة السابقة</button>
+        <button id="pdf-page-save-note" class="btn secondary" disabled>حفظ موضع القراءة</button>
+        <button id="pdf-page-next-bottom" class="btn secondary" disabled>الصفحة التالية</button>
+      </div>
+      <div class="notice compact-notice">يُحفظ آخر موضع قراءة تلقائياً على هذا الجهاز. لا يتم تعديل ملف الكتاب الأصلي.</div>
+    </section>`;
+  el("pdf-reader-back").onclick=()=>navigate("curriculumDocuments");
+  const status=el("pdf-reader-status"),canvas=el("pdf-page-canvas"),wrap=el("pdf-canvas-wrap");
+  const setStatus=value=>{if(status)status.textContent=value;};
+  const setControls=()=>{
+    const page=pdfReaderSession.page,count=pdfReaderSession.pageCount;
+    const prev=page<=1,next=page>=count;
+    ["pdf-prev","pdf-page-prev-bottom"].forEach(key=>{const node=el(key);if(node)node.disabled=prev;});
+    ["pdf-next","pdf-page-next-bottom"].forEach(key=>{const node=el(key);if(node)node.disabled=next;});
+    ["pdf-zoom-in","pdf-zoom-out","pdf-fit","pdf-page-save-note"].forEach(key=>{const node=el(key);if(node)node.disabled=!pdfReaderSession.pdf;});
+    if(el("pdf-page-number"))el("pdf-page-number").value=String(page);
+    if(el("pdf-page-count"))el("pdf-page-count").textContent=String(count||"—");
+  };
+  const saveProgress=()=>{
+    state.curriculumReadingProgress||={};
+    const previous=state.curriculumReadingProgress[id]||{};
+    state.curriculumReadingProgress[id]={...previous,lastPage:pdfReaderSession.page,pageCount:pdfReaderSession.pageCount,lastOpenedAt:new Date().toISOString(),title:item.title};
+    persist();
+  };
+  const renderPage=async()=>{
+    const session=pdfReaderSession;if(!session.pdf||session.documentId!==id)return;
+    try{
+      session.renderTask?.cancel();session.renderTask=null;
+      const page=await session.pdf.getPage(session.page);
+      const base=page.getViewport({scale:1});
+      const available=Math.max(220,(wrap.clientWidth||window.innerWidth)-18);
+      const scale=Math.max(.55,Math.min(2.6,session.scale||Math.min(1.25,available/base.width)));
+      const dpr=Math.min(2,window.devicePixelRatio||1),viewport=page.getViewport({scale:scale*dpr});
+      const context=canvas.getContext("2d");
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      canvas.style.width=`${Math.ceil(viewport.width/dpr)}px`;canvas.style.height=`${Math.ceil(viewport.height/dpr)}px`;
+      const task=page.render({canvasContext:context,viewport});
+      session.renderTask=task;await task.promise;
+      if(session.documentId!==id)return;
+      session.renderTask=null;session.rendering=false;
+      setStatus(`الصفحة ${session.page} من ${session.pageCount} • ${Math.round(scale*100)}٪`);
+      setControls();saveProgress();
+    }catch(error){
+      if(error?.name==="RenderingCancelledException")return;
+      setStatus(`تعذر عرض الصفحة: ${error?.message||"خطأ غير معروف"}`);
+    }
+  };
+  const goToPage=async value=>{
+    const next=Math.max(1,Math.min(pdfReaderSession.pageCount,Math.floor(Number(value)||1)));
+    if(!pdfReaderSession.pdf)return;
+    pdfReaderSession.page=next;setControls();await renderPage();
+  };
+  el("pdf-prev").onclick=()=>goToPage(pdfReaderSession.page-1);
+  el("pdf-page-prev-bottom").onclick=()=>goToPage(pdfReaderSession.page-1);
+  el("pdf-next").onclick=()=>goToPage(pdfReaderSession.page+1);
+  el("pdf-page-next-bottom").onclick=()=>goToPage(pdfReaderSession.page+1);
+  el("pdf-page-number").onchange=event=>goToPage(event.target.value);
+  el("pdf-zoom-in").onclick=()=>{pdfReaderSession.scale=Math.min(2.6,(pdfReaderSession.scale||1.15)+.15);renderPage();};
+  el("pdf-zoom-out").onclick=()=>{pdfReaderSession.scale=Math.max(.55,(pdfReaderSession.scale||1.15)-.15);renderPage();};
+  el("pdf-fit").onclick=()=>{pdfReaderSession.scale=0;renderPage();};
+  el("pdf-page-save-note").onclick=()=>{saveProgress();toast("تم حفظ موضع القراءة");};
+  if(pdfReaderSession.documentId!==id||!pdfReaderSession.pdf){
+    closePdfReaderSession();
+    pdfReaderSession={documentId:id,pdf:null,page:1,pageCount:0,text:"",chunks:[],rendering:false,renderTask:null,scale:0};
+    try{
+      let file=await getCurriculumFile(id);
+      if(!file&&window.MoalemCloud?.ensureCurriculumFile)file=await window.MoalemCloud.ensureCurriculumFile(id);
+      if(!file)throw new Error("لم نعثر على نسخة الكتاب محلياً أو سحابياً. تحقق من الاتصال ثم أعد المزامنة.");
+      const pdfjs=await loadPdfJs();
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const loadingTask=pdfjs.getDocument({data:bytes});
+      const pdf=await loadingTask.promise;
+      if(currentRoute!=="pdfReader"||routeContext.documentId!==id){pdf.destroy();return;}
+      pdfReaderSession.pdf=pdf;pdfReaderSession.pageCount=pdf.numPages;
+      const saved=state.curriculumReadingProgress?.[id];
+      pdfReaderSession.page=Math.max(1,Math.min(pdf.numPages,Number(saved?.lastPage)||1));
+      item.pageCount=pdf.numPages;persist();
+      setControls();await renderPage();
+    }catch(error){
+      setStatus(`تعذر فتح الكتاب: ${error?.message||"خطأ غير معروف"}`);
+      toast("تعذر فتح ملف PDF داخل التطبيق");
+    }
+  }else{
+    setControls();await renderPage();
+  }
+}
+
 function incompleteDailyClass() {
   return state.classes.find(c=>{
     const pupils=state.students.filter(s=>s.classId===c.id);
@@ -1177,7 +1291,7 @@ async function openStoredCurriculum(id) {
     let file=await getCurriculumFile(id);
     if(!file)file=await window.MoalemCloud.ensureCurriculumFile(id);
     if(!file){toast("نسخة الكتاب غير موجودة محلياً أو في التخزين السحابي. أعد المزامنة من الإعدادات.");return;}
-    const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download=item.fileName||`${item.title}.pdf`;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+    navigate("pdfReader",{documentId:id});
   }catch(error){toast(error.message);}
 }
 
