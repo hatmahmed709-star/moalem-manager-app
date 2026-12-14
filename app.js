@@ -795,8 +795,9 @@ function defaultSubjectForGrade(grade) {
 }
 
 function defaultSubjectForClass(classId) {
-  const cls=byId(state.classes,classId);
-  return cls?.primarySubject||defaultSubjectForGrade(cls?.grade);
+  const cls=byId(state.classes,classId),primary=subjectByName(cls?.primarySubject);
+  if(primary?.active!==false&&primary)return primary.name;
+  return defaultSubjectForGrade(cls?.grade);
 }
 
 function curriculumSubjectMeta(subjectEnum) {
