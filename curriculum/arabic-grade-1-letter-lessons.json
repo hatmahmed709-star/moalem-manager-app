@@ -374,7 +374,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 27,
-          "end": 31
+          "end": 29
         }
       }
     },
@@ -779,7 +779,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 44,
-          "end": 49
+          "end": 46
         }
       },
       "lessonNote": "موضوع التاء المربوطة كما ورد في تسلسل الكتاب؛ لا تُعامل هنا على أنها حرف أبجدي مستقل عن التاء في التصنيف اللغوي."
@@ -1266,7 +1266,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 65,
-          "end": 71
+          "end": 67
         }
       }
     },
@@ -1671,7 +1671,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 84,
-          "end": 89
+          "end": 86
         }
       }
     },
@@ -2076,7 +2076,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 102,
-          "end": 109
+          "end": 104
         }
       }
     },
@@ -2157,7 +2157,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 110,
-          "end": 113
+          "end": 112
         }
       }
     },
@@ -2238,7 +2238,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 114,
-          "end": 117
+          "end": 116
         }
       }
     },
@@ -2319,7 +2319,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 118,
-          "end": 121
+          "end": 120
         }
       }
     },
@@ -2400,7 +2400,7 @@
         "pageMappingStatus": "verified_pdf_physical_pages",
         "printedPages": {
           "start": 122,
-          "end": 125
+          "end": 124
         }
       }
     }
