@@ -19,6 +19,7 @@ const ids = new Set();
 for (const [index, lesson] of curriculum.letters.entries()) {
   assert.equal(lesson.order, index + 1, `ترتيب الدرس غير صحيح عند ${lesson.letter}`);
   assert.deepEqual([lesson.letter, lesson.readingBook?.printedPage], expected[index]);
+  assert.deepEqual(lesson.readingBook?.printedPages, {start:expected[index][1],end:Math.min(expected[index][1]+2,125)});
   assert.ok(lesson.lessonId && !ids.has(lesson.lessonId), `معرّف درس مكرر: ${lesson.lessonId}`);
   ids.add(lesson.lessonId);
   assert.equal(lesson.sessions.length, 6, `يجب أن يحتوي درس ${lesson.letter} على ست حصص`);
