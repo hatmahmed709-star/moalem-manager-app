@@ -58,9 +58,7 @@
       else if (typeof window.renderCurriculumDocuments === "function") window.renderCurriculumDocuments();
     };
     document.getElementById("open-letter-book-page")?.addEventListener("click", () => {
-      const documentItem = (window.getState?.()?.curriculumDocuments || []).find(item => item.curriculumId === "ARABIC_READING_GRADE_1" || /قراءتي الجديدة/.test(item.title || ""));
-      if (!documentItem) { window.alert("لم يُعثر على كتاب «قراءتي الجديدة» ضمن الكتب المحفوظة."); return; }
-      window.openCurriculumDocumentAtPage?.(documentItem.id, pageInfo.pdfPage);
+      if (!window.openArabicLetterBookPage?.(pageInfo.pdfPage)) window.alert("لم يُعثر على كتاب «قراءتي الجديدة» ضمن الكتب المحفوظة.");
     });
     document.getElementById("letter-lesson-student")?.addEventListener("change", event => {
       selectedStudentId = event.target.value;
