@@ -1214,7 +1214,7 @@ async function renderPdfReader() {
         workerPath:"./vendor/tesseract/worker.min.js",
         langPath:"./vendor/tessdata",
         corePath:"./vendor/tesseract-core",
-        gzip:true,
+        gzip:false,
         logger:message=>{if(ocrStatus&&message.status)ocrStatus.textContent=message.status+" "+Math.round((message.progress||0)*100)+"٪";}
       });
       const result=await worker.recognize(scratch),textValue=String(result?.data?.text||"").trim();
