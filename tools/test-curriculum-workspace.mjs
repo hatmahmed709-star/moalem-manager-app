@@ -41,6 +41,7 @@ assert.match(app,/function renderCurriculumProgress\(\)/);
 assert.match(app,/archiveCurriculumDocument\(button\.dataset\.bookDelete\)/);
 assert.match(app,/data-restore-book/);
 assert.match(app,/data-progress-toggle/);
+assert.match(app,/print-curriculum-progress/);
 assert.match(app,/__gallerySaveResult/);
 assert.match(cloud,/payload\?\.curriculumArchive/);
 assert.match(cloud,/const docs = \[\.\.\.\(Array\.isArray\(payload\?\.curriculumDocuments\)/);
