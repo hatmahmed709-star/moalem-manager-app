@@ -23,6 +23,8 @@ assert.match(app,/progressPercent/);
 assert.match(app,/pdf-add-note/);
 assert.match(app,/pdf-toggle-highlight/);
 assert.match(app,/pdf-page-assistant/);
+assert.match(app,/imageReady=state\.settings\.aiMode==="gemini"&&geminiIsReady\(\)/);
+assert.match(app,/image:canvas\.toDataURL\("image\/png"\)/);
 assert.match(app,/canvas\.addEventListener\("click"/);
 assert.match(app,/page-menu-save/);
 assert.match(app,/pdf-page-ocr/);
