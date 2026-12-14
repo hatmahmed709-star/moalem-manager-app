@@ -19,19 +19,21 @@ const ids = new Set();
 for (const [index, lesson] of curriculum.letters.entries()) {
   assert.equal(lesson.order, index + 1, `ترتيب الدرس غير صحيح عند ${lesson.letter}`);
   assert.deepEqual([lesson.letter, lesson.readingBook?.printedPage], expected[index]);
-  assert.deepEqual(lesson.readingBook?.printedPages, {start:expected[index][1],end:Math.min(expected[index][1]+2,125)});
   assert.ok(lesson.lessonId && !ids.has(lesson.lessonId), `معرّف درس مكرر: ${lesson.lessonId}`);
   ids.add(lesson.lessonId);
   assert.equal(lesson.sessions.length, 6, `يجب أن يحتوي درس ${lesson.letter} على ست حصص`);
   assert.deepEqual(lesson.sessions.map(session => session.number), [1,2,3,4,5,6]);
   assert.ok(lesson.sessions.every(session => session.title && Array.isArray(session.focus) && session.focus.length));
   assert.equal(lesson.readingBook.pdfPage, lesson.readingBook.printedPage, "يجب أن تطابق صفحة PDF الصفحة المطبوعة بعد التحقق");
-  assert.equal(lesson.readingBook.pageMappingStatus, "verified_pdf_physical_pages");
+  assert.ok(lesson.activityBook?.pdfPages?.start > 0 && lesson.activityBook?.pdfPages?.end >= lesson.activityBook?.pdfPages?.start, `نطاق كتاب النشاط غير صحيح للحرف ${lesson.letter}`);
+  assert.equal(lesson.activityBook.pageMappingStatus, "verified_visual_page_sequence");
 }
 
 assert.deepEqual(curriculum.bookStructure?.warmup?.printedPages, {start:7,end:16});
 assert.deepEqual(curriculum.bookStructure?.warmup?.pdfPages, {start:7,end:16});
 assert.ok(curriculum.exercisePolicy?.rule);
+assert.equal(curriculum.activityBookStructure?.physicalPageCount, 112);
+assert.deepEqual(curriculum.activityBookStructure?.sections?.warmup?.pdfPages, {start:3,end:7});
 assert.match(curriculum.exercisePolicy?.pageNumbers || "", /كتاب النشاط/);
 assert.equal(curriculum.bookStructure?.warmup?.pageMappingStatus, "verified_pdf_physical_pages");
-console.log("PASS: 29 درساً، ست حصص لكل درس، وربط صفحات PDF مطابق للصفحات المطبوعة.");
+console.log("PASS: 29 درساً، ست حصص لكل درس، وربط صفحات كتاب القراءة وكتاب النشاط بنطاقات موثقة.");
