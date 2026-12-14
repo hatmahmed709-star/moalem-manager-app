@@ -2941,6 +2941,7 @@ async function exportBackup() {
 }
 
 window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};
+window.__gallerySaveResult=(success,error)=>{if(success)toast("تم حفظ صورة الصفحة في الاستديو داخل مجلد Pictures/Moalem");else toast("تعذر حفظ الصورة في الاستديو"+(error?": "+error:""));};
 
 function validateBackupState(candidate) {
   if(!candidate||typeof candidate!=="object"||Array.isArray(candidate))throw new Error("invalid-state");
