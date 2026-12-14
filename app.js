@@ -1010,7 +1010,7 @@ async function renderPdfReader() {
       </div>
       <div id="pdf-search-results" class="pdf-search-results no-print" aria-live="polite"></div>
       <div id="pdf-reader-status" class="notice compact-notice" role="status">جارٍ فتح الكتاب...</div>
-      <div id="pdf-canvas-wrap" class="pdf-canvas-wrap" aria-label="صفحة الكتاب"><canvas id="pdf-page-canvas"></canvas></div>
+      <div id="pdf-canvas-wrap" class="pdf-canvas-wrap" aria-label="صفحة الكتاب"><canvas id="pdf-page-canvas"></canvas><div id="pdf-annotation-layer" class="pdf-annotation-layer"></div></div><div class="pdf-annotation-toolbar no-print"><button id="pdf-add-note" class="btn secondary">🗒️ إضافة ملاحظة</button><button id="pdf-toggle-highlight" class="btn secondary">🖍️ تحديد جزء من الصفحة</button><button id="pdf-page-assistant" class="btn primary">✨ حلّل هذه الصفحة</button><span id="pdf-annotation-status" class="hint">الملاحظات والتحديدات تحفظ مع الكتاب والصفحة.</span></div><div id="pdf-page-annotations" class="pdf-page-annotations"></div>
       <div class="pdf-actions no-print">
         <button id="pdf-page-prev-bottom" class="btn secondary" disabled>الصفحة السابقة</button>
         <button id="pdf-page-save-note" class="btn secondary" disabled>حفظ موضع القراءة</button>
@@ -1035,7 +1035,8 @@ async function renderPdfReader() {
   const saveProgress=()=>{
     state.curriculumReadingProgress||={};
     const previous=state.curriculumReadingProgress[id]||{};
-    state.curriculumReadingProgress[id]={...previous,lastPage:pdfReaderSession.page,pageCount:pdfReaderSession.pageCount,lastOpenedAt:new Date().toISOString(),title:item.title};
+    const visitedPages=[...new Set([...(previous.visitedPages||[]),pdfReaderSession.page])].sort((a,b)=>a-b);
+    state.curriculumReadingProgress[id]={...previous,lastPage:pdfReaderSession.page,pageCount:pdfReaderSession.pageCount,visitedPages,progressPercent:Math.round((Math.max(previous.highestPage||0,pdfReaderSession.page)/Math.max(1,pdfReaderSession.pageCount))*100),highestPage:Math.max(previous.highestPage||0,pdfReaderSession.page),lastOpenedAt:new Date().toISOString(),title:item.title};
     persist();
   };
   const renderPage=async()=>{
@@ -1075,11 +1076,69 @@ async function renderPdfReader() {
   el("pdf-zoom-out").onclick=()=>{pdfReaderSession.scale=Math.max(.55,(pdfReaderSession.scale||1.15)-.15);renderPage();};
   el("pdf-fit").onclick=()=>{pdfReaderSession.scale=0;renderPage();};
   el("pdf-page-save-note").onclick=()=>{saveProgress();toast("تم حفظ موضع القراءة");};
+  let highlightMode=false,dragStart=null;
+  const pageAnnotations=()=>((state.curriculumAnnotations||{})[id]||{})[pdfReaderSession.page]||[];
+  const saveAnnotation=annotation=>{
+    state.curriculumAnnotations||={};state.curriculumAnnotations[id]||={};
+    const rows=state.curriculumAnnotations[id][pdfReaderSession.page]||[];
+    state.curriculumAnnotations[id][pdfReaderSession.page]=[...rows,annotation];
+    persist();renderPageAnnotations();toast(annotation.type==="highlight"?"تم حفظ التحديد":"تم حفظ الملاحظة");
+  };
+  const renderPageAnnotations=()=>{
+    const rows=pageAnnotations(),layer=el("pdf-annotation-layer"),list=el("pdf-page-annotations");
+    if(layer)layer.innerHTML=rows.filter(x=>x.type==="highlight"&&x.rect).map(x=>'<span class="pdf-highlight-mark" style="left:'+x.rect.x+'%;top:'+x.rect.y+'%;width:'+x.rect.width+'%;height:'+x.rect.height+'%"></span>').join("");
+    if(list)list.innerHTML=rows.length?rows.map(x=>'<article class="pdf-annotation-item"><span class="pill">'+(x.type==="highlight"?"تحديد":"ملاحظة")+'</span><span>'+escapeHTML(x.text||"تحديد بصري للصفحة")+'</span><button type="button" class="btn small danger" data-annotation-delete="'+x.id+'">حذف</button></article>').join(""):'<small class="hint">لا توجد ملاحظات أو تحديدات لهذه الصفحة.</small>';
+    list?.querySelectorAll("[data-annotation-delete]").forEach(button=>button.onclick=()=>{
+      state.curriculumAnnotations[id][pdfReaderSession.page]=pageAnnotations().filter(x=>x.id!==button.dataset.annotationDelete);
+      persist();renderPageAnnotations();
+    });
+  };
+  el("pdf-add-note").onclick=()=>{
+    openModal("ملاحظة على الصفحة "+pdfReaderSession.page,'<form id="pdf-note-form"><div class="field"><label>نص الملاحظة</label><textarea name="note" rows="4" required maxlength="2000" placeholder="اكتب ملاحظتك أو شرحك لهذه الصفحة"></textarea></div><button class="btn primary" type="submit">حفظ الملاحظة</button></form>',root=>{
+      root.querySelector("#pdf-note-form").onsubmit=event=>{
+        event.preventDefault();const note=String(new FormData(event.currentTarget).get("note")||"").trim();if(!note)return;
+        saveAnnotation({id:uid("annotation"),type:"note",text:note,page:pdfReaderSession.page,createdAt:new Date().toISOString()});closeModal();
+      };
+    });
+  };
+  el("pdf-toggle-highlight").onclick=()=>{
+    highlightMode=!highlightMode;const layer=el("pdf-annotation-layer");
+    layer?.classList.toggle("selecting",highlightMode);
+    el("pdf-toggle-highlight").classList.toggle("active",highlightMode);
+    el("pdf-annotation-status").textContent=highlightMode?"اسحب بإصبعك أو الفأرة فوق موضع التحديد، ثم اتركه للحفظ.":"الملاحظات والتحديدات تحفظ مع الكتاب والصفحة.";
+  };
+  const annotationLayer=el("pdf-annotation-layer");
+  annotationLayer?.addEventListener("pointerdown",event=>{
+    if(!highlightMode)return;const rect=annotationLayer.getBoundingClientRect();
+    dragStart={x:event.clientX-rect.left,y:event.clientY-rect.top,rect};annotationLayer.setPointerCapture?.(event.pointerId);
+  });
+  annotationLayer?.addEventListener("pointerup",event=>{
+    if(!highlightMode||!dragStart)return;
+    const rect=annotationLayer.getBoundingClientRect(),x2=event.clientX-rect.left,y2=event.clientY-rect.top;
+    const left=Math.max(0,Math.min(dragStart.x,x2)),top=Math.max(0,Math.min(dragStart.y,y2));
+    const width=Math.min(rect.width-left,Math.abs(x2-dragStart.x)),height=Math.min(rect.height-top,Math.abs(y2-dragStart.y));
+    dragStart=null;
+    if(width<8||height<5){toast("اسحب فوق مساحة أكبر لتحديدها");return;}
+    saveAnnotation({id:uid("annotation"),type:"highlight",page:pdfReaderSession.page,rect:{x:left/rect.width*100,y:top/rect.height*100,width:width/rect.width*100,height:height/rect.height*100},createdAt:new Date().toISOString()});
+    highlightMode=false;annotationLayer.classList.remove("selecting");el("pdf-toggle-highlight").classList.remove("active");
+    el("pdf-annotation-status").textContent="تم حفظ التحديد.";
+  });
+  el("pdf-page-assistant").onclick=async()=>{
+    try{
+      const page=await pdfReaderSession.pdf.getPage(pdfReaderSession.page),content=await page.getTextContent();
+      const sourceText=content.items.map(part=>part.str||"").join(" ").replace(/\\s+/g," ").trim();
+      if(!sourceText){toast("هذه الصفحة لا تحتوي نصاً قابلاً للاستخراج؛ تحتاج إلى OCR قبل تحليلها.");return;}
+      const subjectEnum=item.subjectEnum||curriculumSubjectOptions()[0]?.key||"";
+      navigate("smartTools",{tool:"pdf-plan",subjectEnum,conceptTitle:item.title,sourceText,page:pdfReaderSession.page});
+    }catch(error){toast("تعذر تجهيز نص الصفحة للتحليل: "+(error?.message||""));}
+  };
+  renderPageAnnotations();
   el("pdf-page-save-image").onclick=()=>{
     try{
       const dataUrl=canvas.toDataURL("image/png");
-      if(window.Android?.saveImageToGallery){window.Android.saveImageToGallery(dataUrl,String(item.title||"كتاب").replace(/[\\/:*?"<>|]/g,"-")+"-صفحة-"+pdfReaderSession.page+".png");return;}
-      toast("حفظ الصورة في الاستديو يتطلب نسخة Android من التطبيق");
+      const filename=String(item.title||"كتاب").replace(/[\\/:*?"<>|]/g,"-")+"-صفحة-"+pdfReaderSession.page+".png";
+      if(window.Android?.saveImageToGallery){window.Android.saveImageToGallery(dataUrl,filename);return;}
+      const link=document.createElement("a");link.href=dataUrl;link.download=filename;link.click();toast("تم تجهيز صورة الصفحة للتنزيل");
     }catch(error){toast("تعذر تجهيز صورة الصفحة");}
   };
   const runPdfSearch=async()=>{
