@@ -37,6 +37,7 @@ assert.match(app,/data-pdf-ocr-page/);
 assert.match(app,/Tesseract\.createWorker\("ara"/);
 assert.match(app,/curriculumOcrPages/);
 assert.match(app,/data-annotation-delete/);
+assert.match(app,/await renderPage\(\);renderPageAnnotations\(\)/);
 assert.match(app,/function renderCurriculumArchive\(\)/);
 assert.match(app,/function renderCurriculumProgress\(\)/);
 assert.match(app,/archiveCurriculumDocument\(button\.dataset\.bookDelete\)/);
