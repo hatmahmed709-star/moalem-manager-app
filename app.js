@@ -1355,7 +1355,10 @@ function renderMaterials() {
       <button class="material-action-card" data-go="curriculumDocuments"><span>📚</span><div><strong>إدارة الكتب والمناهج</strong><small>رفع ملفات PDF وفهرستها إلى مفاهيم</small></div><b>‹</b></button>
       <button class="material-action-card featured" data-go="aiPlanner"><span>✨</span><div><strong>توليد خطة بالذكاء الاصطناعي</strong><small>10 طرائق و3 مسارات متمايزة</small></div><b>‹</b></button>
       <button class="material-action-card" data-go="plans"><span>📝</span><div><strong>الخطط الدراسية المحفوظة</strong><small>اليومية والخماسية والخطط الورقية</small></div><b>‹</b></button>
-      <button class="material-action-card" data-go="subjectsPeriods"><span>🔁</span><div><strong>مواد وحصص الصفوف</strong><small>عشر مواد مع النسخ إلى الصفوف الستة</small></div><b>‹</b></button>
+      <button class="material-action-card" data-go="subjectsManagement"><span>📚</span><div><strong>المواد التي أدرسها</strong><small>إضافة المواد والصفوف التي تدرسها وإدارتها</small></div><b>‹</b></button>
+      <button class="material-action-card" data-go="curriculumProgress"><span>📈</span><div><strong>سجل إنجاز المنهج</strong><small>متابعة الصفحات والكتب والإنجاز</small></div><b>‹</b></button>
+      <button class="material-action-card" data-go="curriculumArchive"><span>🗄️</span><div><strong>أرشيف الكتب</strong><small>استعادة الكتب المؤرشفة أو حذفها نهائياً</small></div><b>‹</b></button>
+      <button class="material-action-card" data-go="subjectsPeriods"><span>🔁</span><div><strong>مواد وحصص الصفوف</strong><small>توزيع الحصص بعد إضافة المواد</small></div><b>‹</b></button>
     </section>
     <h2 class="section-title">المواد حسب الصف</h2>
     <section class="grade-material-grid">${GRADES.map((grade,index)=>{const count=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===index+1).length;return `<button class="grade-material-card" data-material-grade="${index+1}"><span>${index+1}</span><div><strong>الصف ${grade}</strong><small>${activeSubjectsForGrade(index+1).length} مواد مفعلة • ${count} كتاب مرفوع</small></div><b>‹</b></button>`;}).join("")}</section>
