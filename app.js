@@ -1192,11 +1192,17 @@ async function renderPdfReader() {
     }catch(error){if(searchStatus)searchStatus.textContent="تعذر إكمال البحث: "+(error?.message||"خطأ غير معروف");}
   };
 
+  const loadLocalOcrEngine=()=>new Promise((resolve,reject)=>{
+    if(window.Tesseract?.createWorker){resolve(window.Tesseract);return;}
+    const script=document.createElement("script");script.src="./vendor/tesseract.min.js";script.onload=()=>window.Tesseract?.createWorker?resolve(window.Tesseract):reject(new Error("لم يُحمّل محرك OCR"));
+    script.onerror=()=>reject(new Error("ملفات OCR المحلية غير موجودة في هذه النسخة."));document.head.appendChild(script);
+  });
   const ocrButton=el("pdf-page-ocr"),ocrStatus=el("pdf-ocr-status");
   ocrButton.onclick=async()=>{
-    if(!window.Tesseract?.createWorker){toast("محرك OCR المحلي غير مضمّن في هذه النسخة؛ حدّث ملفات التطبيق أولاً.");return;}
     if(!pdfReaderSession.pdf)return;
-    ocrButton.disabled=true;ocrButton.textContent="جارٍ استخراج النص…";
+    ocrButton.disabled=true;ocrButton.textContent="تحميل محرك OCR…";
+    try{await loadLocalOcrEngine();}catch(error){toast(error.message);ocrButton.disabled=false;ocrButton.textContent="استخراج النص من الصورة (OCR)";return;}
+    ocrButton.textContent="جارٍ استخراج النص…";
     if(ocrStatus)ocrStatus.textContent="يجري تحويل الصفحة إلى صورة ثم التعرف على النص العربي محلياً على الجهاز.";
     let worker=null;
     try{
