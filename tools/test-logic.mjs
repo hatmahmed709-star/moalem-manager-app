@@ -48,11 +48,11 @@ if(!indexHTML.includes('class="teacher-name-banner"')||!applicationJS.includes('
 if(!applicationJS.includes('id="quota-target"')||!applicationJS.includes('id="add-quota-row"')||!applicationJS.includes('class="quota-teacher"'))throw new Error("واجهة مواد وحصص الصف الجديدة");
 if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes('data-go="scheduleGenerator"')||!applicationJS.includes('data-school-settings-tab="schedule"'))throw new Error("تبويبات المواد أو التوليد أو دوام المدرسة");
 if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
-if(!smartToolsJS.includes('function renderMaterials()')||!smartToolsJS.includes('id="upload-curriculum"')||!smartToolsJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
+if(!applicationJS.includes('function renderMaterials()')||!applicationJS.includes('id="upload-curriculum"')||!applicationJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
 if(!smartToolsJS.includes("function buildDynamicCurriculumCatalog()")||!smartToolsJS.includes("buildDynamicCurriculumCatalog()"))throw new Error("كتالوج الموارد يجب أن يُبنى من سجل المواد الديناميكي");
 if(!applicationJS.includes("const homeSubjects=state.classes.flatMap")||!applicationJS.includes("activeSubjectsForGrade(gradeLevel)"))throw new Error("الرئيسية يجب أن تعرض المواد المفعّلة لكل الصفوف من سجل المواد");
 if(!applicationJS.includes('id="copy-quota-to-all"')||!applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('startInterventionFeedback'))throw new Error("نسخ المواد أو سجل الكتب أو حلقة التدخل");
-if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
+if(!applicationJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
@@ -61,20 +61,18 @@ vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagement
 vm.runInContext("ensureSubjectRegistry()",context);
 
 const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
-  const active=(state.subjects||[]).filter(item=>item.active!==false).map(item=>({name:item.name,grades:[...(item.gradeIds||[])]})).sort((a,b)=>a.name.localeCompare(b.name,"ar"));
-  const arabic=subjectById("subject_arabic_reading_g1"),science=subjectById("subject_science");
-  if(active.length!==2||!active.some(item=>item.name==="اللغة العربية (القراءة الجديدة)"&&item.grades.length===1&&item.grades[0]===1)||!active.some(item=>item.name==="العلوم"&&item.grades.length===1&&item.grades[0]===4))throw new Error("يجب أن تكون المادتان المفعّلتان القراءة الجديدة للأول والعلوم للرابع فقط");
-  if(!arabic||!science)throw new Error("معرّفات مواد المعلم المطلوبة");
-  state.subjects.push({id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:true,aliases:[]});
-  state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"الرياضيات",score:8});
-  state.teacherSubjectProfileVersion=0;
+  const active=(state.subjects||[]).filter(item=>item.active!==false);
+  if(active.length!==0)throw new Error("يجب أن يبدأ سجل المواد فارغاً دون مواد مثبتة");
+  const legacy={id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]};
+  state.subjects.push(legacy);
+  state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"الرياضيات",subjectId:"legacy_math",score:8});
   ensureSubjectRegistry();
   const archived=subjectById("legacy_math");
-  if(!archived||archived.active!==false||subjectReferenceCount(archived)<1)throw new Error("يجب إيقاف المواد السابقة مع الحفاظ على سجلاتها المرتبطة");
+  if(!archived||archived.active!==false||subjectReferenceCount(archived)<1)throw new Error("يجب الحفاظ على ارتباطات المواد القديمة في الأرشيف دون تفعيلها");
   state.grades=state.grades.filter(row=>row.studentId!=="profile-test");
-  return {active,archivedLegacyPreserved:true};
+  return {activeSubjects:active.length,archivedLegacyPreserved:true};
 })()`,context);
-if(teacherSubjectProfileCheck.active.length!==2||!teacherSubjectProfileCheck.archivedLegacyPreserved)throw new Error("تطبيق مواد المعلم المعتمدة مع حماية السجلات التاريخية");
+if(teacherSubjectProfileCheck.activeSubjects!==0||!teacherSubjectProfileCheck.archivedLegacyPreserved)throw new Error("يجب أن يبدأ سجل المواد فارغاً مع الحفاظ على السجلات التاريخية");
 
 const plainBackupCheck=vm.runInContext(`(()=> {
   const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],security:{privateKey:"must-not-export"}};
