@@ -1072,7 +1072,7 @@ async function renderPdfReader() {
   const goToPage=async value=>{
     const next=Math.max(1,Math.min(pdfReaderSession.pageCount,Math.floor(Number(value)||1)));
     if(!pdfReaderSession.pdf)return;
-    pdfReaderSession.page=next;setControls();await renderPage();
+    pdfReaderSession.page=next;setControls();await renderPage();renderPageAnnotations();
   };
   el("pdf-prev").onclick=()=>goToPage(pdfReaderSession.page-1);
   el("pdf-page-prev-bottom").onclick=()=>goToPage(pdfReaderSession.page-1);
