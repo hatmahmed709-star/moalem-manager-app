@@ -1023,6 +1023,16 @@ async function renderPdfReader() {
       <div class="notice compact-notice">يُحفظ آخر موضع قراءة تلقائياً على هذا الجهاز. لا يتم تعديل ملف الكتاب الأصلي.</div>
     </section>`;
   el("pdf-reader-back").onclick=()=>navigate("curriculumDocuments");
+  canvas.addEventListener("click",()=>{
+    if(highlightMode)return;
+    openModal("خيارات صفحة "+pdfReaderSession.page,'<div class="list"><button id="page-menu-save" class="feature-card"><span class="emoji">🖼️</span><span><strong>حفظ صورة الصفحة</strong><small>إرسال الصورة إلى الاستديو على Android</small></span></button><button id="page-menu-note" class="feature-card"><span class="emoji">🗒️</span><span><strong>إضافة ملاحظة</strong><small>حفظ شرح مرتبط بهذه الصفحة</small></span></button><button id="page-menu-ocr" class="feature-card"><span class="emoji">🔎</span><span><strong>استخراج النص OCR</strong><small>للصفحات المصورة</small></span></button><button id="page-menu-ai" class="feature-card"><span class="emoji">✨</span><span><strong>تحليل الصفحة</strong><small>إنشاء وسائل وخطة وأنشطة تعليمية</small></span></button></div>',root=>{
+      root.querySelector("#page-menu-save").onclick=()=>{closeModal();el("pdf-page-save-image").click();};
+      root.querySelector("#page-menu-note").onclick=()=>{closeModal();el("pdf-add-note").click();};
+      root.querySelector("#page-menu-ocr").onclick=()=>{closeModal();el("pdf-page-ocr").click();};
+      root.querySelector("#page-menu-ai").onclick=()=>{closeModal();el("pdf-page-assistant").click();};
+    });
+  });
+
   document.querySelectorAll("[data-pdf-companion]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.pdfCompanion));
   const status=el("pdf-reader-status"),canvas=el("pdf-page-canvas"),wrap=el("pdf-canvas-wrap");
   const setStatus=value=>{if(status)status.textContent=value;};
@@ -1406,7 +1416,7 @@ function renderCurriculumDocuments() {
   const documents=state.curriculumDocuments||[];
   const cards=documents.map(item=>{
     const meta=curriculumSubjectMeta(item.subjectEnum),progress=curriculumProgressMarkup(item);
-    return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon||"📚"}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||meta.subject||"مادة غير محددة")} • الصف ${escapeHTML(meta.gradeName||item.gradeLevel||"—")} • ${curriculumRoleLabel(item.role)}</small><span class="pill ${item.status==="READY"?"success":item.status==="FAILED"?"warning":""}">${curriculumStatusLabel(item.status)}</span>${item.nodeCount?`<span class="pill">${item.nodeCount} مفهوم</span>`:""}${progress}${item.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button></div></article>`;
+    return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon||"📚"}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||meta.subject||"مادة غير محددة")} • الصف ${escapeHTML(meta.gradeName||item.gradeLevel||"—")} • ${curriculumRoleLabel(item.role)}</small><span class="pill ${item.status==="READY"?"success":item.status==="FAILED"?"warning":""}">${curriculumStatusLabel(item.status)}</span>${item.nodeCount?`<span class="pill">${item.nodeCount} مفهوم</span>`:""}${progress}${item.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small secondary" data-book-delete="${item.id}">أرشفة</button></div></article>`;
   }).join("");
   el("main-content").innerHTML=`${renderHeader("الكتب والمناهج", "مكتبة ديناميكية للكتب والأنشطة التي تضيفها بنفسك")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="open-arabic-letter-lessons" class="btn secondary">أبجدية الدروس والحصص</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة جميع الكتب</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button><button class="btn secondary" data-go="curriculumProgress">📈 سجل إنجاز المنهج</button><button class="btn secondary" data-go="curriculumArchive">🗄️ الأرشيف</button></div>
