@@ -8,6 +8,7 @@ const index=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const assets=fs.readFileSync(new URL("../sync-assets.sh",import.meta.url),"utf8");
 const workflow=fs.readFileSync(new URL("../.github/workflows/build-apk.yml",import.meta.url),"utf8");
 const serviceWorker=fs.readFileSync(new URL("../sw.js",import.meta.url),"utf8");
+const cloud=fs.readFileSync(new URL("../cloud-auth-sync.js",import.meta.url),"utf8");
 
 assert.match(subjects,/const DEFAULT_SUBJECT_DEFINITIONS = \[\];/);
 assert.doesNotMatch(subjects,/applyTeacherSubjectProfile\(\)/);
@@ -35,6 +36,9 @@ assert.match(app,/function renderCurriculumProgress\(\)/);
 assert.match(app,/archiveCurriculumDocument\(button\.dataset\.bookDelete\)/);
 assert.match(app,/data-restore-book/);
 assert.match(app,/data-progress-toggle/);
+assert.match(app,/__gallerySaveResult/);
+assert.match(cloud,/payload\?\.curriculumArchive/);
+assert.match(cloud,/const docs = \[\.\.\.\(Array\.isArray\(payload\?\.curriculumDocuments\)/);
 assert.match(app,/letterProgress=state\.curriculumLetterProgress/);
 assert.match(app,/profile-letter-lessons/);
 assert.match(fs.readFileSync(new URL("../curriculum-letter-lessons.js",import.meta.url),"utf8"),/openArabicLetterLessons = async \(studentId=""/);
