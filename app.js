@@ -962,8 +962,9 @@ async function renderPdfReader() {
   const root=el("main-content"),id=String(routeContext.documentId||"");
   const item=byId(state.curriculumDocuments||[],id);
   if(!item){root.innerHTML=`${renderHeader("قارئ الكتب","اختر كتاباً محفوظاً لفتحه داخل التطبيق")}<button class="btn secondary" data-go="curriculumDocuments">العودة إلى الكتب</button>`;return;}
+  const companionBook=(state.curriculumDocuments||[]).find(book=>book.id!==id&&book.subjectEnum===item.subjectEnum&&Number(book.gradeLevel)===Number(item.gradeLevel)&&book.role==="ACTIVITY_BOOK");
   root.innerHTML=`${renderHeader(item.title,"قارئ PDF داخلي • يعمل من النسخة المحلية المحفوظة")} 
-    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span></div>
+    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span>${companionBook?`<button id="pdf-open-activity" class="btn secondary">📘 فتح كتاب النشاط المرتبط</button>`:""}</div>`;
     <section class="card">
       <div class="pdf-reader-toolbar no-print">
         <button id="pdf-prev" class="btn secondary small" disabled>السابق</button>
@@ -990,6 +991,7 @@ async function renderPdfReader() {
       <div class="notice compact-notice">يُحفظ آخر موضع قراءة تلقائياً على هذا الجهاز. لا يتم تعديل ملف الكتاب الأصلي.</div>
     </section>`;
   el("pdf-reader-back").onclick=()=>navigate("curriculumDocuments");
+  if(companionBook)el("pdf-open-activity").onclick=()=>openStoredCurriculum(companionBook.id);
   const status=el("pdf-reader-status"),canvas=el("pdf-page-canvas"),wrap=el("pdf-canvas-wrap");
   const setStatus=value=>{if(status)status.textContent=value;};
   const setControls=()=>{
