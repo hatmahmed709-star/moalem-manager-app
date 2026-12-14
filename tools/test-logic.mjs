@@ -332,7 +332,7 @@ console.log("تم اجتياز اختبارات المنطق والتشفير",r
 // Cloud account registration and password recovery requirements.
 if(!cloudAuthSyncJS.includes("first_name: first")||!cloudAuthSyncJS.includes("last_name: second")||!cloudAuthSyncJS.includes("age: parsedAge"))throw new Error("بيانات الاسم والعمر يجب أن تحفظ في بيانات مستخدم Supabase");
 if(!cloudAuthSyncJS.includes("resetPasswordForEmail")||!cloudAuthSyncJS.includes("updateUser({ password: value })")||!cloudAuthSyncJS.includes("flow=recovery"))throw new Error("استعادة كلمة المرور يجب أن تستخدم البريد وتحديث كلمة مرور Supabase فعلياً");
-if(!applicationJS.includes('name="firstName"')||!applicationJS.includes('name="secondName"')||!applicationJS.includes('name="passwordConfirm"')||!applicationJS.includes('name="age"'))throw new Error("نموذج إنشاء الحساب لا يحتوي الحقول المطلوبة أو تأكيد الرمز");
+if(!applicationJS.includes('name="firstName"')||!applicationJS.includes('name="secondName"')||!applicationJS.includes('name="email" type="email"')||!applicationJS.includes('name="passwordConfirm"')||!applicationJS.includes('name="age"'))throw new Error("نموذج إنشاء الحساب لا يحتوي الاسم والبريد الإلكتروني والعمر وتأكيد الرمز");
 if(!applicationJS.includes('id="auth-forgot"')||!applicationJS.includes("sendPasswordReset(values.email)")||!applicationJS.includes("updatePassword(values.password)"))throw new Error("واجهة نسيان كلمة المرور أو تحديثها غير مربوطة بالخدمة");
 // Classroom welcome intro and accessible skip path before the sign-in screen.
 if(!applicationJS.includes("function renderWelcomeIntro(onComplete = () => {})")||!applicationJS.includes('id="welcome-skip"')||!applicationJS.includes("renderWelcomeIntro(() =>"))throw new Error("الشاشة الترحيبية أو زر تخطي المشهد غير مربوطين ببوابة الدخول");
