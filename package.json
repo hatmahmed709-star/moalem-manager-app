@@ -5,8 +5,8 @@
   "description": "مساعد المعلم - نسخة المدير لمدرسة القادسية الابتدائية للبنين",
   "scripts": {
     "serve": "node tools/serve.mjs",
-    "check": "node --check app.js && node --check smart-tools.js && node --check assessment-print-studio.js",
-    "test": "node --check app.js && node --check cloud-auth-sync.js && node --check subject-management.js && node --check smart-tools.js && node --check assessment-print-studio.js && node tools/test-logic.mjs && node tools/test-studios.mjs",
+    "check": "node --check app.js && node --check curriculum-letter-lessons.js && node --check smart-tools.js && node --check assessment-print-studio.js",
+    "test": "node --check app.js && node --check curriculum-letter-lessons.js && node --check cloud-auth-sync.js && node --check subject-management.js && node --check smart-tools.js && node --check assessment-print-studio.js && node tools/test-logic.mjs && node tools/test-studios.mjs",
     "test:server": "npm --prefix server test",
     "check:server": "npm --prefix server run check"
   },
