@@ -978,3 +978,5 @@ tr:last-child td { border-bottom: 0; }
 .pdf-annotation-item>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
 .pdf-annotation-item .pill{white-space:nowrap}
 .pdf-annotation-item .btn{flex:0 0 auto}
+
+.pdf-search-result.needs-ocr{border-inline-start:4px solid var(--accent,#d8a31a);background:var(--surface-soft,#fffaf0)}
