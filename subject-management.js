@@ -53,6 +53,7 @@ function ensureSubjectRegistry(){
   };
   for(const cls of state.classes||[]){
     const grade=GRADES.indexOf(cls.grade)+1;
+    if(cls.primarySubject)addLegacy(cls.primarySubject,grade?[grade]:[]);
     for(const row of cls.subjectAssignments||[])if(Number(row.weeklyCount)>0||row.teacherId)addLegacy(row.subject,grade?[grade]:[]);
     for(const [name,count] of Object.entries(cls.subjectQuotas||{}))if(Number(count)>0)addLegacy(name,grade?[grade]:[]);
   }
