@@ -959,3 +959,7 @@ tr:last-child td { border-bottom: 0; }
 .letter-session-card li{margin:5px 0;line-height:1.6}
 .letter-session-card .hint{margin-top:12px;line-height:1.7}
 @media(max-width:520px){.letter-lesson-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.letter-session-card{padding:11px}}
+
+.letter-student-picker{display:grid;gap:7px;max-width:520px;margin:16px 0}
+.letter-student-picker label{font-weight:700}
+.letter-student-picker select{width:100%;min-height:44px;border:1px solid var(--border,#d5dce5);border-radius:10px;padding:8px 12px;background:var(--surface,#fff);color:inherit}
