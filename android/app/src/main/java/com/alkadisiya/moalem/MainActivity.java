@@ -123,6 +123,8 @@ public class MainActivity extends Activity {
         try {
             CredentialManager manager = CredentialManager.create(getApplicationContext());
             requestGoogleCredential(manager, true);
+        } catch (LinkageError error) {
+            reportNativeGoogleError("تعذر تحميل مكوّن تسجيل Google على هذا الجهاز: " + error.getClass().getSimpleName());
         } catch (Exception error) {
             reportNativeGoogleError(error.getMessage());
         }
@@ -137,28 +139,34 @@ public class MainActivity extends Activity {
                 .addCredentialOption(option)
                 .build();
         Handler mainHandler = new Handler(Looper.getMainLooper());
-        manager.getCredentialAsync(
-                this,
-                request,
-                new CancellationSignal(),
-                command -> mainHandler.post(command),
-                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                    @Override
-                    public void onResult(GetCredentialResponse result) {
-                        handleGoogleCredential(result);
-                    }
-
-                    @Override
-                    public void onError(GetCredentialException error) {
-                        if (authorizedOnly && error instanceof NoCredentialException) {
-                            requestGoogleCredential(manager, false);
-                            return;
+        try {
+            manager.getCredentialAsync(
+                    this,
+                    request,
+                    new CancellationSignal(),
+                    command -> mainHandler.post(command),
+                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                        @Override
+                        public void onResult(GetCredentialResponse result) {
+                            handleGoogleCredential(result);
                         }
-                        reportNativeGoogleError(error instanceof NoCredentialException
-                                ? "لم يُعثر على حساب Google مسجل على هذا الجهاز."
-                                : error.getMessage());
-                    }
-                });
+
+                        @Override
+                        public void onError(GetCredentialException error) {
+                            if (authorizedOnly && error instanceof NoCredentialException) {
+                                requestGoogleCredential(manager, false);
+                                return;
+                            }
+                            reportNativeGoogleError(error instanceof NoCredentialException
+                                    ? "لم يُعثر على حساب Google مسجل على هذا الجهاز."
+                                    : error.getMessage());
+                        }
+                    });
+        } catch (LinkageError error) {
+            reportNativeGoogleError("تعذر تشغيل مكوّن Google على هذا الجهاز: " + error.getClass().getSimpleName());
+        } catch (Exception error) {
+            reportNativeGoogleError(error.getMessage());
+        }
     }
 
     private void handleGoogleCredential(GetCredentialResponse response) {
