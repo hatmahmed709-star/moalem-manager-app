@@ -1143,9 +1143,10 @@ async function renderPdfReader() {
     try{
       const page=await pdfReaderSession.pdf.getPage(pdfReaderSession.page),content=await page.getTextContent();
       const sourceText=content.items.map(part=>part.str||"").join(" ").replace(/\\s+/g," ").trim();
-      if(!sourceText){toast("هذه الصفحة لا تحتوي نصاً قابلاً للاستخراج؛ تحتاج إلى OCR قبل تحليلها.");return;}
+      const imageReady=state.settings.aiMode==="gemini"&&geminiIsReady();
+      if(!sourceText&&!imageReady){toast("هذه صفحة مصورة؛ شغّل OCR أولاً أو فعّل Gemini لتحليل الصورة مباشرة.");return;}
       const subjectEnum=item.subjectEnum||curriculumSubjectOptions()[0]?.key||"";
-      navigate("smartTools",{tool:"pdf-plan",subjectEnum,conceptTitle:item.title,sourceText,page:pdfReaderSession.page,image:canvas.toDataURL("image/png")});
+      navigate("smartTools",{tool:"pdf-plan",subjectEnum,conceptTitle:item.title,sourceText:sourceText||"حلّل محتوى الصفحة من الصورة المرفقة واستخرج موضوع الدرس والأنشطة والوسائل المناسبة.",page:pdfReaderSession.page,image:canvas.toDataURL("image/png")});
     }catch(error){toast("تعذر تجهيز نص الصفحة للتحليل: "+(error?.message||""));}
   };
   renderPageAnnotations();
