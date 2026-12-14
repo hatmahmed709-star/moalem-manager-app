@@ -343,3 +343,16 @@ if(!applicationJS.includes("window.__welcomeIntroCancel?.()")||!applicationJS.in
 if(!applicationJS.includes('class="welcome-board-fields"')||!applicationJS.includes("البريد الإلكتروني</span><span>الرمز السري"))throw new Error("يجب إظهار حقول الدخول التوضيحية على السبورة");
 if(!applicationJS.includes("دخول بالبريد الإلكتروني"))throw new Error("زر الدخول بالبريد الإلكتروني غير واضح في الواجهة");
 if(!stylesheetCSS.includes(".welcome-board-fields{")||!stylesheetCSS.includes(".welcome-bag{left:25%}"))throw new Error("تفاصيل السبورة ووضع الحقيبة على الطاولة غير مكتملة");
+
+
+// Arabic grade-one letter lessons: curriculum order, six sessions, pupil-scoped persistence.
+const letterManifest=JSON.parse(fs.readFileSync(path.join(root,"curriculum/arabic-grade-1-letter-lessons.json"),"utf8"));
+const letterLessonUI=fs.readFileSync(path.join(root,"curriculum-letter-lessons.js"),"utf8");
+const expectedBookLetters=["ب","م","د","ف","ر","س","ن","ت","ة","و","ي","ق","ل","ط","ع","ح","ش","ز","ج","ص","أ","ض","خ","ث","ك","غ","هـ","ذ","ظ"];
+if(letterManifest.letters.length!==expectedBookLetters.length||letterManifest.letters.some((item,index)=>item.letter!==expectedBookLetters[index]))throw new Error("ترتيب دروس الحروف لا يطابق تسلسل كتاب القراءة");
+if(letterManifest.letters.some(item=>item.sessions?.length!==6||!Number.isInteger(item.readingBook?.printedPage)))throw new Error("كل حرف يجب أن يتضمن ست حصص ورقم الصفحة المطبوعة");
+if(!letterManifest.bookStructure?.warmup||letterManifest.bookStructure.warmup.printedPages.start!==7||letterManifest.bookStructure.warmup.printedPages.end!==16)throw new Error("صفحات التهيئة غير معرفة في فهرس الكتاب");
+if(!applicationJS.includes("window.getArabicLetterLessonStudents")||!applicationJS.includes("window.setArabicLetterLessonSession")||!applicationJS.includes("curriculumLetterProgress: {}"))throw new Error("تقدم الحصص يجب أن يُحفظ ضمن حالة التطبيق لكل تلميذ");
+if(!letterLessonUI.includes("getArabicLetterLessonProgress")||!letterLessonUI.includes("setArabicLetterLessonSession")||!letterLessonUI.includes("letter-lesson-student"))throw new Error("واجهة متابعة الحصص لا تستخدم سجل التلميذ");
+if(!applicationJS.includes("window.openArabicLetterBookPage")||!applicationJS.includes("requestedPage"))throw new Error("فتح صفحة الدرس داخل قارئ PDF غير مربوط");
+console.log("تم اجتياز اختبارات خطة الحروف وربط تقدم التلميذ");
