@@ -61,18 +61,24 @@ vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagement
 vm.runInContext("ensureSubjectRegistry()",context);
 
 const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
+  state.userManagedSubjectsVersion=0;
+  const arabic={id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,aliases:[]};
+  const science={id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,aliases:[]};
+  state.subjects.push(arabic,science);
+  state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"اللغة العربية (القراءة الجديدة)",subjectId:arabic.id,score:8});
+  ensureSubjectRegistry();
   const active=(state.subjects||[]).filter(item=>item.active!==false);
-  if(active.length!==0)throw new Error("يجب أن يبدأ سجل المواد فارغاً دون مواد مثبتة");
+  if(active.length!==0)throw new Error("يجب إيقاف المواد الافتراضية القديمة وبدء سجل المواد فارغاً");
+  if(arabic.active!==false||science.active!==false||subjectReferenceCount(arabic)<1)throw new Error("يجب أرشفة المواد الافتراضية مع حفظ سجلاتها المرتبطة");
   const legacy={id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]};
   state.subjects.push(legacy);
-  state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"الرياضيات",subjectId:"legacy_math",score:8});
+  state.grades.push({studentId:"profile-test-2",classId:"profile-class",subject:"الرياضيات",subjectId:"legacy_math",score:8});
   ensureSubjectRegistry();
-  const archived=subjectById("legacy_math");
-  if(!archived||archived.active!==false||subjectReferenceCount(archived)<1)throw new Error("يجب الحفاظ على ارتباطات المواد القديمة في الأرشيف دون تفعيلها");
-  state.grades=state.grades.filter(row=>row.studentId!=="profile-test");
-  return {activeSubjects:active.length,archivedLegacyPreserved:true};
+  if(subjectById("legacy_math")?.active!==false||subjectReferenceCount(legacy)<1)throw new Error("يجب الحفاظ على ارتباطات المواد القديمة في الأرشيف");
+  state.grades=state.grades.filter(row=>!String(row.studentId).startsWith("profile-test"));
+  return {activeSubjects:active.length,archivedDefaultsPreserved:true};
 })()`,context);
-if(teacherSubjectProfileCheck.activeSubjects!==0||!teacherSubjectProfileCheck.archivedLegacyPreserved)throw new Error("يجب أن يبدأ سجل المواد فارغاً مع الحفاظ على السجلات التاريخية");
+if(teacherSubjectProfileCheck.activeSubjects!==0||!teacherSubjectProfileCheck.archivedDefaultsPreserved)throw new Error("يجب أن يبدأ سجل المواد فارغاً مع الحفاظ على السجلات التاريخية");
 
 const plainBackupCheck=vm.runInContext(`(()=> {
   const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],security:{privateKey:"must-not-export"}};
