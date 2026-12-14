@@ -614,6 +614,11 @@ window.openArabicLetterBookPage = pageNumber => {
   if (!book) return false;
   return window.openCurriculumDocumentAtPage(book.id, pageNumber);
 };
+window.openArabicActivityBookPage = pageNumber => {
+  const book = (state.curriculumDocuments || []).find(item => /النشاط.*قراءتي الجديدة|قراءتي الجديدة.*النشاط/.test(item.title || ""));
+  if (!book) return false;
+  return window.openCurriculumDocumentAtPage(book.id, pageNumber);
+};
 
 function refreshBadge() {
   if (!el("alerts-badge")) return;
