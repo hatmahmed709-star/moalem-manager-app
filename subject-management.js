@@ -1,40 +1,14 @@
 "use strict";
 
 /* سجل المواد الموحد: المعرّف ثابت، والاسم قابل للتعديل، والسجلات التاريخية لا تُحذف عند الإيقاف. */
-const DEFAULT_SUBJECT_DEFINITIONS = [
-  {id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,legacyKeys:{1:"ARABIC_READING_GRADE_1"}},
-  {id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,legacyKeys:{4:"SCIENCE_GRADE_4"}},
-  {id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,legacyKeys:{1:"MATHEMATICS_GRADE_1"}},
-  {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2],icon:"📖",active:false,legacyKeys:{2:"ISLAMIC_GRADE_2"}}
-];
+const DEFAULT_SUBJECT_DEFINITIONS = [];
 
 function normalizeSubjectName(value){return String(value||"").replace(/\s+/g," ").trim();}
 function subjectNameMatches(subject,name){const target=normalizeSubjectName(name).toLocaleLowerCase("ar");return [subject?.name,...(subject?.aliases||[])].some(value=>normalizeSubjectName(value).toLocaleLowerCase("ar")===target);}
 function subjectById(id){return (state.subjects||[]).find(item=>item.id===id)||null;}
 function subjectByName(name){return (state.subjects||[]).find(item=>subjectNameMatches(item,name))||null;}
 function subjectIdForName(name){return subjectByName(name)?.id||"";}
-function applyTeacherSubjectProfile(){
-  if(Number(state.teacherSubjectProfileVersion||0)>=1)return false;
-  const now=new Date().toISOString();
-  let arabic=state.subjects.find(item=>item.id==="subject_arabic_reading_g1")||state.subjects.find(item=>normalizeSubjectName(item.name)==="اللغة العربية (القراءة الجديدة)");
-  if(!arabic){arabic={id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,aliases:[],createdAt:now,updatedAt:now};state.subjects.push(arabic);}
-  let science=state.subjects.find(item=>item.id==="subject_science")||state.subjects.find(item=>normalizeSubjectName(item.name)==="العلوم");
-  if(!science){science={id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,aliases:[],createdAt:now,updatedAt:now};state.subjects.push(science);}
-  let changed=true;
-  for(const subject of state.subjects){
-    const isArabic=subject===arabic,isScience=subject===science,shouldBeActive=isArabic||isScience;
-    if(subject.active!==shouldBeActive){subject.active=shouldBeActive;subject.updatedAt=now;}
-    if(isArabic){subject.name="اللغة العربية (القراءة الجديدة)";subject.gradeIds=[1];subject.icon="📖";}
-    else if(isScience){subject.name="العلوم";subject.gradeIds=[4];subject.icon="🔬";}
-  }
-  for(const cls of state.classes||[]){
-    const grade=GRADES.indexOf(cls.grade)+1;
-    const preferred=grade===1?arabic.name:grade===4?science.name:"";
-    if(cls.primarySubject!==preferred)cls.primarySubject=preferred;
-  }
-  state.teacherSubjectProfileVersion=1;
-  return changed;
-}
+
 function subjectKeyFor(id,grade){
   const subject=subjectById(id);if(!subject)return "";
   const legacy=DEFAULT_SUBJECT_DEFINITIONS.find(item=>item.id===id)?.legacyKeys?.[grade];
@@ -90,7 +64,6 @@ function ensureSubjectRegistry(){
   for(const cls of state.classes||[])for(const row of cls.subjectAssignments||[]){const id=mapId(row.subject);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
   for(const [key,item] of Object.entries(state.schedule||{})){const id=mapId(item?.subject);if(id&&item.subjectId!==id){item.subjectId=id;changed=true;}}
   for(const collection of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of collection||[]){const name=row.subjectName||CURRICULUM_SUBJECTS.find(x=>x.key===(row.subjectEnum||row.subject))?.subject||subjectById(row.subjectId)?.name||row.subject;const id=row.subjectId||mapId(name);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
-  if(applyTeacherSubjectProfile())changed=true;
   if(changed)persist();
   return state.subjects;
 }
@@ -141,12 +114,14 @@ function openSubjectEditor(id=""){
   });
 }
 function renderSubjectManagement(){
-  ensureSubjectRegistry();const subjects=state.subjects||[];
-  el("main-content").innerHTML=`${renderHeader("المواد التي أدرسها","إدارة المواد والصفوف المرتبطة بها دون فرض قائمة ثابتة")}
-    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="subject-add" class="btn primary">＋ إضافة مادة</button></div>
-    <div class="notice">تعطيل المادة يخفيها من الإدخالات الجديدة ويحافظ على الدرجات والواجبات والكتب السابقة. لا يُسمح بالحذف النهائي عند وجود سجلات مرتبطة.</div>
-    <section class="list">${subjects.slice().sort((a,b)=>Number(b.active)-Number(a.active)||a.name.localeCompare(b.name,"ar")).map(subject=>{const refs=subjectReferenceCount(subject),grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).join("، ")||"لم تحدد صفوف";return `<article class="list-item"><div><strong>${escapeHTML(subject.icon)} ${escapeHTML(subject.name)}</strong><small>${escapeHTML(grades)} • ${refs} ارتباط محفوظ</small><span class="pill ${subject.active?"success":"warning"}">${subject.active?"مفعلة":"متوقفة"}</span></div><div class="form-actions"><button class="btn small secondary" data-subject-edit="${subject.id}">تعديل</button><button class="btn small ${subject.active?"warning":"success"}" data-subject-toggle="${subject.id}">${subject.active?"إيقاف":"تفعيل"}</button><button class="btn small danger" data-subject-delete="${subject.id}">حذف</button></div></article>`;}).join("")}</section>`;
+  ensureSubjectRegistry();const all=state.subjects||[],showArchived=routeContext.showArchived===true;
+  const subjects=all.filter(item=>showArchived?item.active===false:item.active!==false);
+  el("main-content").innerHTML=`${renderHeader("المواد التي أدرسها","ابدأ بسجل فارغ، وأضف المواد التي تدرسها فعلياً")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="subject-add" class="btn primary">＋ إضافة مادة</button><button id="subject-archive-toggle" class="btn secondary">${showArchived?"عرض المواد المفعلة":"المواد المؤرشفة"} (${all.filter(item=>item.active===false).length})</button></div>
+    <div class="notice">لا توجد مواد مفروضة مسبقاً. السجلات القديمة المرتبطة بمواد سابقة تبقى محفوظة في الأرشيف، ولا تظهر ضمن المواد النشطة. إيقاف المادة يخفيها من الإضافات الجديدة ولا يحذف سجلاتها.</div>
+    ${subjects.length?`<section class="list">${subjects.slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).map(subject=>{const refs=subjectReferenceCount(subject),grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).join("، ")||"لم تحدد صفوف";return `<article class="list-item"><div><strong>${escapeHTML(subject.icon)} ${escapeHTML(subject.name)}</strong><small>${escapeHTML(grades)} • ${refs} ارتباط محفوظ</small><span class="pill ${subject.active?"success":"warning"}">${subject.active?"مفعلة":"مؤرشفة"}</span></div><div class="form-actions"><button class="btn small secondary" data-subject-edit="${subject.id}">تعديل</button><button class="btn small ${subject.active?"warning":"success"}" data-subject-toggle="${subject.id}">${subject.active?"إيقاف":"تفعيل"}</button><button class="btn small danger" data-subject-delete="${subject.id}">حذف</button></div></article>`;}).join("")}</section>`:emptyState("📚",showArchived?"لا توجد مواد مؤرشفة":"لم تضف أي مادة بعد","اضغط «إضافة مادة» لتحديد اسم المادة والصفوف التي تدرسها.")}`;
   el("subject-add").onclick=()=>openSubjectEditor();
+  el("subject-archive-toggle").onclick=()=>navigate("subjectsManagement",{showArchived:!showArchived});
   document.querySelectorAll("[data-subject-edit]").forEach(button=>button.onclick=()=>openSubjectEditor(button.dataset.subjectEdit));
   document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;item.active=!item.active;item.updatedAt=new Date().toISOString();logOperation(item.active?"تفعيل مادة":"إيقاف مادة",item.name);renderSubjectManagement();});
   document.querySelectorAll("[data-subject-delete]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectDelete);if(!item)return;const refs=subjectReferenceCount(item);if(refs){toast(`لا يمكن حذف المادة؛ توجد ${refs} ارتباطات محفوظة. أوقفها بدلاً من ذلك.`);return;}if(!confirm(`حذف مادة «${item.name}» نهائياً؟`))return;state.subjects=state.subjects.filter(row=>row.id!==item.id);logOperation("حذف مادة غير مرتبطة",item.name);renderSubjectManagement();});
