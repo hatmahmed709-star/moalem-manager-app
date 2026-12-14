@@ -118,6 +118,7 @@ const DEFAULT_STATE = {
   plans: [],
   curriculumDocuments: [],
   curriculumAnnotations: {},
+  curriculumOcrPages: {},
   curriculumReadingProgress: {},
   curriculumLetterProgress: {},
   aiPlans: [],
@@ -1006,8 +1007,9 @@ async function renderPdfReader() {
       <div class="pdf-search-toolbar no-print">
         <input id="pdf-search-query" type="search" placeholder="ابحث عن كلمة أو موضوع في الكتاب" aria-label="البحث داخل الكتاب">
         <button id="pdf-search-run" class="btn secondary">بحث في الكتاب</button>
+        <button id="pdf-page-ocr" class="btn secondary">استخراج النص من الصورة (OCR)</button>
         <span id="pdf-search-status" class="muted" role="status"></span>
-      </div>
+      </div><div id="pdf-ocr-status" class="notice compact-notice" role="status">الصفحات النصية تُفهرس تلقائياً؛ الصفحات المصورة يمكن استخراج نصها محلياً بالعربية.</div>
       <div id="pdf-search-results" class="pdf-search-results no-print" aria-live="polite"></div>
       <div id="pdf-reader-status" class="notice compact-notice" role="status">جارٍ فتح الكتاب...</div>
       <div id="pdf-canvas-wrap" class="pdf-canvas-wrap" aria-label="صفحة الكتاب"><canvas id="pdf-page-canvas"></canvas><div id="pdf-annotation-layer" class="pdf-annotation-layer"></div></div><div class="pdf-annotation-toolbar no-print"><button id="pdf-add-note" class="btn secondary">🗒️ إضافة ملاحظة</button><button id="pdf-toggle-highlight" class="btn secondary">🖍️ تحديد جزء من الصفحة</button><button id="pdf-page-assistant" class="btn primary">✨ حلّل هذه الصفحة</button><span id="pdf-annotation-status" class="hint">الملاحظات والتحديدات تحفظ مع الكتاب والصفحة.</span></div><div id="pdf-page-annotations" class="pdf-page-annotations"></div>
@@ -1170,7 +1172,55 @@ async function renderPdfReader() {
       }
     }catch(error){if(searchStatus)searchStatus.textContent="تعذر إكمال البحث: "+(error?.message||"خطأ غير معروف");}
   };
-  el("pdf-search-run").onclick=runPdfSearch;
+
+  const ocrButton=el("pdf-page-ocr"),ocrStatus=el("pdf-ocr-status");
+  ocrButton.onclick=async()=>{
+    if(!window.Tesseract?.createWorker){toast("محرك OCR المحلي غير مضمّن في هذه النسخة؛ حدّث ملفات التطبيق أولاً.");return;}
+    if(!pdfReaderSession.pdf)return;
+    ocrButton.disabled=true;ocrButton.textContent="جارٍ استخراج النص…";
+    if(ocrStatus)ocrStatus.textContent="يجري تحويل الصفحة إلى صورة ثم التعرف على النص العربي محلياً على الجهاز.";
+    let worker=null;
+    try{
+      const page=await pdfReaderSession.pdf.getPage(pdfReaderSession.page);
+      const viewport=page.getViewport({scale:2}),scratch=document.createElement("canvas");
+      scratch.width=Math.ceil(viewport.width);scratch.height=Math.ceil(viewport.height);
+      await page.render({canvasContext:scratch.getContext("2d"),viewport}).promise;
+      worker=await window.Tesseract.createWorker("ara",1,{
+        workerPath:"./vendor/tesseract/worker.min.js",
+        langPath:"./vendor/tessdata",
+        corePath:"./vendor/tesseract-core",
+        gzip:true,
+        logger:message=>{if(ocrStatus&&message.status)ocrStatus.textContent=message.status+" "+Math.round((message.progress||0)*100)+"٪";}
+      });
+      const result=await worker.recognize(scratch),textValue=String(result?.data?.text||"").trim();
+      if(textValue.length<3)throw new Error("لم يتم التعرف على نص واضح في الصفحة.");
+      await putCurriculumPageText(id,pdfReaderSession.page,textValue);
+      state.curriculumOcrPages||={};state.curriculumOcrPages[id]||={};
+      state.curriculumOcrPages[id][pdfReaderSession.page]={status:"READY",updatedAt:new Date().toISOString(),characters:textValue.length,language:"ara"};
+      persist();
+      if(el("pdf-search-query"))el("pdf-search-query").value="";
+      if(ocrStatus)ocrStatus.textContent="اكتمل OCR العربي لهذه الصفحة. راجع النص المستخرج قبل الاعتماد عليه.";
+      openModal("مراجعة النص المستخرج من الصفحة "+pdfReaderSession.page,'<form id="pdf-ocr-review"><div class="field"><label>النص المستخرج — يمكنك تصحيحه قبل الحفظ</label><textarea name="text" rows="12" required></textarea></div><button class="btn primary" type="submit">اعتماد النص وإعادة فهرسته</button></form>',root=>{
+        root.querySelector('[name="text"]').value=textValue;
+        root.querySelector("#pdf-ocr-review").onsubmit=async event=>{
+          event.preventDefault();const corrected=String(new FormData(event.currentTarget).get("text")||"").trim();if(!corrected)return;
+          await putCurriculumPageText(id,pdfReaderSession.page,corrected);
+          state.curriculumOcrPages[id][pdfReaderSession.page]={status:"REVIEWED",updatedAt:new Date().toISOString(),characters:corrected.length,language:"ara"};
+          persist();closeModal();toast("تم اعتماد النص وفهرسته للبحث.");
+        };
+      });
+    }catch(error){
+      state.curriculumOcrPages||={};state.curriculumOcrPages[id]||={};
+      state.curriculumOcrPages[id][pdfReaderSession.page]={status:"NEEDS_OCR",error:String(error?.message||error),updatedAt:new Date().toISOString()};
+      persist();if(ocrStatus)ocrStatus.textContent="تعذر استخراج النص: "+(error?.message||"خطأ غير معروف");
+      toast("لم ينجح OCR لهذه الصفحة؛ بقيت معلّمة بأنها تحتاج مراجعة.");
+    }finally{
+      try{await worker?.terminate();}catch{}
+      ocrButton.disabled=false;ocrButton.textContent="استخراج النص من الصورة (OCR)";
+    }
+  };
+
+    el("pdf-search-run").onclick=runPdfSearch;
   el("pdf-search-query").onkeydown=event=>{if(event.key==="Enter")runPdfSearch();};
   if(pdfReaderSession.documentId!==id||!pdfReaderSession.pdf){
     closePdfReaderSession();
