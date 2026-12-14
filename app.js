@@ -603,6 +603,13 @@ function navigate(route, context = {}) {
   window.scrollTo({top:0, behavior:"smooth"});
 }
 
+window.openCurriculumDocumentAtPage = (documentId, pageNumber) => {
+  const page = Number(pageNumber);
+  if (!documentId || !Number.isInteger(page) || page < 1) return false;
+  navigate("pdfReader", {documentId, pageNumber:page});
+  return true;
+};
+
 function refreshBadge() {
   if (!el("alerts-badge")) return;
   const count = state.notifications.filter(n => !n.read).length;
@@ -974,6 +981,7 @@ function closePdfReaderSession() {
 }
 
 async function renderPdfReader() {
+  const requestedPage = Number(routeContext.pageNumber) || 0;
   const root=el("main-content"),id=String(routeContext.documentId||"");
   const item=byId(state.curriculumDocuments||[],id);
   if(!item){root.innerHTML=`${renderHeader("قارئ الكتب","اختر كتاباً محفوظاً لفتحه داخل التطبيق")}<button class="btn secondary" data-go="curriculumDocuments">العودة إلى الكتب</button>`;return;}
@@ -1113,7 +1121,7 @@ async function renderPdfReader() {
       if(currentRoute!=="pdfReader"||routeContext.documentId!==id){pdf.destroy();return;}
       pdfReaderSession.pdf=pdf;pdfReaderSession.pageCount=pdf.numPages;
       const saved=state.curriculumReadingProgress?.[id];
-      pdfReaderSession.page=Math.max(1,Math.min(pdf.numPages,Number(saved?.lastPage)||1));
+      pdfReaderSession.page=Math.max(1,Math.min(pdf.numPages,requestedPage||Number(saved?.lastPage)||1));
       item.pageCount=pdf.numPages;persist();
       setControls();await renderPage();
     }catch(error){
@@ -1121,6 +1129,7 @@ async function renderPdfReader() {
       toast("تعذر فتح ملف PDF داخل التطبيق");
     }
   }else{
+    if (requestedPage > 0) pdfReaderSession.page=Math.max(1,Math.min(pdfReaderSession.pageCount,requestedPage));
     setControls();await renderPage();
   }
 }
