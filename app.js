@@ -117,6 +117,7 @@ const DEFAULT_STATE = {
   homework: {},
   plans: [],
   curriculumDocuments: [],
+  curriculumArchive: [],
   curriculumAnnotations: {},
   curriculumOcrPages: {},
   curriculumReadingProgress: {},
@@ -597,9 +598,9 @@ function navigate(route, context = {}) {
   if (currentRoute === "pdfReader" && (route !== "pdfReader" || context.documentId !== pdfReaderSession.documentId)) closePdfReaderSession();
   currentRoute = route;
   routeContext = context;
-  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","subjectsManagement","curriculumDocuments","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
+  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","subjectsManagement","curriculumDocuments","curriculumArchive","curriculumProgress","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
   document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.route === rootRoute));
-  const renders = {home:renderHome, subjectsManagement:renderSubjectManagement, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
+  const renders = {home:renderHome, subjectsManagement:renderSubjectManagement, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, curriculumArchive:renderCurriculumArchive, curriculumProgress:renderCurriculumProgress, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
   (renders[route] || renderHome)();
   el("main-content").focus({preventScroll:true});
   window.scrollTo({top:0, behavior:"smooth"});
@@ -992,9 +993,9 @@ async function renderPdfReader() {
   const root=el("main-content"),id=String(routeContext.documentId||"");
   const item=byId(state.curriculumDocuments||[],id);
   if(!item){root.innerHTML=`${renderHeader("قارئ الكتب","اختر كتاباً محفوظاً لفتحه داخل التطبيق")}<button class="btn secondary" data-go="curriculumDocuments">العودة إلى الكتب</button>`;return;}
-  const companionBook=(state.curriculumDocuments||[]).find(book=>book.id!==id&&book.subjectEnum===item.subjectEnum&&Number(book.gradeLevel)===Number(item.gradeLevel)&&book.role==="ACTIVITY_BOOK");
+  const companionBooks=(state.curriculumDocuments||[]).filter(book=>book.id!==id&&book.subjectEnum===item.subjectEnum&&Number(book.gradeLevel)===Number(item.gradeLevel)&&["ACTIVITY_BOOK","EXERCISE_BOOK"].includes(book.role));
   root.innerHTML=`${renderHeader(item.title,"قارئ PDF داخلي • يعمل من النسخة المحلية المحفوظة")} 
-    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span>${companionBook?`<button id="pdf-open-activity" class="btn secondary">📘 فتح كتاب النشاط المرتبط</button>`:""}</div>
+    <div class="toolbar no-print"><button id="pdf-reader-back" class="btn secondary">→ الكتب والمناهج</button><span class="pill success">قراءة داخل التطبيق</span>${companionBooks.map(book=>`<button type="button" class="btn secondary" data-pdf-companion="${book.id}">📘 فتح ${escapeHTML(curriculumRoleLabel(book.role))}</button>`).join("")}</div>
     <section class="card">
       <div class="pdf-reader-toolbar no-print">
         <button id="pdf-prev" class="btn secondary small" disabled>السابق</button>
@@ -1022,7 +1023,7 @@ async function renderPdfReader() {
       <div class="notice compact-notice">يُحفظ آخر موضع قراءة تلقائياً على هذا الجهاز. لا يتم تعديل ملف الكتاب الأصلي.</div>
     </section>`;
   el("pdf-reader-back").onclick=()=>navigate("curriculumDocuments");
-  if(companionBook)el("pdf-open-activity").onclick=()=>openStoredCurriculum(companionBook.id);
+  document.querySelectorAll("[data-pdf-companion]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.pdfCompanion));
   const status=el("pdf-reader-status"),canvas=el("pdf-page-canvas"),wrap=el("pdf-canvas-wrap");
   const setStatus=value=>{if(status)status.textContent=value;};
   const setControls=()=>{
@@ -1131,7 +1132,7 @@ async function renderPdfReader() {
       const sourceText=content.items.map(part=>part.str||"").join(" ").replace(/\\s+/g," ").trim();
       if(!sourceText){toast("هذه الصفحة لا تحتوي نصاً قابلاً للاستخراج؛ تحتاج إلى OCR قبل تحليلها.");return;}
       const subjectEnum=item.subjectEnum||curriculumSubjectOptions()[0]?.key||"";
-      navigate("smartTools",{tool:"pdf-plan",subjectEnum,conceptTitle:item.title,sourceText,page:pdfReaderSession.page});
+      navigate("smartTools",{tool:"pdf-plan",subjectEnum,conceptTitle:item.title,sourceText,page:pdfReaderSession.page,image:canvas.toDataURL("image/png")});
     }catch(error){toast("تعذر تجهيز نص الصفحة للتحليل: "+(error?.message||""));}
   };
   renderPageAnnotations();
@@ -1408,7 +1409,7 @@ function renderCurriculumDocuments() {
     return `<article class="curriculum-book ${item.status==="READY"?"ready":""}"><span class="curriculum-book-icon">${meta.icon||"📚"}</span><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||meta.subject||"مادة غير محددة")} • الصف ${escapeHTML(meta.gradeName||item.gradeLevel||"—")} • ${curriculumRoleLabel(item.role)}</small><span class="pill ${item.status==="READY"?"success":item.status==="FAILED"?"warning":""}">${curriculumStatusLabel(item.status)}</span>${item.nodeCount?`<span class="pill">${item.nodeCount} مفهوم</span>`:""}${progress}${item.error?`<p class="field-error">${escapeHTML(item.error)}</p>`:""}</div><div class="curriculum-book-actions"><button class="btn small secondary" data-book-open="${item.id}">فتح</button><button class="btn small danger" data-book-delete="${item.id}">حذف</button></div></article>`;
   }).join("");
   el("main-content").innerHTML=`${renderHeader("الكتب والمناهج", "مكتبة ديناميكية للكتب والأنشطة التي تضيفها بنفسك")}
-    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="open-arabic-letter-lessons" class="btn secondary">أبجدية الدروس والحصص</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة جميع الكتب</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button></div>
+    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="open-arabic-letter-lessons" class="btn secondary">أبجدية الدروس والحصص</button><button id="upload-curriculum" class="btn primary">＋ رفع كتاب PDF</button><button id="index-all-curriculum" class="btn secondary">⚡ فهرسة جميع الكتب</button><button id="sync-curriculum" class="btn secondary">🔄 مزامنة الخادم</button><button class="btn secondary" data-go="curriculumProgress">📈 سجل إنجاز المنهج</button><button class="btn secondary" data-go="curriculumArchive">🗄️ الأرشيف</button></div>
     <div class="notice"><strong>المكتبة غير مقيدة بكتب مثبتة:</strong> أضف المادة والصف أولاً، ثم ارفع كتاب المنهج أو النشاط أو التمرينات واربطه بالمادة المختارة.</div>
     <section class="curriculum-book-list">${cards||emptyState("📚","المكتبة فارغة","أضف مادة من قسم «المواد التي أدرسها»، ثم ارفع كتابها أو نشاطها هنا.")}</section>`;
   el("upload-curriculum").onclick=()=>openCurriculumUpload();
@@ -1417,7 +1418,35 @@ function renderCurriculumDocuments() {
   el("index-all-curriculum").onclick=indexAllCurriculumDocuments;
   el("sync-curriculum").onclick=syncCurriculumDocuments;
   document.querySelectorAll("[data-book-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.bookOpen));
-  document.querySelectorAll("[data-book-delete]").forEach(button=>button.onclick=()=>deleteCurriculumDocument(button.dataset.bookDelete));
+  document.querySelectorAll("[data-book-delete]").forEach(button=>button.onclick=()=>archiveCurriculumDocument(button.dataset.bookDelete));
+}
+
+
+function archiveCurriculumDocument(id){
+  const item=byId(state.curriculumDocuments||[],id);if(!item)return;
+  if(!confirm(`نقل «${item.title}» إلى أرشيف الكتب؟ سيبقى ملف PDF محفوظاً ويمكن استعادته لاحقاً.`))return;
+  item.archivedAt=new Date().toISOString();state.curriculumArchive||=[];state.curriculumArchive.unshift(item);
+  state.curriculumDocuments=state.curriculumDocuments.filter(row=>row.id!==id);
+  logOperation("أرشفة كتاب منهجي",item.title);renderCurriculumDocuments();
+}
+function renderCurriculumArchive(){
+  const items=state.curriculumArchive||[];
+  el("main-content").innerHTML=`${renderHeader("أرشيف الكتب والمناهج","الكتب المؤرشفة تبقى محفوظة ويمكن استعادتها دون إعادة رفع الملف")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="curriculumDocuments">→ المكتبة</button></div>
+    ${items.length?`<section class="list">${items.map(item=>`<article class="list-item"><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||"")} • الصف ${item.gradeLevel||"—"} • ${new Date(item.archivedAt).toLocaleDateString("ar-IQ")}</small></div><div class="form-actions"><button class="btn small success" data-restore-book="${item.id}">استعادة</button><button class="btn small danger" data-purge-book="${item.id}">حذف نهائي</button></div></article>`).join("")}</section>`:emptyState("🗄️","الأرشيف فارغ","عند أرشفة كتاب من المكتبة سيظهر هنا.")}`;
+  document.querySelectorAll("[data-restore-book]").forEach(button=>button.onclick=()=>{const item=byId(state.curriculumArchive,button.dataset.restoreBook);if(!item)return;delete item.archivedAt;state.curriculumDocuments.unshift(item);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==item.id);logOperation("استعادة كتاب من الأرشيف",item.title);renderCurriculumArchive();});
+  document.querySelectorAll("[data-purge-book]").forEach(button=>button.onclick=async()=>{const item=byId(state.curriculumArchive,button.dataset.purgeBook);if(!item||!confirm(`حذف «${item.title}» نهائياً مع ملفه المحفوظ؟ لا يمكن التراجع.`))return;state.curriculumDocuments.unshift(item);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==item.id);await deleteCurriculumDocument(item.id);renderCurriculumArchive();});
+}
+function renderCurriculumProgress(){
+  const docs=state.curriculumDocuments||[],archive=state.curriculumArchive||[],progress=state.curriculumReadingProgress||{};
+  const rows=docs.map(item=>{const p=progress[item.id]||{},percent=Math.max(0,Math.min(100,Number(p.progressPercent)||0)),done=!!item.completedAt;return {item,p,percent,done};});
+  const completed=rows.filter(x=>x.done).length,annotations=Object.values(state.curriculumAnnotations||{}).reduce((sum,pages)=>sum+Object.values(pages||{}).reduce((n,list)=>n+(list||[]).length,0),0),ocrPages=Object.values(state.curriculumOcrPages||{}).reduce((sum,pages)=>sum+Object.values(pages||{}).filter(x=>["READY","REVIEWED"].includes(x.status)).length,0);
+  el("main-content").innerHTML=`${renderHeader("سجل إنجاز المنهج","متابعة القراءة والتغطية والأنشطة التعليمية لكل كتاب")}
+    <div class="toolbar no-print"><button class="btn secondary" data-go="curriculumDocuments">→ المكتبة</button><button class="btn secondary" data-go="curriculumArchive">🗄️ الأرشيف (${archive.length})</button></div>
+    <section class="materials-stats"><article><strong>${docs.length}</strong><span>كتب نشطة</span></article><article><strong>${completed}/${docs.length}</strong><span>كتب أُنجزت</span></article><article><strong>${annotations}</strong><span>ملاحظات وتحديدات</span></article><article><strong>${ocrPages}</strong><span>صفحات OCR مراجعة</span></article></section>
+    ${rows.length?`<section class="list">${rows.map(({item,p,percent,done})=>`<article class="list-item"><div class="curriculum-completion-row"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||"")} • الصف ${item.gradeLevel||"—"}</small><small>آخر صفحة: ${p.lastPage||0} من ${p.pageCount||item.pageCount||"—"} • آخر قراءة: ${p.lastOpenedAt?new Date(p.lastOpenedAt).toLocaleDateString("ar-IQ"):"لم يبدأ"}</small><progress max="100" value="${percent}"></progress><span class="pill ${done?"success":""}">${done?"مكتمل":percent+"٪ قراءة"}</span></div><div class="form-actions"><button class="btn small secondary" data-progress-open="${item.id}">متابعة القراءة</button><button class="btn small ${done?"warning":"success"}" data-progress-toggle="${item.id}">${done?"إلغاء الاكتمال":"اعتماد إكمال المنهج"}</button></div></article>`).join("")}</section>`:emptyState("📈","لا توجد كتب لمتابعتها","أضف كتاباً إلى المكتبة ليظهر تقدم قراءته هنا.")}`;
+  document.querySelectorAll("[data-progress-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.progressOpen));
+  document.querySelectorAll("[data-progress-toggle]").forEach(button=>button.onclick=()=>{const item=byId(state.curriculumDocuments,button.dataset.progressToggle);if(!item)return;if(item.completedAt)delete item.completedAt;else item.completedAt=new Date().toISOString();persist();logOperation(item.completedAt?"اعتماد إكمال منهج":"إلغاء اعتماد إكمال منهج",item.title);renderCurriculumProgress();});
 }
 
 async function indexAllCurriculumDocuments() {
