@@ -50,7 +50,8 @@ assert.match(cloud,/const docs = \[\.\.\.\(Array\.isArray\(payload\?\.curriculum
 assert.match(app,/letterProgress=state\.curriculumLetterProgress/);
 assert.match(app,/profile-letter-lessons/);
 assert.match(fs.readFileSync(new URL("../curriculum-letter-lessons.js",import.meta.url),"utf8"),/openArabicLetterLessons = async \(studentId=""/);
-assert.match(index,/vendor\/tesseract\.min\.js/);
+assert.doesNotMatch(index,/vendor\/tesseract\.min\.js/);
+assert.match(app,/script\.src="\.\/vendor\/tesseract\.min\.js"/);
 assert.match(assets,/ara\.traineddata\.gz/);
 assert.match(assets,/tesseract-core/);
 assert.match(assets,/curriculum-letter-lessons\.js/);
