@@ -162,25 +162,29 @@ public class MainActivity extends Activity {
     }
 
     private void handleGoogleCredential(GetCredentialResponse response) {
-        Credential credential = response.getCredential();
-        if (!(credential instanceof CustomCredential)
-                || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
-            reportNativeGoogleError("نوع بيانات حساب Google المستلم غير مدعوم.");
-            return;
+        try {
+            Credential credential = response.getCredential();
+            if (!(credential instanceof CustomCredential)
+                    || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                reportNativeGoogleError("نوع بيانات حساب Google المستلم غير مدعوم.");
+                return;
+            }
+            GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
+                    ((CustomCredential) credential).getData());
+            String idToken = googleCredential.getIdToken();
+            if (idToken == null || idToken.trim().isEmpty()) {
+                reportNativeGoogleError("لم يُرجع Google رمز تحقق صالحاً.");
+                return;
+            }
+            reportNativeGoogleToken(idToken);
+        } catch (Exception error) {
+            reportNativeGoogleError(error.getMessage());
         }
-        GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
-                ((CustomCredential) credential).getData());
-        String idToken = googleCredential.getIdToken();
-        if (idToken == null || idToken.trim().isEmpty()) {
-            reportNativeGoogleError("لم يُرجع Google رمز تحقق صالحاً.");
-            return;
-        }
-        reportNativeGoogleToken(idToken);
     }
 
     private void reportNativeGoogleToken(String token) {
         String script = "window.MoalemCloud&&window.MoalemCloud.handleNativeGoogleToken("
-                + JSONObject.quote(token) + ").catch(function(e){console.error(e);});";
+                + JSONObject.quote(token) + ").catch(function(e){window.MoalemCloud.handleNativeGoogleError(e&&e.message||'تعذر إكمال تسجيل الدخول بحساب Google.');});";
         runOnUiThread(() -> {
             if (webView != null) webView.evaluateJavascript(script, null);
         });
