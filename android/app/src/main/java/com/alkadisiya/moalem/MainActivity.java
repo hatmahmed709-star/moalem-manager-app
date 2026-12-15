@@ -136,15 +136,16 @@ public class MainActivity extends Activity {
     }
 
     private void requestGoogleCredential(CredentialManager manager, boolean authorizedOnly) {
-        GetGoogleIdOption option = new GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(authorizedOnly)
-                .setServerClientId(GOOGLE_WEB_CLIENT_ID)
-                .build();
-        GetCredentialRequest request = new GetCredentialRequest.Builder()
-                .addCredentialOption(option)
-                .build();
-        Handler mainHandler = new Handler(Looper.getMainLooper());
         try {
+            Log.i(GOOGLE_AUTH_TAG, "Building Google credential request; authorizedOnly=" + authorizedOnly);
+            GetGoogleIdOption option = new GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(authorizedOnly)
+                    .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                    .build();
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build();
+            Handler mainHandler = new Handler(Looper.getMainLooper());
             manager.getCredentialAsync(
                     this,
                     request,
