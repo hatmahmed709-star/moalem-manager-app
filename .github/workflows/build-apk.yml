@@ -2,6 +2,19 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/cloud-sync-backup-foundation-20261205
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+      - "sync-assets.sh"
+      - "tools/verify-android-assets.sh"
+      - "tools/verify-apk-assets.sh"
+      - "package.json"
+      - "package-lock.json"
+      - "app.js"
+      - "cloud-auth-sync.js"
 
 permissions:
   contents: read
