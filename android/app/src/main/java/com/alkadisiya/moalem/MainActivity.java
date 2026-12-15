@@ -21,6 +21,7 @@ import android.speech.RecognizerIntent;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import android.util.Log;
 import android.widget.Toast;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
@@ -71,6 +72,7 @@ public class MainActivity extends Activity {
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
     private static final String GOOGLE_WEB_CLIENT_ID = "16440264535-3gj11cv3rfgssnk3do8qvoh7nms1l3rv.apps.googleusercontent.com";
+    private static final String GOOGLE_AUTH_TAG = "MoalemGoogleAuth";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
@@ -123,12 +125,13 @@ public class MainActivity extends Activity {
 
     private void beginNativeGoogleSignIn() {
         try {
+            Log.i(GOOGLE_AUTH_TAG, "Google sign-in requested");
             CredentialManager manager = CredentialManager.create(getApplicationContext());
             requestGoogleCredential(manager, true);
-        } catch (LinkageError error) {
-            reportNativeGoogleError("تعذر تحميل مكوّن تسجيل Google على هذا الجهاز: " + error.getClass().getSimpleName());
-        } catch (Exception error) {
-            reportNativeGoogleError(error.getMessage());
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Unable to initialize Credential Manager", error);
+            reportNativeGoogleError("تعذر تشغيل تسجيل Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
         }
     }
 
@@ -150,24 +153,35 @@ public class MainActivity extends Activity {
                     new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                         @Override
                         public void onResult(GetCredentialResponse result) {
-                            handleGoogleCredential(result);
+                            try {
+                                handleGoogleCredential(result);
+                            } catch (Throwable failure) {
+                                Log.e(GOOGLE_AUTH_TAG, "Credential result handling failed", failure);
+                                reportNativeGoogleError("تعذر معالجة حساب Google: " + failure.getClass().getSimpleName());
+                            }
                         }
 
                         @Override
                         public void onError(GetCredentialException error) {
-                            if (authorizedOnly && error instanceof NoCredentialException) {
-                                requestGoogleCredential(manager, false);
-                                return;
+                            try {
+                                if (authorizedOnly && error instanceof NoCredentialException) {
+                                    requestGoogleCredential(manager, false);
+                                    return;
+                                }
+                                Log.e(GOOGLE_AUTH_TAG, "Credential Manager returned an error", error);
+                                reportNativeGoogleError(error instanceof NoCredentialException
+                                        ? "لم يُعثر على حساب Google مسجل على هذا الجهاز."
+                                        : error.getClass().getSimpleName() + (error.getMessage() == null ? "" : ": " + error.getMessage()));
+                            } catch (Throwable failure) {
+                                Log.e(GOOGLE_AUTH_TAG, "Credential error callback failed", failure);
+                                reportNativeGoogleError("تعذر إكمال نافذة Google: " + failure.getClass().getSimpleName());
                             }
-                            reportNativeGoogleError(error instanceof NoCredentialException
-                                    ? "لم يُعثر على حساب Google مسجل على هذا الجهاز."
-                                    : error.getMessage());
                         }
                     });
-        } catch (LinkageError error) {
-            reportNativeGoogleError("تعذر تشغيل مكوّن Google على هذا الجهاز: " + error.getClass().getSimpleName());
-        } catch (Exception error) {
-            reportNativeGoogleError(error.getMessage());
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Credential request failed before callback", error);
+            reportNativeGoogleError("تعذر فتح نافذة حساب Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
         }
     }
 
@@ -187,8 +201,10 @@ public class MainActivity extends Activity {
                 return;
             }
             reportNativeGoogleToken(idToken);
-        } catch (Exception error) {
-            reportNativeGoogleError(error.getMessage());
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Google ID token extraction failed", error);
+            reportNativeGoogleError("تعذر قراءة حساب Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
         }
     }
 
@@ -304,7 +320,19 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void signInWithGoogle() {
-            runOnUiThread(() -> beginNativeGoogleSignIn());
+            try {
+                runOnUiThread(() -> {
+                    try {
+                        beginNativeGoogleSignIn();
+                    } catch (Throwable error) {
+                        Log.e(GOOGLE_AUTH_TAG, "Unhandled Google sign-in bridge failure", error);
+                        reportNativeGoogleError("تعذر بدء تسجيل Google: " + error.getClass().getSimpleName());
+                    }
+                });
+            } catch (Throwable error) {
+                Log.e(GOOGLE_AUTH_TAG, "Google JavaScript bridge invocation failed", error);
+                reportNativeGoogleError("تعذر الاتصال بمكوّن Google داخل التطبيق.");
+            }
         }
 
         @JavascriptInterface
