@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     private static final int VOICE_NOTE_REQUEST = 905;
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
-    private static final String GOOGLE_WEB_CLIENT_ID = "16440264535-3gj11cv3rfgssnk3do8qvoh7nms1l3rv.apps.googleusercontent.com";
+    private static final String GOOGLE_WEB_CLIENT_ID = "16440264535-n11gvg0qknsk6iobak7ilqvhpjtdkqau.apps.googleusercontent.com";
     private static final String GOOGLE_AUTH_TAG = "MoalemGoogleAuth";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
