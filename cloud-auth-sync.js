@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  const SUPABASE_URL = "https://lofdfmjzoeqqijdvuljm.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_NMBPrHXeOiS1-noWroXtcQ_a5_SfZ_a";
+  const SUPABASE_URL = "https://ezhaviwnuruiquzfvumb.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_4fssVggmt8N8w1oXjRCEww_yfOYqrkT5_SfZ_a";
   const REDIRECT_URL = "com.alkadisiya.moalem://auth/callback";
   const META_PREFIX = "moalem_sync_meta_v1_";
   const PENDING_PREFIX = "moalem_sync_pending_v1_";
