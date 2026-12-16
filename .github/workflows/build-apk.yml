@@ -16,6 +16,7 @@ on:
       - "app.js"
       - "cloud-auth-sync.js"
       - "tools/test-curriculum-workspace.mjs"
+      - "tools/test-logic.mjs"
 
 permissions:
   contents: read
