@@ -41,6 +41,6 @@
 ## إعداد البناء
 - `sync-assets.sh` يثبت إصداراً محدداً من `@supabase/supabase-js` ويضمّن ملف UMD محلياً ضمن أصول Android حتى لا يعتمد تحميل واجهة التطبيق على CDN عند التشغيل.
 - Redirect URI المطلوب في Google Cloud:
-  `https://lofdfmjzoeqqijdvuljm.supabase.co/auth/v1/callback`.
+  `https://ezhaviwnuruiquzfvumb.supabase.co/auth/v1/callback`.
 - Redirect URI لتطبيق Android يجب أن يكون ضمن قائمة Redirect URLs في Supabase:
   `com.alkadisiya.moalem://auth/callback`.
