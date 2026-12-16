@@ -42,6 +42,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayOutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -81,6 +83,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installCrashDiagnostics();
+        showPreviousCrashIfAny();
         pendingOAuthCallback = validatedOAuthCallback(getIntent());
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 902);
@@ -122,6 +126,34 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+
+    private void installCrashDiagnostics() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                StringWriter writer = new StringWriter();
+                error.printStackTrace(new PrintWriter(writer));
+                getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE)
+                        .edit()
+                        .putString("last_exception", error.getClass().getName() + ": " + String.valueOf(error.getMessage()))
+                        .putString("last_stack", writer.toString())
+                        .putLong("last_time", System.currentTimeMillis())
+                        .apply();
+                Log.e("MoalemCrash", "Uncaught application exception on thread " + thread.getName(), error);
+            } catch (Throwable ignored) { }
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
+    private void showPreviousCrashIfAny() {
+        android.content.SharedPreferences prefs = getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE);
+        String message = prefs.getString("last_exception", null);
+        if (message != null && !message.isEmpty()) {
+            Toast.makeText(this, "تشخيص التوقف السابق: " + message, Toast.LENGTH_LONG).show();
+            Log.e("MoalemCrash", "Previous crash: " + message + "\\n" + prefs.getString("last_stack", ""));
+            prefs.edit().remove("last_exception").remove("last_stack").remove("last_time").apply();
+        }
+    }
 
     private void beginNativeGoogleSignIn() {
         try {
@@ -296,6 +328,12 @@ public class MainActivity extends Activity {
     }
 
     private class AppBridge {
+        @JavascriptInterface
+        public String getLastCrashDiagnostic() {
+            android.content.SharedPreferences prefs = getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE);
+            return prefs.getString("last_stack", "");
+        }
+
         @JavascriptInterface
         public synchronized String consumeOAuthCallback() {
             String value = pendingOAuthCallback;
