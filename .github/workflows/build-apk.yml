@@ -15,6 +15,7 @@ on:
       - "package-lock.json"
       - "app.js"
       - "cloud-auth-sync.js"
+      - "tools/test-curriculum-workspace.mjs"
 
 permissions:
   contents: read
