@@ -5,10 +5,11 @@
   "description": "مساعد المعلم - نسخة المدير لمدرسة القادسية الابتدائية للبنين",
   "scripts": {
     "serve": "node tools/serve.mjs",
-    "check": "node --check app.js && node --check smart-tools.js && node --check assessment-print-studio.js",
-    "test": "node --check app.js && node --check smart-tools.js && node --check assessment-print-studio.js && node tools/test-logic.mjs && node tools/test-studios.mjs",
+    "check": "node --check app.js && node --check curriculum-letter-lessons.js && node --check cloud-auth-sync.js && node --check subject-management.js && node --check smart-tools.js && node --check assessment-print-studio.js && node --check sw.js && sh -n sync-assets.sh && sh -n tools/verify-android-assets.sh && sh -n tools/verify-apk-assets.sh",
+    "test": "npm run check && node --check tools/test-logic.mjs && node --check tools/test-studios.mjs && node --check tools/test-arabic-letter-lessons.mjs && node --check tools/test-curriculum-workspace.mjs && node tools/test-logic.mjs && node tools/test-studios.mjs && node tools/test-arabic-letter-lessons.mjs && node tools/test-curriculum-workspace.mjs",
     "test:server": "npm --prefix server test",
-    "check:server": "npm --prefix server run check"
+    "check:server": "npm --prefix server run check",
+    "check:android-assets": "sh -n sync-assets.sh && sh -n tools/verify-android-assets.sh"
   },
   "dependencies": {
     "pdfjs-dist": "6.3.289"

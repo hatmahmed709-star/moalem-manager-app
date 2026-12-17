@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مساعد المعلم – تسجيل الدخول</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0B2A5B;--navy2:#143C82;--sky:#4F9BE8;--gold:#D4AF37;--green:#1F9D6B;--card:#ffffff;--ink:#0B2A5B;--mute:#5d6b85;--field:#F3F6FB;--line:#dbe3f0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#14233f;--ink:#f1f5fc;--mute:#a9b6d0;--field:#0e1a31;--line:#2a3d63}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:'Cairo','Tahoma',sans-serif;background:linear-gradient(165deg,var(--navy) 0%,var(--navy2) 60%,#1d56b0 100%);color:#fff;display:flex;justify-content:center}
+.wrap{width:100%;max-width:420px;min-height:100%;display:flex;flex-direction:column;padding:28px 22px 18px}
+.hero{text-align:center;margin-top:18px}
+.badge{width:76px;height:76px;margin:0 auto 14px;border-radius:22px;background:rgba(255,255,255,.1);border:1.5px solid var(--gold);display:grid;place-items:center}
+h1{margin:0;font-size:34px;font-weight:800;letter-spacing:.3px}
+.by{margin:6px 0 0;color:var(--gold);font-size:14px;font-weight:600}
+.quote{margin:14px auto 0;font-size:15px;font-weight:400;letter-spacing:.1px;color:#e0eaff;min-height:30px;opacity:1;transform:translateY(0);transition:opacity .5s ease,transform .5s ease}
+.quote.fade-out{opacity:0;transform:translateY(-7px)}
+.card{background:var(--card);color:var(--ink);border-radius:24px;padding:20px;margin-top:26px;box-shadow:0 18px 40px rgba(0,0,0,.28)}
+button{font-family:inherit;font-size:16px;font-weight:700;width:100%;height:52px;border-radius:14px;border:0;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.primary{background:var(--navy);color:#fff}
+.google{background:var(--card);color:var(--ink);border:1.5px solid var(--line);margin-top:12px}
+.reg{background:transparent;color:var(--green);border:2px solid var(--green);margin-top:12px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:14px 0 2px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+#local{display:none;margin-bottom:12px}
+#local.open{display:block}
+input{font-family:inherit;font-size:16px;width:100%;height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);padding:0 14px;margin-bottom:10px}
+input:focus{outline:2px solid var(--sky);border-color:transparent}
+.msg{min-height:20px;font-size:13px;color:var(--green);text-align:center;margin:4px 0 0}
+.foot{margin-top:auto;text-align:center;padding-top:22px;font-size:12.5px;color:#b9cbe8}
+.foot b{display:block;color:var(--gold);font-weight:700;font-size:13px;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="badge">
+      <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/><path d="M22 9v6"/></svg>
+    </div>
+    <h1>مساعد المعلم</h1>
+    <p class="by">إعداد وتصميم الأستاذ أكرم حاتم الغزالي</p>
+    <p class="quote" id="q">نحو تعليم أذكى وأيسر</p>
+  </div>
+
+  <div class="card">
+    <button class="google" id="gBtn">
+      <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+      ربط بحساب Google
+    </button>
+    <button class="primary" id="loginBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      دخول محلي
+    </button>
+    <div id="local">
+      <input id="u" type="text" placeholder="اسم المستخدم" autocomplete="username">
+      <input id="p" type="password" placeholder="كلمة المرور" autocomplete="current-password">
+    </div>
+    <button class="reg" id="rBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.5-6 8-6"/><path d="M19 8v6M16 11h6"/></svg>
+      إنشاء حساب جديد
+    </button>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <div class="foot"><b>مدرسة القادسية الابتدائية للبنين</b>تطوير العملية التعليمية</div>
+</div>
+<script>
+var qs=[
+ "نحو تعليم أذكى وأيسر",
+ "لأن لكل معلم رسالة، ولكل تلميذ مستقبل",
+ "بالعلم نبني، وبالتنظيم نرتقي",
+ "خطوة اليوم... إنجاز الغد",
+ "معاً نصنع تعليماً أفضل",
+ "وقت أقل في التنظيم، ووقت أكثر للتعليم",
+ "كل تلميذ يستحق اهتماماً وتميزاً",
+ "تنظيم دقيق... وعطاء مستمر",
+ "المعرفة أساس التقدم والنجاح",
+ "معلم مبدع، وتعليم متطور",
+ "نرتقي بالتعليم، ونصنع المستقبل",
+ "تفاصيل منظمة، ونتائج أفضل",
+ "رسالتك التعليمية تستحق الأفضل",
+ "لأن نجاح التلميذ يبدأ باهتمام المعلم",
+ "التعليم رسالة، والإبداع طريقها"
+],i=0,q=document.getElementById('q'),m=document.getElementById('msg'),l=document.getElementById('local');
+setInterval(function(){
+ q.classList.add('fade-out');
+ setTimeout(function(){
+  i=(i+1)%qs.length;
+  q.textContent=qs[i];
+  q.classList.remove('fade-out');
+ },500);
+},4000);
+document.getElementById('loginBtn').onclick=function(){
+ if(!l.classList.contains('open')){l.classList.add('open');document.getElementById('u').focus();m.textContent='';return}
+ var u=document.getElementById('u').value.trim(),p=document.getElementById('p').value;
+ m.style.color=(u&&p)?'#1F9D6B':'#c0392b';m.textContent=(u&&p)?'تم التحقق (نموذج تجريبي)':'يرجى إدخال اسم المستخدم وكلمة المرور'};
+document.getElementById('gBtn').onclick=function(){m.style.color='#1F9D6B';m.textContent='سيتم الربط مع Google في النسخة الفعلية'};
+document.getElementById('rBtn').onclick=function(){m.style.color='#1F9D6B';m.textContent='ستفتح شاشة إنشاء الحساب في النسخة الفعلية'};
+</script>
+</body>
+</html>

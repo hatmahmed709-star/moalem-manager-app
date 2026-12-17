@@ -3,7 +3,20 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - feature/cloud-sync-backup-foundation-20261205
+    paths:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
+      - "sync-assets.sh"
+      - "tools/verify-android-assets.sh"
+      - "tools/verify-apk-assets.sh"
+      - "package.json"
+      - "package-lock.json"
+      - "app.js"
+      - "cloud-auth-sync.js"
+      - "tools/test-curriculum-workspace.mjs"
+      - "tools/test-logic.mjs"
 
 permissions:
   contents: read
@@ -57,9 +70,29 @@ jobs:
         run: |
           chmod +x sync-assets.sh
           ./sync-assets.sh
+      - name: Verify Android offline assets
+        run: |
+          chmod +x tools/verify-android-assets.sh
+          ./tools/verify-android-assets.sh
+
+      - name: Ensure Android debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
 
       - name: Build debug APK
         run: gradle -p android assembleDebug --stacktrace
+
+      - name: Verify final APK assets and checksum
+        run: |
+          chmod +x tools/verify-apk-assets.sh
+          ./tools/verify-apk-assets.sh
+
+      - name: Report Android debug signing SHA-1
+        run: |
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
@@ -68,3 +101,5 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+# Fresh Android build requested 2026-12-17

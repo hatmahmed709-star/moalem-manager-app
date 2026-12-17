@@ -6,25 +6,214 @@ import path from "node:path";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const indexHTML=fs.readFileSync(path.join(root,"index.html"),"utf8");
+const assetSyncScript=fs.readFileSync(path.join(root,"sync-assets.sh"),"utf8");
+const serviceWorkerJS=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const stylesheetCSS=fs.readFileSync(path.join(root,"styles.css"),"utf8");
+const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
+const assessmentPrintStudioJS=fs.readFileSync(path.join(root,"assessment-print-studio.js"),"utf8");
+const cloudAuthSyncJS=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
+const androidManifest=fs.readFileSync(path.join(root,"android/app/src/main/AndroidManifest.xml"),"utf8");
+const androidMainActivity=fs.readFileSync(path.join(root,"android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java"),"utf8");
+const androidAppGradle=fs.readFileSync(path.join(root,"android/app/build.gradle"),"utf8");
+const androidGradleProperties=fs.readFileSync(path.join(root,"android/gradle.properties"),"utf8");
+const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205230606_moalem_app_state_sync_foundation.sql"),"utf8");
+const storageMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205231412_moalem_curriculum_storage.sql"),"utf8");
+
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
+if(!indexHTML.includes('subject-management.js')||!applicationJS.includes("subjectsInitialized")||!applicationJS.includes("subjectId:row.subjectId||subjectIdForName(row.subject)"))throw new Error("سجل المواد الديناميكي أو تحميله");
+if(!assetSyncScript.includes('cp "$project_dir/subject-management.js" "$asset_dir/subject-management.js"')||!serviceWorkerJS.includes('"./subject-management.js"')||!serviceWorkerJS.includes('"./cloud-auth-sync.js"'))throw new Error("تضمين ملفات المواد والمصادقة في Android والعمل دون إنترنت");
+if(!indexHTML.includes('id="auth-root"')||!indexHTML.includes('vendor/supabase.js')||!indexHTML.includes('cloud-auth-sync.js'))throw new Error("بوابة الدخول أو تحميل مكتبة المصادقة");
+if(!applicationJS.includes("initializeAuthGate()")||!applicationJS.includes("activateAccount")||!applicationJS.includes("window.MoalemApp"))throw new Error("حماية الوصول وربط بيانات الحساب");
+if(!cloudAuthSyncJS.includes('flowType: "pkce"')||!cloudAuthSyncJS.includes('sync_moalem_app_state')||!cloudAuthSyncJS.includes("emailRedirectTo")||!cloudAuthSyncJS.includes("markPending")||!cloudAuthSyncJS.includes("syncRequested")||!cloudAuthSyncJS.includes("filesSyncing")||!cloudAuthSyncJS.includes("waitForCurrentSync")||!cloudAuthSyncJS.includes("resolveConflict")||!applicationJS.includes("setActiveUserId")||!applicationJS.includes("enterAccount"))throw new Error("المصادقة الآمنة أو المزامنة التلقائية أو معالجة التعارض");
+if(!androidManifest.includes('android:scheme="com.alkadisiya.moalem"')||!androidManifest.includes('android:host="auth"')||!androidManifest.includes('android:path="/callback"'))throw new Error("مسار عودة Google إلى Android");
+if(!androidAppGradle.includes('androidx.credentials:credentials:1.3.0')||!androidAppGradle.includes('androidx.credentials:credentials-play-services-auth:1.3.0')||!androidAppGradle.includes('googleid:1.1.1')||!androidGradleProperties.includes('android.useAndroidX=true'))throw new Error("مكتبات Google Credential Manager أو إعداد AndroidX");
+if(!androidMainActivity.includes('GOOGLE_WEB_CLIENT_ID = "16440264535-n11gvg0qknsk6iobak7ilqvhpjtdkqau.apps.googleusercontent.com"')||!androidMainActivity.includes('CredentialManager.create')||!androidMainActivity.includes('setFilterByAuthorizedAccounts(authorizedOnly)')||!androidMainActivity.includes('setServerClientId(GOOGLE_WEB_CLIENT_ID)')||!androidMainActivity.includes('reportNativeGoogleToken'))throw new Error("اختيار حساب Google الأصلي داخل Android");
+if(!cloudAuthSyncJS.includes('window.Android.signInWithGoogle()')||!cloudAuthSyncJS.includes('auth.signInWithIdToken')||!cloudAuthSyncJS.includes('handleNativeGoogleToken'))throw new Error("ربط رمز Google الأصلي بمصادقة Supabase");
+if(!applicationJS.includes('sync-connect-google')||!applicationJS.includes('sync-account-name')||!applicationJS.includes('sync-signout')||!applicationJS.includes('تبديل حساب Google'))throw new Error("إدارة حساب Google من الإعدادات");
+if(!applicationJS.includes('moalem-native-google-signed-in')||!applicationJS.includes('cloud.signOut()'))throw new Error("تحديث بيانات الحساب وتسجيل الخروج من الإعدادات");
+
+if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
+if(!storageMigration.includes("public, false")&&!storageMigration.includes("false, 104857600"))throw new Error("حاوية الكتب ليست خاصة");
+if(!storageMigration.includes("storage.foldername(name)")||!storageMigration.includes("moalem-curriculum"))throw new Error("سياسات عزل ملفات الكتب");
+if(!cloudAuthSyncJS.includes("syncCurriculumFiles")||!cloudAuthSyncJS.includes("payload?.curriculumArchive")||!cloudAuthSyncJS.includes(".storage.from(CURRICULUM_BUCKET)")||!cloudAuthSyncJS.includes("ensureCurriculumFile")||!cloudAuthSyncJS.includes("PENDING_VERSION_KEY")||!applicationJS.includes("getCurriculumFile")||!applicationJS.includes("queueCurriculumFileDeletion"))throw new Error("مزامنة ملفات PDF وحفظ التعديلات المتزامنة");
+if(!applicationJS.includes('db.transaction(["pdfs","pageText"],"readwrite")')||!applicationJS.includes("IDBKeyRange.bound")||!applicationJS.includes("delete state.curriculumAnnotations[id]")||!applicationJS.includes("تعذر حذف ملف الكتاب وفهرسته محلياً"))throw new Error("حذف مورد PDF يجب أن ينظف الملف وفهرسة الصفحات والملاحظات مع معالجة فشل التخزين");
+
 if(indexHTML.includes('data-route="attendance"')||indexHTML.includes('data-route="homework"')||indexHTML.includes('data-route="behavior"'))throw new Error("قسم متابعة ظاهر في التنقل الرئيسي");
 if(!applicationJS.includes('id="teacher-releases"')||!applicationJS.includes('assessment:"نصف السنة"')||!applicationJS.includes('assessment:"نهاية السنة"'))throw new Error("روابط الجدول أو الامتحانات النهائية");
 if(!indexHTML.includes('class="teacher-name-banner"')||!applicationJS.includes('id="home-start-daily"')||!applicationJS.includes('id="class-primary-subject"'))throw new Error("واجهة الاسم أو التفقد أو المادة المثبتة");
 if(!applicationJS.includes('id="quota-target"')||!applicationJS.includes('id="add-quota-row"')||!applicationJS.includes('class="quota-teacher"'))throw new Error("واجهة مواد وحصص الصف الجديدة");
 if(!applicationJS.includes('data-go="subjectsPeriods"')||!applicationJS.includes('data-go="scheduleGenerator"')||!applicationJS.includes('data-school-settings-tab="schedule"'))throw new Error("تبويبات المواد أو التوليد أو دوام المدرسة");
 if(!applicationJS.includes('id="generate-full-schedule"')||!applicationJS.includes('id="print-full-schedule"')||!applicationJS.includes('full-schedule-table'))throw new Error("توليد الجدول الكامل أو طباعته");
-if(!smartToolsJS.includes('function renderMaterials()')||!smartToolsJS.includes('id="upload-curriculum"')||!smartToolsJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
+if(!applicationJS.includes('function renderMaterials()')||!applicationJS.includes('id="upload-curriculum"')||!applicationJS.includes('id="ai-generate-form"'))throw new Error("تبويب المواد أو إدارة PDF أو التخطيط الذكي");
+if(!smartToolsJS.includes("function buildDynamicCurriculumCatalog()")||!smartToolsJS.includes("buildDynamicCurriculumCatalog()"))throw new Error("كتالوج الموارد يجب أن يُبنى من سجل المواد الديناميكي");
+if(!applicationJS.includes("const homeSubjects=state.classes.flatMap")||!applicationJS.includes("activeSubjectsForGrade(gradeLevel)"))throw new Error("الرئيسية يجب أن تعرض المواد المفعّلة لكل الصفوف من سجل المواد");
 if(!applicationJS.includes('id="copy-quota-to-all"')||!applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('startInterventionFeedback'))throw new Error("نسخ المواد أو سجل الكتب أو حلقة التدخل");
-if(!smartToolsJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
+if(!applicationJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
-const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null},window:{},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
-vm.createContext(context);vm.runInContext(`${applicationJS}\n${smartToolsJS}`,context);
+const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,Object,Map,Set,Uint8Array,TextEncoder,TextDecoder,crypto:webcrypto,btoa:value=>Buffer.from(value,"binary").toString("base64"),atob:value=>Buffer.from(value,"base64").toString("binary"),localStorage:{getItem:()=>null,setItem:()=>{}},sessionStorage:{getItem:()=>null,setItem:()=>{},removeItem:()=>{}},document:{body:{classList,dataset:{}},createElement:()=>({}),head:{appendChild:()=>{}},documentElement:{style:{setProperty:()=>{}}},addEventListener:()=>{},getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]},window:{scrollTo:()=>{}},navigator:{},location:{protocol:"http:"},setTimeout,clearTimeout};
+vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
+vm.runInContext("ensureSubjectRegistry()",context);
+
+const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
+  state.userManagedSubjectsVersion=0;
+  const arabic={id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,aliases:[]};
+  const science={id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,aliases:[]};
+  state.subjects.push(arabic,science);
+  state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"اللغة العربية (القراءة الجديدة)",subjectId:arabic.id,score:8});
+  ensureSubjectRegistry();
+  const active=(state.subjects||[]).filter(item=>item.active!==false);
+  if(active.length!==0)throw new Error("يجب إيقاف المواد الافتراضية القديمة وبدء سجل المواد فارغاً");
+  if(arabic.active!==false||science.active!==false||subjectReferenceCount(arabic)<1)throw new Error("يجب أرشفة المواد الافتراضية مع حفظ سجلاتها المرتبطة");
+  const legacy={id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]};
+  state.subjects.push(legacy);
+  state.grades.push({studentId:"profile-test-2",classId:"profile-class",subject:"الرياضيات",subjectId:"legacy_math",score:8});
+  ensureSubjectRegistry();
+  if(subjectById("legacy_math")?.active!==false||subjectReferenceCount(legacy)<1)throw new Error("يجب الحفاظ على ارتباطات المواد القديمة في الأرشيف");
+  state.grades=state.grades.filter(row=>!String(row.studentId).startsWith("profile-test"));
+  return {activeSubjects:active.length,archivedDefaultsPreserved:true};
+})()`,context);
+if(teacherSubjectProfileCheck.activeSubjects!==0||!teacherSubjectProfileCheck.archivedDefaultsPreserved)throw new Error("يجب أن يبدأ سجل المواد فارغاً مع الحفاظ على السجلات التاريخية");
+
+const plainBackupCheck=vm.runInContext(`(()=> {
+  const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],curriculumArchive:[{id:"archive-1",title:"كتاب محفوظ"}],security:{privateKey:"must-not-export"}};
+  const backup=createPlainBackupPayload(sample,"2026-12-07T12:00:00.000Z");
+  if(backup.format!=="moalem-json-backup"||backup.schemaVersion!==1||backup.appVersion!=="2.6.0"||backup.exportedAt!=="2026-12-07T12:00:00.000Z")throw new Error("بيانات تعريف نسخة JSON");
+  if(!backup.state.students[0]||!backup.state.subjects[0]||backup.state.settings.schoolName!=="مدرسة اختبار"||backup.state.curriculumArchive?.[0]?.id!=="archive-1")throw new Error("الحفاظ على بيانات المدرسة في نسخة JSON");
+  for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(backup.state.settings,key))throw new Error("تسريب سر إلى JSON: "+key);
+  if(Object.hasOwn(backup.state,"security"))throw new Error("تسريب security إلى JSON");
+  if(!sample.settings.telegramBotToken||!sample.security.privateKey)throw new Error("تعديل المصدر الأصلي أثناء التصدير");
+  let invalidRejected=false;try{createPlainBackupPayload(null)}catch{invalidRejected=true;}if(!invalidRejected)throw new Error("قبول حالة مصدر غير صالحة");
+  const encoded=JSON.stringify(backup),decoded=JSON.parse(encoded);
+  if(decoded.state.students[0].fullName!=="تلميذ اختبار")throw new Error("قابلية قراءة JSON");
+  return {format:backup.format,schemaVersion:backup.schemaVersion,students:backup.state.students.length,subjects:backup.state.subjects.length,secretsExcluded:true,sourceUnchanged:true};
+})()`,context);
+if(!plainBackupCheck.secretsExcluded||!plainBackupCheck.sourceUnchanged)throw new Error("اختبار أمان نسخة JSON");
+const encryptedPayloadCheck=vm.runInContext(`(()=> {
+  const sample={settings:{telegramBotToken:"telegram-secret",geminiApiKey:"gemini-secret",backendPassword:"backend-secret",serviceRoleKey:"service-secret",themeKey:"default"},students:[{id:"s2"}],security:{token:"private"}};
+  const payload=createEncryptedBackupPayload(sample,"2026-12-14T12:00:00.000Z");
+  const keys=["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"];
+  return {payload,sourceUnchanged:!!sample.settings.telegramBotToken&&!!sample.security};
+})()`,context);
+for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(encryptedPayloadCheck.payload.settings,key))throw new Error("تسريب سر إلى النسخة المشفرة: "+key);
+if(Object.hasOwn(encryptedPayloadCheck.payload,"security")||!encryptedPayloadCheck.sourceUnchanged)throw new Error("سلامة/عدم تعديل مصدر النسخة المشفرة");
+if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.includes('id="export-plain-backup"')||!applicationJS.includes("exportPlainBackup"))throw new Error("واجهة تصدير JSON العادي");
+const restoreCheck=vm.runInContext(`(()=>{
+  const source={settings:{schoolName:"مدرسة الاستعادة",telegramBotToken:"backup-secret"},students:[{id:"restore-1",fullName:"تلميذ تجريبي"}],classes:[{id:"class-1",grade:"الأول"}],subjects:[{id:"subject-1",name:"العلوم"}],curriculumArchive:[{id:"archive-1",title:"كتاب مؤرشف"}]};
+  const envelope=createPlainBackupPayload(source,"2026-12-14T10:00:00.000Z");
+  const restored=extractBackupState(envelope);
+  const merged=mergeRestoredState(restored,{settings:{telegramBotToken:"current-secret",geminiApiKey:"local-gemini"}});
+  if(restored.students[0].id!=="restore-1"||restored.subjects[0].id!=="subject-1"||restored.curriculumArchive?.[0]?.id!=="archive-1")throw new Error("فقدان سجلات النسخة");
+  if(merged.settings.telegramBotToken!=="current-secret"||merged.settings.geminiApiKey!=="local-gemini")throw new Error("استبدال أسرار الجهاز الحالية");
+  if(Object.hasOwn(merged,"security"))throw new Error("استعادة بيانات security");
+  let future=false;try{extractBackupState({...envelope,schemaVersion:2});}catch{future=true;}if(!future)throw new Error("قبول إصدار نسخة مستقبلي غير مدعوم");
+  let duplicate=false;try{validateBackupState({...source,students:[{id:"dup"},{id:"dup"}]});}catch{duplicate=true;}if(!duplicate)throw new Error("قبول معرفات تلاميذ مكررة");
+  let invalid=false;try{extractBackupState({...envelope,state:{settings:{},students:{}}});}catch{invalid=true;}if(!invalid)throw new Error("قبول مصفوفة تلاميذ غير صالحة");
+  let legacy=false;try{legacy=extractBackupState(source).students.length===1;}catch{}if(!legacy)throw new Error("تعذر توافق النسخة القديمة الخام");
+  return {plainWrapper:true,legacyRaw:true,duplicateIdsRejected:true,futureVersionRejected:true,secretsPreserved:true};
+})()`,context);
+if(!restoreCheck.plainWrapper||!restoreCheck.legacyRaw||!restoreCheck.duplicateIdsRejected||!restoreCheck.futureVersionRejected||!restoreCheck.secretsPreserved)throw new Error("اختبارات التحقق من الاستعادة الآمنة");
+if(!applicationJS.includes("function validateBackupState")||!applicationJS.includes("function extractBackupState")||!applicationJS.includes("50*1024*1024")||!applicationJS.includes("تم فحص النسخة"))throw new Error("حواجز التحقق قبل الاستعادة");
+
+const restoreFlowCheck=await vm.runInContext(`(async()=>{
+  const originalState=state;
+  let persisted=0,backups=0;
+  state={...state,settings:{...state.settings,telegramBotToken:"local-token"}};
+  confirm=()=>true;exportBackup=async()=>{backups++;return true;};persist=()=>{persisted++;};syncNativeBellSchedule=()=>{};logOperation=()=>{};toast=()=>{};navigate=()=>{};
+  const sample={...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"مدرسة اختبار",telegramBotToken:"backup-token"},students:[{id:"restore-flow-1",fullName:"تلميذ اختبار"}]};
+  const file={size:200,text:async()=>JSON.stringify(createPlainBackupPayload(sample))};
+  const event={target:{files:[file],value:"selected"}};
+  await importBackup(event);
+  const success={student:state.students[0]?.id,school:state.settings.schoolName,secret:state.settings.telegramBotToken,persisted,backups,cleared:event.target.value===""};
+  if(success.student!=="restore-flow-1"||success.school!=="مدرسة اختبار"||success.secret!=="local-token"||persisted!==1||backups!==1||!success.cleared)throw new Error("فشل مسار استعادة JSON السليم");
+  const afterSuccess=state,persistedBefore=persisted,backupsBefore=backups;
+  const badEvent={target:{files:[{size:50,text:async()=>'{"format":"moalem-json-backup","schemaVersion":99,"state":{}}'}],value:"bad"}};
+  await importBackup(badEvent);
+  const rejected=state===afterSuccess&&persisted===persistedBefore&&backups===backupsBefore&&badEvent.target.value==="";
+  state=originalState;
+  return {validImport:true,invalidImportRejected:rejected,localSecretPreserved:true,backupBeforeWrite:true};
+})()`,context);
+if(!restoreFlowCheck.validImport||!restoreFlowCheck.invalidImportRejected||!restoreFlowCheck.localSecretPreserved||!restoreFlowCheck.backupBeforeWrite)throw new Error("اختبار تكامل الاستعادة الآمنة");
+
+
+
+const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
+if(dynamicResourceCheck!==6)throw new Error("اختبار كتالوج الموارد الديناميكي");
+
+const requiredScoreRanges=[
+  {required:{},max:9},
+  {required:{notebookRequired:true},max:7},
+  {required:{activityRequired:true},max:7},
+  {required:{notebookRequired:true,activityRequired:true},max:5}
+];
+for(const item of requiredScoreRanges){
+  const actual=vm.runInContext(`calculateDailyInspectionScore(${JSON.stringify({dailyScore:99,...item.required})})`,context);
+  if(actual.availableDailyScore!==item.max||actual.dailyScore!==item.max)throw new Error("مجال درجة التقييم الأساسي غير صحيح");
+}
+const zeroScore=vm.runInContext('calculateDailyInspectionScore({dailyScore:0,notebookRequired:true,activityRequired:true,notebookCompleted:true,activityCompleted:true,attendanceStatus:"حاضر"})',context);
+if(zeroScore.totalDaily!==4||zeroScore.totalWithAttendance!==5)throw new Error("يجب قبول درجة صفر وإضافة الواجب والحضور بصورة مستقلة");
+if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
+if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-homework-complete="activity"'))throw new Error("فصل الواجب المطلوب عن المنجز");
+if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
+if(!applicationJS.includes('class="inspection-details"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"'))throw new Error("طي التفاصيل وإظهار الحضور والغياب");
+
+const inspectionScoreCases=[
+  {input:{dailyScore:9},available:9,daily:9,homework:0,total:9},
+  {input:{dailyScore:9,notebookRequired:true,notebookCompleted:true},available:7,daily:7,homework:2,total:9},
+  {input:{dailyScore:7,activityRequired:true,activityCompleted:false},available:7,daily:7,homework:0,total:7},
+  {input:{dailyScore:5,notebookRequired:true,activityRequired:true,notebookCompleted:true,activityCompleted:true},available:5,daily:5,homework:4,total:9},
+  {input:{dailyScore:9,notebookRequired:true,activityRequired:true,notebookCompleted:false,activityCompleted:false},available:5,daily:5,homework:0,total:5},
+  {input:{dailyScore:99,notebookRequired:true},available:7,daily:7,homework:0,total:7},
+  {input:{dailyScore:-4,activityRequired:true},available:7,daily:0,homework:0,total:0},
+  {input:{dailyScore:5,notebookRequired:true,notebookCompleted:true,attendanceStatus:"غائب"},available:7,daily:5,homework:2,total:7}
+];
+for(const item of inspectionScoreCases){
+  const actual=vm.runInContext(`calculateDailyInspectionScore(${JSON.stringify(item.input)})`,context);
+  if(actual.availableDailyScore!==item.available||actual.dailyScore!==item.daily||actual.homeworkScore!==item.homework||actual.totalDaily!==item.total)throw new Error("خطأ في حساب التقييم اليومي والواجبات: "+JSON.stringify(item.input));
+}
+const attendanceCase=vm.runInContext('calculateDailyInspectionScore({dailyScore:9,attendanceStatus:"حاضر"})',context);
+if(attendanceCase.attendanceScore!==1||attendanceCase.totalWithAttendance!==10)throw new Error("درجة الحضور المستقلة");
+const behaviorNoPenalty=vm.runInContext('calculateDailyInspectionScore({dailyScore:7,notebookRequired:true,notebookCompleted:true,attendanceStatus:"حاضر"})',context);
+if(behaviorNoPenalty.totalWithAttendance!==10)throw new Error("السلوك يجب ألا يخصم من مجموع التقييم");
+if(!applicationJS.includes("function calculateDailyInspectionScore("))throw new Error("دالة حساب التقييم اليومي الجديدة");
+
+const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
+for(const [score,expected] of expectedLevels){
+  const actual=vm.runInContext(`gradeLabel(${score})`,context);
+  if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
+}
+
+const liveCounterCheck=vm.runInContext(`dailyInspectionCounters({a:{status:"حاضر"},b:{status:"متأخر"},c:{status:"غائب"},d:{status:"إجازة"},e:{status:"استئذان"}},7)`,context);
+if(liveCounterCheck.total!==7||liveCounterCheck.inspected!==5||liveCounterCheck.present!==2||liveCounterCheck.absent!==1||liveCounterCheck.leave!==2||liveCounterCheck.remaining!==2)throw new Error("يجب فصل المتبقين عن الغائبين والإجازات والاستئذان");
+const invalidGradeLabels=[["NaN","—"],["-1","—"],["11","—"],['""',"—"],["null","—"]];
+for(const [expression,expected] of invalidGradeLabels){const actual=vm.runInContext(`gradeLabel(${expression})`,context);if(actual!==expected)throw new Error(`يجب رفض الدرجة خارج المجال أو غير الرقمية: ${expression}`);}
+if(!applicationJS.includes('class="inspection-stats"')||!applicationJS.includes("لم يُسجلوا بعد"))throw new Error("إحصائيات التفقد يجب أن تفصل المتبقين عن الغائبين");
+if(!applicationJS.includes("data-daily-level")||!applicationJS.includes("data-gradebook-level"))throw new Error("توزيع المستويات القابل للضغط مفقود");
+vm.runInContext(`(()=>{
+  for(const subject of [
+    {id:"subject_math",name:"الرياضيات",gradeIds:[1]},
+    {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2]},
+    {id:"subject_science",name:"العلوم",gradeIds:[3]}
+  ]){
+    const existing=subjectById(subject.id)||subjectByName(subject.name);
+    if(existing)Object.assign(existing,subject,{active:true});
+    else state.subjects.push({...subject,icon:"📚",active:true,aliases:[]});
+  }
+  return true;
+})()`,context);
+const islamicQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("ISLAMIC_GRADE_2","الحديث الشريف",6,"متوسط",123)',context);
+if(islamicQuestions.length!==6||islamicQuestions.some(q=>!q.requiresTeacherReview||!q.sourceNote||["قصير","مقارنة","رسم"].includes(q.type)))throw new Error("توليد أسئلة الإسلامية يجب أن يستخدم قوالب إسلامية مع مراجعة النص المقرر");
+const mathQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("MATHEMATICS_GRADE_1","الجمع",4,"متوسط",123)',context);
+if(mathQuestions.length!==4||mathQuestions.some(q=>q.grade!==1||q.type!=="جمع"))throw new Error("توليد أسئلة رياضيات الأول");
+const scienceQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("SCIENCE_GRADE_3","دورة حياة النبات",3,"متوسط",123)',context);
+if(scienceQuestions.length!==3||scienceQuestions.some(q=>q.grade!==3))throw new Error("توليد أسئلة علوم الثالث");
+if(!assessmentPrintStudioJS.includes('escapeHTML(s.fullName)')||!assessmentPrintStudioJS.includes('key:gradeKey(s.id,subject,assessment,date)')||!assessmentPrintStudioJS.includes('(rawScore/a.questionsPerForm)*10'))throw new Error("ربط اسم التلميذ أو ترحيل درجة الاختبار إلى سجل الدرجات من 10");
+
 
 const result=vm.runInContext(`(()=>{
   const morning=buildPeriodTimes("صباحي"),evening=buildPeriodTimes("مسائي");
@@ -35,10 +224,19 @@ const result=vm.runInContext(`(()=>{
   if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(2)!=="مسائي")throw new Error("نظام ما بعد نصف السنة");
   if(!state.schedule["صباحي|phase-class|0|1|slot"])throw new Error("نقل الجدول عند عكس الدوام");
   applySchedulePhase(false);
+  state.subjects=[
+    {id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]},
+    {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[1],icon:"📖",active:false,aliases:[]},
+    {id:"subject_arabic",name:"اللغة العربية",gradeIds:[1],icon:"📖",active:false,aliases:[]},
+    {id:"subject_english",name:"اللغة الإنجليزية",gradeIds:[1],icon:"🔤",active:false,aliases:[]},
+    {id:"subject_science",name:"العلوم",gradeIds:[1],icon:"🔬",active:false,aliases:[]}
+  ];
   state.classes=[{id:"c1",grade:"الأول",section:"أ",shift:"صباحي",primarySubject:"العلوم"}];
-  if(defaultSubjectForClass("c1")!=="العلوم")throw new Error("تثبيت مادة الصف");
+  if(defaultSubjectForClass("c1")!=="")throw new Error("يجب عدم اختيار مادة مؤرشفة تلقائياً للصف");
   state.classes[0].primarySubject="الرياضيات";
   state.teachers=[{id:"t1",name:"معلم",monitorDays:[1]}];
+  for(const subject of state.subjects)subject.active=true;
+  if(defaultSubjectForClass("c1")!=="الرياضيات")throw new Error("اختيار المادة النشطة المحددة للصف");
   const subjectConfig=validateClassSubjectConfiguration([
     {subject:"الرياضيات",teacherId:"t1",weeklyCount:6},
     {subject:"اللغة العربية",teacherId:"t1",weeklyCount:9},
@@ -46,19 +244,61 @@ const result=vm.runInContext(`(()=>{
     {subject:"التربية الإسلامية",teacherId:"t1",weeklyCount:5},
     {subject:"اللغة الإنجليزية",teacherId:"t1",weeklyCount:6}
   ],30,30,state.teachers);
-  if(subjectConfig.error||subjectConfig.total!==30||subjectConfig.rows.length!==5)throw new Error("حفظ مواد وحصص الصف");
+  if(subjectConfig.error||subjectConfig.total!==30||subjectConfig.rows.length!==5)throw new Error("حفظ مواد وحصص الصف: "+JSON.stringify(subjectConfig));
   if(!validateClassSubjectConfiguration([...subjectConfig.rows,{subject:"الرياضيات",teacherId:"t1",weeklyCount:0}],30,30,state.teachers).error)throw new Error("منع تكرار المادة");
   if(!validateClassSubjectConfiguration(subjectConfig.rows,29,30,state.teachers).error)throw new Error("مطابقة مجموع الحصص");
   state.classes[0].subjectAssignments=subjectConfig.rows;
   if(classSubjectAssignments(state.classes[0])[0].teacherId!=="t1"||!classSubjectOptions(state.classes[0]).includes("اللغة العربية"))throw new Error("ربط المادة بالمعلم");
+  const customSubject=subjectById("subject_arabic"),customKey=subjectKeyFor(customSubject.id,1);if(subjectMetaFromKey(customKey)?.subjectId!==customSubject.id)throw new Error("توليد مفتاح مادة ديناميكي");
+  customSubject.aliases=[...customSubject.aliases,"اللغة العربية"];customSubject.name="اللغة الأم";renameSubjectReferences(customSubject,"اللغة العربية","اللغة الأم");if(subjectByName("اللغة الأم")?.id!==customSubject.id||state.classes[0].subjectAssignments.find(row=>row.subjectId===customSubject.id)?.subject!=="اللغة الأم")throw new Error("تغيير اسم المادة مع حفظ الارتباطات");
+  customSubject.active=false;if(curriculumSubjectOptions().some(item=>item.subjectId===customSubject.id))throw new Error("إيقاف المادة يجب أن يخفيها من الاختيارات الجديدة");if(!validateClassSubjectConfiguration([{subject:"اللغة الأم",teacherId:"t1",weeklyCount:30}],30,30,state.teachers,1).error)throw new Error("منع تخصيص مادة متوقفة");customSubject.active=true;
+  if(!validateClassSubjectConfiguration([{subject:"الرياضيات",teacherId:"t1",weeklyCount:30}],30,30,state.teachers,2).error)throw new Error("منع ربط المادة بصف غير مخصص لها");
+  const preservedCount=state.subjects.length;state.subjectsInitialized=false;ensureSubjectRegistry();if(state.subjects.length<preservedCount)throw new Error("الحفاظ على سجل المواد المستورد");
   state.classes=[];ensurePrimaryClasses();
-  if(state.classes.length!==6||state.classes.some(cls=>cls.subjectAssignments.length!==10))throw new Error("التعبئة التلقائية للمواد العشر في الصفوف الستة");
+  if(state.classes.length!==6||state.classes.some(cls=>cls.subjectAssignments.length!==activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1).length))throw new Error("ربط مواد الصفوف وفق سجل المواد الديناميكي");
   state.classes=[{id:"c1",grade:"الأول",weeklyTarget:30,subjectAssignments:subjectConfig.rows,subjectQuotas:Object.fromEntries(subjectConfig.activeRows.map(row=>[row.subject,row.weeklyCount]))}];
   state.releases=[{teacherId:"t1",days:[2],shift:"اليوم كاملاً"}];
   state.schedule={"صباحي|c1|0|1|slot":{teacherId:"t1",subject:"الرياضيات"}};
   if(teacherScheduleSummary("t1").count!==1||teacherScheduleSummary("t1").subjects!=="الرياضيات")throw new Error("احتساب حصص المعلم من الجدول");
   if(!validateScheduleAssignment({key:"صباحي|c1|0|1|other",shift:"صباحي",classId:"c1",day:0,period:1,subject:"العلوم",teacherId:"t1"}).hard)throw new Error("تعارض المعلم");
   if(!validateScheduleAssignment({key:"صباحي|c1|2|2|slot",shift:"صباحي",classId:"c1",day:2,period:2,subject:"الرياضيات",teacherId:"t1"}).hard)throw new Error("التفريغ");
+  const fourWeekRows=[
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-07",score:10},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-08",score:6},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-14",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-15",score:10},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-21",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-22",score:4},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"يومي",date:"2026-09-29",score:6}
+  ];
+  state.grades=fourWeekRows;
+  const fourWeekSummary=summaryForStudent("four-week","الرياضيات","2026-09");
+  if(JSON.stringify(fourWeekSummary.weekly)!==JSON.stringify(7.5)||fourWeekSummary.monthly!==7.5)throw new Error("يجب احتساب الشهري من متوسط الأسابيع الأربعة (9، 7، 9، 5)");
+  const fourWeekRegister=monthlyRegisterData("four-week","الرياضيات","2026-09")[0];
+  if(JSON.stringify(fourWeekRegister.weekly)!==JSON.stringify([9,7,9,5])||fourWeekRegister.monthly!==7.5)throw new Error("توحيد الأسابيع الأربعة في سجل الصف الأول");
+  const explicitWeekRows=[...fourWeekRows,
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-07",score:8},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-14",score:6},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-21",score:10},
+    {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-28",score:4}
+  ];
+  state.grades=explicitWeekRows;
+  const explicitWeekCheck={summary:summaryForStudent("four-week","الرياضيات","2026-09"),register:monthlyRegisterData("four-week","الرياضيات","2026-09")[0]};
+  if(explicitWeekCheck.summary.monthly!==7||JSON.stringify(explicitWeekCheck.register.weekly)!==JSON.stringify([8,6,10,4]))throw new Error("يجب اعتماد التقييم الأسبوعي المسجل عند توفره");
+  if(average([null,undefined,"",8,10])!==9)throw new Error("القيم المفقودة لا تُحسب صفراً ضمن المتوسط");
+  const monthlyOverrideRows=[...fourWeekRows,{studentId:"four-week",subject:"الرياضيات",assessment:"شهري",date:"2026-09-30",score:6}];
+  state.grades=monthlyOverrideRows;
+  const monthlyOverride=summaryForStudent("four-week","الرياضيات","2026-09").monthly;
+  if(monthlyOverride!==6)throw new Error("الحفاظ على التقييم الشهري اليدوي المسجل");
+  const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
+  if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
+  for(const expected of ["٩","٧","٥"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
+  state.grades=fourWeekRows;
+  const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
+  if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,5])||registerRow.monthly!==7.5)throw new Error("مطابقة سجل الصف الأول مع الحساب الشهري");
+
+
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
   if(summaryForStudent("s1","الرياضيات","2026-09").monthly!==9)throw new Error("متوسط الدرجات");
   state.homework={"2026-09-01|c1|الرياضيات":{s1:{notebook:true,workbook:true}},"2026-09-02|c1|الرياضيات":{s1:{notebook:true,workbook:false}}};
@@ -88,12 +328,55 @@ const result=vm.runInContext(`(()=>{
   return {morningEnd:morning[5].end,eveningEnd:evening[5].end,grade:9,homework:75,imported:imported.length};
 })()`,context);
 
+
+const dailySaveIntegration=vm.runInContext(`(()=>{
+  navigate=()=>{};persist=()=>{};
+  state.grades=[];state.attendance={};state.homework={};state.behavior=[];state.operations=[];state.notifications=[];
+  const student={id:"daily-score-test",classId:"c1",fullName:"تلميذ اختبار"};
+  const pupils=[student],cls={grade:"الأول"};
+  const session={date:"2026-12-13",classId:"c1",notebookRequired:true,activityRequired:true,behaviorEnabled:true,records:{}};
+  saveDailyInspection({session,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:5,skill:"قراءة الكلمات",notebookCompleted:true,activityCompleted:true,behavior:"يحتاج متابعة",note:"اختبار"});
+  const record=session.records[student.id],grade=state.grades[0],behavior=state.behavior[0],homework=state.homework["2026-12-13|c1|اللغة العربية (القراءة الجديدة)"][student.id];
+  if(record.dailyTotal!==9||record.dailyBaseScore!==5||record.attendanceScore!==1||grade.score!==9||grade.maxScore!==9)throw new Error("حفظ مكونات التقييم اليومي");
+  if(!homework.notebook||!homework.workbook||behavior.points!==0)throw new Error("حفظ الواجب ومنع خصم السلوك");
+  const one={date:"2026-12-13",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};
+  saveDailyInspection({session:one,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});
+  if(one.records[student.id].availableDailyScore!==7||one.records[student.id].dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
+  return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:one.records[student.id].dailyTotal};
+})()`,context);
+if(dailySaveIntegration.bothHomeworkTotal!==9||dailySaveIntegration.attendance!==1||dailySaveIntegration.behaviorPoints!==0||dailySaveIntegration.oneHomeworkTotal!==7)throw new Error("اختبار تكامل حفظ التفقد");
+
 context.salt=webcrypto.getRandomValues(new Uint8Array(16));context.iv=webcrypto.getRandomValues(new Uint8Array(12));
 const key=await vm.runInContext(`backupKey("strong-pass",salt)`,context);
 const raw=new TextEncoder().encode('{"students":[]}');const encrypted=await webcrypto.subtle.encrypt({name:"AES-GCM",iv:context.iv},key,raw);const decrypted=await webcrypto.subtle.decrypt({name:"AES-GCM",iv:context.iv},key,encrypted);
 if(new TextDecoder().decode(decrypted)!=='{"students":[]}')throw new Error("تشفير النسخة الاحتياطية");
-const accountRecord=await vm.runInContext(`createSecretRecord("test-password",1000)`,context);
-context.accountRecord=accountRecord;
-if(!await vm.runInContext(`verifySecret("test-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("حماية كلمة المرور");
-if(await vm.runInContext(`verifySecret("wrong-password",accountRecord.hash,accountRecord.salt,accountRecord.iterations)`,context))throw new Error("رفض كلمة المرور الخاطئة");
+// اختبارات إنشاء حساب محلي أزيلت مع إلغاء تسجيل الدخول المحلي نهائياً.
 console.log("تم اجتياز اختبارات المنطق والتشفير",result);
+
+// Cloud account registration and password recovery requirements.
+if(!cloudAuthSyncJS.includes("first_name: first")||!cloudAuthSyncJS.includes("last_name: second")||!cloudAuthSyncJS.includes("age: parsedAge"))throw new Error("بيانات الاسم والعمر يجب أن تحفظ في بيانات مستخدم Supabase");
+if(!cloudAuthSyncJS.includes("resetPasswordForEmail")||!cloudAuthSyncJS.includes("updateUser({ password: value })")||!cloudAuthSyncJS.includes("flow=recovery"))throw new Error("استعادة كلمة المرور يجب أن تستخدم البريد وتحديث كلمة مرور Supabase فعلياً");
+if(!applicationJS.includes('name="firstName"')||!applicationJS.includes('name="secondName"')||!applicationJS.includes('name="email" type="email"')||!applicationJS.includes('name="passwordConfirm"')||!applicationJS.includes('name="age"'))throw new Error("نموذج إنشاء الحساب لا يحتوي الاسم والبريد الإلكتروني والعمر وتأكيد الرمز");
+if(!applicationJS.includes('id="auth-forgot"')||!applicationJS.includes("sendPasswordReset(values.email)")||!applicationJS.includes("updatePassword(values.password)"))throw new Error("واجهة نسيان كلمة المرور أو تحديثها غير مربوطة بالخدمة");
+// Classroom welcome intro and accessible skip path before the sign-in screen.
+if(!applicationJS.includes("function renderWelcomeIntro(onComplete = () => {})")||!applicationJS.includes('id="welcome-skip"')||!applicationJS.includes("renderWelcomeIntro(() =>"))throw new Error("الشاشة الترحيبية أو زر تخطي المشهد غير مربوطين ببوابة الدخول");
+if(!stylesheetCSS.includes(".welcome-stage.is-focus .welcome-board")||!stylesheetCSS.includes("@keyframes teacher-enter")||!stylesheetCSS.includes("@keyframes bag-set-down")||!stylesheetCSS.includes("@keyframes pointer-raise"))throw new Error("حركات مشهد دخول المعلم والسبورة غير موجودة");
+if(!stylesheetCSS.includes("Refined sign-in screen")||!stylesheetCSS.includes(".auth-card{position:relative"))throw new Error("تنسيق واجهة الدخول على السبورة غير موجود");
+
+if(!applicationJS.includes("window.__welcomeIntroCancel?.()")||!applicationJS.includes("window.__welcomeCaptionTimers"))throw new Error("يجب إلغاء مؤقتات الترحيب عند الانتقال للدخول لمنع تداخل الشاشات");
+if(!applicationJS.includes('class="welcome-board-fields"')||!applicationJS.includes("البريد الإلكتروني</span><span>الرمز السري"))throw new Error("يجب إظهار حقول الدخول التوضيحية على السبورة");
+if(!applicationJS.includes("دخول بالبريد الإلكتروني"))throw new Error("زر الدخول بالبريد الإلكتروني غير واضح في الواجهة");
+if(!stylesheetCSS.includes(".welcome-board-fields{")||!stylesheetCSS.includes(".welcome-bag{left:25%}"))throw new Error("تفاصيل السبورة ووضع الحقيبة على الطاولة غير مكتملة");
+
+
+// Arabic grade-one letter lessons: curriculum order, six sessions, pupil-scoped persistence.
+const letterManifest=JSON.parse(fs.readFileSync(path.join(root,"curriculum/arabic-grade-1-letter-lessons.json"),"utf8"));
+const letterLessonUI=fs.readFileSync(path.join(root,"curriculum-letter-lessons.js"),"utf8");
+const expectedBookLetters=["ب","م","د","ف","ر","س","ن","ت","ة","و","ي","ق","ل","ط","ع","ح","ش","ز","ج","ص","أ","ض","خ","ث","ك","غ","هـ","ذ","ظ"];
+if(letterManifest.letters.length!==expectedBookLetters.length||letterManifest.letters.some((item,index)=>item.letter!==expectedBookLetters[index]))throw new Error("ترتيب دروس الحروف لا يطابق تسلسل كتاب القراءة");
+if(letterManifest.letters.some(item=>item.sessions?.length!==6||!Number.isInteger(item.readingBook?.printedPage)))throw new Error("كل حرف يجب أن يتضمن ست حصص ورقم الصفحة المطبوعة");
+if(!letterManifest.bookStructure?.warmup||letterManifest.bookStructure.warmup.printedPages.start!==7||letterManifest.bookStructure.warmup.printedPages.end!==16)throw new Error("صفحات التهيئة غير معرفة في فهرس الكتاب");
+if(!applicationJS.includes("window.getArabicLetterLessonStudents")||!applicationJS.includes("window.setArabicLetterLessonSession")||!applicationJS.includes("curriculumLetterProgress: {}"))throw new Error("تقدم الحصص يجب أن يُحفظ ضمن حالة التطبيق لكل تلميذ");
+if(!letterLessonUI.includes("getArabicLetterLessonProgress")||!letterLessonUI.includes("setArabicLetterLessonSession")||!letterLessonUI.includes("letter-lesson-student"))throw new Error("واجهة متابعة الحصص لا تستخدم سجل التلميذ");
+if(!applicationJS.includes("window.openArabicLetterBookPage")||!applicationJS.includes("requestedPage"))throw new Error("فتح صفحة الدرس داخل قارئ PDF غير مربوط");
+console.log("تم اجتياز اختبارات خطة الحروف وربط تقدم التلميذ");

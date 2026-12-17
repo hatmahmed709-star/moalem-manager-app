@@ -2,7 +2,11 @@ package com.alkadisiya.moalem;
 
 import android.Manifest;
 import android.app.Activity;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.Context;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -12,11 +16,24 @@ import android.os.Bundle;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.Settings;
+import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import android.util.Log;
 import android.widget.Toast;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -25,6 +42,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayOutputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -54,13 +73,19 @@ public class MainActivity extends Activity {
     private static final int VOICE_NOTE_REQUEST = 905;
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
+    private static final String GOOGLE_WEB_CLIENT_ID = "16440264535-n11gvg0qknsk6iobak7ilqvhpjtdkqau.apps.googleusercontent.com";
+    private static final String GOOGLE_AUTH_TAG = "MoalemGoogleAuth";
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
+    private volatile String pendingOAuthCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installCrashDiagnostics();
+        showPreviousCrashIfAny();
+        pendingOAuthCallback = validatedOAuthCallback(getIntent());
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 902);
         }
@@ -101,6 +126,163 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+
+    private void installCrashDiagnostics() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try {
+                StringWriter writer = new StringWriter();
+                error.printStackTrace(new PrintWriter(writer));
+                getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE)
+                        .edit()
+                        .putString("last_exception", error.getClass().getName() + ": " + String.valueOf(error.getMessage()))
+                        .putString("last_stack", writer.toString())
+                        .putLong("last_time", System.currentTimeMillis())
+                        .apply();
+                Log.e("MoalemCrash", "Uncaught application exception on thread " + thread.getName(), error);
+            } catch (Throwable ignored) { }
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
+    private void showPreviousCrashIfAny() {
+        android.content.SharedPreferences prefs = getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE);
+        String message = prefs.getString("last_exception", null);
+        if (message != null && !message.isEmpty()) {
+            Toast.makeText(this, "تشخيص التوقف السابق: " + message, Toast.LENGTH_LONG).show();
+            Log.e("MoalemCrash", "Previous crash: " + message + "\\n" + prefs.getString("last_stack", ""));
+            prefs.edit().remove("last_exception").remove("last_stack").remove("last_time").apply();
+        }
+    }
+
+    private void beginNativeGoogleSignIn() {
+        try {
+            Log.i(GOOGLE_AUTH_TAG, "Google sign-in requested");
+            CredentialManager manager = CredentialManager.create(getApplicationContext());
+            requestGoogleCredential(manager, true);
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Unable to initialize Credential Manager", error);
+            reportNativeGoogleError("تعذر تشغيل تسجيل Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
+        }
+    }
+
+    private void requestGoogleCredential(CredentialManager manager, boolean authorizedOnly) {
+        try {
+            Log.i(GOOGLE_AUTH_TAG, "Building Google credential request; authorizedOnly=" + authorizedOnly);
+            GetGoogleIdOption option = new GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(authorizedOnly)
+                    .setServerClientId(GOOGLE_WEB_CLIENT_ID)
+                    .build();
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build();
+            Handler mainHandler = new Handler(Looper.getMainLooper());
+            manager.getCredentialAsync(
+                    this,
+                    request,
+                    new CancellationSignal(),
+                    command -> mainHandler.post(command),
+                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                        @Override
+                        public void onResult(GetCredentialResponse result) {
+                            try {
+                                handleGoogleCredential(result);
+                            } catch (Throwable failure) {
+                                Log.e(GOOGLE_AUTH_TAG, "Credential result handling failed", failure);
+                                reportNativeGoogleError("تعذر معالجة حساب Google: " + failure.getClass().getSimpleName());
+                            }
+                        }
+
+                        @Override
+                        public void onError(GetCredentialException error) {
+                            try {
+                                if (authorizedOnly && error instanceof NoCredentialException) {
+                                    requestGoogleCredential(manager, false);
+                                    return;
+                                }
+                                Log.e(GOOGLE_AUTH_TAG, "Credential Manager returned an error", error);
+                                reportNativeGoogleError(error instanceof NoCredentialException
+                                        ? "لم يُعثر على حساب Google مسجل على هذا الجهاز."
+                                        : error.getClass().getSimpleName() + (error.getMessage() == null ? "" : ": " + error.getMessage()));
+                            } catch (Throwable failure) {
+                                Log.e(GOOGLE_AUTH_TAG, "Credential error callback failed", failure);
+                                reportNativeGoogleError("تعذر إكمال نافذة Google: " + failure.getClass().getSimpleName());
+                            }
+                        }
+                    });
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Credential request failed before callback", error);
+            reportNativeGoogleError("تعذر فتح نافذة حساب Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
+        }
+    }
+
+    private void handleGoogleCredential(GetCredentialResponse response) {
+        try {
+            Credential credential = response.getCredential();
+            if (!(credential instanceof CustomCredential)
+                    || !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                reportNativeGoogleError("نوع بيانات حساب Google المستلم غير مدعوم.");
+                return;
+            }
+            GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
+                    ((CustomCredential) credential).getData());
+            String idToken = googleCredential.getIdToken();
+            if (idToken == null || idToken.trim().isEmpty()) {
+                reportNativeGoogleError("لم يُرجع Google رمز تحقق صالحاً.");
+                return;
+            }
+            reportNativeGoogleToken(idToken);
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Google ID token extraction failed", error);
+            reportNativeGoogleError("تعذر قراءة حساب Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
+        }
+    }
+
+    private void reportNativeGoogleToken(String token) {
+        String script = "window.MoalemCloud&&window.MoalemCloud.handleNativeGoogleToken("
+                + JSONObject.quote(token) + ").catch(function(e){window.MoalemCloud.handleNativeGoogleError(e&&e.message||'تعذر إكمال تسجيل الدخول بحساب Google.');});";
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    private void reportNativeGoogleError(String message) {
+        String safeMessage = message == null || message.trim().isEmpty()
+                ? "تعذر تسجيل الدخول بحساب Google." : message;
+        String script = "window.MoalemCloud&&window.MoalemCloud.handleNativeGoogleError("
+                + JSONObject.quote(safeMessage) + ");";
+        runOnUiThread(() -> {
+            Toast.makeText(MainActivity.this, safeMessage, Toast.LENGTH_LONG).show();
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    private String validatedOAuthCallback(Intent intent) {
+        if (intent == null || intent.getData() == null) return null;
+        Uri uri = intent.getData();
+        if (!"com.alkadisiya.moalem".equals(uri.getScheme())
+                || !"auth".equals(uri.getHost())
+                || !"/callback".equals(uri.getPath())) return null;
+        return uri.toString();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String callback = validatedOAuthCallback(intent);
+        if (callback == null) return;
+        pendingOAuthCallback = callback;
+        if (webView != null) {
+            webView.post(() -> webView.evaluateJavascript(
+                    "if(window.MoalemCloud&&window.MoalemCloud.consumeNativeCallback){window.MoalemCloud.consumeNativeCallback();}",
+                    null));
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -111,7 +293,7 @@ public class MainActivity extends Activity {
                     if (output == null) throw new IllegalStateException("No output stream");
                     output.write(pendingFileContent.getBytes(StandardCharsets.UTF_8));
                     saved = true;
-                    Toast.makeText(this, "تم حفظ النسخة المشفّرة", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "تم حفظ ملف النسخة الاحتياطية", Toast.LENGTH_LONG).show();
                 } catch (Exception error) {
                     Toast.makeText(this, "تعذر حفظ النسخة", Toast.LENGTH_LONG).show();
                 }
@@ -147,6 +329,19 @@ public class MainActivity extends Activity {
 
     private class AppBridge {
         @JavascriptInterface
+        public String getLastCrashDiagnostic() {
+            android.content.SharedPreferences prefs = getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE);
+            return prefs.getString("last_stack", "");
+        }
+
+        @JavascriptInterface
+        public synchronized String consumeOAuthCallback() {
+            String value = pendingOAuthCallback;
+            pendingOAuthCallback = null;
+            return value == null ? "" : value;
+        }
+
+        @JavascriptInterface
         public void printPage() {
             runOnUiThread(() -> {
                 PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
@@ -163,6 +358,23 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void signInWithGoogle() {
+            try {
+                runOnUiThread(() -> {
+                    try {
+                        beginNativeGoogleSignIn();
+                    } catch (Throwable error) {
+                        Log.e(GOOGLE_AUTH_TAG, "Unhandled Google sign-in bridge failure", error);
+                        reportNativeGoogleError("تعذر بدء تسجيل Google: " + error.getClass().getSimpleName());
+                    }
+                });
+            } catch (Throwable error) {
+                Log.e(GOOGLE_AUTH_TAG, "Google JavaScript bridge invocation failed", error);
+                reportNativeGoogleError("تعذر الاتصال بمكوّن Google داخل التطبيق.");
+            }
+        }
+
+        @JavascriptInterface
         public void openExternal(String url) {
             runOnUiThread(() -> {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
@@ -173,6 +385,40 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void syncBellSchedule(String json) {
             BellScheduler.sync(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
+        public void saveImageToGallery(String dataUrl, String filename) {
+            if (Build.VERSION.SDK_INT < 29) {
+                reportGallerySave(false, "حفظ الصور المباشر يتطلب Android 10 أو أحدث.");
+                return;
+            }
+            new Thread(() -> {
+                Uri imageUri = null;
+                try {
+                    String encoded = dataUrl != null && dataUrl.contains(",") ? dataUrl.substring(dataUrl.indexOf(",") + 1) : "";
+                    byte[] imageBytes = Base64.decode(encoded, Base64.DEFAULT);
+                    if (imageBytes.length == 0) throw new IllegalArgumentException("الصورة فارغة");
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Images.Media.DISPLAY_NAME, filename == null || filename.trim().isEmpty() ? "moalem-page.png" : filename);
+                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Moalem");
+                    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+                    imageUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    if (imageUri == null) throw new IllegalStateException("تعذر إنشاء ملف الصورة");
+                    try (OutputStream output = getContentResolver().openOutputStream(imageUri)) {
+                        if (output == null) throw new IllegalStateException("تعذر فتح ملف الصورة");
+                        output.write(imageBytes);
+                    }
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(imageUri, ready, null, null);
+                    reportGallerySave(true, null);
+                } catch (Exception error) {
+                    if (imageUri != null) getContentResolver().delete(imageUri, null, null);
+                    reportGallerySave(false, error.getMessage());
+                }
+            }).start();
         }
 
         @JavascriptInterface
@@ -268,6 +514,12 @@ public class MainActivity extends Activity {
         String value = Base64.encodeToString(text.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String message = error == null ? "null" : "\"" + error.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
         webView.post(() -> webView.evaluateJavascript("window.__voiceNoteResult(\"" + value + "\"," + message + ")", null));
+    }
+
+    private void reportGallerySave(boolean success, String error) {
+        String message = error == null ? "null" : JSONObject.quote(error);
+        webView.post(() -> webView.evaluateJavascript(
+                "window.__gallerySaveResult&&window.__gallerySaveResult(" + success + "," + message + ")", null));
     }
 
     private void reportBackupSave(boolean success) {

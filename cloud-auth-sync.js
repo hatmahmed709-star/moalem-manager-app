@@ -1,0 +1,757 @@
+(function () {
+  "use strict";
+
+  const SUPABASE_URL = "https://ezhaviwnuruiquzfvumb.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_4fssVggmt8N8w1oXjRCEww_yfOYqrkT5_SfZ_a";
+  const REDIRECT_URL = "com.alkadisiya.moalem://auth/callback";
+  const META_PREFIX = "moalem_sync_meta_v1_";
+  const PENDING_PREFIX = "moalem_sync_pending_v1_";
+  const PENDING_VERSION_KEY = "moalem_sync_pending_version_v1_";
+  const CONFLICT_PREFIX = "moalem_sync_conflict_v1_";
+  const FILE_DELETE_PREFIX = "moalem_sync_file_deletions_v1_";
+  const FILE_MARKER_PREFIX = "moalem_sync_files_v1_";
+  const CURRICULUM_BUCKET = "moalem-curriculum";
+  const DEVICE_KEY = "moalem_sync_device_v1";
+  const AUTH_STORAGE_KEY = "moalem_supabase_auth_v1";
+
+  let client = null;
+  let syncTimer = null;
+  let activeUserId = null;
+  let syncing = false;
+  let syncRequested = false;
+  let syncWaiters = [];
+  let filesSyncing = false;
+  let filesSyncRequested = false;
+  let lastStatus = {
+    state: "غير متصل",
+    lastSuccessAt: "",
+    pending: false,
+    conflict: null,
+    lastError: ""
+  };
+
+  function getClient() {
+    if (client) return client;
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      throw new Error("تعذر تحميل مكتبة الاتصال الآمن. تحقق من تحديث التطبيق.");
+    }
+    client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        flowType: "pkce",
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+        storageKey: AUTH_STORAGE_KEY,
+        storage: window.localStorage
+      },
+      global: {
+        clientInfo: { via: "moalem-manager-android/2.6.0" },
+        fetch: (input, init = {}) => {
+          const requestUrl = typeof input === "string" ? input : input?.url || "";
+          const timeoutMs = requestUrl.includes("/storage/v1/object") ? 120000 : 15000;
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), timeoutMs);
+          const callerSignal = init.signal || input?.signal;
+          const abortFromCaller = () => controller.abort();
+          if (callerSignal) {
+            if (callerSignal.aborted) controller.abort();
+            else callerSignal.addEventListener("abort", abortFromCaller, { once: true });
+          }
+          return fetch(input, { ...init, signal: controller.signal }).finally(() => {
+            clearTimeout(timeout);
+            callerSignal?.removeEventListener("abort", abortFromCaller);
+          });
+        }
+      }
+    });
+    return client;
+  }
+
+  function emitStatus(patch) {
+    lastStatus = { ...lastStatus, ...patch };
+    try {
+      window.dispatchEvent(new CustomEvent("moalem-sync-status", { detail: getStatus() }));
+    } catch (_) {}
+  }
+
+  function getStatus() {
+    return { ...lastStatus, online: navigator.onLine !== false };
+  }
+
+  function userKey(prefix, userId) {
+    return prefix + String(userId || "");
+  }
+
+  function getMeta(userId) {
+    try {
+      return JSON.parse(localStorage.getItem(userKey(META_PREFIX, userId)) || "null") || {
+        initialized: false,
+        revision: 0,
+        lastSuccessAt: ""
+      };
+    } catch (_) {
+      return { initialized: false, revision: 0, lastSuccessAt: "" };
+    }
+  }
+
+  function setMeta(userId, values, syncedGeneration = null) {
+    const next = { ...getMeta(userId), ...values };
+    localStorage.setItem(userKey(META_PREFIX, userId), JSON.stringify(next));
+    const pendingKey = userKey(PENDING_PREFIX, userId);
+    const currentGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    const hasNewerChanges = syncedGeneration !== null && currentGeneration !== syncedGeneration;
+    if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
+    else localStorage.removeItem(pendingKey);
+    if (activeUserId === userId) window.MoalemApp?.markCloudInitialized?.();
+    emitStatus({
+      state: hasNewerChanges ? "تغييرات أحدث بانتظار المزامنة" : "تمت المزامنة",
+      pending: hasNewerChanges,
+      conflict: null,
+      lastError: "",
+      lastSuccessAt: next.lastSuccessAt || new Date().toISOString()
+    });
+  }
+
+  function getDeviceId() {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : "device-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  }
+
+  function cleanPayload(source) {
+    const payload = JSON.parse(JSON.stringify(source || {}));
+    if (payload.settings) {
+      delete payload.settings.telegramBotToken;
+      delete payload.settings.geminiApiKey;
+      delete payload.settings.backendPassword;
+      delete payload.settings.serviceRoleKey;
+    }
+    delete payload.security;
+    return payload;
+  }
+
+  async function sha256(value) {
+    if (!window.crypto || !window.crypto.subtle) return "";
+    const bytes = new TextEncoder().encode(value);
+    const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  function readCachedSession() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || "null");
+      return stored && stored.access_token && stored.user ? stored : stored?.currentSession || stored?.session || null;
+    } catch (_) { return null; }
+  }
+
+  async function currentSession() {
+    const { data, error } = await getClient().auth.getSession();
+    if (data && data.session) return data.session;
+    const cached = readCachedSession();
+    const networkFailure = error && (error.name === "AuthRetryableFetchError" || error.name === "AbortError" || /fetch|network|timeout|connection|abort/i.test(error.message || ""));
+    if (cached && (navigator.onLine === false || networkFailure)) return cached;
+    if (error) throw error;
+    return null;
+  }
+
+  async function signInWithGoogle() {
+    if (window.Android && typeof window.Android.signInWithGoogle === "function") {
+      window.Android.signInWithGoogle();
+      return;
+    }
+    const { data, error } = await getClient().auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: REDIRECT_URL,
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" }
+      }
+    });
+    if (error) throw error;
+    if (!data || !data.url) throw new Error("لم يُنشئ مزود Google رابط تسجيل الدخول.");
+    window.location.href = data.url;
+  }
+
+  async function handleNativeGoogleToken(idToken) {
+    const token = String(idToken || "").trim();
+    if (!token) throw new Error("لم يصل رمز Google إلى التطبيق.");
+    const { data, error } = await getClient().auth.signInWithIdToken({
+      provider: "google",
+      token
+    });
+    if (error) throw error;
+    window.dispatchEvent(new CustomEvent("moalem-native-google-signed-in", {
+      detail: { user: data?.user || data?.session?.user || null }
+    }));
+    return data;
+  }
+
+  function handleNativeGoogleError(message) {
+    const error = String(message || "تعذر تسجيل الدخول بحساب Google.");
+    window.dispatchEvent(new CustomEvent("moalem-auth-error", { detail: { message: error } }));
+    console.error("Native Google sign-in:", error);
+  }
+
+  async function signUp({ firstName, secondName, age, fullName, email, password }) {
+    const first = String(firstName || "").trim();
+    const second = String(secondName || "").trim();
+    const displayName = [first, second].filter(Boolean).join(" ") || String(fullName || "").trim();
+    const parsedAge = Number(age);
+    if (!first || !second) throw new Error("يرجى إدخال الاسم الأول والاسم الثاني.");
+    if (!Number.isInteger(parsedAge) || parsedAge < 1) throw new Error("أدخل عمراً صحيحاً بالأرقام.");
+    const { data, error } = await getClient().auth.signUp({
+      email: String(email || "").trim(),
+      password: String(password || ""),
+      options: { data: { first_name: first, last_name: second, full_name: displayName, age: parsedAge }, emailRedirectTo: REDIRECT_URL }
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function signInWithPassword({ email, password }) {
+    const { data, error } = await getClient().auth.signInWithPassword({
+      email: String(email || "").trim(),
+      password: String(password || "")
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function sendPasswordReset(email) {
+    const address = String(email || "").trim();
+    if (!address) throw new Error("أدخل البريد الإلكتروني أولاً.");
+    const { data, error } = await getClient().auth.resetPasswordForEmail(address, { redirectTo: REDIRECT_URL + "?flow=recovery" });
+    if (error) throw error;
+    return data;
+  }
+
+  async function updatePassword(password) {
+    const value = String(password || "");
+    if (value.length < 6) throw new Error("الرمز السري يجب أن يتكون من ستة أحرف على الأقل.");
+    const { data, error } = await getClient().auth.updateUser({ password: value });
+    if (error) throw error;
+    try { sessionStorage.removeItem("moalem_password_recovery"); } catch (_) {}
+    return data;
+  }
+
+  async function refreshUser() {
+    const { data, error } = await getClient().auth.getUser();
+    if (error) throw error;
+    return data.user;
+  }
+
+  async function signOut() {
+    const { error } = await getClient().auth.signOut();
+    if (error) throw error;
+  }
+
+  async function handleNativeAuthCallback(rawUrl) {
+    const url = new URL(String(rawUrl || ""));
+    const providerError = url.searchParams.get("error_description") || url.searchParams.get("error");
+    if (providerError) throw new Error(providerError.replace(/\+/g, " "));
+    const code = url.searchParams.get("code");
+    if (!code) throw new Error("لم يصل رمز إكمال تسجيل الدخول.");
+    const isRecovery = url.searchParams.get("flow") === "recovery";
+    if (isRecovery) { try { sessionStorage.setItem("moalem_password_recovery", "1"); } catch (_) {} }
+    const { data, error } = await getClient().auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    if (isRecovery) window.dispatchEvent(new CustomEvent("moalem-password-recovery"));
+    else window.dispatchEvent(new CustomEvent("moalem-auth-callback-complete", { detail: { user: data.session && data.session.user } }));
+    return data.session;
+  }
+
+  function consumeNativeCallback() {
+    try {
+      if (window.Android && typeof window.Android.consumeOAuthCallback === "function") {
+        const url = window.Android.consumeOAuthCallback();
+        if (url) handleNativeAuthCallback(url).catch(error => {
+          window.dispatchEvent(new CustomEvent("moalem-auth-error", { detail: { message: error.message } }));
+        });
+      }
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent("moalem-auth-error", { detail: { message: error.message } }));
+    }
+  }
+
+  function localState() {
+    return window.MoalemApp && typeof window.MoalemApp.getState === "function"
+      ? window.MoalemApp.getState()
+      : {};
+  }
+
+  function localHasData() {
+    return !!(window.MoalemApp && typeof window.MoalemApp.hasLocalData === "function" && window.MoalemApp.hasLocalData());
+  }
+
+  function applyCloudState(payload) {
+    if (!payload || typeof payload !== "object") throw new Error("بيانات السحابة غير صالحة.");
+    if (!window.MoalemApp || typeof window.MoalemApp.replaceState !== "function") {
+      throw new Error("لم تكتمل تهيئة التطبيق لاستعادة البيانات.");
+    }
+    const current = localState();
+    if (payload.settings && current.settings?.telegramBotToken) {
+      payload.settings.telegramBotToken = current.settings.telegramBotToken;
+    }
+    window.MoalemApp.replaceState(payload);
+  }
+
+  async function writeSnapshot(userId, payload, expectedRevision) {
+    const session = await currentSession();
+    if (!session?.user || session.user.id !== userId || activeUserId !== userId) {
+      throw new Error("تغير الحساب أثناء المزامنة؛ أُبقيت التغييرات محلياً.");
+    }
+    const serialized = JSON.stringify(payload);
+    const digest = await sha256(serialized);
+    const { data, error } = await getClient().rpc("sync_moalem_app_state", {
+      p_payload: payload,
+      p_expected_revision: expectedRevision,
+      p_device_id: getDeviceId(),
+      p_payload_sha256: digest
+    }, { headers: { Authorization: "Bearer " + session.access_token } });
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result || !result.status) throw new Error("لم يصل تأكيد واضح من خادم المزامنة.");
+    return result;
+  }
+
+  async function readRemoteState(userId) {
+    const { data, error } = await getClient()
+      .from("moalem_app_state")
+      .select("payload,revision,updated_at,payload_sha256")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    return data || null;
+  }
+
+  async function syncCurriculumFiles(userId, payload) {
+    const docs = [...(Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : []), ...(Array.isArray(payload?.curriculumArchive) ? payload.curriculumArchive : [])].filter((item,index,all)=>item&&item.id&&all.findIndex(row=>row?.id===item.id)===index);
+    const markerKey = userKey(FILE_MARKER_PREFIX, userId);
+    const deleteKey = userKey(FILE_DELETE_PREFIX, userId);
+    let markers = {};
+    let deletions = [];
+    try { markers = JSON.parse(localStorage.getItem(markerKey) || "{}") || {}; } catch (_) {}
+    try { deletions = JSON.parse(localStorage.getItem(deleteKey) || "[]") || []; } catch (_) {}
+
+    const failed = [];
+    if (deletions.length) {
+      const paths = deletions.map(id => userId + "/" + encodeURIComponent(id) + ".pdf");
+      const { error } = await getClient().storage.from(CURRICULUM_BUCKET).remove(paths);
+      if (error) failed.push("حذف ملفات PDF: " + error.message);
+      else {
+        deletions.forEach(id => delete markers[id]);
+        localStorage.removeItem(deleteKey);
+      }
+    }
+
+    for (const item of docs) {
+      const id = String(item.id);
+      const path = userId + "/" + encodeURIComponent(id) + ".pdf";
+      try {
+        const localFile = await window.MoalemApp.getCurriculumFile(id);
+        const marker = String(item.sizeBytes || localFile?.size || 0) + "|" + String(item.uploadedAt || "");
+        if (localFile) {
+          if (markers[id] === marker) continue;
+          const { error } = await getClient().storage.from(CURRICULUM_BUCKET).upload(path, localFile, {
+            contentType: "application/pdf",
+            cacheControl: "3600",
+            upsert: true
+          });
+          if (error) throw error;
+          markers[id] = marker;
+        } else {
+          const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
+          if (error) throw error;
+          await window.MoalemApp.putCurriculumFile(id, data);
+          markers[id] = marker;
+        }
+      } catch (error) {
+        failed.push((item.title || item.fileName || id) + ": " + (error.message || "تعذر مزامنة الملف"));
+      }
+    }
+
+    localStorage.setItem(markerKey, JSON.stringify(markers));
+    return { total: docs.length, failed };
+  }
+
+  function finishSync(userId, payload, lastSuccessAt) {
+    if (activeUserId !== userId) return;
+    if (filesSyncing) {
+      filesSyncRequested = true;
+      return;
+    }
+    filesSyncing = true;
+    const docs = [...(Array.isArray(payload?.curriculumDocuments) ? payload.curriculumDocuments : []), ...(Array.isArray(payload?.curriculumArchive) ? payload.curriculumArchive : [])];
+    let pendingDeletes = [];
+    try { pendingDeletes = JSON.parse(localStorage.getItem(userKey(FILE_DELETE_PREFIX, userId)) || "[]") || []; } catch (_) {}
+    const hasFileWork = docs.length > 0 || pendingDeletes.length > 0;
+    emitStatus({
+      state: hasFileWork ? "تمت مزامنة بيانات المدرسة — جارٍ نقل ملفات PDF" : "تمت مزامنة البيانات",
+      pending: hasFileWork,
+      lastError: "",
+      lastSuccessAt: lastSuccessAt || new Date().toISOString()
+    });
+    (async () => {
+      try {
+        const files = await syncCurriculumFiles(userId, payload);
+        if (activeUserId !== userId) return;
+        const newerChangesPending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
+        if (files.failed.length || newerChangesPending) {
+          emitStatus({
+            state: files.failed.length ? "بيانات المدرسة متزامنة — بعض ملفات PDF معلّقة" : "تغييرات أحدث بانتظار المزامنة",
+            pending: true,
+            lastError: files.failed.length ? files.failed.slice(0, 3).join(" • ") : "هناك تعديلات أحدث من آخر دفعة مزامنة.",
+            lastSuccessAt: lastSuccessAt || new Date().toISOString()
+          });
+        } else {
+          emitStatus({
+            state: "تمت مزامنة البيانات والملفات",
+            pending: false,
+            conflict: null,
+            lastError: "",
+            lastSuccessAt: lastSuccessAt || new Date().toISOString()
+          });
+        }
+      } catch (error) {
+        emitStatus({
+          state: "تمت مزامنة البيانات — تعذرت مزامنة ملفات PDF",
+          pending: true,
+          lastError: error.message || "تعذر نقل ملفات الكتب.",
+          lastSuccessAt: lastSuccessAt || new Date().toISOString()
+        });
+      } finally {
+        filesSyncing = false;
+        if (filesSyncRequested) {
+          filesSyncRequested = false;
+          setTimeout(() => syncNow(), 500);
+        }
+      }
+    })();
+  }
+
+  async function ensureCurriculumFile(documentId) {
+    const session = await currentSession();
+    if (!session?.user) throw new Error("سجّل الدخول أولاً لتنزيل الكتاب.");
+    const id = String(documentId);
+    const localFile = await window.MoalemApp.getCurriculumFile(id);
+    if (localFile) return localFile;
+    const path = session.user.id + "/" + encodeURIComponent(id) + ".pdf";
+    const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
+    if (error) throw error;
+    await window.MoalemApp.putCurriculumFile(id, data);
+    const markerKey = userKey(FILE_MARKER_PREFIX, session.user.id);
+    let markers = {};
+    try { markers = JSON.parse(localStorage.getItem(markerKey) || "{}") || {}; } catch (_) {}
+    const item = (localState().curriculumDocuments || []).find(doc => String(doc.id) === id);
+    markers[id] = String(item?.sizeBytes || data.size || 0) + "|" + String(item?.uploadedAt || "");
+    localStorage.setItem(markerKey, JSON.stringify(markers));
+    return data;
+  }
+
+  async function queueCurriculumFileDeletion(documentId) {
+    const session = await currentSession();
+    if (!session?.user) return;
+    const key = userKey(FILE_DELETE_PREFIX, session.user.id);
+    let ids = [];
+    try { ids = JSON.parse(localStorage.getItem(key) || "[]") || []; } catch (_) {}
+    if (!ids.includes(String(documentId))) ids.push(String(documentId));
+    localStorage.setItem(key, JSON.stringify(ids));
+  }
+
+  function storeConflict(userId, localPayload, result) {
+    const conflict = {
+      localPayload,
+      serverPayload: result.server_payload || null,
+      serverRevision: Number(result.revision || 0),
+      createdAt: new Date().toISOString()
+    };
+    localStorage.setItem(userKey(CONFLICT_PREFIX, userId), JSON.stringify(conflict));
+    emitStatus({
+      state: "يوجد تعارض يحتاج مراجعة",
+      conflict,
+      pending: true,
+      lastError: "حُفظ الإصداران ولم تُستبدل بيانات أي جهاز."
+    });
+    return conflict;
+  }
+
+  async function syncNow() {
+    if (syncing) return waitForCurrentSync();
+    let session = null;
+    try { session = await currentSession(); }
+    catch (error) {
+      emitStatus({ state: "تعذر التحقق من الحساب", pending: true, lastError: error.message || "تعذر قراءة جلسة الحساب." });
+      return getStatus();
+    }
+    if (!session || !session.user) {
+      emitStatus({ state: "بانتظار تسجيل الدخول", pending: false });
+      return getStatus();
+    }
+    if (!activeUserId || activeUserId !== session.user.id) {
+      emitStatus({ state: "جارٍ تهيئة بيانات الحساب", pending: false });
+      return getStatus();
+    }
+    if (navigator.onLine === false) {
+      emitStatus({ state: "محفوظ محلياً — بانتظار الإنترنت", pending: true });
+      return getStatus();
+    }
+
+    const userId = session.user.id;
+    const conflictKey = userKey(CONFLICT_PREFIX, userId);
+    const existingConflict = localStorage.getItem(conflictKey);
+    if (existingConflict) {
+      let conflict = null;
+      try { conflict = JSON.parse(existingConflict); } catch (_) {}
+      emitStatus({ state: "يوجد تعارض يحتاج مراجعة", conflict, pending: true });
+      return getStatus();
+    }
+
+    if (syncing) return waitForCurrentSync();
+    syncing = true;
+    const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    emitStatus({ state: "جارٍ مزامنة البيانات", lastError: "" });
+    try {
+      const meta = getMeta(userId);
+      const localPayload = cleanPayload(localState());
+      const remote = await readRemoteState(userId);
+      if (activeUserId !== userId) return getStatus();
+
+      if (!meta.initialized) {
+        if (remote && !localHasData()) {
+          if (Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") !== syncGeneration) {
+            const latestPayload = cleanPayload(localState());
+            const firstWrite = await writeSnapshot(userId, latestPayload, 0);
+            if (firstWrite.status === "conflict") {
+              storeConflict(userId, latestPayload, firstWrite);
+              return getStatus();
+            }
+            setMeta(userId, {
+              initialized: true,
+              revision: Number(firstWrite.revision),
+              lastSuccessAt: firstWrite.updated_at || new Date().toISOString()
+            }, syncGeneration);
+            await finishSync(userId, latestPayload, firstWrite.updated_at);
+            return getStatus();
+          }
+          applyCloudState(remote.payload);
+          setMeta(userId, {
+            initialized: true,
+            revision: Number(remote.revision || 0),
+            lastSuccessAt: remote.updated_at || new Date().toISOString()
+          }, syncGeneration);
+          await finishSync(userId, remote.payload, remote.updated_at);
+          return getStatus();
+        }
+        const firstWrite = await writeSnapshot(userId, localPayload, 0);
+        if (firstWrite.status === "conflict") {
+          storeConflict(userId, localPayload, firstWrite);
+          return getStatus();
+        }
+        setMeta(userId, {
+          initialized: true,
+          revision: Number(firstWrite.revision),
+          lastSuccessAt: firstWrite.updated_at || new Date().toISOString()
+        }, syncGeneration);
+        await finishSync(userId, localPayload, firstWrite.updated_at);
+        return getStatus();
+      }
+
+      const pending = localStorage.getItem(userKey(PENDING_PREFIX, userId)) === "1";
+      if (pending || !remote || Number(remote.revision || 0) < Number(meta.revision || 0)) {
+        const result = await writeSnapshot(userId, localPayload, Number(meta.revision || 0));
+        if (result.status === "conflict") {
+          storeConflict(userId, localPayload, result);
+          return getStatus();
+        }
+        setMeta(userId, {
+          initialized: true,
+          revision: Number(result.revision),
+          lastSuccessAt: result.updated_at || new Date().toISOString()
+        }, syncGeneration);
+        await finishSync(userId, localPayload, result.updated_at);
+        return getStatus();
+      }
+
+      if (Number(remote.revision || 0) > Number(meta.revision || 0)) {
+        if (Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") !== syncGeneration) {
+          const latestPayload = cleanPayload(localState());
+          const result = await writeSnapshot(userId, latestPayload, Number(meta.revision || 0));
+          if (result.status === "conflict") {
+            storeConflict(userId, latestPayload, result);
+            return getStatus();
+          }
+          setMeta(userId, {
+            initialized: true,
+            revision: Number(result.revision),
+            lastSuccessAt: result.updated_at || new Date().toISOString()
+          }, syncGeneration);
+          await finishSync(userId, latestPayload, result.updated_at);
+          return getStatus();
+        }
+        applyCloudState(remote.payload);
+        setMeta(userId, {
+          initialized: true,
+          revision: Number(remote.revision),
+          lastSuccessAt: remote.updated_at || new Date().toISOString()
+        }, syncGeneration);
+        await finishSync(userId, remote.payload, remote.updated_at);
+        return getStatus();
+      }
+
+      await finishSync(userId, localPayload, remote.updated_at || meta.lastSuccessAt || "");
+      return getStatus();
+    } catch (error) {
+      const message = error && error.message ? error.message : "تعذر إكمال المزامنة.";
+      emitStatus({
+        state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تعذرت المزامنة",
+        pending: true,
+        lastError: message
+      });
+      return getStatus();
+    } finally {
+      syncing = false;
+      const waiters = syncWaiters.splice(0);
+      if (syncRequested) {
+        syncRequested = false;
+        setTimeout(() => {
+          syncNow().then(status => waiters.forEach(resolve => resolve(status))).catch(() => waiters.forEach(resolve => resolve(getStatus())));
+        }, 350);
+      } else {
+        waiters.forEach(resolve => resolve(getStatus()));
+      }
+    }
+  }
+
+  function setActiveUserId(userId) {
+    const nextUserId = userId ? String(userId) : null;
+    if (activeUserId && activeUserId !== nextUserId && syncing) syncRequested = true;
+    activeUserId = nextUserId;
+  }
+
+  function waitForCurrentSync() {
+    syncRequested = true;
+    return new Promise(resolve => syncWaiters.push(resolve));
+  }
+
+  function markPending() {
+    if (!activeUserId) return;
+    const generation = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") + 1;
+    localStorage.setItem(PENDING_VERSION_KEY, String(generation));
+    localStorage.setItem(userKey(PENDING_PREFIX, activeUserId), "1");
+    emitStatus({ state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تغييرات بانتظار المزامنة", pending: true });
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncNow(), 2200);
+  }
+
+  async function resolveConflict(choice) {
+    const session = await currentSession();
+    if (!session || !session.user) throw new Error("سجّل الدخول أولاً.");
+    const userId = session.user.id;
+    if (activeUserId !== userId) throw new Error("تغير الحساب؛ أعد فتح شاشة المزامنة.");
+    const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    const key = userKey(CONFLICT_PREFIX, userId);
+    const conflict = JSON.parse(localStorage.getItem(key) || "null");
+    if (!conflict) return getStatus();
+
+    if (choice === "cloud") {
+      if (!conflict.serverPayload) throw new Error("لا توجد نسخة سحابية متاحة لهذا التعارض.");
+      if (activeUserId !== userId) throw new Error("تغير الحساب أثناء معالجة التعارض.");
+      applyCloudState(conflict.serverPayload);
+      setMeta(userId, {
+        initialized: true,
+        revision: conflict.serverRevision,
+        lastSuccessAt: new Date().toISOString()
+      }, syncGeneration);
+      localStorage.removeItem(key);
+      await finishSync(userId, conflict.serverPayload, new Date().toISOString());
+      return getStatus();
+    }
+
+    if (choice === "local") {
+      const result = await writeSnapshot(userId, cleanPayload(localState()), conflict.serverRevision);
+      if (activeUserId !== userId) return getStatus();
+      if (result.status === "conflict") {
+        storeConflict(userId, cleanPayload(localState()), result);
+        return getStatus();
+      }
+      localStorage.removeItem(key);
+      setMeta(userId, {
+        initialized: true,
+        revision: Number(result.revision),
+        lastSuccessAt: result.updated_at || new Date().toISOString()
+      }, syncGeneration);
+      await finishSync(userId, localState(), result.updated_at);
+      return getStatus();
+    }
+    throw new Error("خيار معالجة التعارض غير معروف.");
+  }
+
+  function getConflict() {
+    currentSession().then(session => {
+      if (!session || !session.user) return;
+      const raw = localStorage.getItem(userKey(CONFLICT_PREFIX, session.user.id));
+      if (!raw) return;
+      try {
+        const conflict = JSON.parse(raw);
+        emitStatus({ state: "يوجد تعارض يحتاج مراجعة", conflict, pending: true });
+      } catch (_) {}
+    }).catch(() => {});
+  }
+
+  function init() {
+    const auth = getClient().auth;
+    auth.onAuthStateChange((event, session) => {
+      setTimeout(() => {
+        let recovering = false;
+        try { recovering = sessionStorage.getItem("moalem_password_recovery") === "1"; } catch (_) {}
+        if (recovering && event === "SIGNED_IN") window.dispatchEvent(new CustomEvent("moalem-password-recovery"));
+        else window.dispatchEvent(new CustomEvent("moalem-auth-state", { detail: { event, session } }));
+        if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session && session.user) getConflict();
+        if (event === "SIGNED_OUT") { setActiveUserId(null); emitStatus({ state: "غير متصل", pending: false, conflict: null, lastError: "" }); }
+      }, 0);
+    });
+
+    window.addEventListener("online", () => syncNow());
+    window.addEventListener("focus", () => syncNow());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") syncNow();
+    });
+    setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false) syncNow();
+    }, 60000);
+  }
+
+  window.MoalemCloud = {
+    init,
+    getClient,
+    getSession: currentSession,
+    setActiveUserId,
+    refreshUser,
+    signInWithGoogle,
+    handleNativeGoogleToken,
+    handleNativeGoogleError,
+    signUp,
+    signInWithPassword,
+    sendPasswordReset,
+    updatePassword,
+    signOut,
+    handleNativeAuthCallback,
+    consumeNativeCallback,
+    syncNow,
+    markPending,
+    getStatus,
+    getConflict,
+    resolveConflict,
+    queueCurriculumFileDeletion,
+    ensureCurriculumFile
+  };
+
+  try { init(); } catch (error) {
+    emitStatus({ state: "تعذر تهيئة الاتصال", lastError: error.message });
+  }
+})();
