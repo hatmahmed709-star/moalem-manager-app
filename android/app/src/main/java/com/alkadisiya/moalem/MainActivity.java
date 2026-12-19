@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private volatile String pendingOAuthCallback;
+    private static final String GOOGLE_DIAGNOSTICS_PREFS = "moalem_google_auth_diagnostics";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -157,8 +158,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void recordGoogleAuthDiagnostic(String stage, String detail, Throwable error) {
+        try {
+            StringBuilder entry = new StringBuilder();
+            entry.append(new java.util.Date()).append(" | ").append(stage);
+            if (detail != null && !detail.trim().isEmpty()) entry.append(" | ").append(detail);
+            if (error != null) {
+                entry.append(" | ").append(error.getClass().getName());
+                if (error.getMessage() != null) entry.append(": ").append(error.getMessage());
+            }
+            SharedPreferences prefs = getSharedPreferences(GOOGLE_DIAGNOSTICS_PREFS, MODE_PRIVATE);
+            String previous = prefs.getString("log", "");
+            String combined = previous.isEmpty() ? entry.toString() : previous + "\\n" + entry;
+            String[] lines = combined.split("\\\\n");
+            StringBuilder limited = new StringBuilder();
+            for (int i = Math.max(0, lines.length - 30); i < lines.length; i++) {
+                if (limited.length() > 0) limited.append("\\n");
+                limited.append(lines[i]);
+            }
+            prefs.edit().putString("log", limited.toString()).apply();
+            Log.i(GOOGLE_AUTH_TAG, entry.toString(), error);
+        } catch (Throwable ignored) { }
+    }
+
     private void beginNativeGoogleSignIn() {
         try {
+            recordGoogleAuthDiagnostic("START", "Google sign-in requested", null);
             Log.i(GOOGLE_AUTH_TAG, "Google sign-in requested");
             CredentialManager manager = CredentialManager.create(getApplicationContext());
             requestGoogleCredential(manager, true);
@@ -171,6 +196,7 @@ public class MainActivity extends Activity {
 
     private void requestGoogleCredential(CredentialManager manager, boolean authorizedOnly) {
         try {
+            recordGoogleAuthDiagnostic("REQUEST", "GetGoogleIdOption authorizedOnly=" + authorizedOnly, null);
             Log.i(GOOGLE_AUTH_TAG, "Building Google credential request; authorizedOnly=" + authorizedOnly);
             GetGoogleIdOption option = new GetGoogleIdOption.Builder()
                     .setFilterByAuthorizedAccounts(authorizedOnly)
@@ -188,6 +214,7 @@ public class MainActivity extends Activity {
                     new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                         @Override
                         public void onResult(GetCredentialResponse result) {
+                            recordGoogleAuthDiagnostic("CREDENTIAL_RESULT", "Credential Manager returned a result", null);
                             try {
                                 handleGoogleCredential(result);
                             } catch (Throwable failure) {
@@ -198,6 +225,7 @@ public class MainActivity extends Activity {
 
                         @Override
                         public void onError(GetCredentialException error) {
+                            recordGoogleAuthDiagnostic("CREDENTIAL_ERROR", error.getClass().getSimpleName(), error);
                             try {
                                 if (authorizedOnly && error instanceof NoCredentialException) {
                                     Log.i(GOOGLE_AUTH_TAG, "No authorized account; retrying with all Google accounts");
@@ -228,6 +256,7 @@ public class MainActivity extends Activity {
 
     private void requestGoogleButtonCredential(CredentialManager manager) {
         try {
+            recordGoogleAuthDiagnostic("FALLBACK_REQUEST", "GetSignInWithGoogleOption", null);
             Log.i(GOOGLE_AUTH_TAG, "Building explicit Sign in with Google request");
             GetSignInWithGoogleOption option =
                     new GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID).build();
@@ -243,6 +272,7 @@ public class MainActivity extends Activity {
                     new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
                         @Override
                         public void onResult(GetCredentialResponse result) {
+                            recordGoogleAuthDiagnostic("FALLBACK_RESULT", "Explicit Google credential returned", null);
                             try {
                                 handleGoogleCredential(result);
                             } catch (Throwable failure) {
@@ -253,6 +283,7 @@ public class MainActivity extends Activity {
 
                         @Override
                         public void onError(GetCredentialException error) {
+                            recordGoogleAuthDiagnostic("FALLBACK_ERROR", error.getClass().getSimpleName(), error);
                             Log.e(GOOGLE_AUTH_TAG, "Explicit Google sign-in flow failed", error);
                             reportNativeGoogleError("تعذر تسجيل الدخول بواسطة Google: "
                                     + error.getClass().getSimpleName()
@@ -276,11 +307,13 @@ public class MainActivity extends Activity {
             }
             GoogleIdTokenCredential googleCredential = GoogleIdTokenCredential.createFrom(
                     ((CustomCredential) credential).getData());
+            recordGoogleAuthDiagnostic("TOKEN_CREDENTIAL", "Google ID credential parsed", null);
             String idToken = googleCredential.getIdToken();
             if (idToken == null || idToken.trim().isEmpty()) {
                 reportNativeGoogleError("لم يُرجع Google رمز تحقق صالحاً.");
                 return;
             }
+            recordGoogleAuthDiagnostic("TOKEN_RECEIVED", "Google ID token received; length=" + idToken.length(), null);
             reportNativeGoogleToken(idToken);
         } catch (Throwable error) {
             Log.e(GOOGLE_AUTH_TAG, "Google ID token extraction failed", error);
@@ -414,6 +447,16 @@ public class MainActivity extends Activity {
                 }
             }
             return "";
+        }
+
+        @JavascriptInterface
+        public void logGoogleAuthDiagnostic(String detail) {
+            recordGoogleAuthDiagnostic("WEB_AUTH", detail, null);
+        }
+
+        @JavascriptInterface
+        public synchronized String getGoogleAuthDiagnostic() {
+            return getSharedPreferences(GOOGLE_DIAGNOSTICS_PREFS, MODE_PRIVATE).getString("log", "");
         }
 
         @JavascriptInterface
