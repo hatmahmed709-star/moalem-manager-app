@@ -32,6 +32,7 @@ import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialException;
 import androidx.credentials.exceptions.NoCredentialException;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
@@ -199,7 +200,13 @@ public class MainActivity extends Activity {
                         public void onError(GetCredentialException error) {
                             try {
                                 if (authorizedOnly && error instanceof NoCredentialException) {
+                                    Log.i(GOOGLE_AUTH_TAG, "No authorized account; retrying with all Google accounts");
                                     requestGoogleCredential(manager, false);
+                                    return;
+                                }
+                                if (!authorizedOnly && error instanceof NoCredentialException) {
+                                    Log.i(GOOGLE_AUTH_TAG, "No Google ID credential from account chooser; trying explicit Google sign-in flow");
+                                    requestGoogleButtonCredential(manager);
                                     return;
                                 }
                                 Log.e(GOOGLE_AUTH_TAG, "Credential Manager returned an error", error);
@@ -215,6 +222,46 @@ public class MainActivity extends Activity {
         } catch (Throwable error) {
             Log.e(GOOGLE_AUTH_TAG, "Credential request failed before callback", error);
             reportNativeGoogleError("تعذر فتح نافذة حساب Google: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
+        }
+    }
+
+    private void requestGoogleButtonCredential(CredentialManager manager) {
+        try {
+            Log.i(GOOGLE_AUTH_TAG, "Building explicit Sign in with Google request");
+            GetSignInWithGoogleOption option =
+                    new GetSignInWithGoogleOption.Builder(GOOGLE_WEB_CLIENT_ID).build();
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build();
+            Handler mainHandler = new Handler(Looper.getMainLooper());
+            manager.getCredentialAsync(
+                    this,
+                    request,
+                    new CancellationSignal(),
+                    command -> mainHandler.post(command),
+                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                        @Override
+                        public void onResult(GetCredentialResponse result) {
+                            try {
+                                handleGoogleCredential(result);
+                            } catch (Throwable failure) {
+                                Log.e(GOOGLE_AUTH_TAG, "Explicit Google sign-in result handling failed", failure);
+                                reportNativeGoogleError("تعذرت معالجة نتيجة تسجيل Google: " + failure.getClass().getSimpleName());
+                            }
+                        }
+
+                        @Override
+                        public void onError(GetCredentialException error) {
+                            Log.e(GOOGLE_AUTH_TAG, "Explicit Google sign-in flow failed", error);
+                            reportNativeGoogleError("تعذر تسجيل الدخول بواسطة Google: "
+                                    + error.getClass().getSimpleName()
+                                    + (error.getMessage() == null ? "" : " — " + error.getMessage()));
+                        }
+                    });
+        } catch (Throwable error) {
+            Log.e(GOOGLE_AUTH_TAG, "Unable to start explicit Google sign-in flow", error);
+            reportNativeGoogleError("تعذر فتح تسجيل Google المباشر: " + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " — " + error.getMessage()));
         }
     }
