@@ -337,8 +337,8 @@ public class MainActivity extends Activity {
             String stack = prefs.getString("last_stack", "");
             long time = prefs.getLong("last_time", 0L);
             if (!exception.isEmpty() || !stack.isEmpty()) {
-                diagnostic.append("Java exception: ").append(exception).append("\\n");
-                if (time > 0) diagnostic.append("Time: ").append(new java.util.Date(time)).append("\\n");
+                diagnostic.append("Java exception: ").append(exception).append("\n");
+                if (time > 0) diagnostic.append("Time: ").append(new java.util.Date(time)).append("\n");
                 diagnostic.append(stack);
                 return diagnostic.toString();
             }
@@ -351,12 +351,12 @@ public class MainActivity extends Activity {
                                 activityManager.getHistoricalProcessExitReasons(getPackageName(), 0, 5);
                         if (exits != null && !exits.isEmpty()) {
                             android.app.ApplicationExitInfo exit = exits.get(0);
-                            diagnostic.append("Android previous process exit\\n")
-                                    .append("Reason: ").append(android.app.ApplicationExitInfo.reasonToString(exit.getReason())).append("\\n")
-                                    .append("Time: ").append(new java.util.Date(exit.getTimestamp())).append("\\n");
+                            diagnostic.append("Android previous process exit\n")
+                                    .append("Reason: ").append(android.app.ApplicationExitInfo.reasonToString(exit.getReason())).append("\n")
+                                    .append("Time: ").append(new java.util.Date(exit.getTimestamp())).append("\n");
                             String description = exit.getDescription();
                             if (description != null && !description.isEmpty()) {
-                                diagnostic.append("Description: ").append(description).append("\\n");
+                                diagnostic.append("Description: ").append(description).append("\n");
                             }
                             diagnostic.append("Note: Android exit history is not a full native stack trace.");
                             return diagnostic.toString();
