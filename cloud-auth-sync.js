@@ -177,14 +177,24 @@
     window.location.href = data.url;
   }
 
+  function logNativeGoogleStage(detail) {
+    try {
+      if (window.Android && typeof window.Android.logGoogleAuthDiagnostic === "function") {
+        window.Android.logGoogleAuthDiagnostic(String(detail || ""));
+      }
+    } catch (_) {}
+  }
+
   async function handleNativeGoogleToken(idToken) {
     const token = String(idToken || "").trim();
+    logNativeGoogleStage("Supabase ID-token exchange started; tokenPresent=" + Boolean(token));
     if (!token) throw new Error("لم يصل رمز Google إلى التطبيق.");
-    const { data, error } = await getClient().auth.signInWithIdToken({
-      provider: "google",
-      token
-    });
-    if (error) throw error;
+    const { data, error } = await getClient().auth.signInWithIdToken({ provider: "google", token });
+    if (error) {
+      logNativeGoogleStage("Supabase ID-token exchange failed: " + (error.message || error.name || "unknown"));
+      throw error;
+    }
+    logNativeGoogleStage("Supabase ID-token exchange succeeded");
     window.dispatchEvent(new CustomEvent("moalem-native-google-signed-in", {
       detail: { user: data?.user || data?.session?.user || null }
     }));
@@ -193,6 +203,7 @@
 
   function handleNativeGoogleError(message) {
     const error = String(message || "تعذر تسجيل الدخول بحساب Google.");
+    logNativeGoogleStage("Native bridge reported error: " + error);
     window.dispatchEvent(new CustomEvent("moalem-auth-error", { detail: { message: error } }));
     console.error("Native Google sign-in:", error);
   }
