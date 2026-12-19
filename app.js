@@ -328,8 +328,12 @@ function startApp() {
   generateAbsenceAlerts(false);
   generateSmartAlerts(false);
   ensureDailyAttendanceReminder();
-  syncNativeBellSchedule();
   navigate("home");
+  try {
+    syncNativeBellSchedule();
+  } catch (error) {
+    console.error("Native bell schedule sync failed", error);
+  }
 }
 function renderWelcomeIntro(onComplete = () => {}) {
   const root = el("auth-root");
@@ -414,6 +418,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
         <h2>${loading ? "جارٍ تجهيز بيانات المدرسة" : signup ? "إنشاء حساب جديد" : login ? "تسجيل الدخول إلى حسابك" : reset ? "استعادة كلمة المرور" : recovery ? "تعيين كلمة مرور جديدة" : "حسابك التعليمي"}</h2>
         <p class="auth-subtitle">${loading ? "نستعيد بيانات حسابك ونتحقق من آخر مزامنة قبل فتح الصفحة الرئيسية." : signup ? "أنشئ حساباً سحابياً لحماية بيانات المدرسة ومزامنتها بين أجهزتك." : login ? "أدخل بريدك الإلكتروني والرمز السري للمتابعة." : reset ? "أدخل بريدك الإلكتروني لنرسل رابط استعادة آمن." : recovery ? "أدخل الرمز السري الجديد ثم أكّده." : "سجّل الدخول للوصول إلى بيانات المدرسة المحفوظة ومزامنتها بأمان."}</p>
         <button id="auth-google" type="button" class="auth-google"><span class="auth-google-mark">G</span><span>المتابعة بواسطة Google</span></button>
+        ${window.Android?.getLastCrashDiagnostic ? '<button id="auth-diagnostics" type="button" class="auth-diagnostics">عرض تشخيص التوقف السابق</button>' : ""}
         ${form ? `
           ${signup || login ? '<div class="auth-divider">أو باستخدام البريد الإلكتروني</div>' : ""}
           <form id="auth-form" class="auth-form">
@@ -450,6 +455,15 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   root.querySelector("#auth-google")?.addEventListener("click", async () => {
     try { busy(true, "جارٍ بدء التحقق الآمن بواسطة Google..."); await window.MoalemCloud.signInWithGoogle(); }
     catch (error) { busy(false); setMessage(error.message || "تعذر بدء تسجيل الدخول بواسطة Google."); }
+  });
+  root.querySelector("#auth-diagnostics")?.addEventListener("click", () => {
+    let diagnostic = "";
+    try { diagnostic = window.Android.getLastCrashDiagnostic() || ""; }
+    catch (error) { diagnostic = "تعذر قراءة التشخيص: " + (error.message || String(error)); }
+    openModal("تشخيص توقف التطبيق", `<p class="hint">يمكنك الضغط مطولاً داخل النص لتحديده ونسخه وإرساله.</p><textarea readonly style="width:100%;min-height:260px;direction:ltr;white-space:pre-wrap;font-family:monospace">${escapeHTML(diagnostic || "لا يوجد تشخيص محفوظ أو سجل خروج سابق متاح.")}</textarea>`, root => {
+      const field = root.querySelector("textarea");
+      field?.addEventListener("click", () => field.select());
+    });
   });
   root.querySelector("#auth-create")?.addEventListener("click", () => renderAuthScreen("signup"));
   root.querySelector("#auth-existing")?.addEventListener("click", () => renderAuthScreen("login"));
