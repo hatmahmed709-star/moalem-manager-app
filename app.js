@@ -458,9 +458,13 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   });
   root.querySelector("#auth-diagnostics")?.addEventListener("click", () => {
     let diagnostic = "";
+    let googleDiagnostic = "";
     try { diagnostic = window.Android.getLastCrashDiagnostic() || ""; }
-    catch (error) { diagnostic = "تعذر قراءة التشخيص: " + (error.message || String(error)); }
-    openModal("تشخيص توقف التطبيق", `<p class="hint">يمكنك الضغط مطولاً داخل النص لتحديده ونسخه وإرساله.</p><textarea readonly style="width:100%;min-height:260px;direction:ltr;white-space:pre-wrap;font-family:monospace">${escapeHTML(diagnostic || "لا يوجد تشخيص محفوظ أو سجل خروج سابق متاح.")}</textarea>`, root => {
+    catch (error) { diagnostic = "تعذر قراءة تشخيص التوقف: " + (error.message || String(error)); }
+    try { googleDiagnostic = window.Android.getGoogleAuthDiagnostic?.() || ""; }
+    catch (error) { googleDiagnostic = "تعذر قراءة تشخيص Google: " + (error.message || String(error)); }
+    const combined = [diagnostic ? "=== تشخيص توقف التطبيق ===\\n" + diagnostic : "", googleDiagnostic ? "=== سجل تسجيل Google ===\\n" + googleDiagnostic : ""].filter(Boolean).join("\\n\\n");
+    openModal("تشخيص التطبيق وتسجيل Google", `<p class="hint">يعرض السجل مراحل اختيار الحساب واستلام الرمز والاتصال بـ Supabase. اضغط داخل النص لتحديده ونسخه وإرساله.</p><textarea readonly style="width:100%;min-height:300px;direction:ltr;white-space:pre-wrap;font-family:monospace">${escapeHTML(combined || "لا يوجد سجل محفوظ حتى الآن. اضغط تسجيل Google ثم افتح التشخيص بعد ظهور الخطأ.")}</textarea>`, root => {
       const field = root.querySelector("textarea");
       field?.addEventListener("click", () => field.select());
     });
