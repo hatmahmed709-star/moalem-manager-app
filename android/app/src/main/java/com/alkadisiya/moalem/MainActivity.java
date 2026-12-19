@@ -151,7 +151,8 @@ public class MainActivity extends Activity {
         if (message != null && !message.isEmpty()) {
             Toast.makeText(this, "تشخيص التوقف السابق: " + message, Toast.LENGTH_LONG).show();
             Log.e("MoalemCrash", "Previous crash: " + message + "\\n" + prefs.getString("last_stack", ""));
-            prefs.edit().remove("last_exception").remove("last_stack").remove("last_time").apply();
+            // Keep the diagnostic until the user explicitly decides to clear app data.
+
         }
     }
 
@@ -330,8 +331,42 @@ public class MainActivity extends Activity {
     private class AppBridge {
         @JavascriptInterface
         public String getLastCrashDiagnostic() {
+            StringBuilder diagnostic = new StringBuilder();
             android.content.SharedPreferences prefs = getSharedPreferences("moalem_crash_diagnostics", MODE_PRIVATE);
-            return prefs.getString("last_stack", "");
+            String exception = prefs.getString("last_exception", "");
+            String stack = prefs.getString("last_stack", "");
+            long time = prefs.getLong("last_time", 0L);
+            if (!exception.isEmpty() || !stack.isEmpty()) {
+                diagnostic.append("Java exception: ").append(exception).append("\\n");
+                if (time > 0) diagnostic.append("Time: ").append(new java.util.Date(time)).append("\\n");
+                diagnostic.append(stack);
+                return diagnostic.toString();
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                try {
+                    android.app.ActivityManager activityManager =
+                            (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                    if (activityManager != null) {
+                        java.util.List<android.app.ApplicationExitInfo> exits =
+                                activityManager.getHistoricalProcessExitReasons(getPackageName(), 0, 5);
+                        if (exits != null && !exits.isEmpty()) {
+                            android.app.ApplicationExitInfo exit = exits.get(0);
+                            diagnostic.append("Android previous process exit\\n")
+                                    .append("Reason: ").append(android.app.ApplicationExitInfo.reasonToString(exit.getReason())).append("\\n")
+                                    .append("Time: ").append(new java.util.Date(exit.getTimestamp())).append("\\n");
+                            String description = exit.getDescription();
+                            if (description != null && !description.isEmpty()) {
+                                diagnostic.append("Description: ").append(description).append("\\n");
+                            }
+                            diagnostic.append("Note: Android exit history is not a full native stack trace.");
+                            return diagnostic.toString();
+                        }
+                    }
+                } catch (Throwable error) {
+                    Log.w("MoalemCrash", "Could not read Android process exit history", error);
+                }
+            }
+            return "";
         }
 
         @JavascriptInterface
