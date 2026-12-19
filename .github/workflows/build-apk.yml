@@ -96,6 +96,24 @@ jobs:
         run: |
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey
 
+      - name: Verify package and actual APK signing certificate
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          echo "=== Package name from APK ==="
+          "$AAPT" dump badging "$APK" | grep -m1 "^package:"
+          echo "=== SHA-1 from restored signing keystore ==="
+          KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          echo "$KEY_SHA1"
+          echo "=== SHA-1 from APK signer certificate ==="
+          APK_SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          echo "$APK_SHA1"
+          test -n "$KEY_SHA1" && test -n "$APK_SHA1"
+          if [ "$KEY_SHA1" != "$APK_SHA1" ]; then
+            echo "::error::APK signer SHA-1 does not match the restored debug keystore."
+            exit 1
+          fi
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
