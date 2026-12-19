@@ -169,11 +169,11 @@ public class MainActivity extends Activity {
             }
             SharedPreferences prefs = getSharedPreferences(GOOGLE_DIAGNOSTICS_PREFS, MODE_PRIVATE);
             String previous = prefs.getString("log", "");
-            String combined = previous.isEmpty() ? entry.toString() : previous + "\\n" + entry;
-            String[] lines = combined.split("\\\\n");
+            String combined = previous.isEmpty() ? entry.toString() : previous + "\n" + entry;
+            String[] lines = combined.split("\\n");
             StringBuilder limited = new StringBuilder();
             for (int i = Math.max(0, lines.length - 30); i < lines.length; i++) {
-                if (limited.length() > 0) limited.append("\\n");
+                if (limited.length() > 0) limited.append("\n");
                 limited.append(lines[i]);
             }
             prefs.edit().putString("log", limited.toString()).apply();
