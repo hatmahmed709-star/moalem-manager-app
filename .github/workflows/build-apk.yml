@@ -8,6 +8,7 @@ on:
       - fix/google-crash-diagnostics-20261219
     paths:
       - "android/**"
+      - "android/app/build.gradle"
       - ".github/workflows/build-apk.yml"
       - "sync-assets.sh"
       - "tools/verify-android-assets.sh"
