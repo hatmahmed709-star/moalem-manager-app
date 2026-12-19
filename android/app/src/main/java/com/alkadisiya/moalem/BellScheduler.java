@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
@@ -17,8 +18,12 @@ public final class BellScheduler {
     private BellScheduler() { }
 
     public static void sync(Context context, String json) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).apply();
-        schedule(context, json);
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json).apply();
+            schedule(context, json);
+        } catch (RuntimeException error) {
+            Log.e("BellScheduler", "Could not persist or sync lesson bells", error);
+        }
     }
 
     public static void restore(Context context) {
@@ -26,13 +31,27 @@ public final class BellScheduler {
     }
 
     private static void schedule(Context context, String json) {
-        AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (manager == null) return;
-        for (int i=1;i<=160;i++) manager.cancel(pending(context, i, null));
         try {
-            JSONArray rows = new JSONArray(json);
-            for (int i=0;i<rows.length();i++) scheduleOne(context, manager, rows.getJSONObject(i));
-        } catch (Exception ignored) { }
+            AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (manager == null) return;
+            for (int i=1;i<=160;i++) {
+                try {
+                    manager.cancel(pending(context, i, null));
+                } catch (RuntimeException error) {
+                    Log.w("BellScheduler", "Could not cancel previous lesson alarm " + i, error);
+                }
+            }
+            JSONArray rows = new JSONArray(json == null || json.trim().isEmpty() ? "[]" : json);
+            for (int i=0;i<rows.length();i++) {
+                try {
+                    scheduleOne(context, manager, rows.getJSONObject(i));
+                } catch (Exception error) {
+                    Log.e("BellScheduler", "Could not schedule lesson alarm at row " + i, error);
+                }
+            }
+        } catch (Exception error) {
+            Log.e("BellScheduler", "Lesson alarm schedule failed", error);
+        }
     }
 
     private static void scheduleOne(Context context, AlarmManager manager, JSONObject row) throws Exception {
