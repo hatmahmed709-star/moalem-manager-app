@@ -352,7 +352,7 @@ public class MainActivity extends Activity {
                         if (exits != null && !exits.isEmpty()) {
                             android.app.ApplicationExitInfo exit = exits.get(0);
                             diagnostic.append("Android previous process exit\n")
-                                    .append("Reason: ").append(android.app.ApplicationExitInfo.reasonToString(exit.getReason())).append("\n")
+                                    .append("Reason code: ").append(exit.getReason()).append("\n")
                                     .append("Time: ").append(new java.util.Date(exit.getTimestamp())).append("\n");
                             String description = exit.getDescription();
                             if (description != null && !description.isEmpty()) {
