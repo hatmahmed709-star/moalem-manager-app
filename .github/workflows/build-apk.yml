@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/cloud-sync-backup-foundation-20261205
+      - fix/google-crash-diagnostics-20261219
     paths:
       - "android/**"
       - ".github/workflows/build-apk.yml"
