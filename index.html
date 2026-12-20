@@ -37,5 +37,27 @@
   <script src="smart-tools.js" defer></script>
   <script src="assessment-print-studio.js" defer></script>
   <script src="numerals.js" defer></script>
+  <script>
+    window.addEventListener("DOMContentLoaded", function () {
+      const supabaseReady = !!window.supabase &&
+        typeof window.supabase.createClient === "function";
+      const cloudReady = !!window.MoalemCloud &&
+        typeof window.MoalemCloud.handleNativeGoogleToken === "function" &&
+        typeof window.MoalemCloud.signInWithGoogle === "function";
+      const appReady = typeof window.initializeAuthGate === "function" ||
+        !!document.getElementById("auth-root");
+      const status = {
+        supabase: supabaseReady,
+        cloudAuth: cloudReady,
+        appShell: appReady
+      };
+      console.info("[AUTH_BOOT] " + JSON.stringify(status));
+      if (!supabaseReady || !cloudReady || !appReady) {
+        console.error("[AUTH_BOOT] AUTH_MODULES_MISSING");
+      } else {
+        console.info("[AUTH_BOOT] AUTH_MODULES_READY");
+      }
+    });
+  </script>
 </body>
 </html>
