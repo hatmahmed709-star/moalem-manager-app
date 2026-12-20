@@ -17,6 +17,10 @@ for required in \
   assets/vendor/tessdata/ara.traineddata; do
   printf '%s\n' "$listing" | grep -Fxq "$required" || { echo "APK asset missing: $required" >&2; exit 1; }
 done
+apk_index=$(unzip -p "$apk" assets/index.html)
+printf '%s' "$apk_index" | grep -Fq '<script src="vendor/supabase.js" defer></script>' || { echo "APK index.html does not load vendor/supabase.js" >&2; exit 1; }
+printf '%s' "$apk_index" | grep -Fq '<script src="cloud-auth-sync.js" defer></script>' || { echo "APK index.html does not load cloud-auth-sync.js" >&2; exit 1; }
+printf '%s' "$apk_index" | grep -Fq '<script src="app.js" defer></script>' || { echo "APK index.html does not load app.js" >&2; exit 1; }
 printf 'APK asset verification passed.\nSHA-256: '
 sha256sum "$apk" | awk '{print $1}'
 printf 'APK size: '
