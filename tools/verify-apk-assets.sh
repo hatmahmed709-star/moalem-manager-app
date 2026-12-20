@@ -7,6 +7,8 @@ listing=$(unzip -Z1 "$apk")
 for required in \
   assets/index.html \
   assets/app.js \
+  assets/cloud-auth-sync.js \
+  assets/vendor/supabase.js \
   assets/curriculum-letter-lessons.js \
   assets/curriculum/arabic-grade-1-letter-lessons.json \
   assets/vendor/tesseract.min.js \
