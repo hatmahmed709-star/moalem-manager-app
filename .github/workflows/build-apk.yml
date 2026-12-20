@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK (auth boot verification)
 
 on:
   workflow_dispatch:
