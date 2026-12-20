@@ -5,8 +5,10 @@ assets="$root/android/app/src/main/assets"
 required="
 index.html
 app.js
+cloud-auth-sync.js
 curriculum-letter-lessons.js
 curriculum/arabic-grade-1-letter-lessons.json
+vendor/supabase.js
 vendor/pdf.mjs
 vendor/pdf.worker.mjs
 vendor/supabase.js
