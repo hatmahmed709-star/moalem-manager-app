@@ -806,6 +806,11 @@ function getCurrentPeriod() {
   return null;
 }
 
+function isClassVisible(cls) { return cls?.hidden !== true; }
+function visibleClasses() { return state.classes.filter(isClassVisible); }
+function hiddenClasses() { return state.classes.filter(cls => !isClassVisible(cls)); }
+function setClassVisibility(classId, visible) { const cls=byId(state.classes,classId); if(!cls)return false; cls.hidden=!visible; persist(); return true; }
+
 function defaultSubjectForGrade(grade) {
   const gradeNumber=GRADES.indexOf(grade)+1,preferred=DEFAULT_SUBJECT_DEFINITIONS.find(item=>item.gradeIds.includes(gradeNumber)),preferredSubject=preferred?subjectById(preferred.id):null;
   if(preferredSubject?.active!==false&&(preferredSubject?.gradeIds||[]).includes(gradeNumber))return preferredSubject.name;
@@ -2237,13 +2242,13 @@ function renderClasses() {
   const sort = routeContext.sort || "alpha";
   const query = routeContext.query || "";
   if (!selectedClass) {
-    const cards=GRADES.map((grade,index)=>{
-      const cls=state.classes.find(c=>c.grade===grade),count=state.students.filter(s=>s.classId===cls?.id).length,subject=defaultSubjectForClass(cls?.id);
-      return `<button class="class-card" data-open-class="${cls?.id||""}"><span class="class-number">${index+1}</span><span><strong>الصف ${grade} الابتدائي</strong><small>المادة المثبتة: ${escapeHTML(subject)} • السجل والمتابعة اليومية</small></span><span class="class-card-tail"><b class="class-count">${count}</b><small>تلميذ</small><i>‹</i></span></button>`;
-    }).join("");
+    const cards=visibleClasses().map((cls,index)=>{const count=state.students.filter(s=>s.classId===cls.id).length,subject=defaultSubjectForClass(cls.id);return `<div class="class-card"><button type="button" data-open-class="${cls.id}"><span class="class-number">${index+1}</span><span><strong>${escapeHTML(classLabel(cls))}</strong><small>المادة المثبتة: ${escapeHTML(subject)} • ${count} تلميذ</small></span><span>‹</span></button><button type="button" class="btn secondary" data-hide-class="${cls.id}">إخفاء</button></div>`;}).join("");
     el("main-content").innerHTML=`${renderHeader("الصفوف", "اختر الصف لإدارة التلاميذ والمتابعة اليومية")}
-      <section class="class-grid">${cards}</section>`;
+      <section class="class-grid">${cards||emptyState("🏫","لا توجد صفوف ظاهرة","أعد إظهار صف من القائمة أدناه.")}</section>
+      <section class="card no-print" style="margin-top:14px"><h2>الصفوف المخفية</h2><p>الإخفاء لا يحذف أي تلميذ أو درجة أو سجل حضور.</p><div class="list">${hiddenClasses().map(cls=>`<div class="list-item"><strong>${escapeHTML(classLabel(cls))}</strong><button class="btn secondary" data-show-class="${cls.id}">إعادة إظهار</button></div>`).join("")||"<p>لا توجد صفوف مخفية.</p>"}</div></section>`;
     document.querySelectorAll("[data-open-class]").forEach(b=>b.onclick=()=>navigate("classes",{classId:b.dataset.openClass}));
+    document.querySelectorAll("[data-hide-class]").forEach(b=>b.onclick=()=>{setClassVisibility(b.dataset.hideClass,false);renderClasses();});
+    document.querySelectorAll("[data-show-class]").forEach(b=>b.onclick=()=>{setClassVisibility(b.dataset.showClass,true);renderClasses();});
     return;
   }
   let pupils = state.students.filter(s => s.classId === selectedClass);
@@ -2255,6 +2260,7 @@ function renderClasses() {
     return a.fullName.localeCompare(b.fullName, "ar");
   });
   const cls = byId(state.classes, selectedClass);
+  if(!isClassVisible(cls)){el("main-content").innerHTML=`${renderHeader("الصفوف","هذا الصف مخفي حالياً")}${emptyState("🙈","الصف مخفي","أعد إظهاره من قائمة الصفوف.")}<button class="btn secondary" data-go="classes">إدارة الصفوف</button>`;return;}
   const defaultSubject=defaultSubjectForClass(selectedClass);
   el("main-content").innerHTML = `${renderHeader(classLabel(cls), "إدارة التلاميذ والمتابعة اليومية")}
     <div class="toolbar no-print"><button id="back-classes" class="btn secondary">→ جميع الصفوف</button><button class="btn primary" data-add-student>＋ إضافة تلميذ</button><button class="btn secondary" id="import-students">⬆️ استيراد أسماء</button><button class="btn secondary" id="print-pupils">🖨️ طباعة الأسماء</button></div>
