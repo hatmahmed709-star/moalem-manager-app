@@ -1399,7 +1399,7 @@ function renderMaterials() {
       <button class="material-action-card" data-go="subjectsPeriods"><span>🔁</span><div><strong>مواد وحصص الصفوف</strong><small>توزيع الحصص بعد إضافة المواد</small></div><b>‹</b></button>
     </section>
     <h2 class="section-title">المواد حسب الصف</h2>
-    <section class="grade-material-grid">${GRADES.map((grade,index)=>{const count=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===index+1).length;return `<button class="grade-material-card" data-material-grade="${index+1}"><span>${index+1}</span><div><strong>الصف ${grade}</strong><small>${activeSubjectsForGrade(index+1).length} مواد مفعلة • ${count} كتاب مرفوع</small></div><b>‹</b></button>`;}).join("")}</section>
+    <section class="grade-material-grid">${visibleClasses().map((cls,index)=>{const grade=cls.grade,gradeLevel=GRADES.indexOf(grade)+1,count=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===gradeLevel).length;return `<button class="grade-material-card" data-material-grade="${gradeLevel}"><span>${index+1}</span><div><strong>الصف ${grade}</strong><small>${activeSubjectsForGrade(gradeLevel).length} مواد مفعلة • ${count} كتاب مرفوع</small></div><b>‹</b></button>`;}).join("")}</section>
     <section class="card backend-status ${backendIsConnected()?"connected":""}"><div><strong>${backendIsConnected()?"المحرك متصل":"المحرك غير متصل"}</strong><small>${backendIsConnected()?escapeHTML(normalizedBackendUrl()):"يمكن إدارة المواد محلياً؛ التوليد والفهرسة يحتاجان خادماً منشوراً."}</small></div><button id="materials-connect" class="btn ${backendIsConnected()?"secondary":"primary"}">${backendIsConnected()?"إدارة الاتصال":"ربط الخادم"}</button></section>`;
   el("materials-connect").onclick=openBackendConnection;
   document.querySelectorAll("[data-material-grade]").forEach(button=>button.onclick=()=>navigate("gradeMaterials",{gradeLevel:Number(button.dataset.materialGrade)}));
@@ -1414,7 +1414,7 @@ function renderGradeMaterials() {
   const subjectRows=visibleAssignments.map(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject),name=subject?.name||row.subject,teacher=byId(state.teachers,row.teacherId);return `<article class="grade-subject-row"><span>${subjectEmoji(name)}</span><div><strong>${escapeHTML(name)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row.weeklyCount)||0} حصة أسبوعية</small></div><b>${Number(row.weeklyCount)||0}</b></article>`;}).join("");
   el("main-content").innerHTML=`${renderHeader(`مواد الصف ${grade}`, "المناهج والمفاهيم وربط الصف والخطة والجدول")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="grade-subject-manager" class="btn secondary">📚 إدارة المواد</button><button id="grade-material-settings" class="btn primary">⚙️ مواد وحصص هذا الصف</button></div>
-    <nav class="grade-tabs" aria-label="اختيار الصف">${GRADES.map((name,index)=>`<button class="${index+1===gradeLevel?"active":""}" data-grade-tab="${index+1}">${index+1}<small>${name}</small></button>`).join("")}</nav>
+    <nav class="grade-tabs" aria-label="اختيار الصف">${visibleClasses().map((item,index)=>{const number=GRADES.indexOf(item.grade)+1;return `<button class="${number===gradeLevel?"active":""}" data-grade-tab="${number}">${index+1}<small>${item.grade}</small></button>`;}).join("")}</nav>
     <section class="card grade-material-summary"><div><span class="pill success">الصف ${grade}</span><h2>${visibleAssignments.length} مواد مرتبطة</h2><p>${localDocuments.length} كتاب محفوظ • ترتبط هذه الصفحة بسجل الصف والخطة اليومية والحصة في الجدول.</p></div><span>${gradeLevel}</span></section>
     <section class="grade-integration-actions no-print"><button id="grade-open-class" class="btn secondary">👦🏻 التلاميذ والمتابعة</button><button id="grade-open-plans" class="btn secondary">📝 الخطط الدراسية</button><button id="grade-open-schedule" class="btn secondary">🗓️ الجدول اليومي</button></section>
     <h2 class="section-title">مواد الصف</h2><section class="grade-subject-list">${subjectRows}</section>
@@ -1777,8 +1777,8 @@ function renderScheduleSettings() {
 
 function renderSubjectsPeriods() {
   ensurePrimaryClasses();
-  const cards=GRADES.map((grade,index)=>{
-    const cls=state.classes.find(item=>item.grade===grade),rows=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0);
+  const cards=visibleClasses().map((cls,index)=>{
+    const grade=cls.grade,rows=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0);
     const total=rows.reduce((sum,row)=>sum+Number(row.weeklyCount),0),target=classWeeklyTarget(cls),complete=rows.length&&total===target&&rows.every(row=>byId(state.teachers,row.teacherId));
     const details=rows.length?rows.map(row=>{const teacher=byId(state.teachers,row.teacherId);return `<span class="subject-period-pill"><strong>${escapeHTML(row.subject)}</strong><small>${escapeHTML(teacher?.name||"لم يُحدد المعلم")} • ${row.weeklyCount} حصة</small></span>`;}).join(""):'<span class="hint">لم تُضف المواد بعد.</span>';
     return `<article class="card subjects-overview-card ${complete?"complete":""}">
