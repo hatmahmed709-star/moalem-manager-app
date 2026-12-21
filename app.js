@@ -588,7 +588,7 @@ function ensureDailyAttendanceReminder() {
   const jsDay=new Date().getDay(); if(jsDay<0||jsDay>4)return;
   const date=todayISO();
   if((state.calendar||[]).some(x=>x.date===date&&x.type==="عطلة"))return;
-  const incomplete=state.classes.filter(c=>{const pupils=state.students.filter(s=>s.classId===c.id);const rec=state.attendance[`${date}|${c.id}`]||{};return pupils.length&&pupils.some(s=>!rec[s.id]||rec[s.id].status==="غير مسجل");});
+  const incomplete=visibleClasses().filter(c=>{const pupils=state.students.filter(s=>s.classId===c.id);const rec=state.attendance[`${date}|${c.id}`]||{};return pupils.length&&pupils.some(s=>!rec[s.id]||rec[s.id].status==="غير مسجل");});
   if(!incomplete.length)return;
   const marker=`attendance:${date}`;
   if(!state.notifications.some(n=>n.marker===marker)){
@@ -1300,11 +1300,11 @@ async function renderPdfReader() {
 }
 
 function incompleteDailyClass() {
-  return state.classes.find(c=>{
+  return visibleClasses().find(c=>{
     const pupils=state.students.filter(s=>s.classId===c.id);
     const session=state.dailySessions?.[`${todayISO()}|${c.id}`];
     return pupils.length&&!session?.completed;
-  })||state.classes.find(c=>state.students.some(s=>s.classId===c.id));
+  })||visibleClasses().find(c=>state.students.some(s=>s.classId===c.id));
 }
 
 function renderHome() {
@@ -1312,7 +1312,7 @@ function renderHome() {
   const todayDay = new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(new Date());
   const dayIndex = DAYS.indexOf(todayDay);
   const scheduleEntry = period && dayIndex >= 0 ? Object.entries(state.schedule).find(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===period.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===period.number;})?.[1] : null;
-  const incompleteClasses = state.classes.filter(c => {
+  const incompleteClasses = visibleClasses().filter(c => {
     const key = `${todayISO()}|${c.id}`;
     const pupils = state.students.filter(s => s.classId === c.id);
     return pupils.length && pupils.some(s => !state.attendance[key]?.[s.id] || state.attendance[key][s.id].status === "غير مسجل");
@@ -1324,10 +1324,10 @@ function renderHome() {
   ];
   const todayEvents=(state.calendar||[]).filter(x=>x.date===todayISO());
   const smartCount=state.notifications.filter(n=>!n.read&&["learning","homework","behavior","improvement"].includes(n.category)).length;
-  const availableClasses=state.classes.filter(c=>state.students.some(s=>s.classId===c.id));
-  const suggestedClass=incompleteDailyClass()||availableClasses[0]||state.classes[0];
+  const availableClasses=visibleClasses().filter(c=>state.students.some(s=>s.classId===c.id));
+  const suggestedClass=incompleteDailyClass()||availableClasses[0]||visibleClasses()[0];
   const savedClass=byId(state.classes,state.settings.homeCheckClassId);
-  const dailyClass=savedClass&&state.students.some(s=>s.classId===savedClass.id)?savedClass:suggestedClass;
+  const dailyClass=savedClass&&isClassVisible(savedClass)&&state.students.some(s=>s.classId===savedClass.id)?savedClass:suggestedClass;
   const dailyPupils=state.students.filter(s=>s.classId===dailyClass?.id);
   const dailySession=state.dailySessions?.[`${todayISO()}|${dailyClass?.id}`];
   const checkedCount=dailySession?Object.keys(dailySession.records||{}).filter(id=>dailyPupils.some(s=>s.id===id)).length:0;
@@ -2866,8 +2866,9 @@ function legacyRegisterTable(studentId,subject,selectedMonth) {
 
 function renderBehavior() {
   const classId=routeContext.classId||visibleClasses()[0]?.id||"";
-  const pupils=state.students.filter(s=>!classId||s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
-  const records=state.behavior.filter(r=>!classId||r.classId===classId).sort((a,b)=>b.date.localeCompare(a.date));
+  const visibleIds=new Set(visibleClasses().map(item=>item.id));
+  const pupils=state.students.filter(s=>classId?s.classId===classId:visibleIds.has(s.classId)).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
+  const records=state.behavior.filter(r=>classId?r.classId===classId:visibleIds.has(r.classId)).sort((a,b)=>b.date.localeCompare(a.date));
   el("main-content").innerHTML=`${renderHeader("السلوك والانضباط", "سجل سري للسلوك الإيجابي والحالات التي تحتاج متابعة")}
     <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="behavior-class"><option value="">جميع الصفوف</option>${visibleClasses().map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><button id="add-behavior" class="btn primary">＋ تسجيل سلوك</button><button id="print-behavior" class="btn secondary">🖨️ طباعة</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل السلوك والانضباط • ${state.settings.academicYear}</p></div>
