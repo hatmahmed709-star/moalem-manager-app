@@ -86,6 +86,7 @@ const classVisibilityCheck=vm.runInContext(`(()=>{
 if(!classVisibilityCheck.hideRestore||!classVisibilityCheck.recordsPreserved||classVisibilityCheck.persistCalls!==2)throw new Error("اختبار تكامل إخفاء الصفوف وإظهارها");
 if(!applicationJS.includes('data-hide-class')||!applicationJS.includes('data-show-class')||!applicationJS.includes('function visibleClasses()')||!applicationJS.includes('function hiddenClasses()'))throw new Error("واجهة إدارة ظهور الصفوف غير مكتملة");
 if(!applicationJS.includes("const incomplete=visibleClasses().filter")||!applicationJS.includes("const incompleteClasses = visibleClasses().filter")||!applicationJS.includes("const availableClasses=visibleClasses().filter")||!applicationJS.includes("const visibleIds=new Set(visibleClasses().map(item=>item.id))"))throw new Error("يجب استبعاد الصفوف المخفية من تنبيهات الحضور والرئيسية والسلوك مع إبقاء السجلات");
+if(!applicationJS.includes('visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")')||!applicationJS.includes("requestedGradeLevel")||!applicationJS.includes('route==="gradeMaterials"'))throw new Error("يجب استبعاد الصفوف المخفية من الجدول وصفحات مواد الصف");
 
 if(applicationJS.includes("routeContext.classId||state.classes[0]?.id")||applicationJS.includes("routeContext.classId || state.classes[0]?.id"))throw new Error("يجب ألا تختار الواجهات صفاً مخفياً افتراضياً");
 if(!applicationJS.includes('visibleClasses().map(c=>`<option value="${c.id}">${classLabel(c)}</option>`)'))throw new Error("قائمة التبليغات يجب أن تستبعد الصفوف المخفية");
