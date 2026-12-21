@@ -607,7 +607,7 @@ function bindGlobalEvents() {
     if (target) {
       const context = {};
       if (target.dataset.subject) context.subject = target.dataset.subject;
-      if (target.dataset.grade) context.classId = state.classes.find(c=>c.grade===target.dataset.grade)?.id || "";
+      if (target.dataset.grade) context.classId = visibleClasses().find(c=>c.grade===target.dataset.grade)?.id || "";
       navigate(target.dataset.go, context);
     }
   });
@@ -1733,8 +1733,8 @@ function renderTimetable() {
   const items=[
     ["📊","موجز اليوم","الحصص والتوقيت والمفرغون والمراقبون","todaySchedule"],
     ["🧑‍🏫","جدول المعلمين","اضغط اسم المعلم لعرض توزيع حصصه","teacherSchedules"],
-    ["🗓️","الجدول الأسبوعي","جميع الصفوف والحصص من الأحد إلى الخميس","schedule"],
-    ["📚","مواد وحصص","مواد الصفوف الستة ومعلم كل مادة","subjectsPeriods"],
+    ["🗓️","الجدول الأسبوعي","الصفوف المفعّلة وحصصها من الأحد إلى الخميس","schedule"],
+    ["📚","مواد وحصص","مواد الصفوف المفعّلة ومعلم كل مادة","subjectsPeriods"],
     ["⚙️","توليد الجدول","توزيع المدرسة كاملاً مع مراعاة التفريغ والمراقبة","scheduleGenerator"],
     ["👥","الكادر والقيود","المعلمون والتفريغ والمراقبة والبدائل","scheduleSettings"]
   ];
@@ -2167,7 +2167,7 @@ function openQuotaForm(classId) {
     root.querySelector("#copy-quota-to-all").onclick=()=>{
       const result=validateClassSubjectConfiguration(draft,targetInput.value,capacity,state.teachers,GRADES.indexOf(cls.grade)+1);
       if(result.error){toast(`أكمل بيانات الصف الحالي أولاً: ${result.error}`);return;}
-      const eligible=state.classes.filter(targetClass=>result.rows.every(row=>(subjectById(row.subjectId)||subjectByName(row.subject))?.gradeIds?.includes(GRADES.indexOf(targetClass.grade)+1)));
+      const eligible=visibleClasses().filter(targetClass=>result.rows.every(row=>(subjectById(row.subjectId)||subjectByName(row.subject))?.gradeIds?.includes(GRADES.indexOf(targetClass.grade)+1)));
       if(!eligible.length){toast("لا يوجد صف آخر يدرس مجموعة المواد نفسها.");return;}
       if(!confirm(`نسخ مواد ومعلمي وحصص ${classLabel(cls)} إلى ${eligible.length} صفوف متوافقة فقط؟\nلن تتغير الصفوف التي لا تدرس هذه المواد.`))return;
       for(const targetClass of eligible){
@@ -3268,7 +3268,7 @@ function renderAnnouncements() {
   const fillStudents=()=>{const pupils=state.students.filter(x=>x.classId===classSelect.value).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));studentSelect.innerHTML=pupils.map(x=>`<option value="${x.id}">${escapeHTML(x.fullName)}</option>`).join("");};
   const preview=()=>{const fd=new FormData(form),student=byId(state.students,String(fd.get("studentId")||"")),cls=byId(state.classes,String(fd.get("classId")||""));el("announcement-preview").value=announcementMessage({template:String(fd.get("template")),date:String(fd.get("date")),subject:String(fd.get("subject")||""),details:String(fd.get("details")||""),student,cls,scope:String(fd.get("scope"))});};
   fillStudents();classSelect.onchange=()=>{fillStudents();preview();};scope.onchange=()=>{el("announcement-student-field").classList.toggle("hidden",scope.value!=="student");preview();};form.oninput=preview;el("preview-announcement").onclick=preview;preview();
-  form.onsubmit=e=>{e.preventDefault();preview();const fd=new FormData(form),channel=String(fd.get("channel")),student=byId(state.students,String(fd.get("studentId")||"")),message=el("announcement-preview").value;if(!String(fd.get("details")||"").trim()){toast("اكتب تفاصيل التبليغ");return;}const item={id:uid("announcement"),at:new Date().toISOString(),template:String(fd.get("template")),channel,scope:scope.value,classId:String(fd.get("classId")||""),studentId:String(fd.get("studentId")||""),message};state.announcements.unshift(item);logOperation("فتح تبليغ للإرسال",`${item.template} عبر ${channel}`);if(channel==="WhatsApp"&&scope.value!=="student"){const recipients=state.students.filter(s=>scope.value==="all"||s.classId===item.classId).filter(s=>s.phone);openBulkWhatsApp(recipients,{template:item.template,date:String(fd.get("date")),subject:String(fd.get("subject")||""),details:String(fd.get("details")||"")});return;}if(channel==="WhatsApp"){const phone=String(student?.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);}else openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(message)}`);notify("تم تجهيز التبليغ","فُتحت وسيلة التواصل لمراجعة الرسالة وإرسالها.");renderAnnouncements();};
+  form.onsubmit=e=>{e.preventDefault();preview();const fd=new FormData(form),channel=String(fd.get("channel")),student=byId(state.students,String(fd.get("studentId")||"")),message=el("announcement-preview").value;if(!String(fd.get("details")||"").trim()){toast("اكتب تفاصيل التبليغ");return;}const item={id:uid("announcement"),at:new Date().toISOString(),template:String(fd.get("template")),channel,scope:scope.value,classId:String(fd.get("classId")||""),studentId:String(fd.get("studentId")||""),message};state.announcements.unshift(item);logOperation("فتح تبليغ للإرسال",`${item.template} عبر ${channel}`);if(channel==="WhatsApp"&&scope.value!=="student"){const visibleRecipientClassIds=new Set(visibleClasses().map(cls=>cls.id)),recipients=state.students.filter(s=>scope.value==="all"?visibleRecipientClassIds.has(s.classId):s.classId===item.classId).filter(s=>s.phone);openBulkWhatsApp(recipients,{template:item.template,date:String(fd.get("date")),subject:String(fd.get("subject")||""),details:String(fd.get("details")||"")});return;}if(channel==="WhatsApp"){const phone=String(student?.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);}else openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(message)}`);notify("تم تجهيز التبليغ","فُتحت وسيلة التواصل لمراجعة الرسالة وإرسالها.");renderAnnouncements();};
 }
 
 function openBulkWhatsApp(recipients,data) {
