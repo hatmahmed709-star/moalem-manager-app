@@ -614,6 +614,8 @@ function bindGlobalEvents() {
 }
 
 function navigate(route, context = {}) {
+  const classScopedRoutes=["attendance","dailyCheckin","studentProfile","grades","homework","behavior","gradebook","importStudents"];
+  if(context.classId&&classScopedRoutes.includes(route)&&!isClassVisible(byId(state.classes,context.classId))){route="classes";context={};}
   if (currentRoute === "pdfReader" && (route !== "pdfReader" || context.documentId !== pdfReaderSession.documentId)) closePdfReaderSession();
   currentRoute = route;
   routeContext = context;
