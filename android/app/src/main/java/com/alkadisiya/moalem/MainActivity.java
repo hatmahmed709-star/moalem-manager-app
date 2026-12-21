@@ -1,7 +1,10 @@
 package com.alkadisiya.moalem;
 
 import android.Manifest;
-import android.app.Activity;
+import androidx.fragment.app.FragmentActivity;
+import androidx.biometric.BiometricPrompt;
+import androidx.biometric.BiometricManager;
+import androidx.core.content.ContextCompat;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
@@ -55,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.Locale;
+import java.util.concurrent.Executor;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -67,7 +71,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import java.io.ByteArrayInputStream;
 
-public class MainActivity extends Activity {
+public class MainActivity extends FragmentActivity {
     private static final int FILE_CHOOSER_REQUEST = 901;
     private static final int BACKUP_CREATE_REQUEST = 903;
     private static final int SPREADSHEET_PICK_REQUEST = 904;
@@ -77,6 +81,9 @@ public class MainActivity extends Activity {
     private static final String GOOGLE_WEB_CLIENT_ID = "130736194566-v2al0pfder16f47blr02r8r2kpdikjcn.apps.googleusercontent.com";
     private static final String GOOGLE_AUTH_TAG = "MoalemGoogleAuth";
     private WebView webView;
+    private boolean hasResumedOnce = false;
+    private boolean appWentToBackground = false;
+    private boolean biometricPromptActive = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private volatile String pendingOAuthCallback;
@@ -135,6 +142,65 @@ public class MainActivity extends Activity {
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+
+
+    @Override
+    protected void onPause() {
+        if (hasResumedOnce && !isChangingConfigurations()) appWentToBackground = true;
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!hasResumedOnce) { hasResumedOnce = true; return; }
+        if (appWentToBackground) {
+            appWentToBackground = false;
+            if (isAppLockEnabled()) authenticateAppLock();
+        }
+    }
+
+    private boolean isAppLockEnabled() {
+        return getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).getBoolean("app_lock_enabled", false);
+    }
+
+    private void notifyPinRequired() {
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript("window.MoalemAppLock&&window.MoalemAppLock.requirePin()", null);
+        });
+    }
+
+    private void authenticateAppLock() {
+        if (biometricPromptActive) return;
+        if (!getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).contains("app_lock_pin")) {
+            notifyPinRequired();
+            return;
+        }
+        int biometricStatus = BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        if (biometricStatus != BiometricManager.BIOMETRIC_SUCCESS) {
+            notifyPinRequired();
+            return;
+        }
+        Executor executor = ContextCompat.getMainExecutor(this);
+        BiometricPrompt prompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                biometricPromptActive = false;
+                runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.MoalemAppLock&&window.MoalemAppLock.unlock()", null); });
+            }
+            @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                biometricPromptActive = false;
+                notifyPinRequired();
+            }
+        });
+        BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle("قفل مساعد المعلم")
+                .setSubtitle("استخدم بصمة الجهاز أو رمز PIN الاحتياطي")
+                .setNegativeButtonText("استخدام رمز PIN")
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                .build();
+        biometricPromptActive = true;
+        prompt.authenticate(info);
+    }
 
     private void installCrashDiagnostics() {
         final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
@@ -576,6 +642,34 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(intent, SPREADSHEET_PICK_REQUEST); }
                 catch (Exception error) { reportSpreadsheetImport("", "تعذر فتح نافذة اختيار الملف"); }
             });
+        }
+
+        @JavascriptInterface
+        public boolean isAppLockEnabled() { return MainActivity.this.isAppLockEnabled(); }
+
+        @JavascriptInterface
+        public boolean hasAppLockPin() {
+            return getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).contains("app_lock_pin");
+        }
+
+        @JavascriptInterface
+        public boolean setAppLockEnabled(boolean enabled) {
+            if (enabled && !hasAppLockPin()) return false;
+            getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().putBoolean("app_lock_enabled", enabled).apply();
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean saveAppLockPin(String pin) {
+            if (pin == null || !pin.matches("[0-9]{6}")) return false;
+            return saveSecret("app_lock_pin", pin);
+        }
+
+        @JavascriptInterface
+        public boolean verifyAppLockPin(String pin) {
+            if (pin == null || !pin.matches("[0-9]{6}")) return false;
+            String saved = readSecret("app_lock_pin");
+            return !saved.isEmpty() && java.security.MessageDigest.isEqual(saved.getBytes(StandardCharsets.UTF_8), pin.getBytes(StandardCharsets.UTF_8));
         }
 
         @JavascriptInterface
