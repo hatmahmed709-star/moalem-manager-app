@@ -2000,7 +2000,7 @@ function renderWeeklySchedule() {
     return `<section class="card day-schedule"><div class="day-heading"><h2>${day}</h2><span class="pill ${shift==="صباحي"?"success":"warning"}">${shift}</span></div><div class="table-wrap"><table><thead><tr><th>الحصة</th>${GRADES.map(g=>`<th>${g}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join("");
   el("main-content").innerHTML=`<div class="schedule-screen no-print">${renderHeader("الجدول الأسبوعي", "جميع حصص الأسبوع للصفوف الستة مع توقيتها")}
-    <div class="toolbar"><button id="back-timetable" class="btn secondary">→ الجدول المدرسي</button><div class="field"><label>تعديل جدول صف</label><select id="edit-class-schedule"><option value="">اختر الصف</option>${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}">${classLabel(c)}</option>`).join("")}</select></div><button id="teacher-releases" class="btn warning">🚫 تفريغ المعلمين</button><button id="open-generator" class="btn primary">⚙️ توليد الجدول</button><button id="print-all-schedule" class="btn secondary">📄 حفظ PDF / طباعة</button></div>
+    <div class="toolbar"><button id="back-timetable" class="btn secondary">→ الجدول المدرسي</button><div class="field"><label>تعديل جدول صف</label><select id="edit-class-schedule"><option value="">اختر الصف</option>${visibleClasses().map(c=>`<option value="${c.id}">${classLabel(c)}</option>`).join("")}</select></div><button id="teacher-releases" class="btn warning">🚫 تفريغ المعلمين</button><button id="open-generator" class="btn primary">⚙️ توليد الجدول</button><button id="print-all-schedule" class="btn secondary">📄 حفظ PDF / طباعة</button></div>
     ${dayCards}</div>${fullSchedulePrintMarkup()}`;
   el("back-timetable").onclick=()=>navigate("timetable");
   el("edit-class-schedule").onchange=e=>{if(e.target.value)navigate("schedule",{classId:e.target.value});};
@@ -2012,7 +2012,7 @@ function renderWeeklySchedule() {
 
 function renderSchedule() {
   ensurePrimaryClasses();
-  const classId = routeContext.classId || state.classes[0]?.id || "";
+  const classId = routeContext.classId || visibleClasses()[0]?.id || "";
   const selectedClass = byId(state.classes,classId);
   let cells = `<div class="head">الحصة</div>${DAYS.map((d,i)=>`<div class="head">${d}<br><small>${schoolShiftForDay(i)}</small></div>`).join("")}`;
   for (let period=1;period<=Number(state.settings.periodsPerDay);period++) {
@@ -2023,7 +2023,7 @@ function renderSchedule() {
     }
   }
   el("main-content").innerHTML = `${renderHeader(`تعديل ${classLabel(selectedClass)}`, "تعديل يدوي أو توزيع آلي مع كشف التعارضات")}
-    <div class="toolbar no-print"><button id="back-weekly" class="btn secondary">→ الجدول الأسبوعي</button><div class="field"><label>الصف</label><select id="schedule-class">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><button id="configure-quotas" class="btn secondary">مواد وحصص</button><button id="generate-class-schedule" class="btn primary">⚙️ توليد جدول الصف</button><button id="undo-schedule" class="btn secondary" ${state.scheduleHistory.length?"":"disabled"}>↶ تراجع (${state.scheduleHistory.length})</button></div>
+    <div class="toolbar no-print"><button id="back-weekly" class="btn secondary">→ الجدول الأسبوعي</button><div class="field"><label>الصف</label><select id="schedule-class">${visibleClasses().map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><button id="configure-quotas" class="btn secondary">مواد وحصص</button><button id="generate-class-schedule" class="btn primary">⚙️ توليد جدول الصف</button><button id="undo-schedule" class="btn secondary" ${state.scheduleHistory.length?"":"disabled"}>↶ تراجع (${state.scheduleHistory.length})</button></div>
     ${selectedClass?`<div class="notice">${classLabel(selectedClass)} • مجموع الحصص المطلوبة: ${Object.values(selectedClass.subjectQuotas||{}).reduce((a,b)=>a+Number(b||0),0)} من ${classWeeklyTarget(selectedClass)}</div>`:""}
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>${state.settings.teacherName} • ${state.settings.academicYear}</p></div>
     <div class="table-wrap"><div class="schedule-grid">${cells}</div></div>
@@ -2314,11 +2314,11 @@ function guardianFromName(name) {
 
 function openStudentForm(student, defaultClassId="") {
   ensurePrimaryClasses();
-  const initialClassId=defaultClassId||state.classes[0].id;
+  const initialClassId=defaultClassId||visibleClasses()[0]?.id||"";
   const s = student || {classId:initialClassId, fullName:"", phone:"", guardianName:"", birthDate:byId(state.classes,initialClassId)?.grade==="الأول"?"2020-01-01":"", orphan:"غير محدد", fatherJob:"", fatherIlliterate:false, studentNumber:"", repeated:false, previousGrade:"", previousYear:"", livesWithParents:"نعم", livesWith:"", notes:"",academicLevel:"AVERAGE",learningStyleFlags:[],interventionCounter:0,needsDeeperMultisensory:false};
   const body = `<form id="student-form">
     <div class="field"><label>اسم التلميذ الثلاثي *</label><input id="full-name" name="fullName" required value="${escapeHTML(s.fullName)}" placeholder="الاسم واسم الأب واسم الجد"></div>
-    <div class="field"><label>الصف *</label><select id="student-class" name="classId">${GRADES.map(g=>state.classes.find(c=>c.grade===g)).filter(Boolean).map(c=>`<option value="${c.id}" ${c.id===s.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div>
+    <div class="field"><label>الصف *</label><select id="student-class" name="classId">${visibleClasses().map(c=>`<option value="${c.id}" ${c.id===s.classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div>
     <div class="grid two"><div class="field"><label>رقم هاتف ولي الأمر *</label><input name="phone" required inputmode="tel" value="${escapeHTML(s.phone)}"></div><div class="field"><label>اسم ولي الأمر</label><input id="guardian-name" name="guardianName" value="${escapeHTML(s.guardianName)}"></div></div>
     <details class="optional-student-fields"><summary>＋ المعلومات الاختيارية</summary>
     <div class="field"><label>رقم التلميذ</label><input name="studentNumber" value="${escapeHTML(s.studentNumber||"")}"></div>
@@ -2375,7 +2375,7 @@ function openExternal(url) {
 }
 
 function renderAttendance() {
-  const classId = routeContext.classId || state.classes[0]?.id || "";
+  const classId = routeContext.classId || visibleClasses()[0]?.id || "";
   const date = routeContext.date || todayISO();
   const pupils = state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   const key = `${date}|${classId}`;
@@ -2672,7 +2672,7 @@ function renderStudentProfile() {
 }
 
 function renderImportStudents() {
-  const classId=routeContext.classId||state.classes[0]?.id||"",cls=byId(state.classes,classId),rows=routeContext.importRows||[];
+  const classId=routeContext.classId||visibleClasses()[0]?.id||"",cls=byId(state.classes,classId),rows=routeContext.importRows||[];
   el("main-content").innerHTML=`${renderHeader("استيراد التلاميذ",`${classLabel(cls)} • إدخال جماعي مع كشف التكرار`)}
     <div class="toolbar"><button class="btn secondary" id="back-import">→ العودة إلى الصف</button></div>
     <section class="card"><div class="field"><label>الصق الأسماء — كل تلميذ في سطر</label><textarea id="import-text" placeholder="الاسم الثلاثي، رقم الهاتف، اسم ولي الأمر، تاريخ الميلاد، ملاحظات"></textarea></div><div class="form-actions"><button id="parse-import" class="btn primary">معاينة الأسماء</button><button id="native-spreadsheet" class="btn secondary ${window.Android?.pickStudentSpreadsheet?"":"hidden"}">اختيار Excel أو CSV</button><label class="btn secondary ${window.Android?.pickStudentSpreadsheet?"hidden":""}">اختيار CSV<input id="import-file" type="file" accept=".csv,.txt,text/csv" class="hidden"></label></div><p class="hint">على الهاتف يقرأ التطبيق ملف Excel بصيغة XLSX أو CSV مباشرة. ترتيب الأعمدة: الاسم، الهاتف، ولي الأمر، الميلاد، الملاحظات.</p></section>
@@ -2708,7 +2708,7 @@ function gradeKey(studentId,subject,assessment,date){return `${studentId}|${subj
 function gradeRecord(studentId,subject,assessment,date){return state.grades.find(g=>g.key===gradeKey(studentId,subject,assessment,date));}
 
 function renderGrades() {
-  const classId=routeContext.classId||state.classes[0]?.id||"";
+  const classId=routeContext.classId||visibleClasses()[0]?.id||"";
   const subject=routeContext.subject||defaultSubjectForClass(classId);
   const assessment=routeContext.assessment||"يومي";
   const date=routeContext.date||todayISO();
@@ -2767,7 +2767,7 @@ function summaryForStudent(studentId, subject, month) {
 }
 
 function renderGradebook() {
-  const classId=routeContext.classId||state.classes[0]?.id||"";
+  const classId=routeContext.classId||visibleClasses()[0]?.id||"";
   const subject=routeContext.subject||defaultSubjectForClass(classId);
   const month=routeContext.month||todayISO().slice(0,7);
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
@@ -2865,7 +2865,7 @@ function legacyRegisterTable(studentId,subject,selectedMonth) {
 }
 
 function renderBehavior() {
-  const classId=routeContext.classId||state.classes[0]?.id||"";
+  const classId=routeContext.classId||visibleClasses()[0]?.id||"";
   const pupils=state.students.filter(s=>!classId||s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   const records=state.behavior.filter(r=>!classId||r.classId===classId).sort((a,b)=>b.date.localeCompare(a.date));
   el("main-content").innerHTML=`${renderHeader("السلوك والانضباط", "سجل سري للسلوك الإيجابي والحالات التي تحتاج متابعة")}
