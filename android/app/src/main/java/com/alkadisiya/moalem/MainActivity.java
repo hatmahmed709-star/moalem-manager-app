@@ -84,6 +84,7 @@ public class MainActivity extends FragmentActivity {
     private boolean hasResumedOnce = false;
     private boolean appWentToBackground = false;
     private boolean biometricPromptActive = false;
+    private boolean initialLockCheckDone = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private volatile String pendingOAuthCallback;
@@ -112,6 +113,15 @@ public class MainActivity extends FragmentActivity {
 
         webView.addJavascriptInterface(new AppBridge(), "Android");
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (!initialLockCheckDone && "file:///android_asset/index.html".equals(url)) {
+                    initialLockCheckDone = true;
+                    if (isAppLockEnabled()) authenticateAppLock();
+                }
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
