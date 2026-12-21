@@ -60,6 +60,26 @@ const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,O
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
 vm.runInContext("ensureSubjectRegistry()",context);
 
+const classVisibilityCheck=vm.runInContext(`(()=>{
+  const originalClasses=state.classes,originalStudents=state.students,originalGrades=state.grades,originalAttendance=state.attendance;
+  let writes=0;persist=()=>{writes++;};
+  state.classes=[{id:"visibility-one",grade:"الأول"},{id:"visibility-four",grade:"الرابع",hidden:true}];
+  state.students=[{id:"visibility-pupil",classId:"visibility-one",fullName:"تلميذ محفوظ"}];
+  state.grades=[{studentId:"visibility-pupil",classId:"visibility-one",score:8}];
+  state.attendance={"2026-12-21|visibility-one":{ "visibility-pupil":{status:"حاضر"} }};
+  const initialVisible=visibleClasses().map(item=>item.id),initialHidden=hiddenClasses().map(item=>item.id);
+  if(initialVisible.length!==1||initialVisible[0]!=="visibility-one"||initialHidden[0]!=="visibility-four")throw new Error("فلترة الصفوف الظاهرة والمخفية");
+  if(!setClassVisibility("visibility-one",false)||visibleClasses().length!==0||hiddenClasses().length!==2)throw new Error("إخفاء الصف");
+  if(!setClassVisibility("visibility-one",true)||visibleClasses().length!==1||hiddenClasses().length!==1)throw new Error("إعادة إظهار الصف");
+  const dataPreserved=state.students[0].id==="visibility-pupil"&&state.grades[0].score===8&&!!state.attendance["2026-12-21|visibility-one"];
+  state.classes=originalClasses;state.students=originalStudents;state.grades=originalGrades;state.attendance=originalAttendance;
+  if(!dataPreserved||writes!==2)throw new Error("يجب ألا يؤدي الإخفاء إلى حذف بيانات الصف أو تعطيل حفظ الحالة");
+  return {hideRestore:true,recordsPreserved:dataPreserved,persistCalls:writes};
+})()`,context);
+if(!classVisibilityCheck.hideRestore||!classVisibilityCheck.recordsPreserved||classVisibilityCheck.persistCalls!==2)throw new Error("اختبار تكامل إخفاء الصفوف وإظهارها");
+if(!applicationJS.includes('data-hide-class')||!applicationJS.includes('data-show-class')||!applicationJS.includes('function visibleClasses()')||!applicationJS.includes('function hiddenClasses()'))throw new Error("واجهة إدارة ظهور الصفوف غير مكتملة");
+
+
 const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
   state.userManagedSubjectsVersion=0;
   const arabic={id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,aliases:[]};
