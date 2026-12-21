@@ -2,7 +2,7 @@ name: JavaScript Regression Tests
 
 on:
   push:
-    branches: [feature/cloud-sync-backup-foundation-20261205]
+    branches: [feature/cloud-sync-backup-foundation-20261205, work/feature-completion-no-apk-20261221]
   pull_request:
     branches: [main]
 
