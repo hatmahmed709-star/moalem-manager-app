@@ -675,6 +675,19 @@ function classSubjectAssignments(cls) {
   }));
 }
 
+function activeClassSubjectAssignments(cls) {
+  const gradeNumber=GRADES.indexOf(cls?.grade)+1;
+  return classSubjectAssignments(cls).filter(row=>{
+    const subject=subjectById(row.subjectId)||subjectByName(row.subject);
+    return !subject||(subject.active!==false&&(!Array.isArray(subject.gradeIds)||!subject.gradeIds.length||subject.gradeIds.includes(gradeNumber)));
+  });
+}
+function isScheduleSubjectVisible(item,cls) {
+  if(!item)return false;
+  const subject=subjectById(item.subjectId)||subjectByName(item.subject);
+  const gradeNumber=GRADES.indexOf(cls?.grade)+1;
+  return !subject||(subject.active!==false&&(!gradeNumber||!Array.isArray(subject.gradeIds)||!subject.gradeIds.length||subject.gradeIds.includes(gradeNumber)));
+}
 function classSubjectOptions(cls) {
   const configured=classSubjectAssignments(cls).filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false&&(subject.gradeIds||[]).includes(GRADES.indexOf(cls?.grade)+1):Number(row.weeklyCount)>0||!!row.teacherId;}).filter(row=>Number(row.weeklyCount)>0||row.teacherId).map(row=>row.subject).filter(Boolean);
   const active=activeSubjectsForGrade(GRADES.indexOf(cls?.grade)+1).map(item=>item.name);
@@ -1731,7 +1744,7 @@ function renderTimetable() {
 }
 
 function scheduleItemForDate(key,date) {
-  const base=state.schedule[key];if(!base)return null;const substitution=state.substitutions.find(x=>x.date===date&&x.scheduleKey===key);if(!substitution)return base;const teacher=byId(state.teachers,substitution.substituteTeacherId);return{...base,teacher:`${teacher?.name||"غير محدد"} (بديل)`,teacherId:substitution.substituteTeacherId,isSubstitution:true};
+  const base=state.schedule[key];if(!base)return null;const parts=key.split("|"),cls=byId(state.classes,parts[1]);if(!isScheduleSubjectVisible(base,cls))return null;const substitution=state.substitutions.find(x=>x.date===date&&x.scheduleKey===key);if(!substitution)return base;const teacher=byId(state.teachers,substitution.substituteTeacherId);return{...base,teacher:`${teacher?.name||"غير محدد"} (بديل)`,teacherId:substitution.substituteTeacherId,isSubstitution:true};
 }
 
 function renderTodaySchedule() {
@@ -1782,7 +1795,7 @@ function renderScheduleSettings() {
 function renderSubjectsPeriods() {
   ensurePrimaryClasses();
   const cards=visibleClasses().map((cls,index)=>{
-    const grade=cls.grade,rows=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0);
+    const grade=cls.grade,rows=activeClassSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0);
     const total=rows.reduce((sum,row)=>sum+Number(row.weeklyCount),0),target=classWeeklyTarget(cls),complete=rows.length&&total===target&&rows.every(row=>byId(state.teachers,row.teacherId));
     const details=rows.length?rows.map(row=>{const teacher=byId(state.teachers,row.teacherId);return `<span class="subject-period-pill"><strong>${escapeHTML(row.subject)}</strong><small>${escapeHTML(teacher?.name||"لم يُحدد المعلم")} • ${row.weeklyCount} حصة</small></span>`;}).join(""):'<span class="hint">لم تُضف المواد بعد.</span>';
     return `<article class="card subjects-overview-card ${complete?"complete":""}">
@@ -1817,7 +1830,7 @@ function teacherAvailableSlotCount(teacherId) {
 function wholeScheduleReadiness() {
   const classRows=[],issues=[],teacherLoads=new Map();
   for(const cls of visibleClasses()){
-    const assignments=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0),total=assignments.reduce((sum,row)=>sum+Number(row.weeklyCount),0),target=classWeeklyTarget(cls);
+    const assignments=activeClassSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0),total=assignments.reduce((sum,row)=>sum+Number(row.weeklyCount),0),target=classWeeklyTarget(cls);
     const missingTeachers=assignments.filter(row=>!row.teacherId||!byId(state.teachers,row.teacherId));
     const problems=[];
     if(!assignments.length)problems.push("لم تُضف المواد");
@@ -1902,7 +1915,7 @@ function fullSchedulePrintMarkup() {
   const header=`<tr><th rowspan="2" class="lesson-column">الدرس</th>${visibleClasses().map(cls=>`<th colspan="2">الصف ${cls.grade}</th>`).join("")}</tr><tr>${visibleClasses().map(()=>"<th>المادة</th><th>المعلم</th>").join("")}</tr>`;
   const body=DAYS.map((day,dayIndex)=>{
     const shift=schoolShiftForDay(dayIndex),times=buildPeriodTimes(shift);
-    const lessons=times.map(period=>`<tr><th class="lesson-column"><strong>${ordinal(period.number)}</strong><small>${period.start}–${period.end}</small></th>${visibleClasses().map(cls=>{const item=state.schedule[`${shift}|${cls.id}|${dayIndex}|${period.number}|slot`];return `<td class="print-subject">${item?escapeHTML(item.subject):"—"}</td><td class="print-teacher">${item?escapeHTML(item.teacher||"—"):"—"}</td>`;}).join("")}</tr>`).join("");
+    const lessons=times.map(period=>`<tr><th class="lesson-column"><strong>${ordinal(period.number)}</strong><small>${period.start}–${period.end}</small></th>${visibleClasses().map(cls=>{const storedItem=state.schedule[`${shift}|${cls.id}|${dayIndex}|${period.number}|slot`],item=isScheduleSubjectVisible(storedItem,cls)?storedItem:null;return `<td class="print-subject">${item?escapeHTML(item.subject):"—"}</td><td class="print-teacher">${item?escapeHTML(item.teacher||"—"):"—"}</td>`;}).join("")}</tr>`).join("");
     return `<tr class="print-day-title"><th colspan="${1+visibleClasses().length*2}">جدول يوم ${day} — الدوام ${shift}</th></tr>${lessons}`;
   }).join("");
   return `<section class="full-schedule-print print-only"><header><h1>${escapeHTML(state.settings.schoolName)}</h1><h2>جدول توزيع حصص الدروس — ${escapeHTML(state.settings.academicYear)}</h2><p>${phase} • المدرسة الأصلية • ${escapeHTML(state.settings.teacherName)}</p></header><table class="full-schedule-table"><thead>${header}</thead><tbody>${body}</tbody></table><footer>طُبع من تطبيق مساعد المعلم • ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium"}).format(new Date())}</footer></section>`;
@@ -1998,7 +2011,7 @@ function renderWeeklySchedule() {
   const dayCards=DAYS.map((day,dayIndex)=>{
     const shift=schoolShiftForDay(dayIndex),times=buildPeriodTimes(shift);
     const rows=times.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${visibleClasses().map(cls=>{
-      const key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=state.schedule[key];
+      const key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,storedItem=state.schedule[key],item=isScheduleSubjectVisible(storedItem,cls)?storedItem:null;
       return `<td class="schedule-cell" data-schedule-key="${key}">${item?`<strong>${escapeHTML(item.subject)}</strong><small>${escapeHTML(item.teacher||"")}</small>`:'<span class="hint">＋</span>'}</td>`;
     }).join("")}</tr>`).join("");
     return `<section class="card day-schedule"><div class="day-heading"><h2>${day}</h2><span class="pill ${shift==="صباحي"?"success":"warning"}">${shift}</span></div><div class="table-wrap"><table><thead><tr><th>الحصة</th>${visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -2022,7 +2035,7 @@ function renderSchedule() {
   for (let period=1;period<=Number(state.settings.periodsPerDay);period++) {
     cells += `<div class="head">${ordinal(period)}</div>`;
     for (let day=0; day<5; day++) {
-      const shift=schoolShiftForDay(day),time=buildPeriodTimes(shift)[period-1],key = `${shift}|${classId}|${day}|${period}|slot`,item = state.schedule[key];
+      const shift=schoolShiftForDay(day),time=buildPeriodTimes(shift)[period-1],key = `${shift}|${classId}|${day}|${period}|slot`,storedItem = state.schedule[key],item = isScheduleSubjectVisible(storedItem,selectedClass)?storedItem:null;
       cells += `<div class="schedule-cell" data-schedule-key="${key}"><small>${time.start}–${time.end}</small>${item ? `<div class="subject">${escapeHTML(item.subject)}</div><div class="meta">${escapeHTML(item.teacher || "")}</div>` : '<span class="hint">+ إضافة</span>'}</div>`;
     }
   }
