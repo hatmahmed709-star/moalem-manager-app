@@ -35,6 +35,9 @@ if(!androidMainActivity.includes('GOOGLE_WEB_CLIENT_ID = "130736194566-v2al0pfde
 if(!cloudAuthSyncJS.includes('window.Android.signInWithGoogle()')||!cloudAuthSyncJS.includes('auth.signInWithIdToken')||!cloudAuthSyncJS.includes('handleNativeGoogleToken'))throw new Error("ربط رمز Google الأصلي بمصادقة Supabase");
 if(!applicationJS.includes('sync-connect-google')||!applicationJS.includes('sync-account-name')||!applicationJS.includes('sync-signout')||!applicationJS.includes('تبديل حساب Google'))throw new Error("إدارة حساب Google من الإعدادات");
 if(!applicationJS.includes('moalem-native-google-signed-in')||!applicationJS.includes('cloud.signOut()'))throw new Error("تحديث بيانات الحساب وتسجيل الخروج من الإعدادات");
+if(!androidMainActivity.includes("extends FragmentActivity")||!androidMainActivity.includes("BiometricPrompt")||!androidMainActivity.includes("onResume()")||!androidMainActivity.includes("onPause()")||!androidMainActivity.includes("saveAppLockPin")||!androidMainActivity.includes("verifyAppLockPin")||!androidMainActivity.includes("setAppLockEnabled"))throw new Error("قفل Android بالبصمة ورمز PIN غير مكتمل");
+if(!androidAppGradle.includes("androidx.biometric:biometric:1.1.0")||!androidAppGradle.includes("androidx.fragment:fragment:1.8.5"))throw new Error("اعتماديات AndroidX Biometric وFragment");
+if(!applicationJS.includes("function openAppLockSettings()")||!applicationJS.includes("function requireAppLockPin()")||!applicationJS.includes("window.MoalemAppLock")||!applicationJS.includes("قفل التطبيق"))throw new Error("واجهة إعداد قفل التطبيق أو مسار PIN الاحتياطي");
 
 if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
 if(!storageMigration.includes("public, false")&&!storageMigration.includes("false, 104857600"))throw new Error("حاوية الكتب ليست خاصة");
