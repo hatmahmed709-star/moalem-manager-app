@@ -2562,7 +2562,7 @@ function renderDailySummary(session,pupils,cls) {
   const completedHomework=values.reduce((sum,record)=>sum+(Number(record.homeworkScore)||0),0);
   const requiredHomework=values.reduce((sum,record)=>(sum+(record.notebookRequired?2:0)+(record.activityRequired?2:0)),0);
   const absentCount=(counts["غائب"]||0)+(counts["غائب بعذر"]||0)+(counts["مريض"]||0);
-  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"];
+  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","ضعيف"];
   const dailyLevelMembers=Object.fromEntries(levelOrder.map(level=>[level,[]]));
   pupils.forEach(student=>{const record=records[student.id],value=record?.dailyTotal??record?.score;if(value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=10)dailyLevelMembers[gradeLabel(Number(value))].push(student);});
   const dailyLevelsMarkup=`<section class="level-distribution card"><h3>توزيع مستويات التقييم اليومي</h3><p>اضغط على المستوى لعرض أسماء التلاميذ.</p><div class="level-chips">${levelOrder.map(level=>`<button type="button" class="level-chip" data-daily-level="${level}"><span>${level}</span><strong>${dailyLevelMembers[level].length}</strong></button>`).join("")}</div><div id="daily-level-members" class="level-members" hidden></div></section>`;
@@ -2763,7 +2763,7 @@ function renderGradebook() {
   const subject=routeContext.subject||defaultSubjectForClass(classId);
   const month=routeContext.month||todayISO().slice(0,7);
   const pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
-  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"];
+  const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","ضعيف"];
   const gradebookLevelMembers=Object.fromEntries(levelOrder.map(level=>[level,[]]));
   pupils.forEach(student=>{const monthlyScore=summaryForStudent(student.id,subject,month).monthly;if(monthlyScore!==null&&monthlyScore!==undefined&&Number.isFinite(Number(monthlyScore))&&Number(monthlyScore)>=0&&Number(monthlyScore)<=10)gradebookLevelMembers[gradeLabel(Number(monthlyScore))].push({student,score:Number(monthlyScore)});});
   const gradebookLevelsMarkup=`<section class="level-distribution card"><h3>توزيع مستويات الصف – ${month}</h3><p>حسب التقدير الشهري. اضغط على المستوى لعرض الأسماء.</p><div class="level-chips">${levelOrder.map(level=>`<button type="button" class="level-chip" data-gradebook-level="${level}"><span>${level}</span><strong>${gradebookLevelMembers[level].length}</strong></button>`).join("")}</div><div id="gradebook-level-members" class="level-members" hidden></div></section>`;
@@ -2796,8 +2796,7 @@ function gradeLabel(score) {
   if(n>=9)return "ممتاز";
   if(n>=8)return "جيد جداً";
   if(n>=7)return "جيد";
-  if(n>=6)return "متوسط";
-  if(n>=5)return "مقبول";
+  if(n>=5)return "متوسط";
   return "ضعيف";
 }
 
@@ -2821,7 +2820,7 @@ function monthlyRegisterData(studentId,subject,selectedMonth) {
 
 function primaryGradeRegister(student,subject,month,page) {
   const cls=byId(state.classes,student.classId),rows=monthlyRegisterData(student.id,subject,month),summary=summaryForStudent(student.id,subject,month);
-  const classification=["ممتاز","جيد جداً","جيد","متوسط","مقبول","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
+  const classification=["ممتاز","جيد جداً","جيد","متوسط","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
   rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=gradeLabel(n);counts[label]++;});
   const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="7">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="6">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="6">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
   return `<div class="primary-register-viewport"><article class="primary-grade-register">
