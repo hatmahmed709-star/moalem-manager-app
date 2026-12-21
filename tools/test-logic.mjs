@@ -354,8 +354,13 @@ const result=vm.runInContext(`(()=>{
   const scheduleSubjects=["اللغة العربية","الرياضيات","العلوم","التربية الإسلامية","اللغة الإنجليزية"],scheduleCounts=[9,6,5,5,5];
   state.classes=GRADES.map((grade,classIndex)=>{const subjectAssignments=scheduleSubjects.map((subject,subjectIndex)=>({id:"asg"+(classIndex+1)+"_"+(subjectIndex+1),subject,teacherId:"tg"+(((classIndex*5+subjectIndex)%10)+1),weeklyCount:scheduleCounts[subjectIndex]}));return{id:"cg"+(classIndex+1),grade,weeklyTarget:30,subjectAssignments,subjectQuotas:Object.fromEntries(subjectAssignments.map(row=>[row.subject,row.weeklyCount]))};});
   state.teachers=Array.from({length:10},(_,index)=>({id:"tg"+(index+1),name:"معلم "+(index+1),monitorDays:index===1?[1]:[]}));
+  state.subjects.forEach(subject=>subject.gradeIds=GRADES.map((_,index)=>index+1));
   state.releases=[{teacherId:"tg3",days:[0],shift:"اليوم كاملاً"}];state.monitorSchedule={1:["tg2"]};state.schedule={};
   const readiness=wholeScheduleReadiness();if(!readiness.ready||readiness.totalLessons!==180)throw new Error("جاهزية توليد الجدول الكامل");
+  state.classes[0].hidden=true;
+  const hiddenReadiness=wholeScheduleReadiness(),hiddenPrint=fullSchedulePrintMarkup();
+  state.classes[0].hidden=false;
+  if(hiddenReadiness.classRows.length!==5||hiddenReadiness.totalLessons!==150||hiddenPrint.includes('colspan="2">الصف الأول</th>'))throw new Error("يجب استبعاد الصف المخفي من التوليد والطباعة دون حذف بياناته");
   const generated=buildWholeSchoolSchedule(90);if(!generated.schedule||generated.unresolved.length||Object.keys(generated.schedule).length!==180)throw new Error("توليد الجدول الكامل");
   const releasedKeys=Object.entries(generated.schedule).filter(([,item])=>item.teacherId==="tg3").map(([key])=>key);if(releasedKeys.some(key=>Number(key.split("|")[2])===0))throw new Error("مراعاة تفريغ المعلم في التوليد");
   state.schedule=generated.schedule;const printable=fullSchedulePrintMarkup();if(!printable.includes('colspan="2"')||!printable.includes("جدول يوم الأحد")||!printable.includes("المادة")||!printable.includes("المعلم")||!printable.includes("السادسة"))throw new Error("نموذج طباعة الجدول الكامل");
