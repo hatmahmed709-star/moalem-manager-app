@@ -1740,13 +1740,13 @@ function renderTodaySchedule() {
   const date=todayISO(),holiday=(state.calendar||[]).find(x=>x.date===date&&x.type==="عطلة"),shift=schoolShiftForDay(dayIndex),periods=buildPeriodTimes(shift),nowMin=new Date().getHours()*60+new Date().getMinutes();
   const current=periods.find(p=>nowMin>=p.startMin&&nowMin<p.endMin),next=periods.find(p=>nowMin<p.startMin);
   const focus=holiday?null:current||next,focusLabel=holiday?`عطلة: ${holiday.title}`:current?`الحصة ${ordinal(current.number)} جارية الآن`:next?`الحصة ${ordinal(next.number)} القادمة`:"انتهى الدوام اليوم";
-  const rows=periods.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${GRADES.map(grade=>{const cls=state.classes.find(c=>c.grade===grade),key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=scheduleItemForDate(key,date);return `<td>${item?`<strong>${escapeHTML(item.subject)}</strong><small>${escapeHTML(item.teacher||"")}${item.isSubstitution?' • طوارئ':''}</small>`:"—"}</td>`;}).join("")}</tr>`).join("");
+  const rows=periods.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${visibleClasses().map(cls=>{const key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=scheduleItemForDate(key,date);return `<td>${item?`<strong>${escapeHTML(item.subject)}</strong><small>${escapeHTML(item.teacher||"")}${item.isSubstitution?' • طوارئ':''}</small>`:"—"}</td>`;}).join("")}</tr>`).join("");
   const released=state.releases.filter(r=>r.days.includes(dayIndex)&&(r.shift==="اليوم كاملاً"||r.shift===`${shift} فقط`)).map(r=>byId(state.teachers,r.teacherId)?.name).filter(Boolean);
   const monitors=(state.monitorSchedule?.[dayIndex]||[]).map(id=>byId(state.teachers,id)?.name).filter(Boolean);
   el("main-content").innerHTML=`${renderHeader("موجز اليوم",fmtDate())}
     <section class="hero live-period"><div class="today">دوام المدرسة الأصلية • ${shift}</div><h1>${focusLabel}</h1><div class="big-time">${focus?`${focus.start} – ${focus.end}`:"—"}</div><p>دوام المدرسة الفرعية اليوم: ${schoolShiftForDay(dayIndex,"secondary")}</p></section>
     <section class="dashboard-grid" style="margin-top:14px"><article class="card stat-card"><span class="label">المعلمون المفرغون</span><span class="value">${released.length}</span><span class="hint">${released.join("، ")||"لا يوجد"}</span></article><article class="card stat-card"><span class="label">المعلمون المراقبون</span><span class="value">${monitors.length}</span><span class="hint">${monitors.join("، ")||"لم يُحددوا"}</span></article></section>
-    <h2 class="section-title">حصص اليوم</h2><div class="table-wrap"><table><thead><tr><th>الحصة</th>${GRADES.map(g=>`<th>${g}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+    <h2 class="section-title">حصص اليوم</h2><div class="table-wrap"><table><thead><tr><th>الحصة</th>${visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="toolbar no-print" style="margin-top:14px"><button class="btn secondary" data-go="timetable">العودة</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة اليوم</button></div>`;
 }
 
@@ -1997,11 +1997,11 @@ function renderWeeklySchedule() {
   if(routeContext.classId){renderSchedule();return;}
   const dayCards=DAYS.map((day,dayIndex)=>{
     const shift=schoolShiftForDay(dayIndex),times=buildPeriodTimes(shift);
-    const rows=times.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${GRADES.map(grade=>{
-      const cls=state.classes.find(c=>c.grade===grade),key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=state.schedule[key];
+    const rows=times.map(p=>`<tr><td><strong>${ordinal(p.number)}</strong><small>${p.start}–${p.end}</small></td>${visibleClasses().map(cls=>{
+      const key=`${shift}|${cls?.id||""}|${dayIndex}|${p.number}|slot`,item=state.schedule[key];
       return `<td class="schedule-cell" data-schedule-key="${key}">${item?`<strong>${escapeHTML(item.subject)}</strong><small>${escapeHTML(item.teacher||"")}</small>`:'<span class="hint">＋</span>'}</td>`;
     }).join("")}</tr>`).join("");
-    return `<section class="card day-schedule"><div class="day-heading"><h2>${day}</h2><span class="pill ${shift==="صباحي"?"success":"warning"}">${shift}</span></div><div class="table-wrap"><table><thead><tr><th>الحصة</th>${GRADES.map(g=>`<th>${g}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    return `<section class="card day-schedule"><div class="day-heading"><h2>${day}</h2><span class="pill ${shift==="صباحي"?"success":"warning"}">${shift}</span></div><div class="table-wrap"><table><thead><tr><th>الحصة</th>${visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join("");
   el("main-content").innerHTML=`<div class="schedule-screen no-print">${renderHeader("الجدول الأسبوعي", "جميع حصص الأسبوع للصفوف الستة مع توقيتها")}
     <div class="toolbar"><button id="back-timetable" class="btn secondary">→ الجدول المدرسي</button><div class="field"><label>تعديل جدول صف</label><select id="edit-class-schedule"><option value="">اختر الصف</option>${visibleClasses().map(c=>`<option value="${c.id}">${classLabel(c)}</option>`).join("")}</select></div><button id="teacher-releases" class="btn warning">🚫 تفريغ المعلمين</button><button id="open-generator" class="btn primary">⚙️ توليد الجدول</button><button id="print-all-schedule" class="btn secondary">📄 حفظ PDF / طباعة</button></div>
