@@ -1816,8 +1816,8 @@ function teacherAvailableSlotCount(teacherId) {
 
 function wholeScheduleReadiness() {
   const classRows=[],issues=[],teacherLoads=new Map();
-  for(const grade of GRADES){
-    const cls=state.classes.find(item=>item.grade===grade),assignments=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0),total=assignments.reduce((sum,row)=>sum+Number(row.weeklyCount),0),target=classWeeklyTarget(cls);
+  for(const cls of visibleClasses()){
+    const assignments=classSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0),total=assignments.reduce((sum,row)=>sum+Number(row.weeklyCount),0),target=classWeeklyTarget(cls);
     const missingTeachers=assignments.filter(row=>!row.teacherId||!byId(state.teachers,row.teacherId));
     const problems=[];
     if(!assignments.length)problems.push("لم تُضف المواد");
@@ -1899,11 +1899,11 @@ function storeFullSchedule(reason="حفظ يدوي") {
 
 function fullSchedulePrintMarkup() {
   const phase=state.settings.scheduleReversed?"بعد نصف السنة":"قبل نصف السنة";
-  const header=`<tr><th rowspan="2" class="lesson-column">الدرس</th>${GRADES.map(grade=>`<th colspan="2">الصف ${grade}</th>`).join("")}</tr><tr>${GRADES.map(()=>"<th>المادة</th><th>المعلم</th>").join("")}</tr>`;
+  const header=`<tr><th rowspan="2" class="lesson-column">الدرس</th>${visibleClasses().map(cls=>`<th colspan="2">الصف ${cls.grade}</th>`).join("")}</tr><tr>${visibleClasses().map(()=>"<th>المادة</th><th>المعلم</th>").join("")}</tr>`;
   const body=DAYS.map((day,dayIndex)=>{
     const shift=schoolShiftForDay(dayIndex),times=buildPeriodTimes(shift);
-    const lessons=times.map(period=>`<tr><th class="lesson-column"><strong>${ordinal(period.number)}</strong><small>${period.start}–${period.end}</small></th>${GRADES.map(grade=>{const cls=state.classes.find(item=>item.grade===grade),item=state.schedule[`${shift}|${cls?.id||""}|${dayIndex}|${period.number}|slot`];return `<td class="print-subject">${item?escapeHTML(item.subject):"—"}</td><td class="print-teacher">${item?escapeHTML(item.teacher||"—"):"—"}</td>`;}).join("")}</tr>`).join("");
-    return `<tr class="print-day-title"><th colspan="13">جدول يوم ${day} — الدوام ${shift}</th></tr>${lessons}`;
+    const lessons=times.map(period=>`<tr><th class="lesson-column"><strong>${ordinal(period.number)}</strong><small>${period.start}–${period.end}</small></th>${visibleClasses().map(cls=>{const item=state.schedule[`${shift}|${cls.id}|${dayIndex}|${period.number}|slot`];return `<td class="print-subject">${item?escapeHTML(item.subject):"—"}</td><td class="print-teacher">${item?escapeHTML(item.teacher||"—"):"—"}</td>`;}).join("")}</tr>`).join("");
+    return `<tr class="print-day-title"><th colspan="${1+visibleClasses().length*2}">جدول يوم ${day} — الدوام ${shift}</th></tr>${lessons}`;
   }).join("");
   return `<section class="full-schedule-print print-only"><header><h1>${escapeHTML(state.settings.schoolName)}</h1><h2>جدول توزيع حصص الدروس — ${escapeHTML(state.settings.academicYear)}</h2><p>${phase} • المدرسة الأصلية • ${escapeHTML(state.settings.teacherName)}</p></header><table class="full-schedule-table"><thead>${header}</thead><tbody>${body}</tbody></table><footer>طُبع من تطبيق مساعد المعلم • ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium"}).format(new Date())}</footer></section>`;
 }
@@ -1922,7 +1922,7 @@ function renderScheduleGenerator() {
   const savedLabel=saved?.at?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(saved.at)):"لم يُحفظ جدول كامل بعد";
   el("main-content").innerHTML=`${renderHeader("توليد الجدول", "توزيع جدول المدرسة كاملاً بصورة تلقائية")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="timetable">→ الجدول المدرسي</button><button class="btn secondary" data-go="subjectsPeriods">📚 مواد وحصص</button></div>
-    <section class="card generator-hero"><div><span class="pill ${readiness.ready?"success":"warning"}">${readiness.ready?"جاهز للتوليد":"توجد بيانات ناقصة"}</span><h2>${readiness.totalLessons} حصة مطلوبة للصفوف الستة</h2><p>التفريغ يمنع إسناد الحصص، ويُخفّض النظام حصص المعلم في يوم مراقبته قدر الإمكان.</p></div><span class="generator-icon">⚙️</span></section>
+    <section class="card generator-hero"><div><span class="pill ${readiness.ready?"success":"warning"}">${readiness.ready?"جاهز للتوليد":"توجد بيانات ناقصة"}</span><h2>${readiness.totalLessons} حصة مطلوبة للصفوف المفعّلة</h2><p>التفريغ يمنع إسناد الحصص، ويُخفّض النظام حصص المعلم في يوم مراقبته قدر الإمكان.</p></div><span class="generator-icon">⚙️</span></section>
     ${readiness.issues.length?`<div class="notice warning" style="margin-top:12px"><strong>أكمل ما يأتي:</strong><ul>${readiness.issues.map(issue=>`<li>${escapeHTML(issue)}</li>`).join("")}</ul></div>`:""}
     <h2 class="section-title">جاهزية الصفوف</h2><div class="generator-class-list">${rows}</div>
     <section class="card generator-actions no-print"><button id="generate-full-schedule" class="btn primary block" ${readiness.ready?"":"disabled"}>⚙️ توليد الجدول الكامل وحفظه</button><div class="grid two"><button id="save-full-schedule" class="btn secondary" ${lessonCount?"":"disabled"}>💾 حفظ الجدول الحالي كاملاً</button><button id="print-full-schedule" class="btn secondary" ${lessonCount?"":"disabled"}>📄 حفظ PDF / طباعة</button></div><button class="btn secondary block" data-go="schedule">عرض الجدول الأسبوعي الكامل</button><p class="hint">آخر حفظ: ${escapeHTML(savedLabel)} • الجدول الحالي: ${lessonCount} حصة</p></section>
@@ -2003,7 +2003,7 @@ function renderWeeklySchedule() {
     }).join("")}</tr>`).join("");
     return `<section class="card day-schedule"><div class="day-heading"><h2>${day}</h2><span class="pill ${shift==="صباحي"?"success":"warning"}">${shift}</span></div><div class="table-wrap"><table><thead><tr><th>الحصة</th>${visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join("");
-  el("main-content").innerHTML=`<div class="schedule-screen no-print">${renderHeader("الجدول الأسبوعي", "جميع حصص الأسبوع للصفوف الستة مع توقيتها")}
+  el("main-content").innerHTML=`<div class="schedule-screen no-print">${renderHeader("الجدول الأسبوعي", "حصص الأسبوع للصفوف المفعّلة مع توقيتها")}
     <div class="toolbar"><button id="back-timetable" class="btn secondary">→ الجدول المدرسي</button><div class="field"><label>تعديل جدول صف</label><select id="edit-class-schedule"><option value="">اختر الصف</option>${visibleClasses().map(c=>`<option value="${c.id}">${classLabel(c)}</option>`).join("")}</select></div><button id="teacher-releases" class="btn warning">🚫 تفريغ المعلمين</button><button id="open-generator" class="btn primary">⚙️ توليد الجدول</button><button id="print-all-schedule" class="btn secondary">📄 حفظ PDF / طباعة</button></div>
     ${dayCards}</div>${fullSchedulePrintMarkup()}`;
   el("back-timetable").onclick=()=>navigate("timetable");
