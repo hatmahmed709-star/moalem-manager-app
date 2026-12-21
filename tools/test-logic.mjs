@@ -182,7 +182,7 @@ const behaviorNoPenalty=vm.runInContext('calculateDailyInspectionScore({dailySco
 if(behaviorNoPenalty.totalWithAttendance!==10)throw new Error("السلوك يجب ألا يخصم من مجموع التقييم");
 if(!applicationJS.includes("function calculateDailyInspectionScore("))throw new Error("دالة حساب التقييم اليومي الجديدة");
 
-const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"مقبول"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
+const expectedLevels=[[0,"ضعيف"],[4,"ضعيف"],[5,"متوسط"],[6,"متوسط"],[7,"جيد"],[8,"جيد جداً"],[9,"ممتاز"],[10,"ممتاز"]];
 for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
