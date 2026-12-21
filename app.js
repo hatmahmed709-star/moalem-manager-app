@@ -614,8 +614,9 @@ function bindGlobalEvents() {
 }
 
 function navigate(route, context = {}) {
-  const classScopedRoutes=["attendance","dailyCheckin","studentProfile","grades","homework","behavior","gradebook","importStudents"];
+  const classScopedRoutes=["attendance","dailyCheckin","studentProfile","grades","homework","behavior","gradebook","importStudents","schedule"];
   if(context.classId&&classScopedRoutes.includes(route)&&!isClassVisible(byId(state.classes,context.classId))){route="classes";context={};}
+  if(route==="gradeMaterials"&&context.gradeLevel&&!visibleClasses().some(cls=>GRADES.indexOf(cls.grade)+1===Number(context.gradeLevel))){route="materials";context={};}
   if (currentRoute === "pdfReader" && (route !== "pdfReader" || context.documentId !== pdfReaderSession.documentId)) closePdfReaderSession();
   currentRoute = route;
   routeContext = context;
@@ -1409,7 +1410,10 @@ function gradeLabelFromNumber(gradeLevel) {return GRADES[Math.max(1,Math.min(6,N
 
 function renderGradeMaterials() {
   ensurePrimaryClasses();
-  const gradeLevel=Math.max(1,Math.min(6,Number(routeContext.gradeLevel)||1)),grade=gradeLabelFromNumber(gradeLevel),cls=state.classes[gradeLevel-1];
+  const requestedGradeLevel=Math.max(1,Math.min(6,Number(routeContext.gradeLevel)||1));
+  const cls=visibleClasses().find(item=>GRADES.indexOf(item.grade)+1===requestedGradeLevel)||visibleClasses()[0];
+  if(!cls){el("main-content").innerHTML=`${renderHeader("مواد الصفوف","لا توجد صفوف مفعلة حالياً.")}<button class="btn secondary" data-go="classes">إدارة ظهور الصفوف</button>`;return;}
+  const gradeLevel=GRADES.indexOf(cls.grade)+1,grade=cls.grade;
   const assignments=classSubjectAssignments(cls),active=activeSubjectsForGrade(gradeLevel),visibleAssignments=assignments.filter(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject);return subject?subject.active!==false&&active.some(item=>item.id===subject.id):Number(row.weeklyCount)>0||!!row.teacherId;}),localDocuments=(state.curriculumDocuments||[]).filter(item=>Number(item.gradeLevel)===gradeLevel);
   const subjectRows=visibleAssignments.map(row=>{const subject=subjectById(row.subjectId)||subjectByName(row.subject),name=subject?.name||row.subject,teacher=byId(state.teachers,row.teacherId);return `<article class="grade-subject-row"><span>${subjectEmoji(name)}</span><div><strong>${escapeHTML(name)}</strong><small>${teacher?escapeHTML(teacher.name):"لم يحدد المعلم"} • ${Number(row.weeklyCount)||0} حصة أسبوعية</small></div><b>${Number(row.weeklyCount)||0}</b></article>`;}).join("");
   el("main-content").innerHTML=`${renderHeader(`مواد الصف ${grade}`, "المناهج والمفاهيم وربط الصف والخطة والجدول")}
