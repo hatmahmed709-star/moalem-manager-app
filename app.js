@@ -3287,12 +3287,19 @@ function openAppLockSettings() {
   if (!appLockNativeAvailable()) { toast("قفل التطبيق متاح في نسخة Android فقط."); return; }
   const enabled = !!window.Android.isAppLockEnabled();
   const hasPin = !!window.Android.hasAppLockPin();
-  openModal("قفل التطبيق بالبصمة ورمز PIN", '<section class="card"><p>يحمي القفل بيانات المدرسة عند فتح التطبيق أو العودة إليه من الخلفية. البصمة هي وسيلة الفتح الأساسية، ورمز PIN المكوّن من ٦ أرقام هو البديل عند تعذر استخدام البصمة.</p><div class="field"><label>رمز PIN جديد (٦ أرقام)</label><input id="app-lock-pin" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="••••••"></div><div class="field"><label>تأكيد رمز PIN</label><input id="app-lock-pin-confirm" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="••••••"></div><p class="hint">' + (hasPin ? "يمكنك إدخال رمز جديد لتغييره، أو ترك الحقلين فارغين للإبقاء على الرمز الحالي." : "يجب إنشاء رمز PIN أولاً لتفعيل القفل.") + '</p><label class="check-line"><input id="app-lock-enabled" type="checkbox" ' + (enabled ? "checked" : "") + '> تفعيل قفل التطبيق عند العودة إليه</label><p id="app-lock-settings-error" class="hint" role="alert"></p><button id="app-lock-save" class="btn primary">حفظ إعدادات القفل</button></section>', root => {
+  openModal("قفل التطبيق بالبصمة ورمز PIN", '<section class="card"><p>يحمي القفل بيانات المدرسة عند فتح التطبيق أو العودة إليه من الخلفية. البصمة هي وسيلة الفتح الأساسية، ورمز PIN المكوّن من ٦ أرقام هو البديل عند تعذر استخدام البصمة.</p>' + (hasPin ? '<div class="field"><label>رمز PIN الحالي للتأكيد</label><input id="app-lock-current-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••"></div>' : '') + '<div class="field"><label>رمز PIN جديد (٦ أرقام)</label><input id="app-lock-pin" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="••••••"></div><div class="field"><label>تأكيد رمز PIN</label><input id="app-lock-pin-confirm" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="••••••"></div><p class="hint">' + (hasPin ? "أدخل الرمز الحالي عند تغيير الرمز أو تعطيل القفل. اترك حقلي الرمز الجديد فارغين للإبقاء على الرمز الحالي." : "يجب إنشاء رمز PIN أولاً لتفعيل القفل.") + '</p><label class="check-line"><input id="app-lock-enabled" type="checkbox" ' + (enabled ? "checked" : "") + '> تفعيل قفل التطبيق عند العودة إليه</label><p id="app-lock-settings-error" class="hint" role="alert"></p><button id="app-lock-save" class="btn primary">حفظ إعدادات القفل</button></section>', root => {
     root.querySelector("#app-lock-save").onclick = () => {
       const pin = root.querySelector("#app-lock-pin").value;
       const confirmPin = root.querySelector("#app-lock-pin-confirm").value;
       const wantEnabled = root.querySelector("#app-lock-enabled").checked;
       const error = root.querySelector("#app-lock-settings-error");
+      const currentPin = hasPin ? root.querySelector("#app-lock-current-pin").value : "";
+      const changingPin = !!(pin || confirmPin);
+      if (hasPin && (changingPin || wantEnabled !== enabled) && !window.Android.verifyAppLockPin(currentPin)) {
+        const remaining = typeof window.Android.getAppLockPinLockoutSeconds === "function" ? Number(window.Android.getAppLockPinLockoutSeconds()) : 0;
+        error.textContent = remaining > 0 ? "تم إيقاف المحاولات مؤقتاً. انتظر " + remaining + " ثانية." : "رمز PIN الحالي غير صحيح.";
+        return;
+      }
       if (pin || confirmPin) {
         if (!/^[0-9]{6}$/.test(pin)) { error.textContent = "أدخل رمزاً من ٦ أرقام بالضبط."; return; }
         if (pin !== confirmPin) { error.textContent = "رمزا PIN غير متطابقين."; return; }
@@ -3316,7 +3323,11 @@ function requireAppLockPin() {
     root.querySelector("#app-lock-verify-form").onsubmit = event => {
       event.preventDefault();
       const error = root.querySelector("#app-lock-verify-error");
-      if (!window.Android.verifyAppLockPin(input.value)) { error.textContent = "رمز PIN غير صحيح. حاول مرة أخرى."; input.value = ""; input.focus(); return; }
+      if (!window.Android.verifyAppLockPin(input.value)) {
+        const remaining = typeof window.Android.getAppLockPinLockoutSeconds === "function" ? Number(window.Android.getAppLockPinLockoutSeconds()) : 0;
+        error.textContent = remaining > 0 ? "تجاوزت عدد المحاولات. أعد المحاولة بعد " + remaining + " ثانية." : "رمز PIN غير صحيح. حاول مرة أخرى.";
+        input.value = ""; input.focus(); return;
+      }
       closeModal();
     };
   });
