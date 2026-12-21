@@ -3272,12 +3272,56 @@ function renderOperations() {
 }
 
 function openSettings() {
-  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["☁️","الحساب وربط Google","معلومات الحساب المرتبط وتسجيل الدخول والمزامنة والنسخ الاحتياطي","sync"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"]];
+  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🔐","قفل التطبيق","البصمة ورمز PIN الاحتياطي","lock"],["☁️","الحساب وربط Google","معلومات الحساب المرتبط وتسجيل الدخول والمزامنة والنسخ الاحتياطي","sync"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"]];
   openModal("الإعدادات",`<div class="settings-menu">${items.map(([e,t,s,a])=>`<button class="feature-card" data-settings-action="${a}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</div><p class="hint">نظام الدوام وأوقات الحصص والاستراحة داخل «معلومات المدرسة» في تبويب مستقل.</p>`,root=>{
-    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="sync")openSyncSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else navigate(a);});
+    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="lock")openAppLockSettings();else if(a==="sync")openSyncSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else navigate(a);});
   });
 }
 
+
+
+function appLockNativeAvailable() {
+  return !!(window.Android && typeof window.Android.isAppLockEnabled === "function" && typeof window.Android.saveAppLockPin === "function" && typeof window.Android.verifyAppLockPin === "function");
+}
+function openAppLockSettings() {
+  if (!appLockNativeAvailable()) { toast("قفل التطبيق متاح في نسخة Android فقط."); return; }
+  const enabled = !!window.Android.isAppLockEnabled();
+  const hasPin = !!window.Android.hasAppLockPin();
+  openModal("قفل التطبيق بالبصمة ورمز PIN", '<section class="card"><p>يحمي القفل بيانات المدرسة عند فتح التطبيق أو العودة إليه من الخلفية. البصمة هي وسيلة الفتح الأساسية، ورمز PIN المكوّن من ٦ أرقام هو البديل عند تعذر استخدام البصمة.</p><div class="field"><label>رمز PIN جديد (٦ أرقام)</label><input id="app-lock-pin" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="••••••"></div><div class="field"><label>تأكيد رمز PIN</label><input id="app-lock-pin-confirm" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="••••••"></div><p class="hint">' + (hasPin ? "يمكنك إدخال رمز جديد لتغييره، أو ترك الحقلين فارغين للإبقاء على الرمز الحالي." : "يجب إنشاء رمز PIN أولاً لتفعيل القفل.") + '</p><label class="check-line"><input id="app-lock-enabled" type="checkbox" ' + (enabled ? "checked" : "") + '> تفعيل قفل التطبيق عند العودة إليه</label><p id="app-lock-settings-error" class="hint" role="alert"></p><button id="app-lock-save" class="btn primary">حفظ إعدادات القفل</button></section>', root => {
+    root.querySelector("#app-lock-save").onclick = () => {
+      const pin = root.querySelector("#app-lock-pin").value;
+      const confirmPin = root.querySelector("#app-lock-pin-confirm").value;
+      const wantEnabled = root.querySelector("#app-lock-enabled").checked;
+      const error = root.querySelector("#app-lock-settings-error");
+      if (pin || confirmPin) {
+        if (!/^[0-9]{6}$/.test(pin)) { error.textContent = "أدخل رمزاً من ٦ أرقام بالضبط."; return; }
+        if (pin !== confirmPin) { error.textContent = "رمزا PIN غير متطابقين."; return; }
+        if (!window.Android.saveAppLockPin(pin)) { error.textContent = "تعذر حفظ الرمز المشفر على الجهاز."; return; }
+      }
+      if (wantEnabled && !window.Android.hasAppLockPin()) { error.textContent = "أنشئ رمز PIN أولاً قبل تفعيل القفل."; return; }
+      if (!window.Android.setAppLockEnabled(wantEnabled)) { error.textContent = "تعذر حفظ حالة القفل."; return; }
+      logOperation("تغيير إعدادات قفل التطبيق", wantEnabled ? "تم تفعيل البصمة ورمز PIN الاحتياطي" : "تم تعطيل قفل التطبيق");
+      closeModal();
+      toast(wantEnabled ? "تم تفعيل قفل التطبيق." : "تم تعطيل قفل التطبيق.");
+    };
+  });
+}
+function requireAppLockPin() {
+  if (!appLockNativeAvailable() || !window.Android.isAppLockEnabled()) return;
+  openModal("التحقق من هوية المستخدم", '<form id="app-lock-verify-form" class="card"><p>أدخل رمز PIN الاحتياطي المكوّن من ٦ أرقام لفتح مساعد المعلم.</p><div class="field"><label>رمز PIN</label><input id="app-lock-verify-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••••"></div><p id="app-lock-verify-error" class="hint" role="alert"></p><button class="btn primary" type="submit">فتح التطبيق</button></form>', root => {
+    root.querySelector(".modal-close").hidden = true;
+    root.addEventListener("click", event => { if (event.target === root) event.stopImmediatePropagation(); }, true);
+    const input = root.querySelector("#app-lock-verify-pin");
+    input.focus();
+    root.querySelector("#app-lock-verify-form").onsubmit = event => {
+      event.preventDefault();
+      const error = root.querySelector("#app-lock-verify-error");
+      if (!window.Android.verifyAppLockPin(input.value)) { error.textContent = "رمز PIN غير صحيح. حاول مرة أخرى."; input.value = ""; input.focus(); return; }
+      closeModal();
+    };
+  });
+}
+window.MoalemAppLock = { requirePin: requireAppLockPin, unlock: () => closeModal() };
 
 function openSyncSettings() {
   const cloud = window.MoalemCloud;
