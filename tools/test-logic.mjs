@@ -90,6 +90,7 @@ if(!applicationJS.includes('visibleClasses().map(cls=>`<th>${cls.grade}</th>`).j
 if(!applicationJS.includes("for(const cls of visibleClasses())")||!applicationJS.includes("visibleClasses().length*2")||!applicationJS.includes("للصفوف المفعّلة"))throw new Error("مولد وطباعة الجدول يجب أن يستبعدا الصفوف المخفية");
 if(!applicationJS.includes("function activeClassSubjectAssignments(cls)")||!applicationJS.includes("function isScheduleSubjectVisible(item,cls)")||!applicationJS.includes("activeClassSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0)"))throw new Error("المواد المؤرشفة يجب أن تختفي من توزيع وطباعة الجدول مع بقاء سجلاتها");
 if(!applicationJS.includes("const eligible=visibleClasses().filter")||!applicationJS.includes("visibleRecipientClassIds=new Set(visibleClasses().map(cls=>cls.id))")||!applicationJS.includes("context.classId = visibleClasses().find"))throw new Error("الصفوف المخفية يجب ألا تظهر في نسخ المواد أو التبليغات أو روابط الصفوف");
+if(!applicationJS.includes("const counts=visibleClasses().map(cls=>[cls.grade"))throw new Error("إدارة السنة الدراسية يجب أن تعرض الصفوف المفعلة فقط مع الاحتفاظ بالأرشيف");
 
 if(applicationJS.includes("routeContext.classId||state.classes[0]?.id")||applicationJS.includes("routeContext.classId || state.classes[0]?.id"))throw new Error("يجب ألا تختار الواجهات صفاً مخفياً افتراضياً");
 if(!applicationJS.includes('visibleClasses().map(c=>`<option value="${c.id}">${classLabel(c)}</option>`)'))throw new Error("قائمة التبليغات يجب أن تستبعد الصفوف المخفية");
