@@ -56,6 +56,10 @@ if(!smartToolsJS.includes("function buildDynamicCurriculumCatalog()")||!smartToo
 if(!applicationJS.includes("const homeSubjects=state.classes.flatMap")||!applicationJS.includes("activeSubjectsForGrade(gradeLevel)"))throw new Error("الرئيسية يجب أن تعرض المواد المفعّلة لكل الصفوف من سجل المواد");
 if(!applicationJS.includes('id="copy-quota-to-all"')||!applicationJS.includes('CURRICULUM_BOOK_CATALOG')||!applicationJS.includes('startInterventionFeedback'))throw new Error("نسخ المواد أو سجل الكتب أو حلقة التدخل");
 if(!applicationJS.includes('function renderPdfReader()')||!smartToolsJS.includes('function renderSmartTools()')||!smartToolsJS.includes('SMART_TEACHER_TOOLS'))throw new Error("قارئ PDF أو أدوات المعلم الذكي");
+const appGlobalFunctions=new Set([...applicationJS.matchAll(/^(?:async\\s+)?function\\s+([A-Za-z_$][\\w$]*)\\s*\\(/gm)].map(match=>match[1]));
+const shadowedSmartFunctions=[...smartToolsJS.matchAll(/^(?:async\\s+)?function\\s+([A-Za-z_$][\\w$]*)\\s*\\(/gm)].map(match=>match[1]).filter(name=>appGlobalFunctions.has(name));
+if(shadowedSmartFunctions.length)throw new Error("ملف smart-tools.js يستبدل دوال التطبيق الرئيسية: "+shadowedSmartFunctions.join("، "));
+
 if(!applicationJS.includes('class="optional-student-fields"')||!applicationJS.includes('function openAIProviderSettings()'))throw new Error("المعلومات الاختيارية أو إعداد Gemini");
 if(applicationJS.includes('النصاب الأسبوعي'))throw new Error("إضافة المعلم ما زالت تطلب النصاب");
 const classList={toggle:()=>{},add:()=>{},remove:()=>{}};
