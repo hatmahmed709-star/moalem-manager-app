@@ -678,8 +678,34 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface
         public boolean verifyAppLockPin(String pin) {
             if (pin == null || !pin.matches("[0-9]{6}")) return false;
+            android.content.SharedPreferences prefs = getSharedPreferences(SECRET_PREFS, MODE_PRIVATE);
+            long now = System.currentTimeMillis();
+            long lockoutUntil = prefs.getLong("app_lock_pin_lockout_until", 0L);
+            if (now < lockoutUntil) return false;
+            if (lockoutUntil > 0L) prefs.edit().remove("app_lock_pin_lockout_until").putInt("app_lock_pin_failed_attempts", 0).apply();
             String saved = readSecret("app_lock_pin");
-            return !saved.isEmpty() && java.security.MessageDigest.isEqual(saved.getBytes(StandardCharsets.UTF_8), pin.getBytes(StandardCharsets.UTF_8));
+            boolean valid = !saved.isEmpty() && java.security.MessageDigest.isEqual(saved.getBytes(StandardCharsets.UTF_8), pin.getBytes(StandardCharsets.UTF_8));
+            if (valid) {
+                prefs.edit().remove("app_lock_pin_lockout_until").putInt("app_lock_pin_failed_attempts", 0).apply();
+                return true;
+            }
+            int attempts = prefs.getInt("app_lock_pin_failed_attempts", 0) + 1;
+            android.content.SharedPreferences.Editor editor = prefs.edit();
+            if (attempts >= 5) {
+                editor.putInt("app_lock_pin_failed_attempts", 0)
+                        .putLong("app_lock_pin_lockout_until", now + 30_000L);
+            } else {
+                editor.putInt("app_lock_pin_failed_attempts", attempts);
+            }
+            editor.apply();
+            return false;
+        }
+
+        @JavascriptInterface
+        public int getAppLockPinLockoutSeconds() {
+            long remaining = getSharedPreferences(SECRET_PREFS, MODE_PRIVATE)
+                    .getLong("app_lock_pin_lockout_until", 0L) - System.currentTimeMillis();
+            return remaining > 0L ? (int) Math.ceil(remaining / 1000.0) : 0;
         }
 
         @JavascriptInterface
