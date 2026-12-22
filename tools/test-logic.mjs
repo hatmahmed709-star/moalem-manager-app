@@ -402,6 +402,11 @@ if(new TextDecoder().decode(decrypted)!=='{"students":[]}')throw new Error("تش
 // اختبارات إنشاء حساب محلي أزيلت مع إلغاء تسجيل الدخول المحلي نهائياً.
 console.log("تم اجتياز اختبارات المنطق والتشفير",result);
 
+// Premium subject-management UI preserves registry actions and archived-history safeguards.
+if(!subjectManagementJS.includes('class="subject-admin-hero"')||!subjectManagementJS.includes('class="subject-admin-stats"')||!subjectManagementJS.includes('data-subject-edit')||!subjectManagementJS.includes('data-subject-toggle')||!subjectManagementJS.includes('data-subject-delete'))throw new Error("واجهة إدارة المواد الفاخرة أو إجراءاتها غير مكتملة");
+if(!subjectManagementJS.includes("subjectReferenceCount(item)")||!subjectManagementJS.includes("renameSubjectReferences(subject,oldName,name)")||!subjectManagementJS.includes("item.active=!item.active"))throw new Error("حماية السجلات التاريخية أو تعديل/أرشفة المواد غير موجود");
+if(!stylesheetCSS.includes(".subject-admin-hero")||!stylesheetCSS.includes("body.dark .subject-admin-item"))throw new Error("تنسيق إدارة المواد أو الوضع الداكن غير مكتمل");
+
 // Premium settings hub structure, ordering, search and retained secondary settings.
 const settingsStart=applicationJS.indexOf("function openSettings() {");
 const settingsEnd=applicationJS.indexOf("function appLockNativeAvailable()",settingsStart);
