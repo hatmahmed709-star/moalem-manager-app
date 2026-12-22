@@ -122,15 +122,41 @@ function openSubjectEditor(id=""){
   });
 }
 function renderSubjectManagement(){
-  ensureSubjectRegistry();const all=state.subjects||[],showArchived=routeContext.showArchived===true;
-  const subjects=all.filter(item=>showArchived?item.active===false:item.active!==false);
-  el("main-content").innerHTML=`${renderHeader("المواد التي أدرسها","ابدأ بسجل فارغ، وأضف المواد التي تدرسها فعلياً")}
-    <div class="toolbar no-print"><button class="btn secondary" data-go="materials">→ المواد الدراسية</button><button id="subject-add" class="btn primary">＋ إضافة مادة</button><button id="subject-archive-toggle" class="btn secondary">${showArchived?"عرض المواد المفعلة":"المواد المؤرشفة"} (${all.filter(item=>item.active===false).length})</button></div>
-    <div class="notice">لا توجد مواد مفروضة مسبقاً. السجلات القديمة المرتبطة بمواد سابقة تبقى محفوظة في الأرشيف، ولا تظهر ضمن المواد النشطة. إيقاف المادة يخفيها من الإضافات الجديدة ولا يحذف سجلاتها.</div>
-    ${subjects.length?`<section class="list">${subjects.slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).map(subject=>{const refs=subjectReferenceCount(subject),grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).join("، ")||"لم تحدد صفوف";return `<article class="list-item"><div><strong>${escapeHTML(subject.icon)} ${escapeHTML(subject.name)}</strong><small>${escapeHTML(grades)} • ${refs} ارتباط محفوظ</small><span class="pill ${subject.active?"success":"warning"}">${subject.active?"مفعلة":"مؤرشفة"}</span></div><div class="form-actions"><button class="btn small secondary" data-subject-edit="${subject.id}">تعديل</button><button class="btn small ${subject.active?"warning":"success"}" data-subject-toggle="${subject.id}">${subject.active?"إيقاف":"تفعيل"}</button><button class="btn small danger" data-subject-delete="${subject.id}">حذف</button></div></article>`;}).join("")}</section>`:emptyState("📚",showArchived?"لا توجد مواد مؤرشفة":"لم تضف أي مادة بعد","اضغط «إضافة مادة» لتحديد اسم المادة والصفوف التي تدرسها.")}`;
+  ensureSubjectRegistry();
+  const all=state.subjects||[],showArchived=routeContext.showArchived===true;
+  const activeCount=all.filter(item=>item.active!==false).length,archivedCount=all.length-activeCount;
+  const subjects=all.filter(item=>showArchived?item.active===false:item.active!==false).slice().sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  el("main-content").innerHTML=`${renderHeader("إدارة المواد","تنظيم المواد الدراسية وربطها بالصفوف والمناهج")}
+    <section class="subject-admin-hero">
+      <div><span class="subject-admin-kicker">إدارة المحتوى الدراسي</span><h2>سجل المواد الدراسية</h2><p>أضف المواد التي تدرسها، وحدد صفوفها، واحتفظ بالسجلات التاريخية.</p></div>
+      <div class="subject-admin-emblem" aria-hidden="true">📚</div>
+    </section>
+    <section class="subject-admin-stats">
+      <article><strong>${activeCount}</strong><span>مواد مفعلة</span></article>
+      <article><strong>${archivedCount}</strong><span>مواد مؤرشفة</span></article>
+      <article><strong>${all.length}</strong><span>إجمالي المواد</span></article>
+    </section>
+    <div class="subject-admin-toolbar">
+      <button id="subject-add" class="btn primary">＋ إضافة مادة</button>
+      <button id="subject-archive-toggle" class="btn secondary">${showArchived?"عرض المواد المفعلة":"المواد المؤرشفة"} · ${showArchived?activeCount:archivedCount}</button>
+      <button class="btn secondary" data-go="materials">العودة إلى المواد ‹</button>
+    </div>
+    <div class="subject-admin-notice"><strong>حفظ السجلات</strong><span>إيقاف المادة يخفيها من الاختيارات والعمليات الجديدة، لكنه لا يحذف درجاتها أو حصصها أو كتبها وسجلاتها السابقة. لا يمكن حذف مادة مرتبطة بسجلات محفوظة.</span></div>
+    <div class="subject-admin-list-heading"><h3>${showArchived?"المواد المؤرشفة":"المواد المفعلة"}</h3><span>${subjects.length} مادة</span></div>
+    ${subjects.length?`<section class="subject-admin-list">${subjects.map(subject=>{const refs=subjectReferenceCount(subject),grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).join("، ")||"لم تحدد صفوف";return `
+      <article class="subject-admin-item">
+        <div class="subject-admin-symbol">${escapeHTML(subject.icon||"📚")}</div>
+        <div class="subject-admin-info"><strong>${escapeHTML(subject.name)}</strong><small>الصفوف: ${escapeHTML(grades)}</small><small>${refs} ارتباط محفوظ</small></div>
+        <span class="subject-admin-status ${subject.active?"is-active":"is-archived"}">${subject.active?"مفعلة":"مؤرشفة"}</span>
+        <div class="subject-admin-actions">
+          <button class="btn small secondary" data-subject-edit="${subject.id}">تعديل</button>
+          <button class="btn small ${subject.active?"warning":"success"}" data-subject-toggle="${subject.id}">${subject.active?"إيقاف":"استعادة"}</button>
+          <button class="btn small danger" data-subject-delete="${subject.id}">حذف</button>
+        </div>
+      </article>`;}).join("")}</section>`:emptyState("📚",showArchived?"لا توجد مواد مؤرشفة":"لا توجد مواد مفعلة",showArchived?"ستظهر هنا المواد التي أوقفتها ويمكن استعادتها لاحقاً.":"أضف المادة وحدد الصفوف التي تُدرّس فيها.")}`;
   el("subject-add").onclick=()=>openSubjectEditor();
   el("subject-archive-toggle").onclick=()=>navigate("subjectsManagement",{showArchived:!showArchived});
   document.querySelectorAll("[data-subject-edit]").forEach(button=>button.onclick=()=>openSubjectEditor(button.dataset.subjectEdit));
-  document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;item.active=!item.active;item.updatedAt=new Date().toISOString();logOperation(item.active?"تفعيل مادة":"إيقاف مادة",item.name);renderSubjectManagement();});
+  document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;item.active=!item.active;item.updatedAt=new Date().toISOString();logOperation(item.active?"استعادة مادة":"إيقاف مادة",item.name);renderSubjectManagement();});
   document.querySelectorAll("[data-subject-delete]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectDelete);if(!item)return;const refs=subjectReferenceCount(item);if(refs){toast(`لا يمكن حذف المادة؛ توجد ${refs} ارتباطات محفوظة. أوقفها بدلاً من ذلك.`);return;}if(!confirm(`حذف مادة «${item.name}» نهائياً؟`))return;state.subjects=state.subjects.filter(row=>row.id!==item.id);logOperation("حذف مادة غير مرتبطة",item.name);renderSubjectManagement();});
 }
