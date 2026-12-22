@@ -669,22 +669,31 @@
     // when the exact owner/revision/payload tuple identifies one open row.
     if (!conflictId) {
       let query = db.from("moalem_sync_conflicts")
-        .select("id")
+        .select("id,local_payload,server_payload")
         .eq("user_id", userId)
         .eq("server_revision", Number(conflict.serverRevision || 0))
-        .eq("local_payload", conflict.localPayload)
+        .contains("local_payload", conflict.localPayload)
         .is("resolved_at", null);
       if (conflict.serverPayload && typeof conflict.serverPayload === "object") {
-        query = query.eq("server_payload", conflict.serverPayload);
+        query = query.contains("server_payload", conflict.serverPayload);
       } else {
         query = query.is("server_payload", null);
       }
       const { data, error } = await query.limit(2);
+      const canonical = value => {
+        if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+        if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+        return JSON.stringify(value);
+      };
+      const exactMatches = Array.isArray(data) ? data.filter(row =>
+        canonical(row.local_payload) === canonical(conflict.localPayload)
+        && canonical(row.server_payload) === canonical(conflict.serverPayload)
+      ) : [];
       if (error) throw error;
-      if (!Array.isArray(data) || data.length !== 1 || !data[0]?.id) {
+      if (exactMatches.length !== 1 || !exactMatches[0]?.id) {
         throw new Error("تعذر تحديد سجل التعارض القديم بصورة فريدة؛ لم تُغلق أي سجلات ولم تُحذف النسختان.");
       }
-      conflictId = String(data[0].id);
+      conflictId = String(exactMatches[0].id);
       conflict.conflictId = conflictId;
     }
 
