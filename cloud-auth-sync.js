@@ -728,7 +728,6 @@
       conflict.pendingResolution = { choice: "cloud", revision: Number(conflict.serverRevision || 0), updatedAt: new Date().toISOString() };
       localStorage.setItem(key, JSON.stringify(conflict));
       await resolveConflictRecord(userId, conflict, "cloud");
-      if (activeUserId !== userId) throw new Error("تغير الحساب بعد تطبيق النسخة السحابية؛ بقي سجل التعارض محفوظاً.");
       setMeta(userId, {
         initialized: true,
         revision: Number(conflict.pendingResolution.revision),
@@ -754,7 +753,6 @@
         localStorage.setItem(key, JSON.stringify(conflict));
       }
       await resolveConflictRecord(userId, conflict, "local");
-      if (activeUserId !== userId) throw new Error("تغير الحساب بعد حفظ النسخة المحلية؛ بقي سجل التعارض محفوظاً.");
       setMeta(userId, {
         initialized: true,
         revision: Number(result.revision),
