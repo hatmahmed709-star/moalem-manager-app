@@ -476,10 +476,12 @@
 
   function storeConflict(userId, localPayload, result) {
     const conflict = {
+      conflictId: result.conflict_id || null,
       localPayload,
       serverPayload: result.server_payload || null,
       serverRevision: Number(result.revision || 0),
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      pendingResolution: null
     };
     localStorage.setItem(userKey(CONFLICT_PREFIX, userId), JSON.stringify(conflict));
     emitStatus({
@@ -659,6 +661,47 @@
     syncTimer = setTimeout(() => syncNow(), 2200);
   }
 
+  async function resolveConflictRecord(userId, conflict, choice) {
+    const db = getClient();
+    let conflictId = String(conflict.conflictId || "");
+
+    // Older app versions did not persist the conflict UUID. Recover it only
+    // when the exact owner/revision/payload tuple identifies one open row.
+    if (!conflictId) {
+      let query = db.from("moalem_sync_conflicts")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("server_revision", Number(conflict.serverRevision || 0))
+        .eq("local_payload", conflict.localPayload)
+        .is("resolved_at", null);
+      if (conflict.serverPayload && typeof conflict.serverPayload === "object") {
+        query = query.eq("server_payload", conflict.serverPayload);
+      } else {
+        query = query.is("server_payload", null);
+      }
+      const { data, error } = await query.limit(2);
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length !== 1 || !data[0]?.id) {
+        throw new Error("تعذر تحديد سجل التعارض القديم بصورة فريدة؛ لم تُغلق أي سجلات ولم تُحذف النسختان.");
+      }
+      conflictId = String(data[0].id);
+      conflict.conflictId = conflictId;
+    }
+
+    const { data, error } = await db.from("moalem_sync_conflicts")
+      .update({ resolved_at: new Date().toISOString(), resolution: choice })
+      .eq("id", conflictId)
+      .eq("user_id", userId)
+      .is("resolved_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data?.id) {
+      throw new Error("لم يؤكد الخادم إغلاق سجل التعارض؛ بقيت النسختان محفوظتين ويمكن إعادة المحاولة.");
+    }
+    return conflictId;
+  }
+
   async function resolveConflict(choice) {
     const session = await currentSession();
     if (!session || !session.user) throw new Error("سجّل الدخول أولاً.");
@@ -673,29 +716,42 @@
       if (!conflict.serverPayload) throw new Error("لا توجد نسخة سحابية متاحة لهذا التعارض.");
       if (activeUserId !== userId) throw new Error("تغير الحساب أثناء معالجة التعارض.");
       applyCloudState(conflict.serverPayload);
+      conflict.pendingResolution = { choice: "cloud", revision: Number(conflict.serverRevision || 0), updatedAt: new Date().toISOString() };
+      localStorage.setItem(key, JSON.stringify(conflict));
+      await resolveConflictRecord(userId, conflict, "cloud");
+      if (activeUserId !== userId) throw new Error("تغير الحساب بعد تطبيق النسخة السحابية؛ بقي سجل التعارض محفوظاً.");
       setMeta(userId, {
         initialized: true,
-        revision: conflict.serverRevision,
-        lastSuccessAt: new Date().toISOString()
+        revision: Number(conflict.pendingResolution.revision),
+        lastSuccessAt: conflict.pendingResolution.updatedAt
       }, syncGeneration);
       localStorage.removeItem(key);
-      await finishSync(userId, conflict.serverPayload, new Date().toISOString());
+      await finishSync(userId, conflict.serverPayload, conflict.pendingResolution.updatedAt);
       return getStatus();
     }
 
     if (choice === "local") {
-      const result = await writeSnapshot(userId, cleanPayload(localState()), conflict.serverRevision);
-      if (activeUserId !== userId) return getStatus();
-      if (result.status === "conflict") {
-        storeConflict(userId, cleanPayload(localState()), result);
-        return getStatus();
+      let result = null;
+      if (conflict.pendingResolution?.choice === "local") {
+        result = { status: "synced", revision: Number(conflict.pendingResolution.revision), updated_at: conflict.pendingResolution.updatedAt };
+      } else {
+        result = await writeSnapshot(userId, cleanPayload(localState()), conflict.serverRevision);
+        if (activeUserId !== userId) throw new Error("تغير الحساب أثناء حفظ النسخة المحلية؛ بقي سجل التعارض محفوظاً.");
+        if (result.status === "conflict") {
+          storeConflict(userId, cleanPayload(localState()), result);
+          return getStatus();
+        }
+        conflict.pendingResolution = { choice: "local", revision: Number(result.revision), updatedAt: result.updated_at || new Date().toISOString() };
+        localStorage.setItem(key, JSON.stringify(conflict));
       }
-      localStorage.removeItem(key);
+      await resolveConflictRecord(userId, conflict, "local");
+      if (activeUserId !== userId) throw new Error("تغير الحساب بعد حفظ النسخة المحلية؛ بقي سجل التعارض محفوظاً.");
       setMeta(userId, {
         initialized: true,
         revision: Number(result.revision),
         lastSuccessAt: result.updated_at || new Date().toISOString()
       }, syncGeneration);
+      localStorage.removeItem(key);
       await finishSync(userId, localState(), result.updated_at);
       return getStatus();
     }
