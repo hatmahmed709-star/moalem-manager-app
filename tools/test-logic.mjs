@@ -20,6 +20,7 @@ const androidAppGradle=fs.readFileSync(path.join(root,"android/app/build.gradle"
 const androidGradleProperties=fs.readFileSync(path.join(root,"android/gradle.properties"),"utf8");
 const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205230606_moalem_app_state_sync_foundation.sql"),"utf8");
 const storageMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205231412_moalem_curriculum_storage.sql"),"utf8");
+const conflictResolutionMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261222103000_moalem_sync_conflict_resolution_audit.sql"),"utf8");
 
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
@@ -40,6 +41,10 @@ if(!androidAppGradle.includes("androidx.biometric:biometric:1.1.0")||!androidApp
 if(!applicationJS.includes("function openAppLockSettings()")||!applicationJS.includes("function requireAppLockPin()")||!applicationJS.includes("window.MoalemAppLock")||!applicationJS.includes("رمز PIN الحالي للتأكيد")||!applicationJS.includes("getAppLockPinLockoutSeconds")||!applicationJS.includes("قفل التطبيق"))throw new Error("واجهة إعداد قفل التطبيق أو تأكيد PIN الحالي أو مسار PIN الاحتياطي");
 
 if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
+if(!conflictResolutionMigration.includes("grant update (resolved_at, resolution)")||!conflictResolutionMigration.includes("resolved_at is null")||!conflictResolutionMigration.includes("resolution in ('local', 'cloud')")||!conflictResolutionMigration.includes("security invoker")||!conflictResolutionMigration.includes("'conflict_id', v_conflict_id"))throw new Error("ترحيل سجل التعارض يجب أن يقيد تحديث القرار بمالك السجل ويحفظ معرف التعارض دون كشف صلاحية تعديل النسخ");
+if(!cloudAuthSyncJS.includes("result.conflict_id")||!cloudAuthSyncJS.includes("resolveConflictRecord")||!cloudAuthSyncJS.includes(".is(\"resolved_at\", null)")||!cloudAuthSyncJS.includes("pendingResolution")||!cloudAuthSyncJS.includes("exactMatches.length !== 1"))throw new Error("معالجة التعارض يجب أن تربط معرف السجل وتستعيد السجلات القديمة بصورة فريدة وتحتفظ بالتعارض عند فشل الإغلاق");
+if(!cloudAuthSyncJS.includes(".update({ resolved_at: new Date().toISOString(), resolution: choice })")||!cloudAuthSyncJS.includes(".eq(\"user_id\", userId)")||!cloudAuthSyncJS.includes(".select(\"id\")"))throw new Error("إغلاق التعارض يجب أن يكون مقيّداً بملكية المستخدم وأن يتحقق من نجاح تحديث سجل التدقيق");
+if(!cloudAuthSyncJS.includes("conflict.pendingResolution = { choice: \"local\"")||!cloudAuthSyncJS.includes("conflict.pendingResolution = { choice: \"cloud\""))throw new Error("إعادة المحاولة بعد فشل تحديث سجل التدقيق يجب ألا تعيد كتابة النسخة أو تفقد قرار المستخدم");
 if(!storageMigration.includes("public, false")&&!storageMigration.includes("false, 104857600"))throw new Error("حاوية الكتب ليست خاصة");
 if(!storageMigration.includes("storage.foldername(name)")||!storageMigration.includes("moalem-curriculum"))throw new Error("سياسات عزل ملفات الكتب");
 if(!cloudAuthSyncJS.includes("syncCurriculumFiles")||!cloudAuthSyncJS.includes("payload?.curriculumArchive")||!cloudAuthSyncJS.includes(".storage.from(CURRICULUM_BUCKET)")||!cloudAuthSyncJS.includes("ensureCurriculumFile")||!cloudAuthSyncJS.includes("PENDING_VERSION_KEY")||!applicationJS.includes("getCurriculumFile")||!applicationJS.includes("queueCurriculumFileDeletion"))throw new Error("مزامنة ملفات PDF وحفظ التعديلات المتزامنة");
