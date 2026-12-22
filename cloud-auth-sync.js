@@ -705,10 +705,19 @@
       .select("id")
       .maybeSingle();
     if (error) throw error;
-    if (!data?.id) {
-      throw new Error("لم يؤكد الخادم إغلاق سجل التعارض؛ بقيت النسختان محفوظتين ويمكن إعادة المحاولة.");
-    }
-    return conflictId;
+    if (data?.id) return conflictId;
+
+    // Idempotent recovery: a previous attempt may have committed the audit
+    // update before the app lost its response or was interrupted.
+    const { data: closed, error: verifyError } = await db.from("moalem_sync_conflicts")
+      .select("id,resolution,resolved_at")
+      .eq("id", conflictId)
+      .eq("user_id", userId)
+      .not("resolved_at", "is", null)
+      .maybeSingle();
+    if (verifyError) throw verifyError;
+    if (closed?.id && closed.resolution === choice && closed.resolved_at) return conflictId;
+    throw new Error("لم يؤكد الخادم إغلاق سجل التعارض؛ بقيت النسختان محفوظتين ويمكن إعادة المحاولة.");
   }
 
   async function resolveConflict(choice) {
@@ -721,13 +730,20 @@
     const conflict = JSON.parse(localStorage.getItem(key) || "null");
     if (!conflict) return getStatus();
 
+    if (conflict.pendingResolution && conflict.pendingResolution.choice !== choice) {
+      throw new Error("بدأ اعتماد خيار آخر لهذا التعارض بالفعل؛ أعد المحاولة بالخيار نفسه حتى يكتمل حفظ سجل التدقيق.");
+    }
+
     if (choice === "cloud") {
       if (!conflict.serverPayload) throw new Error("لا توجد نسخة سحابية متاحة لهذا التعارض.");
       if (activeUserId !== userId) throw new Error("تغير الحساب أثناء معالجة التعارض.");
-      applyCloudState(conflict.serverPayload);
-      conflict.pendingResolution = { choice: "cloud", revision: Number(conflict.serverRevision || 0), updatedAt: new Date().toISOString() };
-      localStorage.setItem(key, JSON.stringify(conflict));
+      if (!conflict.pendingResolution) {
+        conflict.pendingResolution = { choice: "cloud", revision: Number(conflict.serverRevision || 0), updatedAt: new Date().toISOString() };
+        localStorage.setItem(key, JSON.stringify(conflict));
+      }
       await resolveConflictRecord(userId, conflict, "cloud");
+      if (activeUserId !== userId) throw new Error("تغير الحساب بعد إغلاق سجل التعارض؛ أعد فتح الحساب لإكمال الاستعادة.");
+      applyCloudState(conflict.serverPayload);
       setMeta(userId, {
         initialized: true,
         revision: Number(conflict.pendingResolution.revision),
@@ -743,23 +759,26 @@
       if (conflict.pendingResolution?.choice === "local") {
         result = { status: "synced", revision: Number(conflict.pendingResolution.revision), updated_at: conflict.pendingResolution.updatedAt };
       } else {
-        result = await writeSnapshot(userId, cleanPayload(localState()), conflict.serverRevision);
+        // Use the preserved conflict payload, not the mutable live app state.
+        result = await writeSnapshot(userId, cleanPayload(conflict.localPayload), conflict.serverRevision);
         if (activeUserId !== userId) throw new Error("تغير الحساب أثناء حفظ النسخة المحلية؛ بقي سجل التعارض محفوظاً.");
         if (result.status === "conflict") {
-          storeConflict(userId, cleanPayload(localState()), result);
+          storeConflict(userId, cleanPayload(conflict.localPayload), result);
           return getStatus();
         }
         conflict.pendingResolution = { choice: "local", revision: Number(result.revision), updatedAt: result.updated_at || new Date().toISOString() };
         localStorage.setItem(key, JSON.stringify(conflict));
       }
       await resolveConflictRecord(userId, conflict, "local");
+      if (activeUserId !== userId) throw new Error("تغير الحساب بعد إغلاق سجل التعارض؛ أعد فتح الحساب لإكمال المزامنة.");
+      applyCloudState(conflict.localPayload);
       setMeta(userId, {
         initialized: true,
-        revision: Number(result.revision),
-        lastSuccessAt: result.updated_at || new Date().toISOString()
+        revision: Number(conflict.pendingResolution.revision),
+        lastSuccessAt: conflict.pendingResolution.updatedAt
       }, syncGeneration);
       localStorage.removeItem(key);
-      await finishSync(userId, localState(), result.updated_at);
+      await finishSync(userId, conflict.localPayload, conflict.pendingResolution.updatedAt);
       return getStatus();
     }
     throw new Error("خيار معالجة التعارض غير معروف.");
