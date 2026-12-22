@@ -3290,12 +3290,116 @@ function renderOperations() {
 }
 
 function openSettings() {
-  const items=[["🏫","معلومات المدرسة","البيانات ونظام الدوام والتوقيت والاستراحة","info"],["🔐","قفل التطبيق","البصمة ورمز PIN الاحتياطي","lock"],["☁️","الحساب وربط Google","معلومات الحساب المرتبط وتسجيل الدخول والمزامنة والنسخ الاحتياطي","sync"],["🎨","الثيمات والألوان","الوضع الداكن والخلفية والخطوط","themes"],["🧾","سجل العمليات","كل إضافة وتعديل وحذف وإرسال","operations"],["🖨️","طباعة التقارير كافة","كل تقارير المدرسة والنسخ الاحتياطي","reports"],["💬","التواصل الاجتماعي","WhatsApp وTelegram والمجموعات والبوت","social"],["📣","الإشعارات والتبليغات","امتحان أو عطلة أو استدعاء ولي أمر","announcements"]];
-  openModal("الإعدادات",`<div class="settings-menu">${items.map(([e,t,s,a])=>`<button class="feature-card" data-settings-action="${a}"><span class="emoji">${e}</span><span><strong>${t}</strong><small>${s}</small></span><span>‹</span></button>`).join("")}</div><p class="hint">نظام الدوام وأوقات الحصص والاستراحة داخل «معلومات المدرسة» في تبويب مستقل.</p>`,root=>{
-    root.querySelectorAll("[data-settings-action]").forEach(b=>b.onclick=()=>{const a=b.dataset.settingsAction;closeModal();if(a==="info")openSchoolInfoSettings();else if(a==="lock")openAppLockSettings();else if(a==="sync")openSyncSettings();else if(a==="themes")openThemeSettings();else if(a==="social")openSocialSettings();else navigate(a);});
-  });
+  const groups = [
+    {title:"الإدارة المدرسية",eyebrow:"إدارة العمل اليومي",items:[
+      {number:"01",icon:"book",title:"إدارة المواد",description:"المواد الدراسية والكتب والمصادر",action:"materials",keywords:"المواد الكتب المصادر الصفوف"},
+      {number:"02",icon:"users",title:"إدارة سجلات التلاميذ",description:"ملفات التلاميذ والصفوف والأرشفة",action:"students",keywords:"التلاميذ الطلاب الملفات الصفوف الشعب"}
+    ]},
+    {title:"الحساب والحماية",eyebrow:"البيانات والأمان",items:[
+      {number:"03",icon:"cloud",title:"الحساب والمزامنة",description:"حساب Google وحالة المزامنة السحابية",action:"account",keywords:"google حساب مزامنة سحابة"},
+      {number:"04",icon:"shield",title:"الأمان وقفل التطبيق",description:"قفل البصمة ورمز PIN الاحتياطي",action:"security",keywords:"البصمة pin كلمة المرور قفل"},
+      {number:"05",icon:"database",title:"النسخ الاحتياطي والاستعادة",description:"حفظ بيانات المدرسة واسترجاعها",action:"backup",keywords:"نسخة احتياطية استعادة json تصدير استيراد"}
+    ]},
+    {title:"الخدمات والتخصيص",eyebrow:"التقارير وتجربة الاستخدام",items:[
+      {number:"06",icon:"printer",title:"الطباعة والتصدير",description:"التقارير والمستندات وملفات المدرسة",action:"printing",keywords:"طباعة pdf excel word تقارير"},
+      {number:"07",icon:"activity",title:"سجل العمليات والتنبيهات",description:"مراجعة النشاط والإشعارات والتبليغات",action:"activity",keywords:"السجل العمليات التنبيهات الإشعارات التبليغات"},
+      {number:"08",icon:"palette",title:"المظهر والثيمات والخطوط",description:"الألوان والوضع الداكن والخطوط",action:"appearance",keywords:"الثيمات الألوان الخطوط داكن فاتح"},
+      {number:"09",icon:"info",title:"حول التطبيق",description:"بيانات المدرسة ومعلومات التطبيق والتواصل",action:"about",keywords:"حول معلومات المدرسة المعلم التواصل whatsapp telegram"}
+    ]}
+  ];
+  const icons = {
+    book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 7h8M8 11h8"/>',
+    users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    cloud:'<path d="M20 16.2A4.8 4.8 0 0 0 18 7h-1.1A7 7 0 0 0 3 9a5 5 0 0 0 1 9.9h15"/>',
+    shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11"/><path d="m9 12 2 2 4-4"/>',
+    database:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    printer:'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/>',
+    activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    palette:'<path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.9 1.9 0 0 1 1.4-3.2H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/>',
+    info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+  };
+  const icon = name => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
+  const markup = groups.map((group,index)=>`
+    <section class="settings-group" data-settings-group>
+      <header class="settings-group-heading"><span class="settings-group-index">0${index+1}</span><div><h3>${group.title}</h3><p>${group.eyebrow}</p></div><span class="settings-group-line"></span></header>
+      <div class="settings-group-items">${group.items.map(item=>`
+        <button type="button" class="settings-entry" data-settings-action="${item.action}" data-settings-search="${escapeHTML(item.title+" "+item.description+" "+item.keywords)}">
+          <span class="settings-entry-number">${item.number}</span>
+          <span class="settings-entry-icon">${icon(item.icon)}</span>
+          <span class="settings-entry-copy"><strong>${item.title}</strong><small>${item.description}</small></span>
+          <span class="settings-entry-arrow" aria-hidden="true">‹</span>
+        </button>`).join("")}</div>
+    </section>`).join("");
+  openModal("مركز التحكم", `
+    <div class="settings-hub" dir="rtl">
+      <section class="settings-hero">
+        <div class="settings-hero-copy"><span class="settings-hero-kicker">مدرسة القادسية الابتدائية للبنين</span><h2>إدارة التطبيق</h2><p>كل أدواتك المدرسية في مكان واحد</p></div>
+        <div class="settings-hero-emblem" aria-hidden="true"><span>م</span><i></i></div>
+        <div class="settings-hero-rule"></div>
+      </section>
+      <label class="settings-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="settings-search-input" type="search" placeholder="ابحث عن إعداد أو وظيفة..." autocomplete="off"><kbd>بحث</kbd></label>
+      <div class="settings-groups">${markup}</div>
+      <p class="settings-hub-credit">إعداد وتصميم الأستاذ أكرم حاتم الغزالي</p>
+    </div>`, root => {
+      root.querySelector(".modal-card")?.classList.add("settings-modal-card");
+      root.querySelectorAll("[data-settings-action]").forEach(button=>button.addEventListener("click",()=>{
+        const action=button.dataset.settingsAction;
+        closeModal();
+        if(action==="materials")navigate("subjectsManagement");
+        else if(action==="students")navigate("classes");
+        else if(action==="account")openSyncSettings();
+        else if(action==="security")openAppLockSettings();
+        else if(action==="backup")navigate("dataSafety");
+        else if(action==="printing")navigate("reports");
+        else if(action==="activity")openActivitySettings();
+        else if(action==="appearance")openThemeSettings();
+        else if(action==="about")openAboutSettings();
+      }));
+      const search=root.querySelector("#settings-search-input");
+      search?.addEventListener("input",()=>{
+        const query=search.value.trim().toLocaleLowerCase("ar");
+        root.querySelectorAll("[data-settings-group]").forEach(group=>{
+          let visible=0;
+          group.querySelectorAll("[data-settings-action]").forEach(button=>{
+            const match=!query||button.dataset.settingsSearch.toLocaleLowerCase("ar").includes(query);
+            button.hidden=!match;
+            if(match)visible++;
+          });
+          group.hidden=visible===0;
+        });
+      });
+    });
 }
 
+function openActivitySettings() {
+  openModal("سجل العمليات والتنبيهات", `
+    <div class="settings-submenu">
+      <button type="button" class="settings-submenu-entry" data-activity-go="operations"><strong>سجل العمليات</strong><small>مراجعة الإضافات والتعديلات والحذف</small><span>‹</span></button>
+      <button type="button" class="settings-submenu-entry" data-activity-go="announcements"><strong>التبليغات المدرسية</strong><small>إعلانات الامتحانات والعطل واستدعاء أولياء الأمور</small><span>‹</span></button>
+      <button type="button" class="settings-submenu-entry" data-activity-alerts><strong>تنبيهات التطبيق</strong><small>عرض التنبيهات وحالة قراءتها</small><span>‹</span></button>
+    </div>`,root=>{
+      root.querySelectorAll("[data-activity-go]").forEach(button=>button.onclick=()=>{const route=button.dataset.activityGo;closeModal();navigate(route);});
+      root.querySelector("[data-activity-alerts]").onclick=()=>{closeModal();openAlerts();};
+    });
+}
+
+function openAboutSettings() {
+  openModal("حول التطبيق", `
+    <section class="settings-about">
+      <div class="settings-about-mark">م</div>
+      <h3>مساعد المعلم</h3>
+      <p>منظومة تنظيم ومتابعة العمل المدرسي</p>
+      <div class="settings-about-details"><span>المدرسة</span><strong>${escapeHTML(state.settings.schoolName)}</strong><span>المعلم</span><strong>${escapeHTML(state.settings.teacherName)}</strong><span>السنة الدراسية</span><strong>${escapeHTML(state.settings.academicYear)}</strong></div>
+      <div class="settings-submenu">
+        <button type="button" class="settings-submenu-entry" data-about-school><strong>معلومات المدرسة والدوام</strong><small>بيانات المدرسة والتنبيهات وأوقات الحصص</small><span>‹</span></button>
+        <button type="button" class="settings-submenu-entry" data-about-social><strong>إعدادات التواصل الاجتماعي</strong><small>WhatsApp وTelegram وبيانات المجموعات</small><span>‹</span></button>
+      </div>
+      <small class="settings-about-credit">إعداد وتصميم الأستاذ أكرم حاتم الغزالي</small>
+    </section>`,root=>{
+      root.querySelector("[data-about-school]").onclick=()=>{closeModal();openSchoolInfoSettings();};
+      root.querySelector("[data-about-social]").onclick=()=>{closeModal();openSocialSettings();};
+    });
+}
 
 
 function appLockNativeAvailable() {
