@@ -1064,3 +1064,39 @@ body.dark .settings-search kbd { border-color:#455064; color:#d8c08f; background
   .settings-hero { min-height:115px; padding:16px; }
   .settings-hero-emblem { flex-basis:57px; width:57px; height:57px; }
 }
+
+
+/* Premium subject administration screen, aligned with the settings visual identity. */
+.subject-admin-hero { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:19px; margin:0 0 13px; border:1px solid rgba(197,164,109,.45); border-radius:18px; color:#fff; background:linear-gradient(125deg,#101e32,#1b3049 65%,#263b51); }
+.subject-admin-kicker { color:#d9c08e; font-size:.62rem; font-weight:800; }
+.subject-admin-hero h2 { margin:6px 0 5px; color:#fff; font-size:1.08rem; }
+.subject-admin-hero p { margin:0; max-width:440px; color:#d0d9e3; font-size:.67rem; line-height:1.7; }
+.subject-admin-emblem { display:grid; place-items:center; flex:0 0 56px; width:56px; height:56px; border:1px solid #c5a46d; border-radius:17px 17px 17px 6px; color:#e4c991; background:rgba(255,255,255,.07); font-size:1.55rem; }
+.subject-admin-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:13px; }
+.subject-admin-stats article { display:grid; gap:4px; padding:12px 9px; border:1px solid var(--border); border-radius:12px; background:var(--surface); text-align:center; }
+.subject-admin-stats strong { color:#a17e49; font-size:1.15rem; }
+.subject-admin-stats span { color:var(--muted); font-size:.6rem; }
+.subject-admin-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.subject-admin-notice { display:grid; gap:4px; margin:0 0 17px; padding:12px 13px; border:1px solid #dfd2b9; border-right:3px solid #b18b50; border-radius:11px; color:var(--text); background:var(--surface); }
+.subject-admin-notice strong { color:#a17e49; font-size:.68rem; }
+.subject-admin-notice span { color:var(--muted); font-size:.62rem; line-height:1.7; }
+.subject-admin-list-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+.subject-admin-list-heading h3 { margin:0; color:var(--text); font-size:.82rem; }
+.subject-admin-list-heading span { color:var(--muted); font-size:.62rem; }
+.subject-admin-list { display:grid; gap:9px; }
+.subject-admin-item { display:grid; grid-template-columns:43px minmax(0,1fr) auto; align-items:center; gap:9px 11px; padding:12px; border:1px solid var(--border); border-radius:13px; background:var(--surface); }
+.subject-admin-symbol { display:grid; place-items:center; width:43px; height:43px; border:1px solid #e4d8c3; border-radius:12px; color:#a17e49; background:linear-gradient(145deg,#fbf7ee,#f2eadc); font-size:1.25rem; }
+.subject-admin-info { display:grid; gap:3px; min-width:0; }
+.subject-admin-info strong { color:var(--text); font-size:.75rem; }
+.subject-admin-info small { color:var(--muted); font-size:.59rem; }
+.subject-admin-status { padding:4px 7px; border-radius:20px; font-size:.56rem; font-weight:800; white-space:nowrap; }
+.subject-admin-status.is-active { color:#286c50; background:#e7f2eb; }
+.subject-admin-status.is-archived { color:#876b3c; background:#f3ecdf; }
+.subject-admin-actions { display:flex; flex-wrap:wrap; grid-column:1/-1; gap:6px; padding-top:8px; border-top:1px solid var(--border); }
+.subject-admin-actions .btn { flex:1 1 auto; }
+body.dark .subject-admin-stats article,body.dark .subject-admin-item,body.dark .subject-admin-notice { background:#1b293a; border-color:#354355; }
+body.dark .subject-admin-symbol { border-color:#514936; color:#d5b77e; background:linear-gradient(145deg,#30303a,#252d37); }
+body.dark .subject-admin-status.is-active { color:#9bd2b4; background:#203b31; }
+body.dark .subject-admin-status.is-archived { color:#dec38e; background:#3a3225; }
+@media(min-width:700px){.subject-admin-list{grid-template-columns:repeat(2,minmax(0,1fr));}.subject-admin-item{align-content:start;}}
+@media(max-width:390px){.subject-admin-item{grid-template-columns:37px minmax(0,1fr) auto;gap:8px;padding:10px;}.subject-admin-symbol{width:37px;height:37px;}.subject-admin-actions .btn{font-size:.62rem;padding-inline:8px;}}
