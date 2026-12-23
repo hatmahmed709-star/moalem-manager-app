@@ -572,7 +572,7 @@ if(/#[0-9a-f]{3,8}|rgba?\(/i.test(printSettingsCss))throw new Error("تنسيق 
 
 
 // The nine-section settings hub must adapt to every selected palette without fixed component colors.
-const settingsStyleStart=stylesheetCSS.indexOf("/* Premium settings hub:");
+const settingsStyleStart=stylesheetCSS.indexOf("/* Premium settings hub");
 const settingsStyleEnd=stylesheetCSS.indexOf("\n/* ",settingsStyleStart+10);
 const settingsStyle=stylesheetCSS.slice(settingsStyleStart,settingsStyleEnd>settingsStyleStart?settingsStyleEnd:stylesheetCSS.length);
 if(settingsStyleStart<0)throw new Error("تنسيق مركز الإعدادات غير موجود");
