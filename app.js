@@ -217,18 +217,26 @@ function persist(options = {}) {
 
 function safetySnapshot(reason = "حفظ تلقائي") {
   try {
-    const previous = JSON.parse(localStorage.getItem(activeSafetyKey) || "[]");
-    const copy = structuredClone(state);
+    const stored=localStorage.getItem(activeSafetyKey)||"[]";
+    const previous=JSON.parse(stored);
+    if(!Array.isArray(previous))throw new Error("invalid-snapshot-index");
+    const copy=structuredClone(state);
     delete copy.security;
     previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
-    localStorage.setItem(activeSafetyKey, JSON.stringify(previous.slice(0,5)));
-  } catch { /* لا توقف العمل إذا امتلأت مساحة التخزين */ }
+    localStorage.setItem(activeSafetyKey,JSON.stringify(previous.slice(0,5)));
+    return true;
+  } catch(error) {
+    console.error("Safety snapshot failed",error);
+    return false;
+  }
 }
 
 function ensureAutomaticSafetySnapshot() {
   const frequency=state.settings.backupFrequency||"أسبوعي";if(frequency==="معطل")return;
   const last=Date.parse(state.settings.lastAutoSnapshotAt||"")||0,interval=frequency==="يومي"?86400000:7*86400000;
-  if(Date.now()-last<interval)return;safetySnapshot(`نسخة أمان ${frequency}ة`);state.settings.lastAutoSnapshotAt=new Date().toISOString();persist();
+  if(Date.now()-last<interval)return;
+  if(!safetySnapshot(`نسخة أمان ${frequency}ة`))return;
+  state.settings.lastAutoSnapshotAt=new Date().toISOString();persist();
 }
 
 function logOperation(action, details = "") {
@@ -3157,9 +3165,28 @@ function renderDataSafety() {
   el("main-content").innerHTML=`${renderHeader("حماية البيانات وسلة المحذوفات","استعادة الأخطاء والنسخ الداخلية قبل العمليات الكبيرة")}
     <section class="card"><h2>نسخ الأمان الداخلية</h2><p class="hint">تحفظ داخل الهاتف قبل الحذف أو ترحيل السنة، ولا تغني عن النسخة المشفرة الخارجية.</p><button id="manual-snapshot" class="btn primary">إنشاء نقطة استعادة الآن</button>${snapshots.length?`<div class="list" style="margin-top:12px">${snapshots.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.reason)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.at))}</small></div><button class="btn small secondary" data-restore-snapshot="${x.id}">استعادة</button></article>`).join("")}</div>`:""}</section>
     <h2 class="section-title">سلة المحذوفات</h2>${state.trash.length?`<div class="list">${state.trash.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.student.fullName)}</strong><small>حُذف ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.deletedAt))}</small></div><button class="btn small success" data-restore-student="${x.id}">استعادة</button></article>`).join("")}</div>`:emptyState("🗑️","السلة فارغة","يمكن استعادة التلميذ المحذوف وجميع سجلاته من هنا.")}`;
-  el("manual-snapshot").onclick=()=>{safetySnapshot("نقطة استعادة يدوية");logOperation("إنشاء نقطة استعادة داخلية",todayISO());renderDataSafety();};
-  document.querySelectorAll("[data-restore-snapshot]").forEach(b=>b.onclick=()=>{const snapshot=snapshots.find(x=>x.id===b.dataset.restoreSnapshot);if(!snapshot||!confirm("استعادة نقطة الأمان؟ ستستبدل البيانات الحالية مع إبقاء حساب الدخول الحالي."))return;const archives=state.schoolArchives;state={...structuredClone(DEFAULT_STATE),...structuredClone(snapshot.data),schoolArchives:snapshot.data.schoolArchives||archives,settings:{...DEFAULT_STATE.settings,...snapshot.data.settings}};logOperation("استعادة نقطة أمان داخلية",snapshot.reason);navigate("home");});
+  el("manual-snapshot").onclick=()=>{if(!safetySnapshot("نقطة استعادة يدوية")){toast("تعذر إنشاء نقطة الأمان؛ تحقق من مساحة التخزين");return;}logOperation("إنشاء نقطة استعادة داخلية",todayISO());renderDataSafety();};
+  document.querySelectorAll("[data-restore-snapshot]").forEach(b=>b.onclick=()=>{const snapshot=snapshots.find(x=>x.id===b.dataset.restoreSnapshot);if(!snapshot||!confirm("استعادة نقطة الأمان؟ ستُحفظ نسخة من البيانات الحالية أولاً، مع إبقاء إعدادات الجهاز وأسرار الحساب الحالي."))return;if(!restoreSafetySnapshot(snapshot))return;navigate("home");});
   document.querySelectorAll("[data-restore-student]").forEach(b=>b.onclick=()=>restoreTrashedStudent(b.dataset.restoreStudent));
+}
+
+function restoreSafetySnapshot(snapshot) {
+  try {
+    if(!snapshot||!snapshot.data||typeof snapshot.data!=="object")throw new Error("invalid-snapshot");
+    const candidate={...snapshot.data,schoolArchives:snapshot.data.schoolArchives||state.schoolArchives||[]};
+    const validated=validateBackupState(candidate);
+    if(!safetySnapshot("نسخة تلقائية قبل استعادة نقطة أمان")){toast("تعذّر حفظ الحالة الحالية؛ أُلغيت الاستعادة لحماية البيانات");return false;}
+    state=mergeRestoredState(validated,state);
+    persist();
+    syncNativeBellSchedule();
+    logOperation("استعادة نقطة أمان داخلية",String(snapshot.reason||"نسخة داخلية"));
+    toast("تمت استعادة نقطة الأمان بعد التحقق منها");
+    return true;
+  } catch(error) {
+    console.error("Safety snapshot restore failed",error);
+    toast("تعذرت الاستعادة: نقطة الأمان تالفة أو غير متوافقة");
+    return false;
+  }
 }
 
 function restoreTrashedStudent(id) {
