@@ -174,7 +174,7 @@ if(!restoreCheck.plainWrapper||!restoreCheck.legacyRaw||!restoreCheck.duplicateI
 if(!applicationJS.includes("function validateBackupState")||!applicationJS.includes("function extractBackupState")||!applicationJS.includes("50*1024*1024")||!applicationJS.includes("تم فحص النسخة"))throw new Error("حواجز التحقق قبل الاستعادة");
 
 if(!applicationJS.includes("تصدير JSON غير مشفّر")||!applicationJS.includes("لا يرفق الملف تلقائياً")||!applicationJS.includes("غير مشفّر ويحتوي بيانات التلاميذ"))throw new Error("يجب توضيح أن JSON غير مشفر وأن البريد لا يرفق الملف تلقائياً");
-if(!applicationJS.includes("نسخة تلقائية قبل استعادة نقطة أمان")||!applicationJS.includes("تعذر حفظ الحالة الحالية؛ أُلغيت الاستعادة")||!applicationJS.includes("نسخة أمان داخلية"))throw new Error("يجب حفظ الحالة الحالية والتحقق من النسخة قبل استعادة نقطة داخلية");
+if(!applicationJS.includes("نسخة تلقائية قبل استعادة نقطة أمان")||!applicationJS.includes("تعذّر حفظ الحالة الحالية؛ أُلغيت الاستعادة")||!applicationJS.includes("نسخة أمان داخلية"))throw new Error("يجب حفظ الحالة الحالية والتحقق من النسخة قبل استعادة نقطة داخلية");
 if(!applicationJS.includes('class="safety-panel"')||!applicationJS.includes('class="safety-count"')||!applicationJS.includes("آخر خمس نقاط فقط"))throw new Error("واجهة النسخ الداخلي لا تعرض عدد النسخ وحدود الاحتفاظ بها");
 const safetyCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* Backup and recovery surfaces"));
 for(const token of ["var(--accent)","var(--border)","var(--surface)","var(--primary-2)","var(--text)","var(--muted)","var(--surface-2)"])if(!safetyCssBlock.includes(token))throw new Error("ألوان لوحة النسخ لا تتبع الثيم: "+token);
