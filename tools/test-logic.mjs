@@ -564,8 +564,8 @@ for(const key of configurablePrintKeys){
 for(const token of ["printHeaderEnabled","printFooterEnabled","printPageNumbers","printPaperMode","printMarginMode","printFontSize","printTitleText","printSubtitleText","printLesson","printHeaderFields","حفظ جميع إعدادات الطباعة","position:"])if(!printStudio.includes(token)&&!applicationJS.includes(token))throw new Error("إعداد الطباعة القابل للتغيير مفقود: "+token);
 const printComposerStart=applicationJS.indexOf("function openUnifiedPrint(");
 const printComposerEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printComposerStart);
-const printComposer=applicationJS.slice(printComposerStart,printComposerEnd);
-for(const token of ["state.settings.printHeaderFields","state.settings.printHeaderEnabled","state.settings.printFooterEnabled","state.settings.printPageNumbers","state.settings.printPaperMode","state.settings.printMarginMode","state.settings.printFontSize","position==='footer'","makeHeaderColumn('right')","makeHeaderColumn('center')","makeHeaderColumn('left')"])if(!printComposer.includes(token))throw new Error("منفذ الطباعة لا يطبق إعداد العنصر: "+token);
+const configurablePrintComposer=applicationJS.slice(configurablePrintComposerStart,configurablePrintComposerEnd);
+for(const token of ["state.settings.printHeaderFields","state.settings.printHeaderEnabled","state.settings.printFooterEnabled","state.settings.printPageNumbers","state.settings.printPaperMode","state.settings.printMarginMode","state.settings.printFontSize","position==='footer'","makeHeaderColumn('right')","makeHeaderColumn('center')","makeHeaderColumn('left')"])if(!configurablePrintComposer.includes(token))throw new Error("منفذ الطباعة لا يطبق إعداد العنصر: "+token);
 const printSettingsCss=stylesheetCSS.slice(stylesheetCSS.lastIndexOf("/* Configurable print header controls"));
 for(const token of ["var(--border)","var(--surface-2)","var(--text)","var(--muted)","var(--accent)"])if(!printSettingsCss.includes(token))throw new Error("تنسيق إعدادات الطباعة غير مرتبط بالثيم: "+token);
-if(/#[0-9a-f]{3,8}|rgba?\\(/i.test(printSettingsCss))throw new Error("تنسيق إعدادات الطباعة يحتوي ألواناً ثابتة خارج نظام الثيم");
+if(/#[0-9a-f]{3,8}|rgba?\(/i.test(printSettingsCss))throw new Error("تنسيق إعدادات الطباعة يحتوي ألواناً ثابتة خارج نظام الثيم");
