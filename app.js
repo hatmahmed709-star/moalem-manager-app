@@ -259,6 +259,14 @@ function toast(message) {
   setTimeout(() => node.remove(), 2700);
 }
 
+function themeContrastColor(hex) {
+  const value=String(hex||"").replace(/^#/ ,"");
+  if(!/^[0-9a-f]{6}$/i.test(value))return "#ffffff";
+  const channels=[0,2,4].map(index=>parseInt(value.slice(index,index+2),16)/255).map(channel=>channel<=0.04045?channel/12.92:Math.pow((channel+0.055)/1.055,2.4));
+  const luminance=0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+  return luminance>0.48?"#172332":"#ffffff";
+}
+
 function applySettings() {
   document.body.classList.toggle("dark", !!state.settings.darkMode);
   const theme = THEMES.find(item => item.key === state.settings.themeKey) || THEMES[0];
@@ -267,6 +275,8 @@ function applySettings() {
   document.documentElement.style.setProperty("--primary-2", primary2);
   document.documentElement.style.setProperty("--accent", accent);
   document.documentElement.style.setProperty("--teal", teal);
+  document.documentElement.style.setProperty("--on-primary", themeContrastColor(primary));
+  document.documentElement.style.setProperty("--on-accent", themeContrastColor(accent));
   document.documentElement.style.setProperty("--plan-font", planFontValue(state.settings.planFont));
   const shell = document.querySelector(".app-shell");
   if (shell) shell.classList.toggle("no-watermark", !state.settings.backgroundEnabled);
@@ -607,6 +617,9 @@ function ensureDailyAttendanceReminder() {
 function bindGlobalEvents() {
   if (document.body.dataset.bound) return;
   document.body.dataset.bound = "1";
+  window.addEventListener("focus",ensureAutomaticSafetySnapshot);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")ensureAutomaticSafetySnapshot();});
+  if(!window.__automaticSafetySnapshotTimer)window.__automaticSafetySnapshotTimer=setInterval(ensureAutomaticSafetySnapshot,60*60*1000);
   document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => navigate(btn.dataset.route)));
   el("settings-button").addEventListener("click", openSettings);
   el("alerts-button").addEventListener("click", openAlerts);
