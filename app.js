@@ -620,9 +620,9 @@ function navigate(route, context = {}) {
   if (currentRoute === "pdfReader" && (route !== "pdfReader" || context.documentId !== pdfReaderSession.documentId)) closePdfReaderSession();
   currentRoute = route;
   routeContext = context;
-  const rootRoute = ["attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","subjectsManagement","curriculumDocuments","curriculumArchive","curriculumProgress","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
+  const rootRoute = ["studentRecordsManagement","attendance","dailyCheckin","studentProfile","grades","homework","behavior","importStudents"].includes(route) ? "classes" : ["schedule","todaySchedule","teacherSchedules","scheduleSettings","scheduleGenerator","releases","monitors","calendar","substitutions"].includes(route) ? "timetable" : ["subjectsPeriods","subjectsManagement","curriculumDocuments","curriculumArchive","curriculumProgress","pdfReader","gradeMaterials","aiPlanner","smartTools","plans"].includes(route) ? "materials" : ["reports","operations","announcements","schoolYear","dataSafety"].includes(route) ? "" : route;
   document.querySelectorAll(".nav-item").forEach(btn => btn.classList.toggle("active", btn.dataset.route === rootRoute));
-  const renders = {home:renderHome, subjectsManagement:renderSubjectManagement, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, curriculumArchive:renderCurriculumArchive, curriculumProgress:renderCurriculumProgress, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
+  const renders = {home:renderHome, subjectsManagement:renderSubjectManagement, materials:renderMaterials, curriculumDocuments:renderCurriculumDocuments, curriculumArchive:renderCurriculumArchive, curriculumProgress:renderCurriculumProgress, pdfReader:renderPdfReader, gradeMaterials:renderGradeMaterials, aiPlanner:renderAIPlanner, smartTools:renderSmartTools, timetable:renderTimetable, todaySchedule:renderTodaySchedule, teacherSchedules:renderTeacherSchedules, scheduleSettings:renderScheduleSettings, subjectsPeriods:renderSubjectsPeriods, scheduleGenerator:renderScheduleGenerator, schedule:renderWeeklySchedule, studentRecordsManagement:renderStudentRecordsManagement, classes:renderClasses, attendance:renderAttendance, dailyCheckin:renderDailyCheckin, studentProfile:renderStudentProfile, importStudents:renderImportStudents, grades:renderGrades, gradebook:renderGradebook, homework:renderHomework, behavior:renderBehavior, plans:renderPlans, releases:renderReleases, monitors:renderMonitors, calendar:renderCalendar, substitutions:renderSubstitutions, schoolYear:renderSchoolYear, dataSafety:renderDataSafety, reports:renderReports, operations:renderOperations, announcements:renderAnnouncements, more:renderMore};
   (renders[route] || renderHome)();
   el("main-content").focus({preventScroll:true});
   window.scrollTo({top:0, behavior:"smooth"});
@@ -2255,6 +2255,73 @@ function undoSchedule() {
 
 function scheduleTaskPriority(cls,subject){if(cls.grade==="الأول"&&subject==="اللغة العربية")return 50;if(subject==="الرياضة")return 30;if(subject==="اللغة الإنجليزية")return 20;return 10;}
 
+function renderStudentRecordsManagement() {
+  ensurePrimaryClasses();
+  const classes=visibleClasses();
+  const selectedClass=routeContext.classId||"all";
+  const query=String(routeContext.query||"").trim();
+  const sort=routeContext.sort||"alpha";
+  const visibleClassIds=new Set(classes.map(cls=>cls.id));
+  const allPupils=(state.students||[]).filter(student=>visibleClassIds.has(student.classId));
+  const normalizedQuery=query.toLocaleLowerCase("ar");
+  let pupils=allPupils.filter(student=>{
+    if(selectedClass!=="all"&&student.classId!==selectedClass)return false;
+    if(!normalizedQuery)return true;
+    return [student.fullName,student.guardianName,student.phone,student.studentNumber]
+      .some(value=>String(value||"").toLocaleLowerCase("ar").includes(normalizedQuery));
+  });
+  pupils.sort((a,b)=>{
+    if(sort==="modified")return String(b.updatedAt||"").localeCompare(String(a.updatedAt||""));
+    if(sort==="created")return String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+    return String(a.fullName||"").localeCompare(String(b.fullName||""),"ar");
+  });
+  const hiddenClassIds=new Set(hiddenClasses().map(cls=>cls.id));
+  const hiddenPupilCount=(state.students||[]).filter(student=>hiddenClassIds.has(student.classId)).length;
+  const incompleteCount=allPupils.filter(student=>!String(student.guardianName||"").trim()||!String(student.phone||"").trim()).length;
+  const selectedClassLabel=selectedClass==="all"?"جميع الصفوف":classLabel(byId(state.classes,selectedClass));
+  const firstVisibleClass=classes[0]?.id||"";
+  el("main-content").innerHTML=`${renderHeader("إدارة سجلات التلاميذ","مراجعة الملفات والبحث في سجلات التلاميذ النشطة") }
+    <section class="student-records-hero">
+      <div><span class="student-records-kicker">إدارة البيانات المدرسية</span><h2>سجل التلاميذ الموحد</h2><p>اعرض الملفات النشطة وابحث عنها وعدّل بياناتها من مكان واحد، مع الاحتفاظ بسجلات الصفوف المخفية دون إظهارها في قوائم العمل.</p></div>
+      <div class="student-records-emblem" aria-hidden="true">👥</div>
+    </section>
+    <section class="student-records-stats">
+      <article><strong>${allPupils.length}</strong><span>التلاميذ في الصفوف الظاهرة</span></article>
+      <article><strong>${classes.length}</strong><span>الصفوف الظاهرة</span></article>
+      <article><strong>${incompleteCount}</strong><span>ملفات تحتاج استكمالاً</span></article>
+    </section>
+    <div class="student-records-toolbar">
+      <button id="student-record-add" class="btn primary" ${firstVisibleClass?"":"disabled"}>＋ إضافة تلميذ</button>
+      <button id="student-record-classes" class="btn secondary">إدارة الصفوف والشعب</button>
+      <button id="student-record-import" class="btn secondary" ${firstVisibleClass?"":"disabled"}>استيراد أسماء</button>
+    </div>
+    ${hiddenPupilCount?'<div class="student-records-hidden-note"><strong>السجلات المحفوظة في الصفوف المخفية</strong><span>'+hiddenPupilCount+' تلميذ محفوظون دون حذف. أعد إظهار صفوفهم من إدارة الصفوف للوصول إلى ملفاتهم في قوائم العمل.</span></div>':""}
+    <div class="student-records-filters">
+      <div class="field"><label for="student-record-query">بحث في السجلات</label><input id="student-record-query" value="${escapeHTML(query)}" placeholder="اسم التلميذ أو ولي الأمر أو الهاتف"></div>
+      <div class="field"><label for="student-record-class">تصفية حسب الصف</label><select id="student-record-class"><option value="all" ${selectedClass==="all"?"selected":""}>جميع الصفوف</option>${classes.map(cls=>`<option value="${cls.id}" ${selectedClass===cls.id?"selected":""}>${escapeHTML(classLabel(cls))}</option>`).join("")}</select></div>
+      <div class="field"><label for="student-record-sort">ترتيب السجلات</label><select id="student-record-sort"><option value="alpha" ${sort==="alpha"?"selected":""}>أبجدياً</option><option value="modified" ${sort==="modified"?"selected":""}>آخر تعديل</option><option value="created" ${sort==="created"?"selected":""}>تاريخ الإضافة</option></select></div>
+    </div>
+    <div class="student-records-list-heading"><h3>${escapeHTML(selectedClassLabel)}</h3><span>${pupils.length} تلميذ</span></div>
+    ${pupils.length?`<section class="student-records-list">${pupils.map(student=>{
+      const cls=byId(state.classes,student.classId);
+      const missing=!String(student.guardianName||"").trim()||!String(student.phone||"").trim();
+      return `<article class="student-record-item">
+        <div class="student-record-avatar">${escapeHTML(String(student.fullName||"ت").trim().charAt(0)||"ت")}</div>
+        <div class="student-record-copy"><strong>${escapeHTML(student.fullName||"اسم غير محدد")}</strong><small>${escapeHTML(classLabel(cls))} • ولي الأمر: ${escapeHTML(student.guardianName||"غير مسجل")}</small><small>${escapeHTML(student.phone||"لا يوجد رقم هاتف")}</small></div>
+        <span class="student-record-status ${missing?"needs-review":"complete"}">${missing?"يحتاج استكمالاً":"مكتمل"}</span>
+        <div class="student-record-actions"><button class="btn small secondary" data-record-profile="${student.id}">الملف</button><button class="btn small primary" data-record-edit="${student.id}">تعديل البيانات</button></div>
+      </article>`;
+    }).join("")}</section>`:emptyState("👦🏻",query?"لا توجد نتائج مطابقة":"لا توجد سجلات تلاميذ","أضف تلميذاً إلى أحد الصفوف الظاهرة أو غيّر خيارات البحث والتصفية.")}`;
+  el("student-record-add").onclick=()=>openStudentForm(null,selectedClass==="all"?firstVisibleClass:selectedClass);
+  el("student-record-classes").onclick=()=>navigate("classes");
+  el("student-record-import").onclick=()=>navigate("importStudents",{classId:firstVisibleClass});
+  el("student-record-query").onkeydown=event=>{if(event.key==="Enter"){routeContext.query=event.currentTarget.value;renderStudentRecordsManagement();}};
+  el("student-record-class").onchange=event=>{routeContext.classId=event.target.value;renderStudentRecordsManagement();};
+  el("student-record-sort").onchange=event=>{routeContext.sort=event.target.value;renderStudentRecordsManagement();};
+  document.querySelectorAll("[data-record-profile]").forEach(button=>button.onclick=()=>navigate("studentProfile",{studentId:button.dataset.recordProfile}));
+  document.querySelectorAll("[data-record-edit]").forEach(button=>button.onclick=()=>openStudentForm(byId(state.students,button.dataset.recordEdit),byId(state.students,button.dataset.recordEdit)?.classId||firstVisibleClass));
+}
+
 function renderClasses() {
   ensurePrimaryClasses();
   const selectedClass = routeContext.classId || "";
@@ -3346,7 +3413,7 @@ function openSettings() {
         const action=button.dataset.settingsAction;
         closeModal();
         if(action==="materials")navigate("subjectsManagement");
-        else if(action==="students")navigate("classes");
+        else if(action==="students")navigate("studentRecordsManagement");
         else if(action==="account")openSyncSettings();
         else if(action==="security")openAppLockSettings();
         else if(action==="backup")navigate("dataSafety");
