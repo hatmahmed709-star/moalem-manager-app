@@ -1096,3 +1096,37 @@ body.dark .settings-search kbd { border-color:#455064; color:#d8c08f; background
 .subject-admin-actions .btn { flex:1 1 auto; }
 @media(min-width:700px){.subject-admin-list{grid-template-columns:repeat(2,minmax(0,1fr));}.subject-admin-item{align-content:start;}}
 @media(max-width:390px){.subject-admin-item{grid-template-columns:37px minmax(0,1fr) auto;gap:8px;padding:10px;}.subject-admin-symbol{width:37px;height:37px;}.subject-admin-actions .btn{font-size:.62rem;padding-inline:8px;}}
+
+/* Unified student records management — all colors inherit the active theme. */
+.student-records-hero { display:flex; align-items:center; justify-content:space-between; gap:13px; padding:18px; margin-bottom:13px; border:1px solid color-mix(in srgb,var(--accent) 48%,transparent); border-radius:18px; color:white; background:linear-gradient(125deg,var(--primary),var(--primary-2) 72%,color-mix(in srgb,var(--primary-2) 72%,var(--surface))); }
+.student-records-kicker { color:color-mix(in srgb,var(--accent) 72%,white); font-size:.62rem; font-weight:800; }
+.student-records-hero h2 { margin:6px 0 5px; color:white; font-size:1.08rem; }
+.student-records-hero p { margin:0; max-width:470px; color:rgba(255,255,255,.84); font-size:.67rem; line-height:1.8; }
+.student-records-emblem { display:grid; place-items:center; flex:0 0 55px; width:55px; height:55px; border:1px solid var(--accent); border-radius:17px; background:rgba(255,255,255,.08); font-size:1.55rem; }
+.student-records-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:13px; }
+.student-records-stats article { display:grid; gap:4px; padding:12px 8px; border:1px solid var(--border); border-radius:13px; background:var(--surface); text-align:center; }
+.student-records-stats strong { color:var(--accent); font-size:1.2rem; }
+.student-records-stats span { color:var(--muted); font-size:.6rem; line-height:1.5; }
+.student-records-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:13px; }
+.student-records-hidden-note { display:grid; gap:4px; margin-bottom:13px; padding:12px; border:1px solid color-mix(in srgb,var(--warning) 35%,var(--border)); border-right:3px solid var(--warning); border-radius:12px; background:color-mix(in srgb,var(--warning) 8%,var(--surface)); }
+.student-records-hidden-note strong { color:var(--warning); font-size:.7rem; }
+.student-records-hidden-note span { color:var(--muted); font-size:.64rem; line-height:1.7; }
+.student-records-filters { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:9px; padding:12px; margin-bottom:13px; border:1px solid var(--border); border-radius:14px; background:var(--surface); }
+.student-records-filters .field { margin:0; min-width:0; }
+.student-records-filters .field input,.student-records-filters .field select { min-width:0; }
+.student-records-list-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:9px; }
+.student-records-list-heading h3 { margin:0; color:var(--text); font-size:.84rem; }
+.student-records-list-heading span { color:var(--muted); font-size:.65rem; }
+.student-records-list { display:grid; gap:9px; }
+.student-record-item { display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center; gap:9px 11px; padding:12px; border:1px solid var(--border); border-radius:14px; background:linear-gradient(135deg,var(--surface),color-mix(in srgb,var(--primary-2) 8%,var(--surface))); }
+.student-record-avatar { display:grid; place-items:center; width:42px; height:42px; border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border)); border-radius:13px; color:var(--accent); background:var(--surface-2); font-weight:900; font-size:1.1rem; }
+.student-record-copy { display:grid; gap:3px; min-width:0; }
+.student-record-copy strong { color:var(--text); font-size:.76rem; overflow-wrap:anywhere; }
+.student-record-copy small { color:var(--muted); font-size:.61rem; line-height:1.55; overflow-wrap:anywhere; }
+.student-record-status { padding:4px 7px; border-radius:20px; font-size:.56rem; font-weight:800; white-space:nowrap; }
+.student-record-status.complete { color:var(--success); background:color-mix(in srgb,var(--success) 15%,var(--surface)); }
+.student-record-status.needs-review { color:var(--warning); background:color-mix(in srgb,var(--warning) 15%,var(--surface)); }
+.student-record-actions { display:flex; flex-wrap:wrap; grid-column:1/-1; gap:7px; padding-top:8px; border-top:1px solid var(--border); }
+.student-record-actions .btn { flex:1 1 auto; }
+@media(max-width:600px) { .student-records-filters { grid-template-columns:1fr 1fr; } .student-records-filters .field:first-child { grid-column:1/-1; } }
+@media(max-width:390px) { .student-records-hero { padding:14px; } .student-records-emblem { flex-basis:45px; width:45px; height:45px; } .student-records-item { padding:10px; } .student-records-stats span { font-size:.56rem; } }
