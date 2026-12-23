@@ -22,6 +22,10 @@ const syncMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205
 const storageMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261205231412_moalem_curriculum_storage.sql"),"utf8");
 const conflictResolutionMigration=fs.readFileSync(path.join(root,"supabase/migrations/20261222103000_moalem_sync_conflict_resolution_audit.sql"),"utf8");
 
+
+if(!applicationJS.includes('id="confirm-print"')||!applicationJS.includes('id="close-preview"')||!applicationJS.includes('طباعة التقرير')||!applicationJS.includes('aria-label="أدوات معاينة التقرير"')||!applicationJS.includes('@media print{.print-preview-toolbar{display:none!important}}'))throw new Error("معاينة الطباعة يجب أن تعرض أزرار الطباعة والإغلاق، وتخفي أدوات المعاينة على الورق");
+if(applicationJS.includes('setTimeout(()=>window.print(),350)'))throw new Error("نافذة التقرير تطبع تلقائياً قبل إتاحة مراجعة المعاينة");
+
 const navigationRoutes=[...indexHTML.matchAll(/class="nav-item[^\"]*"[^>]*data-route="([^"]+)"|data-route="([^"]+)"[^>]*class="nav-item/g)].map(match=>match[1]||match[2]);
 const expectedNavigation=["home","classes","gradebook","materials","timetable"];
 if(JSON.stringify(navigationRoutes)!==JSON.stringify(expectedNavigation))throw new Error(`التبويبات الرئيسية: ${navigationRoutes.join("، ")}`);
