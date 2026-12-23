@@ -65,6 +65,8 @@ const THEMES = [
   {key:"silver-dawn", name:"شفق فضي", icon:"❄️", colors:["#475569","#94a3b8","#e2e8f0","#64748b"]}
 ];
 
+const ARABIC_FONT_CATALOG = Object.freeze([{"key":"almarai","name":"المراعي","family":"Moalem-Almarai","file":"almarai-regular.ttf"},{"key":"amiri","name":"أميري","family":"Moalem-Amiri","file":"amiri-regular.ttf"},{"key":"aref-ruqaa","name":"عارف الرقعة","family":"Moalem-Aref-Ruqaa","file":"aref-ruqaa-regular.ttf"},{"key":"cairo","name":"القاهرة","family":"Moalem-Cairo","file":"cairo-variable.ttf"},{"key":"changa","name":"تشانغا","family":"Moalem-Changa","file":"changa-variable.ttf"},{"key":"el-messiri","name":"المسيري","family":"Moalem-El-Messiri","file":"el-messiri-variable.ttf"},{"key":"gulzar","name":"غُلزار","family":"Moalem-Gulzar","file":"gulzar-regular.ttf"},{"key":"ibm-plex-sans-arabic","name":"IBM Plex Sans Arabic","family":"Moalem-IBM-Plex-Sans-Arabic","file":"ibm-plex-sans-arabic-regular.ttf"},{"key":"lateef","name":"لطيف","family":"Moalem-Lateef","file":"lateef-regular.ttf"},{"key":"lemonada","name":"ليمونادة","family":"Moalem-Lemonada","file":"lemonada-variable.ttf"},{"key":"mada","name":"مدى","family":"Moalem-Mada","file":"mada-variable.ttf"},{"key":"markazi-text","name":"مركزي تكست","family":"Moalem-Markazi-Text","file":"markazi-text-variable.ttf"},{"key":"mirza","name":"مرزا","family":"Moalem-Mirza","file":"mirza-regular.ttf"},{"key":"noto-kufi-arabic","name":"Noto Kufi Arabic","family":"Moalem-Noto-Kufi-Arabic","file":"noto-kufi-arabic-variable.ttf"},{"key":"noto-naskh-arabic","name":"Noto Naskh Arabic","family":"Moalem-Noto-Naskh-Arabic","file":"noto-naskh-arabic-variable.ttf"},{"key":"noto-sans-arabic","name":"Noto Sans Arabic","family":"Moalem-Noto-Sans-Arabic","file":"noto-sans-arabic-variable.ttf"},{"key":"tajawal","name":"تجوال","family":"Moalem-Tajawal","file":"tajawal-regular.ttf"},{"key":"reem-kufi","name":"ريم كوفي","family":"Moalem-Reem-Kufi","file":"reem-kufi-variable.ttf"},{"key":"readex-pro","name":"ريديكس برو","family":"Moalem-Readex-Pro","file":"readex-pro-variable.ttf"},{"key":"scheherazade-new","name":"شهرزاد الجديدة","family":"Moalem-Scheherazade-New","file":"scheherazade-new-regular.ttf"}]);
+
 const DEFAULT_STATE = {
   version: 10,
   settings: {
@@ -75,6 +77,7 @@ const DEFAULT_STATE = {
     darkMode: false,
     themeKey: "default",
     planFont: "school",
+    appFontFamily: "almarai",
     backgroundEnabled: true,
     morningStart: "08:00",
     eveningStart: "13:00",
@@ -277,6 +280,7 @@ function applySettings() {
   document.documentElement.style.setProperty("--teal", teal);
   document.documentElement.style.setProperty("--on-primary", themeContrastColor(primary));
   document.documentElement.style.setProperty("--on-accent", themeContrastColor(accent));
+  document.documentElement.style.setProperty("--font", arabicFontFamily(state.settings.appFontFamily || "almarai"));
   document.documentElement.style.setProperty("--plan-font", planFontValue(state.settings.planFont));
   const shell = document.querySelector(".app-shell");
   if (shell) shell.classList.toggle("no-watermark", !state.settings.backgroundEnabled);
@@ -287,13 +291,19 @@ function applySettings() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", state.settings.darkMode ? "#0e1723" : primary);
 }
 
+function arabicFontFamily(key) {
+  const font = ARABIC_FONT_CATALOG.find(item => item.key === key) || ARABIC_FONT_CATALOG[0];
+  return `"${font.family}", Tahoma, Arial, sans-serif`;
+}
+
 function planFontValue(key) {
-  return ({
-    school: '"Lateef", "Noto Naskh Arabic", Tahoma, sans-serif',
-    ruqaa: '"Aref Ruqaa", "Noto Naskh Arabic", Tahoma, sans-serif',
-    naskh: '"Noto Naskh Arabic", "Traditional Arabic", Tahoma, sans-serif',
-    formal: '"Noto Kufi Arabic", Tahoma, Arial, sans-serif'
-  })[key] || 'Tahoma, Arial, sans-serif';
+  const legacy = {
+    school: state.settings.appFontFamily || "almarai",
+    ruqaa: "aref-ruqaa",
+    naskh: "noto-naskh-arabic",
+    formal: "noto-kufi-arabic"
+  };
+  return arabicFontFamily(legacy[key] || key || state.settings.appFontFamily || "almarai");
 }
 
 
@@ -3790,7 +3800,37 @@ function openLegacySchoolInfoSettings() {
 
 function openThemeSettings() {
   const s=state.settings;
-  openModal("الثيمات والألوان",`<form id="theme-form"><label class="check-line"><input name="darkMode" type="checkbox" ${s.darkMode?"checked":""}> الوضع الداكن</label><div class="theme-picker">${THEMES.map(theme=>`<label class="theme-option"><input type="radio" name="themeKey" value="${theme.key}" ${(s.themeKey||"default")===theme.key?"checked":""}><span class="theme-swatch" style="--swatch-1:${theme.colors[0]};--swatch-2:${theme.colors[1]};--swatch-3:${theme.colors[2]}"><span>${theme.icon}</span><strong>${theme.name}</strong><small><i></i><i></i><i></i></small></span></label>`).join("")}</div><label class="check-line"><input name="backgroundEnabled" type="checkbox" ${s.backgroundEnabled?"checked":""}> إظهار صورة الاسم كخلفية</label><div class="field"><label>الخط الافتراضي للخطة</label><select name="planFont"><option value="school" ${s.planFont==="school"?"selected":""}>يدوي مدرسي</option><option value="ruqaa" ${s.planFont==="ruqaa"?"selected":""}>الرقعة</option><option value="naskh" ${s.planFont==="naskh"?"selected":""}>النسخ</option><option value="formal" ${s.planFont==="formal"?"selected":""}>رسمي</option></select></div><button class="btn primary">حفظ المظهر</button></form>`,root=>{root.querySelector("#theme-form").onchange=e=>{if(["darkMode","themeKey"].includes(e.target.name)){const fd=new FormData(e.currentTarget);state.settings.darkMode=fd.get("darkMode")==="on";state.settings.themeKey=String(fd.get("themeKey")||"default");persist();}};root.querySelector("#theme-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget);Object.assign(state.settings,{darkMode:fd.get("darkMode")==="on",themeKey:String(fd.get("themeKey")||"default"),backgroundEnabled:fd.get("backgroundEnabled")==="on",planFont:String(fd.get("planFont"))});logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");closeModal();navigate(currentRoute,routeContext);};});
+  const selectedFont=ARABIC_FONT_CATALOG.some(font=>font.key===s.appFontFamily)?s.appFontFamily:"almarai";
+  const fontOptions=ARABIC_FONT_CATALOG.map(font=>`<option value="${font.key}" ${selectedFont===font.key?"selected":""}>${font.name}</option>`).join("");
+  openModal("الثيمات والخطوط",`<form id="theme-form"><label class="check-line"><input name="darkMode" type="checkbox" ${s.darkMode?"checked":""}> الوضع الداكن</label><div class="theme-picker">${THEMES.map(theme=>`<label class="theme-option"><input type="radio" name="themeKey" value="${theme.key}" ${(s.themeKey||"default")===theme.key?"checked":""}><span class="theme-swatch" style="--swatch-1:${theme.colors[0]};--swatch-2:${theme.colors[1]};--swatch-3:${theme.colors[2]}"><span>${theme.icon}</span><strong>${theme.name}</strong><small><i></i><i></i><i></i></small></span></label>`).join("")}</div><label class="check-line"><input name="backgroundEnabled" type="checkbox" ${s.backgroundEnabled?"checked":""}> إظهار صورة الاسم كخلفية</label><div class="field"><label for="app-font-family">الخط الافتراضي للتطبيق والخطط</label><select id="app-font-family" name="appFontFamily">${fontOptions}</select><div id="font-preview" class="font-preview" style="font-family:${arabicFontFamily(selectedFont)}"><strong>معاينة الخط العربي</strong><span>مدرسة القادسية الابتدائية للبنين</span><small>أ ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ — ١٢٣٤٥٦٧٨٩٠</small></div><p class="hint">تُحمّل الخطوط محلياً وتعمل دون اتصال بعد تجهيز ملفات التطبيق.</p></div><button class="btn primary">حفظ المظهر والخط</button></form>`,root=>{
+    const form=root.querySelector("#theme-form");
+    form.onchange=e=>{
+      if(["darkMode","themeKey"].includes(e.target.name)){
+        const fd=new FormData(form);
+        state.settings.darkMode=fd.get("darkMode")==="on";
+        state.settings.themeKey=String(fd.get("themeKey")||"default");
+        persist();
+      }
+      if(e.target.name==="appFontFamily"){
+        root.querySelector("#font-preview")?.style.setProperty("font-family",arabicFontFamily(e.target.value));
+      }
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const fd=new FormData(form);
+      const chosenFont=String(fd.get("appFontFamily")||"almarai");
+      Object.assign(state.settings,{
+        darkMode:fd.get("darkMode")==="on",
+        themeKey:String(fd.get("themeKey")||"default"),
+        backgroundEnabled:fd.get("backgroundEnabled")==="on",
+        appFontFamily:ARABIC_FONT_CATALOG.some(font=>font.key===chosenFont)?chosenFont:"almarai"
+      });
+      logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");
+      persist();
+      closeModal();
+      navigate(currentRoute,routeContext);
+    };
+  });
 }
 
 function openSocialSettings() {
