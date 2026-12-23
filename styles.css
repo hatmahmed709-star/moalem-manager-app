@@ -1162,3 +1162,10 @@ body.dark .settings-search kbd { border-color:#455064; color:#d8c08f; background
 .safety-snapshot-list { margin-top:2px; }
 .safety-note { margin:0; padding:9px 11px; border-right:3px solid var(--accent); border-radius:8px; color:var(--muted); background:var(--surface-2); font-size:.64rem; line-height:1.8; }
 @media(max-width:360px) { .safety-panel-heading { align-items:flex-start; } }
+
+
+/* Unified print studio controls follow the active application theme. */
+.unified-print-controls .grid,.unified-print-controls+.card .grid{align-items:end}
+.unified-print-controls .field,.unified-print-controls+.card .field{min-width:0}
+.unified-print-controls .hint{margin-top:10px}
+@media(max-width:640px){.unified-print-controls .grid,.unified-print-controls+.card .grid{grid-template-columns:1fr}}
