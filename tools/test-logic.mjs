@@ -540,3 +540,13 @@ const densityEnd=applicationJS.indexOf(",dense=type==='individual'?",densityStar
 if(densityStart<0||densityEnd<0)throw new Error("تعذر العثور على منطق تقدير كثافة تقارير الطباعة");
 const densityLogic=applicationJS.slice(densityStart,densityEnd);
 for(const token of ["type==='attendance'?","unifiedStudentAttendance(s)","type==='behavior'?","state.behavior","type==='homework'?","unifiedStudentHomework(s)","type==='plans'?","state.plans","isClassVisible(byId(state.classes,s.classId))"])if(!densityLogic.includes(token))throw new Error("حساب ازدحام الطباعة لا يشمل سجلات التقرير الفعلية: "+token);
+
+
+// Print pagination contract: repeat report masthead/teacher footer and keep long record sections splittable.
+const printStart=applicationJS.indexOf("function openUnifiedPrint(");
+const printEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printStart);
+if(printStart<0||printEnd<0)throw new Error("تعذر العثور على وحدة إنشاء مستند الطباعة");
+const printComposer=applicationJS.slice(printStart,printEnd);
+for(const token of ['<table class="unified-print-layout"><thead><tr><td>'+header+', '</tbody><tfoot><tr><td><footer class="unified-print-footer">', '.unified-print-layout>thead{display:table-header-group}', '.unified-print-layout>tfoot{display:table-footer-group}', '.unified-print-table thead{display:table-header-group}', '.unified-print-table tr{break-inside:avoid;page-break-inside:avoid}', '.unified-individual section{margin-bottom:2.5mm;break-inside:auto;page-break-inside:auto}', 'break-after:avoid;page-break-after:avoid'])if(!printComposer.includes(token))throw new Error("إعداد تقسيم صفحات الطباعة يفتقد: "+token);
+if(printComposer.includes('.unified-print-footer{position:fixed'))throw new Error("التذييل الثابت قد يتداخل مع محتوى الصفحات بدلاً من تكراره ضمن مجموعة تذييل الطباعة");
+if(printComposer.includes('.unified-individual section{margin-bottom:2.5mm;break-inside:avoid'))throw new Error("منع تقسيم أقسام الملف الفردي قد يسبب تجاوز صفحة كاملة عند كثرة السجلات");
