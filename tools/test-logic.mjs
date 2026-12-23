@@ -29,9 +29,7 @@ const conflictResolutionMigration=fs.readFileSync(path.join(root,"supabase/migra
 const arabicFonts=arabicFontsManifest.fonts||[];
 if(arabicFontsManifest.license!=="SIL Open Font License 1.1"||arabicFonts.length!==20||new Set(arabicFonts.map(font=>font.key)).size!==20||new Set(arabicFonts.map(font=>font.file)).size!==20||new Set(arabicFonts.map(font=>font.family)).size!==20)throw new Error("يجب تعريف 20 عائلة خط عربية مستقلة بملفات فريدة وترخيص واضح");
 if(!arabicFontsManifest.commit||!arabicFontDownloader.includes(arabicFontsManifest.commit))throw new Error("مصدر الخطوط يجب أن يكون مثبتاً على نسخة محددة من Google Fonts");
-if(!applicationJS.includes('persist();
-      applySettings();
-      closeModal();') )throw new Error("يجب تطبيق الخط المختار فور حفظ إعدادات المظهر");
+if(!applicationJS.includes("persist();\\n      applySettings();\\n      closeModal();"))throw new Error("يجب تطبيق الخط المختار فور حفظ إعدادات المظهر");
 if(!applicationJS.includes("ARABIC_FONT_CATALOG")||!applicationJS.includes("appFontFamily")||!applicationJS.includes("font-preview")||!applicationJS.includes("arabicFontFamily"))throw new Error("اختيار الخط العربي والمعاينة والحفظ غير مربوط بالكامل بالإعدادات");
 if((stylesheetCSS.match(/@font-face/g)||[]).length!==20)throw new Error("يجب تعريف 20 ملف خط محلياً في CSS");
 for(const font of arabicFonts){
