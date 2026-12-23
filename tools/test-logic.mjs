@@ -522,7 +522,7 @@ if(!applicationJS.includes("function unifiedIndividualPrint(student)")||!applica
 if(!applicationJS.includes("function renderReports() {\n  renderUnifiedPrintStudio();"))throw new Error("صفحة التقارير لا تعرض مركز الطباعة الموحد");
 
 
-if(!applicationJS.includes("font-size:14pt")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يبقى نص التقارير والجداول الفردية بحجم 14 نقطة افتراضياً");
+if(!applicationJS.includes("Number(state.settings.printFontSize)||14")||!applicationJS.includes("fontSize+'pt'")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يكون حجم خط الطباعة الافتراضي 14 نقطة وقابلاً للتعديل ضمن الإعدادات");
 
 if(!applicationJS.includes("counter(page)")||!applicationJS.includes("counter(pages)"))throw new Error("ترقيم صفحات تقارير الطباعة غير موجود");
 
@@ -547,7 +547,7 @@ const printStart=applicationJS.indexOf("function openUnifiedPrint(");
 const printEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printStart);
 if(printStart<0||printEnd<0)throw new Error("تعذر العثور على وحدة إنشاء مستند الطباعة");
 const printComposer=applicationJS.slice(printStart,printEnd);
-for(const token of ['<table class="unified-print-layout"><thead><tr><td>', '</tbody><tfoot><tr><td><footer class="unified-print-footer">', '.unified-print-layout>thead{display:table-header-group}', '.unified-print-layout>tfoot{display:table-footer-group}', '.unified-print-table thead{display:table-header-group}', '.unified-print-table tr{break-inside:avoid;page-break-inside:avoid}', '.unified-individual section{margin-bottom:2.5mm;break-inside:auto;page-break-inside:auto}', 'break-after:avoid;page-break-after:avoid'])if(!printComposer.includes(token))throw new Error("إعداد تقسيم صفحات الطباعة يفتقد: "+token);
+for(const token of ['<table class="unified-print-layout"><thead><tr><td>', '<tfoot><tr><td>'+footer+'</td></tr></tfoot>', '.unified-print-layout>thead{display:table-header-group}', '.unified-print-layout>tfoot{display:table-footer-group}', '.unified-print-table thead{display:table-header-group}', '.unified-print-table tr{break-inside:avoid;page-break-inside:avoid}', '.unified-individual section{margin-bottom:2.5mm;break-inside:auto;page-break-inside:auto}', 'break-after:avoid;page-break-after:avoid'])if(!printComposer.includes(token))throw new Error("إعداد تقسيم صفحات الطباعة يفتقد: "+token);
 if(printComposer.includes('.unified-print-footer{position:fixed'))throw new Error("التذييل الثابت قد يتداخل مع محتوى الصفحات بدلاً من تكراره ضمن مجموعة تذييل الطباعة");
 if(printComposer.includes('.unified-individual section{margin-bottom:2.5mm;break-inside:avoid'))throw new Error("منع تقسيم أقسام الملف الفردي قد يسبب تجاوز صفحة كاملة عند كثرة السجلات");
 
