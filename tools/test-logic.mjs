@@ -407,6 +407,12 @@ if(!subjectManagementJS.includes('class="subject-admin-hero"')||!subjectManageme
 if(!subjectManagementJS.includes("subjectReferenceCount(item)")||!subjectManagementJS.includes("renameSubjectReferences(subject,oldName,name)")||!subjectManagementJS.includes("item.active=!item.active"))throw new Error("حماية السجلات التاريخية أو تعديل/أرشفة المواد غير موجود");
 if(!stylesheetCSS.includes(".subject-admin-hero")||!stylesheetCSS.includes("body.dark .subject-admin-item"))throw new Error("تنسيق إدارة المواد أو الوضع الداكن غير مكتمل");
 
+const subjectCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* Premium subject administration screen"));
+if(!subjectCssBlock.includes("var(--primary)")||!subjectCssBlock.includes("var(--primary-2)")||!subjectCssBlock.includes("var(--accent)")||!subjectCssBlock.includes("var(--surface)")||!subjectCssBlock.includes("var(--text)")||!subjectCssBlock.includes("var(--muted)")||!subjectCssBlock.includes("var(--success)")||!subjectCssBlock.includes("var(--warning)"))throw new Error("ألوان إدارة المواد لا تتبع متغيرات الثيم كاملة");
+if(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(subjectCssBlock.replace(/rgba?\(255,255,255,[^)]+\)/g,"")))throw new Error("توجد ألوان ثابتة غير شفافة في واجهة إدارة المواد");
+if(/body\.dark\s+\.subject-admin/.test(subjectCssBlock))throw new Error("يجب ألا تحتاج إدارة المواد إلى ألوان داكنة ثابتة منفصلة عن متغيرات الثيم");
+
+
 // Premium settings hub structure, ordering, search and retained secondary settings.
 const settingsStart=applicationJS.indexOf("function openSettings() {");
 const settingsEnd=applicationJS.indexOf("function appLockNativeAvailable()",settingsStart);
