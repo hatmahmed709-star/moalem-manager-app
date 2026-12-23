@@ -11,6 +11,26 @@ for required in \
   assets/vendor/supabase.js \
   assets/curriculum-letter-lessons.js \
   assets/curriculum/arabic-grade-1-letter-lessons.json \
+  assets/assets/fonts/almarai-regular.ttf \
+  assets/assets/fonts/amiri-regular.ttf \
+  assets/assets/fonts/aref-ruqaa-regular.ttf \
+  assets/assets/fonts/cairo-variable.ttf \
+  assets/assets/fonts/changa-variable.ttf \
+  assets/assets/fonts/el-messiri-variable.ttf \
+  assets/assets/fonts/gulzar-regular.ttf \
+  assets/assets/fonts/ibm-plex-sans-arabic-regular.ttf \
+  assets/assets/fonts/lateef-regular.ttf \
+  assets/assets/fonts/lemonada-variable.ttf \
+  assets/assets/fonts/mada-variable.ttf \
+  assets/assets/fonts/markazi-text-variable.ttf \
+  assets/assets/fonts/mirza-regular.ttf \
+  assets/assets/fonts/noto-kufi-arabic-variable.ttf \
+  assets/assets/fonts/noto-naskh-arabic-variable.ttf \
+  assets/assets/fonts/noto-sans-arabic-variable.ttf \
+  assets/assets/fonts/tajawal-regular.ttf \
+  assets/assets/fonts/reem-kufi-variable.ttf \
+  assets/assets/fonts/readex-pro-variable.ttf \
+  assets/assets/fonts/scheherazade-new-regular.ttf \
   assets/vendor/tesseract.min.js \
   assets/vendor/tesseract/worker.min.js \
   assets/vendor/tesseract-core/tesseract-core.wasm.js \
