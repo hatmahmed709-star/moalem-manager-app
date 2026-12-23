@@ -3,6 +3,7 @@ set -eu
 project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 asset_dir="$project_dir/android/app/src/main/assets"
 mkdir -p "$asset_dir/assets" "$asset_dir/vendor" "$asset_dir/curriculum"
+sh "$project_dir/tools/download-arabic-fonts.sh"
 if [ ! -f "$project_dir/node_modules/@supabase/supabase-js/dist/umd/supabase.js" ] || [ ! -f "$project_dir/node_modules/tesseract.js/dist/tesseract.min.js" ]; then
   npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.120.0 tesseract.js@5.1.1
 fi
@@ -32,6 +33,8 @@ cp "$project_dir/manifest.webmanifest" "$asset_dir/manifest.webmanifest"
 cp "$project_dir/sw.js" "$asset_dir/sw.js"
 cp "$project_dir/assets/icon.svg" "$asset_dir/assets/icon.svg"
 cp "$project_dir/assets/name-bg.jpg" "$asset_dir/assets/name-bg.jpg"
+rm -rf "$asset_dir/assets/fonts"
+cp -R "$project_dir/assets/fonts" "$asset_dir/assets/fonts"
 cp "$project_dir/node_modules/pdfjs-dist/build/pdf.mjs" "$asset_dir/vendor/pdf.mjs"
 cp "$project_dir/node_modules/pdfjs-dist/build/pdf.worker.mjs" "$asset_dir/vendor/pdf.worker.mjs"
 rm -rf "$asset_dir/vendor/cmaps" "$asset_dir/vendor/standard_fonts" "$asset_dir/vendor/wasm"
