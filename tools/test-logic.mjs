@@ -430,6 +430,8 @@ const studentManagementSource=applicationJS.slice(studentManagementStart,student
 if(studentManagementStart<0||studentManagementEnd<0)throw new Error("شاشة إدارة سجلات التلاميذ غير موجودة");
 for(const token of ["student-records-hero","student-records-stats","student-record-query","student-record-class","student-record-sort","data-record-profile","data-record-edit","hiddenPupilCount","visibleClasses()","openStudentForm"])if(!studentManagementSource.includes(token))throw new Error("إدارة سجلات التلاميذ تفتقد وظيفة: "+token);
 if(!applicationJS.includes('studentRecordsManagement:renderStudentRecordsManagement')||!applicationJS.includes('navigate("studentRecordsManagement")'))throw new Error("مسار إدارة سجلات التلاميذ غير مربوط بالإعدادات أو نظام التنقل");
+if(!studentManagementSource.includes("classes.some(cls=>cls.id===routeContext.classId)"))throw new Error("يجب تصفير مرشح الصف المخفي أو غير المتاح");
+if(!applicationJS.includes('if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();'))throw new Error("يجب أن تعود إضافة/تعديل/حذف التلميذ إلى شاشة إدارة السجلات عند فتح النموذج منها");
 const studentCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* Unified student records management"));
 for(const token of ["var(--primary)","var(--primary-2)","var(--accent)","var(--surface)","var(--text)","var(--muted)","var(--success)","var(--warning)"])if(!studentCssBlock.includes(token))throw new Error("ألوان إدارة سجلات التلاميذ لا تتبع الثيم: "+token);
 if(studentCssBlock.includes("body.dark .student-record"))throw new Error("إدارة سجلات التلاميذ تعتمد على ألوان داكنة ثابتة منفصلة");
