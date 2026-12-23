@@ -46,7 +46,7 @@ if(!androidMainActivity.includes("attempts >= 5")||!androidMainActivity.includes
 if(!applicationJS.includes("app-lock-panel")||!applicationJS.includes("app-lock-methods")||!applicationJS.includes("app-lock-state")||!applicationJS.includes("التحقق الحيوي من الجهاز")||!applicationJS.includes("بديل احتياطي مشفّر"))throw new Error("واجهة الأمان لا تعرض حالة القفل وطريقتي الحماية بوضوح");
 const appLockCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* App security settings"));
 for(const token of ["var(--primary-2)","var(--accent)","var(--surface)","var(--surface-2)","var(--text)","var(--muted)","var(--success)","var(--danger)","var(--border)"])if(!appLockCssBlock.includes(token))throw new Error("ألوان واجهة الأمان لا تتبع الثيم: "+token);
-if(/#[0-9a-f]{3,8}\\b|rgba?\\(/i.test(appLockCssBlock))throw new Error("واجهة الأمان تحتوي ألواناً ثابتة بدلاً من متغيرات الثيم");
+if(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(appLockCssBlock))throw new Error("واجهة الأمان تحتوي ألواناً ثابتة بدلاً من متغيرات الثيم");
 
 
 if(!syncMigration.includes("enable row level security")||!syncMigration.includes("auth.uid()")||!syncMigration.includes("sync_moalem_app_state"))throw new Error("حماية قاعدة بيانات المزامنة");
