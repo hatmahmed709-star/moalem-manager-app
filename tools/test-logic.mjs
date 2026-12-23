@@ -432,7 +432,7 @@ for(const token of ["student-records-hero","student-records-stats","student-reco
 if(!applicationJS.includes('studentRecordsManagement:renderStudentRecordsManagement')||!applicationJS.includes('navigate("studentRecordsManagement")'))throw new Error("مسار إدارة سجلات التلاميذ غير مربوط بالإعدادات أو نظام التنقل");
 const studentCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* Unified student records management"));
 for(const token of ["var(--primary)","var(--primary-2)","var(--accent)","var(--surface)","var(--text)","var(--muted)","var(--success)","var(--warning)"])if(!studentCssBlock.includes(token))throw new Error("ألوان إدارة سجلات التلاميذ لا تتبع الثيم: "+token);
-if(/body\\.dark\\s+\\.student-record/.test(studentCssBlock))throw new Error("إدارة سجلات التلاميذ تعتمد على ألوان داكنة ثابتة منفصلة");
+if(studentCssBlock.includes("body.dark .student-record"))throw new Error("إدارة سجلات التلاميذ تعتمد على ألوان داكنة ثابتة منفصلة");
 
 
 // Cloud account registration and password recovery requirements.
