@@ -203,7 +203,7 @@ const safetyRestoreCheck=vm.runInContext(`(()=>{
   state={...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة الحالية",telegramBotToken:"current-secret"},students:[{id:"current-pupil",fullName:"التلميذ الحالي"}]};
   const snapshot={id:"snapshot-valid",reason:"نسخة اختبار",data:{...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة المستعادة",telegramBotToken:"backup-secret"},students:[{id:"restored-pupil",fullName:"التلميذ المستعاد"}]}};
   let persisted=0,logged=0,synced=0;
-  persist=()=>{persisted++;};logOperation=()=>{logged++;};syncNativeBellSchedule=()=>{synced++;};toast=()=>{};uid=()=>"snapshot-before-restore";
+  persist=()=>{persisted++;};logOperation=()=>{logged++;};syncNativeBellSchedule=()=>{synced++;};toast=()=>{};
   const restored=restoreSafetySnapshot(snapshot);
   const saved=JSON.parse(memory.get("safety-test")||"[]");
   const good=restored&&state.students[0]?.id==="restored-pupil"&&state.settings.schoolName==="الحالة المستعادة"&&state.settings.telegramBotToken==="current-secret"&&saved.length===1&&saved[0].data.students[0].id==="current-pupil"&&persisted===1&&logged===1&&synced===1;
