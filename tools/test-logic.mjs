@@ -522,7 +522,7 @@ if(!applicationJS.includes("function unifiedIndividualPrint(student)")||!applica
 if(!applicationJS.includes("function renderReports() {\n  renderUnifiedPrintStudio();"))throw new Error("صفحة التقارير لا تعرض مركز الطباعة الموحد");
 
 
-if(!applicationJS.includes("Number(state.settings.printFontSize)||14")||!applicationJS.includes("fontSize+'pt'")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يكون حجم خط الطباعة الافتراضي 14 نقطة وقابلاً للتعديل ضمن الإعدادات");
+if(!applicationJS.includes("Number(state.settings.printFontSize)||14")||!applicationJS.includes("fontSize+'pt")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يكون حجم خط الطباعة الافتراضي 14 نقطة وقابلاً للتعديل ضمن الإعدادات");
 
 if(!applicationJS.includes("counter(page)")||!applicationJS.includes("counter(pages)"))throw new Error("ترقيم صفحات تقارير الطباعة غير موجود");
 
