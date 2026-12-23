@@ -32,6 +32,7 @@ if(!arabicFontsManifest.commit||!arabicFontDownloader.includes(arabicFontsManife
 if(!applicationJS.includes("persist();\n      applySettings();\n      closeModal();"))throw new Error("يجب تطبيق الخط المختار فور حفظ إعدادات المظهر");
 if(!applicationJS.includes("ARABIC_FONT_CATALOG")||!applicationJS.includes("appFontFamily")||!applicationJS.includes("font-preview")||!applicationJS.includes("arabicFontFamily"))throw new Error("اختيار الخط العربي والمعاينة والحفظ غير مربوط بالكامل بالإعدادات");
 if((stylesheetCSS.match(/@font-face/g)||[]).length!==20)throw new Error("يجب تعريف 20 ملف خط محلياً في CSS");
+if(stylesheetCSS.includes('font-family:"Noto Naskh Arabic","Traditional Arabic",Tahoma,sans-serif;'))throw new Error("تقرير الطباعة يجب أن يستخدم الخط العربي المحلي المختار لا خطاً نظامياً غير مضمون");
 for(const font of arabicFonts){
   if(!stylesheetCSS.includes('font-family: "'+font.family+'"')||!stylesheetCSS.includes('url("assets/fonts/'+font.file+'")'))throw new Error("تعريف CSS مفقود للخط: "+font.key);
   if(!arabicFontDownloader.includes("download_font "+font.slug+" \""+font.source+"\" \""+font.file+"\""))throw new Error("ملف تنزيل الخط مفقود: "+font.key);
