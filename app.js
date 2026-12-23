@@ -3827,6 +3827,7 @@ function openThemeSettings() {
       });
       logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");
       persist();
+      applySettings();
       closeModal();
       navigate(currentRoute,routeContext);
     };
