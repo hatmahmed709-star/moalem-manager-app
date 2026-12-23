@@ -520,3 +520,6 @@ for(const token of ["students","attendance","grades","behavior","homework","plan
 if(!unifiedPrintSource.includes("openUnifiedPrint(type.value")||!unifiedPrintSource.includes("save-print-header")||!unifiedPrintSource.includes("unified-pupil"))throw new Error("أزرار اختيار التقرير وحفظ الترويسة غير مربوطة");
 if(!applicationJS.includes("function unifiedIndividualPrint(student)")||!applicationJS.includes("attendance.length")||!applicationJS.includes("grades.length")||!applicationJS.includes("homework.length")||!applicationJS.includes("behavior.length"))throw new Error("الملف الفردي لا يجمع جميع السجلات المطلوبة");
 if(!applicationJS.includes("function renderReports() {\n  renderUnifiedPrintStudio();"))throw new Error("صفحة التقارير لا تعرض مركز الطباعة الموحد");
+
+
+if(!applicationJS.includes("font-size:14pt")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يبقى نص التقارير والجداول الفردية بحجم 14 نقطة افتراضياً");
