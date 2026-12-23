@@ -11,6 +11,7 @@ const serviceWorkerJS=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const arabicFontsManifest=JSON.parse(fs.readFileSync(path.join(root,"assets/fonts/arabic-fonts.json"),"utf8"));
 const arabicFontDownloader=fs.readFileSync(path.join(root,"tools/download-arabic-fonts.sh"),"utf8");
 const androidAssetVerifier=fs.readFileSync(path.join(root,"tools/verify-android-assets.sh"),"utf8");
+const apkAssetVerifier=fs.readFileSync(path.join(root,"tools/verify-apk-assets.sh"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const stylesheetCSS=fs.readFileSync(path.join(root,"styles.css"),"utf8");
 const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
@@ -38,6 +39,7 @@ for(const font of arabicFonts){
   if(!arabicFontDownloader.includes("download_font "+font.slug+" \""+font.source+"\" \""+font.file+"\""))throw new Error("ملف تنزيل الخط مفقود: "+font.key);
   if(!serviceWorkerJS.includes('"./assets/fonts/'+font.file+'"'))throw new Error("الخط غير مدرج في التخزين دون اتصال: "+font.key);
   if(!androidAssetVerifier.includes("assets/fonts/"+font.file))throw new Error("فحص Android لا يتحقق من الخط: "+font.key);
+  if(!apkAssetVerifier.includes("assets/assets/fonts/"+font.file)||!apkAssetVerifier.includes("assets/assets/fonts/licenses/"+font.slug+"-OFL.txt"))throw new Error("فحص APK لا يتحقق من ملف الخط وترخيصه: "+font.key);
 }
 if(!assetSyncScript.includes("tools/download-arabic-fonts.sh")||!assetSyncScript.includes('cp -R "$project_dir/assets/fonts" "$asset_dir/assets/fonts"'))throw new Error("يجب تضمين ملفات الخطوط في أصول Android المحلية");
 if(!applicationJS.includes('id="confirm-print"')||!applicationJS.includes('id="close-preview"')||!applicationJS.includes('طباعة التقرير')||!applicationJS.includes('aria-label="أدوات معاينة التقرير"')||!applicationJS.includes('@media print{.print-preview-toolbar{display:none!important}}'))throw new Error("معاينة الطباعة يجب أن تعرض أزرار الطباعة والإغلاق، وتخفي أدوات المعاينة على الورق");
