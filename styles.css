@@ -1129,4 +1129,4 @@ body.dark .settings-search kbd { border-color:#455064; color:#d8c08f; background
 .student-record-actions { display:flex; flex-wrap:wrap; grid-column:1/-1; gap:7px; padding-top:8px; border-top:1px solid var(--border); }
 .student-record-actions .btn { flex:1 1 auto; }
 @media(max-width:600px) { .student-records-filters { grid-template-columns:1fr 1fr; } .student-records-filters .field:first-child { grid-column:1/-1; } }
-@media(max-width:390px) { .student-records-hero { padding:14px; } .student-records-emblem { flex-basis:45px; width:45px; height:45px; } .student-records-item { padding:10px; } .student-records-stats span { font-size:.56rem; } }
+@media(max-width:390px) { .student-records-hero { padding:14px; } .student-records-emblem { flex-basis:45px; width:45px; height:45px; } .student-record-item { padding:10px; } .student-records-stats span { font-size:.56rem; } }
