@@ -1,0 +1,188 @@
+{
+  "source": "Google Fonts",
+  "repository": "google/fonts",
+  "commit": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+  "license": "SIL Open Font License 1.1",
+  "fonts": [
+    {
+      "key": "almarai",
+      "name": "المراعي",
+      "family": "Moalem-Almarai",
+      "slug": "almarai",
+      "source": "Almarai-Regular.ttf",
+      "file": "almarai-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "amiri",
+      "name": "أميري",
+      "family": "Moalem-Amiri",
+      "slug": "amiri",
+      "source": "Amiri-Regular.ttf",
+      "file": "amiri-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "aref-ruqaa",
+      "name": "عارف الرقعة",
+      "family": "Moalem-Aref-Ruqaa",
+      "slug": "arefruqaa",
+      "source": "ArefRuqaa-Regular.ttf",
+      "file": "aref-ruqaa-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "cairo",
+      "name": "القاهرة",
+      "family": "Moalem-Cairo",
+      "slug": "cairo",
+      "source": "Cairo[slnt,wght].ttf",
+      "file": "cairo-variable.ttf",
+      "weight": "100 900"
+    },
+    {
+      "key": "changa",
+      "name": "تشانغا",
+      "family": "Moalem-Changa",
+      "slug": "changa",
+      "source": "Changa[wght].ttf",
+      "file": "changa-variable.ttf",
+      "weight": "200 800"
+    },
+    {
+      "key": "el-messiri",
+      "name": "المسيري",
+      "family": "Moalem-El-Messiri",
+      "slug": "elmessiri",
+      "source": "ElMessiri[wght].ttf",
+      "file": "el-messiri-variable.ttf",
+      "weight": "400 700"
+    },
+    {
+      "key": "gulzar",
+      "name": "غُلزار",
+      "family": "Moalem-Gulzar",
+      "slug": "gulzar",
+      "source": "Gulzar-Regular.ttf",
+      "file": "gulzar-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "ibm-plex-sans-arabic",
+      "name": "IBM Plex Sans Arabic",
+      "family": "Moalem-IBM-Plex-Sans-Arabic",
+      "slug": "ibmplexsansarabic",
+      "source": "IBMPlexSansArabic-Regular.ttf",
+      "file": "ibm-plex-sans-arabic-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "lateef",
+      "name": "لطيف",
+      "family": "Moalem-Lateef",
+      "slug": "lateef",
+      "source": "Lateef-Regular.ttf",
+      "file": "lateef-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "lemonada",
+      "name": "ليمونادة",
+      "family": "Moalem-Lemonada",
+      "slug": "lemonada",
+      "source": "Lemonada[wght].ttf",
+      "file": "lemonada-variable.ttf",
+      "weight": "300 700"
+    },
+    {
+      "key": "mada",
+      "name": "مدى",
+      "family": "Moalem-Mada",
+      "slug": "mada",
+      "source": "Mada[wght].ttf",
+      "file": "mada-variable.ttf",
+      "weight": "200 900"
+    },
+    {
+      "key": "markazi-text",
+      "name": "مركزي تكست",
+      "family": "Moalem-Markazi-Text",
+      "slug": "markazitext",
+      "source": "MarkaziText[wght].ttf",
+      "file": "markazi-text-variable.ttf",
+      "weight": "400 700"
+    },
+    {
+      "key": "mirza",
+      "name": "مرزا",
+      "family": "Moalem-Mirza",
+      "slug": "mirza",
+      "source": "Mirza-Regular.ttf",
+      "file": "mirza-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "noto-kufi-arabic",
+      "name": "Noto Kufi Arabic",
+      "family": "Moalem-Noto-Kufi-Arabic",
+      "slug": "notokufiarabic",
+      "source": "NotoKufiArabic[wght].ttf",
+      "file": "noto-kufi-arabic-variable.ttf",
+      "weight": "100 900"
+    },
+    {
+      "key": "noto-naskh-arabic",
+      "name": "Noto Naskh Arabic",
+      "family": "Moalem-Noto-Naskh-Arabic",
+      "slug": "notonaskharabic",
+      "source": "NotoNaskhArabic[wght].ttf",
+      "file": "noto-naskh-arabic-variable.ttf",
+      "weight": "400 700"
+    },
+    {
+      "key": "noto-sans-arabic",
+      "name": "Noto Sans Arabic",
+      "family": "Moalem-Noto-Sans-Arabic",
+      "slug": "notosansarabic",
+      "source": "NotoSansArabic[wdth,wght].ttf",
+      "file": "noto-sans-arabic-variable.ttf",
+      "weight": "100 900"
+    },
+    {
+      "key": "tajawal",
+      "name": "تجوال",
+      "family": "Moalem-Tajawal",
+      "slug": "tajawal",
+      "source": "Tajawal-Regular.ttf",
+      "file": "tajawal-regular.ttf",
+      "weight": "400"
+    },
+    {
+      "key": "reem-kufi",
+      "name": "ريم كوفي",
+      "family": "Moalem-Reem-Kufi",
+      "slug": "reemkufi",
+      "source": "ReemKufi[wght].ttf",
+      "file": "reem-kufi-variable.ttf",
+      "weight": "400 700"
+    },
+    {
+      "key": "readex-pro",
+      "name": "ريديكس برو",
+      "family": "Moalem-Readex-Pro",
+      "slug": "readexpro",
+      "source": "ReadexPro[HEXP,wght].ttf",
+      "file": "readex-pro-variable.ttf",
+      "weight": "200 700"
+    },
+    {
+      "key": "scheherazade-new",
+      "name": "شهرزاد الجديدة",
+      "family": "Moalem-Scheherazade-New",
+      "slug": "scheherazadenew",
+      "source": "ScheherazadeNew-Regular.ttf",
+      "file": "scheherazade-new-regular.ttf",
+      "weight": "400"
+    }
+  ]
+}
