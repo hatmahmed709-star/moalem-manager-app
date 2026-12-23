@@ -1,3 +1,163 @@
+@font-face {
+  font-family: "Moalem-Almarai";
+  src: url("assets/fonts/almarai-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Amiri";
+  src: url("assets/fonts/amiri-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Aref-Ruqaa";
+  src: url("assets/fonts/aref-ruqaa-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Cairo";
+  src: url("assets/fonts/cairo-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Changa";
+  src: url("assets/fonts/changa-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-El-Messiri";
+  src: url("assets/fonts/el-messiri-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Gulzar";
+  src: url("assets/fonts/gulzar-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-IBM-Plex-Sans-Arabic";
+  src: url("assets/fonts/ibm-plex-sans-arabic-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Lateef";
+  src: url("assets/fonts/lateef-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Lemonada";
+  src: url("assets/fonts/lemonada-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Mada";
+  src: url("assets/fonts/mada-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Markazi-Text";
+  src: url("assets/fonts/markazi-text-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Mirza";
+  src: url("assets/fonts/mirza-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Noto-Kufi-Arabic";
+  src: url("assets/fonts/noto-kufi-arabic-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Noto-Naskh-Arabic";
+  src: url("assets/fonts/noto-naskh-arabic-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Noto-Sans-Arabic";
+  src: url("assets/fonts/noto-sans-arabic-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Tajawal";
+  src: url("assets/fonts/tajawal-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Reem-Kufi";
+  src: url("assets/fonts/reem-kufi-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Readex-Pro";
+  src: url("assets/fonts/readex-pro-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Moalem-Scheherazade-New";
+  src: url("assets/fonts/scheherazade-new-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --primary: #123a6d;
   --primary-2: #1d5d96;
@@ -15,7 +175,7 @@
   --border: color-mix(in srgb, var(--primary-2) 24%, #dce4ec);
   --shadow: 0 12px 35px color-mix(in srgb, var(--primary) 18%, transparent);
   --radius: 18px;
-  --font: "Noto Kufi Arabic", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  --font: "Moalem-Almarai", Tahoma, Arial, sans-serif;
   --plan-font: var(--font);
 }
 
@@ -1180,3 +1340,19 @@ tr:last-child td { border-bottom: 0; }
  .print-header-toggle { grid-column:auto; }
  .print-global-options { display:grid; grid-template-columns:1fr; }
 }
+
+.font-preview {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface-2);
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.font-preview strong { color: var(--primary-2); font-size: 1.12rem; }
+.font-preview span { font-size: 1rem; }
+.font-preview small { color: var(--muted); font-size: .82rem; }
