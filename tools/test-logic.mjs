@@ -193,6 +193,34 @@ const restoreFlowCheck=await vm.runInContext(`(async()=>{
 })()`,context);
 if(!restoreFlowCheck.validImport||!restoreFlowCheck.invalidImportRejected||!restoreFlowCheck.localSecretPreserved||!restoreFlowCheck.backupBeforeWrite)throw new Error("اختبار تكامل الاستعادة الآمنة");
 
+if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applicationJS.includes("if(!safetySnapshot(\"نسخة تلقائية قبل استعادة نقطة أمان\"))")||!applicationJS.includes("validateBackupState(candidate)"))throw new Error("استعادة النسخة الداخلية يجب أن تتحقق من البيانات وتحفظ الحالة الحالية أولاً");
+const safetyRestoreCheck=vm.runInContext(`(()=>{
+  const oldState=state;
+  const oldStorage=localStorage;
+  const memory=new Map();
+  localStorage={getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)};
+  activeSafetyKey="safety-test";
+  state={...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة الحالية",telegramBotToken:"current-secret"},students:[{id:"current-pupil",fullName:"التلميذ الحالي"}]};
+  const snapshot={id:"snapshot-valid",reason:"نسخة اختبار",data:{...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة المستعادة",telegramBotToken:"backup-secret"},students:[{id:"restored-pupil",fullName:"التلميذ المستعاد"}]}};
+  let persisted=0,logged=0,synced=0;
+  persist=()=>{persisted++;};logOperation=()=>{logged++;};syncNativeBellSchedule=()=>{synced++;};uid=()=>"snapshot-before-restore";
+  const restored=restoreSafetySnapshot(snapshot);
+  const saved=JSON.parse(memory.get("safety-test")||"[]");
+  const good=restored&&state.students[0]?.id==="restored-pupil"&&state.settings.schoolName==="الحالة المستعادة"&&state.settings.telegramBotToken==="current-secret"&&saved.length===1&&saved[0].data.students[0].id==="current-pupil"&&persisted===2&&logged===1&&synced===1;
+  const stableState=state,stableWrites=persisted;
+  const invalid=restoreSafetySnapshot({...snapshot,data:{...snapshot.data,students:{}}});
+  const invalidRejected=!invalid&&state===stableState&&persisted===stableWrites;
+  const originalSet=localStorage.setItem;
+  localStorage.setItem=()=>{throw new Error("quota");};
+  const quotaRejected=!restoreSafetySnapshot(snapshot)&&state===stableState&&persisted===stableWrites;
+  localStorage.setItem=originalSet;
+  state=oldState;localStorage=oldStorage;
+  return {validRestore:good,invalidRejected,quotaRejected};
+})()`,context);
+if(!safetyRestoreCheck.validRestore||!safetyRestoreCheck.invalidRejected||!safetyRestoreCheck.quotaRejected)throw new Error("اختبار تكامل استعادة النسخة الداخلية وحماية الحالة الحالية");
+if(!applicationJS.includes("return true;")||!applicationJS.includes("return false;")||!applicationJS.includes("تعذر إنشاء نقطة الأمان"))throw new Error("فشل إنشاء النسخة الداخلية يجب أن يظهر للمستخدم ولا يُسجّل كنجاح");
+
+
 
 
 const dynamicResourceCheck=vm.runInContext(`(()=>{state.subjects.push({id:"subject_custom_resource",name:"التربية الفنية",gradeIds:[5,6],icon:"🎨",active:true,aliases:[]});const entries=buildDynamicCurriculumCatalog().filter(item=>item.subjectId==="subject_custom_resource");if(entries.length!==6||entries.some(item=>![5,6].includes(item.gradeLevel)))throw new Error("الموارد لا تتبع المواد والصفوف الديناميكية");state.subjects.find(item=>item.id==="subject_custom_resource").active=false;if(buildDynamicCurriculumCatalog().some(item=>item.subjectId==="subject_custom_resource"))throw new Error("المادة المتوقفة ظهرت في كتالوج الموارد");return entries.length;})()`,context);
