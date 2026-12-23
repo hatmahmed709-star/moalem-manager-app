@@ -405,7 +405,7 @@ console.log("تم اجتياز اختبارات المنطق والتشفير",r
 // Premium subject-management UI preserves registry actions and archived-history safeguards.
 if(!subjectManagementJS.includes('class="subject-admin-hero"')||!subjectManagementJS.includes('class="subject-admin-stats"')||!subjectManagementJS.includes('data-subject-edit')||!subjectManagementJS.includes('data-subject-toggle')||!subjectManagementJS.includes('data-subject-delete'))throw new Error("واجهة إدارة المواد الفاخرة أو إجراءاتها غير مكتملة");
 if(!subjectManagementJS.includes("subjectReferenceCount(item)")||!subjectManagementJS.includes("renameSubjectReferences(subject,oldName,name)")||!subjectManagementJS.includes("item.active=!item.active"))throw new Error("حماية السجلات التاريخية أو تعديل/أرشفة المواد غير موجود");
-if(!stylesheetCSS.includes(".subject-admin-hero")||!stylesheetCSS.includes("body.dark .subject-admin-item"))throw new Error("تنسيق إدارة المواد أو الوضع الداكن غير مكتمل");
+if(!stylesheetCSS.includes(".subject-admin-hero")||!stylesheetCSS.includes(".subject-admin-item"))throw new Error("تنسيق إدارة المواد المرتبط بمتغيرات الثيم غير مكتمل");
 
 const subjectCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* Premium subject administration screen"));
 if(!subjectCssBlock.includes("var(--primary)")||!subjectCssBlock.includes("var(--primary-2)")||!subjectCssBlock.includes("var(--accent)")||!subjectCssBlock.includes("var(--surface)")||!subjectCssBlock.includes("var(--text)")||!subjectCssBlock.includes("var(--muted)")||!subjectCssBlock.includes("var(--success)")||!subjectCssBlock.includes("var(--warning)"))throw new Error("ألوان إدارة المواد لا تتبع متغيرات الثيم كاملة");
