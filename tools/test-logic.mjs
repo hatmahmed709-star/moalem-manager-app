@@ -577,7 +577,7 @@ const settingsStyleEnd=stylesheetCSS.indexOf("\n/* ",settingsStyleStart+10);
 const settingsStyle=stylesheetCSS.slice(settingsStyleStart,settingsStyleEnd>settingsStyleStart?settingsStyleEnd:stylesheetCSS.length);
 if(settingsStyleStart<0)throw new Error("تنسيق مركز الإعدادات غير موجود");
 for(const token of ["var(--primary)","var(--primary-2)","var(--accent)","var(--surface)","var(--surface-2)","var(--text)","var(--muted)","var(--border)","var(--on-primary)"])if(!settingsStyle.includes(token))throw new Error("ألوان مركز الإعدادات لا تتبع الثيم: "+token);
-if(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(settingsStyle))throw new Error("مركز الإعدادات يحتوي ألواناً ثابتة بدلاً من متغيرات الثيم");
+if(settingsStyle.includes("#")||settingsStyle.includes("rgba(")||settingsStyle.includes("rgb("))throw new Error("مركز الإعدادات يحتوي ألواناً ثابتة بدلاً من متغيرات الثيم");
 if(/body\.dark \.settings-/.test(settingsStyle))throw new Error("مركز الإعدادات لا يجب أن يعتمد على لوحة ألوان داكنة ثابتة منفصلة");
 if(!applicationJS.includes("function themeContrastColor(hex)")||!applicationJS.includes('setProperty("--on-primary", themeContrastColor(primary))')||!applicationJS.includes('setProperty("--on-accent", themeContrastColor(accent))'))throw new Error("ألوان النص المتباين في رأس الإعدادات لا تُحسب من الثيم النشط");
 const globalBindingStart=applicationJS.indexOf("function bindGlobalEvents()");
