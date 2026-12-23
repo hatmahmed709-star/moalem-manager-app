@@ -523,3 +523,5 @@ if(!applicationJS.includes("function renderReports() {\n  renderUnifiedPrintStud
 
 
 if(!applicationJS.includes("font-size:14pt")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يبقى نص التقارير والجداول الفردية بحجم 14 نقطة افتراضياً");
+
+if(!applicationJS.includes("counter(page)")||!applicationJS.includes("counter(pages)"))throw new Error("ترقيم صفحات تقارير الطباعة غير موجود");
