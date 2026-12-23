@@ -550,3 +550,22 @@ const printComposer=applicationJS.slice(printStart,printEnd);
 for(const token of ['<table class="unified-print-layout"><thead><tr><td>', '</tbody><tfoot><tr><td><footer class="unified-print-footer">', '.unified-print-layout>thead{display:table-header-group}', '.unified-print-layout>tfoot{display:table-footer-group}', '.unified-print-table thead{display:table-header-group}', '.unified-print-table tr{break-inside:avoid;page-break-inside:avoid}', '.unified-individual section{margin-bottom:2.5mm;break-inside:auto;page-break-inside:auto}', 'break-after:avoid;page-break-after:avoid'])if(!printComposer.includes(token))throw new Error("إعداد تقسيم صفحات الطباعة يفتقد: "+token);
 if(printComposer.includes('.unified-print-footer{position:fixed'))throw new Error("التذييل الثابت قد يتداخل مع محتوى الصفحات بدلاً من تكراره ضمن مجموعة تذييل الطباعة");
 if(printComposer.includes('.unified-individual section{margin-bottom:2.5mm;break-inside:avoid'))throw new Error("منع تقسيم أقسام الملف الفردي قد يسبب تجاوز صفحة كاملة عند كثرة السجلات");
+
+
+// User-configurable print composition: visibility, position, editable labels, and page setup.
+const printStudioStart=applicationJS.indexOf("function renderUnifiedPrintStudio()");
+const printStudioEnd=applicationJS.indexOf("function renderReports()",printStudioStart);
+const printStudio=applicationJS.slice(printStudioStart,printStudioEnd);
+const configurablePrintKeys=["administration","school","schoolGender","reportTitle","reportSubtitle","academicYear","term","class","subject","lesson","date","time","teacher","printDate"];
+for(const key of configurablePrintKeys){
+ if(!printStudio.includes("['"+key+"'"))throw new Error("إعدادات الطباعة لا تعرض العنصر: "+key);
+ if(!printStudio.includes("print-show-'+field[0]")||!printStudio.includes("print-label-'+field[0]")||!printStudio.includes("print-position-'+field[0]"))throw new Error("عناصر الترويسة لا تملك تحكماً بالإظهار والعنوان والموضع");
+}
+for(const token of ["printHeaderEnabled","printFooterEnabled","printPageNumbers","printPaperMode","printMarginMode","printFontSize","printTitleText","printSubtitleText","printLesson","printHeaderFields","حفظ جميع إعدادات الطباعة","position:"])if(!printStudio.includes(token)&&!applicationJS.includes(token))throw new Error("إعداد الطباعة القابل للتغيير مفقود: "+token);
+const printComposerStart=applicationJS.indexOf("function openUnifiedPrint(");
+const printComposerEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printComposerStart);
+const printComposer=applicationJS.slice(printComposerStart,printComposerEnd);
+for(const token of ["state.settings.printHeaderFields","state.settings.printHeaderEnabled","state.settings.printFooterEnabled","state.settings.printPageNumbers","state.settings.printPaperMode","state.settings.printMarginMode","state.settings.printFontSize","position==='footer'","makeHeaderColumn('right')","makeHeaderColumn('center')","makeHeaderColumn('left')"])if(!printComposer.includes(token))throw new Error("منفذ الطباعة لا يطبق إعداد العنصر: "+token);
+const printSettingsCss=stylesheetCSS.slice(stylesheetCSS.lastIndexOf("/* Configurable print header controls"));
+for(const token of ["var(--border)","var(--surface-2)","var(--text)","var(--muted)","var(--accent)"])if(!printSettingsCss.includes(token))throw new Error("تنسيق إعدادات الطباعة غير مرتبط بالثيم: "+token);
+if(/#[0-9a-f]{3,8}|rgba?\\(/i.test(printSettingsCss))throw new Error("تنسيق إعدادات الطباعة يحتوي ألواناً ثابتة خارج نظام الثيم");
