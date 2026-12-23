@@ -31,6 +31,26 @@ for required in \
   assets/assets/fonts/reem-kufi-variable.ttf \
   assets/assets/fonts/readex-pro-variable.ttf \
   assets/assets/fonts/scheherazade-new-regular.ttf \
+  assets/assets/fonts/licenses/almarai-OFL.txt \
+  assets/assets/fonts/licenses/amiri-OFL.txt \
+  assets/assets/fonts/licenses/arefruqaa-OFL.txt \
+  assets/assets/fonts/licenses/cairo-OFL.txt \
+  assets/assets/fonts/licenses/changa-OFL.txt \
+  assets/assets/fonts/licenses/elmessiri-OFL.txt \
+  assets/assets/fonts/licenses/gulzar-OFL.txt \
+  assets/assets/fonts/licenses/ibmplexsansarabic-OFL.txt \
+  assets/assets/fonts/licenses/lateef-OFL.txt \
+  assets/assets/fonts/licenses/lemonada-OFL.txt \
+  assets/assets/fonts/licenses/mada-OFL.txt \
+  assets/assets/fonts/licenses/markazitext-OFL.txt \
+  assets/assets/fonts/licenses/mirza-OFL.txt \
+  assets/assets/fonts/licenses/notokufiarabic-OFL.txt \
+  assets/assets/fonts/licenses/notonaskharabic-OFL.txt \
+  assets/assets/fonts/licenses/notosansarabic-OFL.txt \
+  assets/assets/fonts/licenses/tajawal-OFL.txt \
+  assets/assets/fonts/licenses/reemkufi-OFL.txt \
+  assets/assets/fonts/licenses/readexpro-OFL.txt \
+  assets/assets/fonts/licenses/scheherazadenew-OFL.txt \
   assets/vendor/tesseract.min.js \
   assets/vendor/tesseract/worker.min.js \
   assets/vendor/tesseract-core/tesseract-core.wasm.js \
