@@ -47,3 +47,38 @@ jobs:
           ./sync-assets.sh
       - name: Verify bundled offline assets
         run: ./tools/verify-android-assets.sh
+
+  arabic-font-browser:
+    name: Arabic font and print rendering (Chromium, no APK build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Install browser test runner
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Download the pinned Arabic font assets
+        run: |
+          chmod +x tools/download-arabic-fonts.sh
+          ./tools/download-arabic-fonts.sh
+      - name: Test real font loading, Arabic layout and multipage print
+        run: |
+          mkdir -p artifacts
+          npm run test:fonts:browser
+      - name: Upload browser screenshots and print PDF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arabic-font-browser-evidence
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
