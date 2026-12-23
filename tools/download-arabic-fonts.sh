@@ -12,13 +12,13 @@ download_font() {
   url="https://raw.githubusercontent.com/google/fonts/$font_commit/ofl/$slug/$source_file"
   target="$font_dir/$output_file"
   if [ ! -s "$target" ]; then
-    curl -fL --retry 3 --connect-timeout 20 "$url" -o "$target.tmp"
+    curl --globoff -fL --retry 3 --connect-timeout 20 "$url" -o "$target.tmp"
     mv "$target.tmp" "$target"
   fi
   [ -s "$target" ] || { echo "Arabic font missing: $output_file" >&2; exit 1; }
   license="$font_dir/licenses/$slug-OFL.txt"
   if [ ! -s "$license" ]; then
-    curl -fL --retry 3 --connect-timeout 20 "https://raw.githubusercontent.com/google/fonts/$font_commit/ofl/$slug/OFL.txt" -o "$license.tmp"
+    curl --globoff -fL --retry 3 --connect-timeout 20 "https://raw.githubusercontent.com/google/fonts/$font_commit/ofl/$slug/OFL.txt" -o "$license.tmp"
     mv "$license.tmp" "$license"
   fi
   [ -s "$license" ] || { echo "Font license missing: $slug" >&2; exit 1; }
