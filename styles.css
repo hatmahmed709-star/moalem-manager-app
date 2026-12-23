@@ -573,7 +573,7 @@ tr:last-child td { border-bottom: 0; }
 .notice.danger { background:color-mix(in srgb, var(--danger) 8%, var(--surface)); border-color:color-mix(in srgb, var(--danger) 28%, var(--border)); }
 
 .primary-register-viewport { overflow-x:auto; padding:2px; }
-.primary-grade-register { min-width:740px; direction:rtl; color:#17251a; background:#fbfdf3; border:3px solid #75a84a; border-radius:14px; padding:10px; font-family:"Noto Naskh Arabic","Traditional Arabic",Tahoma,sans-serif; line-height:1.45; }
+.primary-grade-register { min-width:740px; direction:rtl; color:#17251a; background:#fbfdf3; border:3px solid #75a84a; border-radius:14px; padding:10px; font-family:var(--font); line-height:1.45; }
 .primary-register-top { display:grid; grid-template-columns:1fr 2.2fr 1fr; gap:8px; align-items:stretch; }
 .register-title-box,.register-side-box { border:3px solid #68a544; border-radius:12px; background:linear-gradient(#eaf5ff,#cfe4f5); padding:8px; text-align:center; }
 .register-title-box { border-color:#62a9d0; }
@@ -942,7 +942,7 @@ tr:last-child td { border-bottom: 0; }
   .parent-visits > div { min-height:58px; }
   body.printing-full-schedule .main-content > *:not(.full-schedule-print) { display:none !important; }
   body.printing-full-schedule .full-schedule-print { display:block !important; }
-  .full-schedule-print { direction:rtl; color:#000; page:schedule; font-family:"Noto Naskh Arabic","Traditional Arabic",Tahoma,sans-serif; }
+  .full-schedule-print { direction:rtl; color:#000; page:schedule; font-family:var(--font); }
   .full-schedule-print header { text-align:center; margin:0 0 4px; line-height:1.25; }
   .full-schedule-print header h1 { margin:0; font-size:13px; }
   .full-schedule-print header h2 { margin:2px 0; font-size:12px; }
