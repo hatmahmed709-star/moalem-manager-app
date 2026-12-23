@@ -424,6 +424,17 @@ for(const token of ["settings-hero","settings-search-input","settings-entry","op
 if(!stylesheetCSS.includes(".settings-modal-card")||!stylesheetCSS.includes(".settings-hero")||!stylesheetCSS.includes("body.dark .settings-modal-card")||!stylesheetCSS.includes(".settings-entry[hidden]"))throw new Error("تنسيق الإعدادات الفاخر أو دعم الوضع الداكن والبحث غير مكتمل");
 if(!settingsSource.includes('data-activity-go="operations"')||!settingsSource.includes('data-activity-go="announcements"')||!settingsSource.includes("data-about-school")||!settingsSource.includes("data-about-social"))throw new Error("يجب المحافظة على مسارات سجل العمليات والتبليغات ومعلومات المدرسة والتواصل");
 
+const studentManagementStart=applicationJS.indexOf("function renderStudentRecordsManagement()");
+const studentManagementEnd=applicationJS.indexOf("function renderClasses()",studentManagementStart);
+const studentManagementSource=applicationJS.slice(studentManagementStart,studentManagementEnd);
+if(studentManagementStart<0||studentManagementEnd<0)throw new Error("شاشة إدارة سجلات التلاميذ غير موجودة");
+for(const token of ["student-records-hero","student-records-stats","student-record-query","student-record-class","student-record-sort","data-record-profile","data-record-edit","hiddenPupilCount","visibleClasses()","openStudentForm"])if(!studentManagementSource.includes(token))throw new Error("إدارة سجلات التلاميذ تفتقد وظيفة: "+token);
+if(!applicationJS.includes('studentRecordsManagement:renderStudentRecordsManagement')||!applicationJS.includes('navigate("studentRecordsManagement")'))throw new Error("مسار إدارة سجلات التلاميذ غير مربوط بالإعدادات أو نظام التنقل");
+const studentCssBlock=stylesheetCSS.slice(stylesheetCSS.indexOf("/* Unified student records management"));
+for(const token of ["var(--primary)","var(--primary-2)","var(--accent)","var(--surface)","var(--text)","var(--muted)","var(--success)","var(--warning)"])if(!studentCssBlock.includes(token))throw new Error("ألوان إدارة سجلات التلاميذ لا تتبع الثيم: "+token);
+if(/body\\.dark\\s+\\.student-record/.test(studentCssBlock))throw new Error("إدارة سجلات التلاميذ تعتمد على ألوان داكنة ثابتة منفصلة");
+
+
 // Cloud account registration and password recovery requirements.
 if(!cloudAuthSyncJS.includes("first_name: first")||!cloudAuthSyncJS.includes("last_name: second")||!cloudAuthSyncJS.includes("age: parsedAge"))throw new Error("بيانات الاسم والعمر يجب أن تحفظ في بيانات مستخدم Supabase");
 if(!cloudAuthSyncJS.includes("resetPasswordForEmail")||!cloudAuthSyncJS.includes("updateUser({ password: value })")||!cloudAuthSyncJS.includes("flow=recovery"))throw new Error("استعادة كلمة المرور يجب أن تستخدم البريد وتحديث كلمة مرور Supabase فعلياً");
