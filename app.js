@@ -2258,7 +2258,7 @@ function scheduleTaskPriority(cls,subject){if(cls.grade==="الأول"&&subject=
 function renderStudentRecordsManagement() {
   ensurePrimaryClasses();
   const classes=visibleClasses();
-  const selectedClass=routeContext.classId||"all";
+  const selectedClass=classes.some(cls=>cls.id===routeContext.classId)?routeContext.classId:"all";
   const query=String(routeContext.query||"").trim();
   const sort=routeContext.sort||"alpha";
   const visibleClassIds=new Set(classes.map(cls=>cls.id));
@@ -2398,6 +2398,7 @@ function guardianFromName(name) {
 
 function openStudentForm(student, defaultClassId="") {
   ensurePrimaryClasses();
+  const returnRoute=currentRoute;
   const initialClassId=defaultClassId||visibleClasses()[0]?.id||"";
   const s = student || {classId:initialClassId, fullName:"", phone:"", guardianName:"", birthDate:byId(state.classes,initialClassId)?.grade==="الأول"?"2020-01-01":"", orphan:"غير محدد", fatherJob:"", fatherIlliterate:false, studentNumber:"", repeated:false, previousGrade:"", previousYear:"", livesWithParents:"نعم", livesWith:"", notes:"",academicLevel:"AVERAGE",learningStyleFlags:[],interventionCounter:0,needsDeeperMultisensory:false};
   const body = `<form id="student-form">
@@ -2433,9 +2434,9 @@ function openStudentForm(student, defaultClassId="") {
       const now=new Date().toISOString();
       const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone:String(fd.get("phone")||""),guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate:String(fd.get("birthDate")||""),orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
       if(student)state.students[state.students.findIndex(x=>x.id===s.id)]=item;else state.students.push(item);
-      routeContext.classId=item.classId; logOperation(student?"تعديل تلميذ":"إضافة تلميذ",item.fullName); closeModal(); renderClasses();
+      routeContext.classId=item.classId; logOperation(student?"تعديل تلميذ":"إضافة تلميذ",item.fullName); closeModal(); if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();
     };
-    const del=root.querySelector("#delete-student"); if(del)del.onclick=()=>{if(!confirm(`نقل ملف ${s.fullName} إلى سلة المحذوفات؟ يمكن استعادته لاحقاً.`))return;safetySnapshot(`قبل حذف ${s.fullName}`);state.trash.unshift({id:uid("trash"),deletedAt:new Date().toISOString(),student:structuredClone(s),grades:state.grades.filter(x=>x.studentId===s.id),behavior:state.behavior.filter(x=>x.studentId===s.id),parentContacts:state.parentContacts.filter(x=>x.studentId===s.id),attendance:Object.fromEntries(Object.entries(state.attendance).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])])),homework:Object.fromEntries(Object.entries(state.homework).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])]))});state.trash=state.trash.slice(0,100);state.students=state.students.filter(x=>x.id!==s.id);state.grades=state.grades.filter(x=>x.studentId!==s.id);state.behavior=state.behavior.filter(x=>x.studentId!==s.id);state.parentContacts=state.parentContacts.filter(x=>x.studentId!==s.id);Object.values(state.attendance).forEach(v=>delete v[s.id]);Object.values(state.homework).forEach(v=>delete v[s.id]);logOperation("نقل تلميذ إلى سلة المحذوفات",s.fullName);closeModal();renderClasses();};
+    const del=root.querySelector("#delete-student"); if(del)del.onclick=()=>{if(!confirm(`نقل ملف ${s.fullName} إلى سلة المحذوفات؟ يمكن استعادته لاحقاً.`))return;safetySnapshot(`قبل حذف ${s.fullName}`);state.trash.unshift({id:uid("trash"),deletedAt:new Date().toISOString(),student:structuredClone(s),grades:state.grades.filter(x=>x.studentId===s.id),behavior:state.behavior.filter(x=>x.studentId===s.id),parentContacts:state.parentContacts.filter(x=>x.studentId===s.id),attendance:Object.fromEntries(Object.entries(state.attendance).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])])),homework:Object.fromEntries(Object.entries(state.homework).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])]))});state.trash=state.trash.slice(0,100);state.students=state.students.filter(x=>x.id!==s.id);state.grades=state.grades.filter(x=>x.studentId!==s.id);state.behavior=state.behavior.filter(x=>x.studentId!==s.id);state.parentContacts=state.parentContacts.filter(x=>x.studentId!==s.id);Object.values(state.attendance).forEach(v=>delete v[s.id]);Object.values(state.homework).forEach(v=>delete v[s.id]);logOperation("نقل تلميذ إلى سلة المحذوفات",s.fullName);closeModal();if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();};
   });
 }
 
