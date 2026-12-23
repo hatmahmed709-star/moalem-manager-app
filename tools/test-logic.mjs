@@ -509,3 +509,14 @@ if(!applicationJS.includes("window.getArabicLetterLessonStudents")||!application
 if(!letterLessonUI.includes("getArabicLetterLessonProgress")||!letterLessonUI.includes("setArabicLetterLessonSession")||!letterLessonUI.includes("letter-lesson-student"))throw new Error("واجهة متابعة الحصص لا تستخدم سجل التلميذ");
 if(!applicationJS.includes("window.openArabicLetterBookPage")||!applicationJS.includes("requestedPage"))throw new Error("فتح صفحة الدرس داخل قارئ PDF غير مربوط");
 console.log("تم اجتياز اختبارات خطة الحروف وربط تقدم التلميذ");
+
+
+// Unified A4 print studio: report coverage, editable header, role terminology and complete pupil records.
+const unifiedPrintStart=applicationJS.indexOf("function renderUnifiedPrintStudio()");
+const unifiedPrintEnd=applicationJS.indexOf("function renderReports()",unifiedPrintStart);
+const unifiedPrintSource=applicationJS.slice(unifiedPrintStart,unifiedPrintEnd);
+if(unifiedPrintStart<0||unifiedPrintEnd<0)throw new Error("مركز الطباعة الموحد غير مربوط بصفحة التقارير");
+for(const token of ["students","attendance","grades","behavior","homework","plans","schedule","individual","unifiedPrintTable","unifiedIndividualPrint","unifiedStudentAttendance","unifiedStudentHomework","printAdministrationName","printSchoolGender","printTerm","الدور الأول","الدور الثاني","14 نقطة","6mm","14mm"])if(!applicationJS.includes(token))throw new Error("مركز الطباعة يفتقد متطلباً: "+token);
+if(!unifiedPrintSource.includes("openUnifiedPrint(type.value")||!unifiedPrintSource.includes("save-print-header")||!unifiedPrintSource.includes("unified-pupil"))throw new Error("أزرار اختيار التقرير وحفظ الترويسة غير مربوطة");
+if(!applicationJS.includes("function unifiedIndividualPrint(student)")||!applicationJS.includes("attendance.length")||!applicationJS.includes("grades.length")||!applicationJS.includes("homework.length")||!applicationJS.includes("behavior.length"))throw new Error("الملف الفردي لا يجمع جميع السجلات المطلوبة");
+if(!applicationJS.includes("function renderReports() {\n  renderUnifiedPrintStudio();"))throw new Error("صفحة التقارير لا تعرض مركز الطباعة الموحد");
