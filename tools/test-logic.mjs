@@ -532,3 +532,11 @@ for(const token of ["student.fatherJob","student.fatherIlliterate","student.repe
 if(applicationJS.includes("student.fatherProfession")||applicationJS.includes("student.guardianPhone"))throw new Error("تقرير التلميذ يستخدم أسماء حقول غير موجودة في نموذج بيانات التلميذ");
 
 for(const token of ['data-go="schoolYear"','data-go="dataSafety"','id="test-telegram"','openExternal(state.settings.telegramGroup'])if(!applicationJS.includes(token))throw new Error("مركز التقارير فقد إحدى خدمات الأرشيف أو الاستعادة أو Telegram: "+token);
+
+
+// Dense reports must select narrow margins from actual record counts, not pupil count alone.
+const densityStart=applicationJS.indexOf("const selectedPupils=state.students.filter",applicationJS.indexOf("function openUnifiedPrint"));
+const densityEnd=applicationJS.indexOf(",dense=type==='individual'?",densityStart);
+if(densityStart<0||densityEnd<0)throw new Error("تعذر العثور على منطق تقدير كثافة تقارير الطباعة");
+const densityLogic=applicationJS.slice(densityStart,densityEnd);
+for(const token of ["type==='attendance'?","unifiedStudentAttendance(s)","type==='behavior'?","state.behavior","type==='homework'?","unifiedStudentHomework(s)","type==='plans'?","state.plans","isClassVisible(byId(state.classes,s.classId))"])if(!densityLogic.includes(token))throw new Error("حساب ازدحام الطباعة لا يشمل سجلات التقرير الفعلية: "+token);
