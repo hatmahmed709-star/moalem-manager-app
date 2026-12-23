@@ -525,3 +525,8 @@ if(!applicationJS.includes("function renderReports() {\n  renderUnifiedPrintStud
 if(!applicationJS.includes("font-size:14pt")||applicationJS.includes("font-size:8.5pt")||applicationJS.includes("font-size:9.5pt")||applicationJS.includes("font-size:11pt"))throw new Error("يجب أن يبقى نص التقارير والجداول الفردية بحجم 14 نقطة افتراضياً");
 
 if(!applicationJS.includes("counter(page)")||!applicationJS.includes("counter(pages)"))throw new Error("ترقيم صفحات تقارير الطباعة غير موجود");
+
+
+// Print-data fidelity: match the actual student, attendance, homework and behaviour schemas.
+for(const token of ["student.fatherJob","student.fatherIlliterate","student.repeated","student.previousGrade","student.previousYear","student.livesWith","record.notebookRequired","record.activityRequired","record.status","x.parentFollowup","x.resolved","x.severity","x.action","n('متأخر')","isClassVisible(byId(state.classes,s.classId))","subjectSelect.innerHTML"])if(!applicationJS.includes(token))throw new Error("تقرير الطباعة لا يطابق حقول السجل الفعلية: "+token);
+if(applicationJS.includes("student.fatherProfession")||applicationJS.includes("student.guardianPhone"))throw new Error("تقرير التلميذ يستخدم أسماء حقول غير موجودة في نموذج بيانات التلميذ");
