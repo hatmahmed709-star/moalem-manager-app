@@ -33,6 +33,42 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(baseURL, { waitUntil: "networkidle" });
+  const exportIntegration = await page.evaluate(async () => {
+    if (typeof exportUnifiedReport !== "function" || !window.MoalemReportFormats || !window.MoalemReportExport) {
+      throw new Error("وحدات تصدير التقارير غير متاحة في صفحة التطبيق");
+    }
+    const originalSave = window.MoalemReportExport.saveBlob;
+    const captured = [];
+    window.MoalemReportExport.saveBlob = async (blob, filename) => {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      captured.push({ filename, type: blob.type, base64: btoa(binary) });
+      return true;
+    };
+    try {
+      state.settings.schoolName = "مدرسة اختبار التصدير";
+      state.settings.teacherName = "أكرم حاتم الغزالي";
+      state.settings.academicYear = "٢٠٢٦–٢٠٢٧";
+      const html = '<table><thead><tr><th>اسم التلميذ</th><th>التقدير</th></tr></thead><tbody><tr><td>تلميذ اختبار عربي</td><td>ممتاز</td></tr><tr><td>أحمد محمد علي</td><td>جيد جداً</td></tr></tbody></table>';
+      await exportUnifiedReport("xlsx", "students", html, "قائمة التلاميذ");
+      await exportUnifiedReport("docx", "students", html, "قائمة التلاميذ");
+      return captured;
+    } finally {
+      window.MoalemReportExport.saveBlob = originalSave;
+    }
+  });
+  if (exportIntegration.length !== 2 || !exportIntegration[0].filename.endsWith(".xlsx") || !exportIntegration[1].filename.endsWith(".docx")) {
+    throw new Error("لم ينشئ مركز التقرير ملفي Excel وWord من بيانات التقرير الفعلية");
+  }
+  for (const artifact of exportIntegration) {
+    const bytes = Buffer.from(artifact.base64, "base64");
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4B || bytes.length < 500) throw new Error("ملف التصدير ليس حزمة OOXML صالحة: " + artifact.filename);
+    if (!bytes.includes(Buffer.from("تلميذ اختبار عربي")) || !bytes.includes(Buffer.from("مدرسة اختبار التصدير")) || !bytes.includes(Buffer.from("أكرم حاتم الغزالي"))) {
+      throw new Error("فقد ملف التصدير محتوى عربياً أو بيانات المدرسة والمعلم: " + artifact.filename);
+    }
+  }
+
   const loadedManifest = await page.evaluate(async () => {
     const response = await fetch("/assets/fonts/arabic-fonts.json");
     if (!response.ok) throw new Error("تعذر تحميل بيان الخطوط");
