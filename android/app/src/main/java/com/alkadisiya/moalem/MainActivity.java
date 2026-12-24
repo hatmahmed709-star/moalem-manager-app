@@ -87,6 +87,7 @@ public class MainActivity extends FragmentActivity {
     private boolean biometricPromptActive = false;
     private boolean initialLockCheckDone = false;
     private volatile long biometricPinRecoveryUntilMs = 0L;
+    private volatile long pinManagementAuthorizedUntilMs = 0L;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private byte[] pendingDocumentBytes;
@@ -197,7 +198,9 @@ public class MainActivity extends FragmentActivity {
         BiometricPrompt prompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                 biometricPromptActive = false;
-                if (!hasAppLockPin()) biometricPinRecoveryUntilMs = System.currentTimeMillis() + 120_000L;
+                long authorizationUntil = System.currentTimeMillis() + 120_000L;
+                pinManagementAuthorizedUntilMs = authorizationUntil;
+                if (!hasAppLockPin()) biometricPinRecoveryUntilMs = authorizationUntil;
                 runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.MoalemAppLock&&window.MoalemAppLock.unlock()", null); });
             }
             @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
@@ -771,15 +774,22 @@ public class MainActivity extends FragmentActivity {
 
         @JavascriptInterface
         public boolean setAppLockEnabled(boolean enabled) {
+            boolean currentlyEnabled = isAppLockEnabled();
             if (enabled && !hasAppLockPin()) return false;
+            if (currentlyEnabled && !enabled && System.currentTimeMillis() > pinManagementAuthorizedUntilMs) return false;
             getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).edit().putBoolean("app_lock_enabled", enabled).apply();
+            pinManagementAuthorizedUntilMs = 0L;
             return true;
         }
 
         @JavascriptInterface
         public boolean saveAppLockPin(String pin) {
             if (pin == null || !pin.matches("[0-9]{6}")) return false;
-            if (isAppLockEnabled() && !hasAppLockPin() && System.currentTimeMillis() > biometricPinRecoveryUntilMs) return false;
+            if (isAppLockEnabled()) {
+                long now = System.currentTimeMillis();
+                if (!hasAppLockPin() && now > biometricPinRecoveryUntilMs) return false;
+                if (hasAppLockPin() && now > pinManagementAuthorizedUntilMs) return false;
+            }
             boolean saved = saveSecret("app_lock_pin", pin);
             if (saved) biometricPinRecoveryUntilMs = 0L;
             return saved;
@@ -799,6 +809,7 @@ public class MainActivity extends FragmentActivity {
                 prefs.edit().remove("app_lock_pin_lockout_until")
                         .putInt("app_lock_pin_failed_attempts", 0)
                         .putInt("app_lock_pin_lockout_level", 0).apply();
+                pinManagementAuthorizedUntilMs = now + 120_000L;
                 return true;
             }
             int attempts = prefs.getInt("app_lock_pin_failed_attempts", 0) + 1;
