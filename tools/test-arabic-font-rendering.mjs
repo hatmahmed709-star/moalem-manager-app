@@ -611,7 +611,7 @@ try {
   const monoPrintColors = await monoPopup.evaluate(() => ({
     headerBackground: getComputedStyle(document.querySelector(".unified-print-table th")).backgroundColor,
     headerText: getComputedStyle(document.querySelector(".unified-print-table th")).color,
-    accent: getComputedStyle(document.querySelector(".print-field-reportSubtitle")).color
+    accent: getComputedStyle(document.querySelector(".unified-print-header")).borderBottomColor
   }));
   if (monoPrintColors.headerBackground !== "rgb(51, 51, 51)" ||
       monoPrintColors.headerText !== "rgb(255, 255, 255)" ||
