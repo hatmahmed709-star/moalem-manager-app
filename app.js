@@ -3861,6 +3861,7 @@ function mergeRestoredState(imported,current=state) {
 
 function commitImportedBackup(imported,fileName,recoveryMode=false,expectedContext=null) {
   // Recheck ownership at the final synchronous write boundary, not only in the async caller.
+  // The caller's account token is checked again here immediately before mutating state.
   if(expectedContext && (activeAccountId!==expectedContext.accountId || activeDbKey!==expectedContext.dbKey)) {
     toast("تغير الحساب قبل اعتماد الاستعادة؛ لم تُكتب النسخة الاحتياطية.");
     return false;
