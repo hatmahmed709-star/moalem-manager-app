@@ -4303,6 +4303,7 @@ async function restoreDriveBackup(backupId) {
     if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب أثناء فك التشفير؛ أُلغيت الاستعادة.");
     const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain));
     const imported=extractBackupState(payload);
+    if(window.Android?.saveSecret)window.Android.saveSecret(driveBackupPasswordSecretName(),password);
     const currentOwnerId=activeAccountId?String(activeAccountId):null;
     if(Object.prototype.hasOwnProperty.call(payload,"ownerId")) {
       if(payload.ownerId!==null&&typeof payload.ownerId!=="string")throw new Error("معرّف مالك النسخة غير صالح.");
