@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const cloudSource=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
 const appSource=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const swSource=fs.readFileSync(path.join(root,"sw.js"),"utf8");
 const nativeSource=fs.readFileSync(path.join(root,"android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java"),"utf8");
 
 function extractFunction(source,marker){
@@ -314,4 +315,89 @@ activeStatus.setMeta("account-A",{initialized:true,revision:2},0);
 assert.equal(activeStatus.events.length,1,"The active account must still receive its own sync status");
 assert.equal(activeStatus.marked,1,"The active account must still be marked cloud-initialized after successful sync");
 
-console.log("Auth-flow tests passed: Google authentication/progress, proactive token refresh, offline local queue, offline/online recovery, bounded retry backoff, account-switch retry isolation, safe first-account restoration, and per-account curriculum file isolation.");
+
+
+// Local persistence must survive a fresh WebView/JS runtime without network.
+function createReloadSandbox(storage, initialState=null){
+  let pendingCalls=0;
+  const sandbox={
+    activeDbKey:"moalem_manager_v1_user-A",
+    activeSafetyKey:"moalem_manager_safety_v2_user-A",
+    state:initialState||null,
+    DEFAULT_STATE:{version:10,settings:{},students:[],attendance:{},grades:[],classes:[],subjects:[]},
+    window:{MoalemCloud:{markPending(){pendingCalls++;}}},
+    localStorage:{
+      getItem(key){return storage.has(key)?storage.get(key):null;},
+      setItem(key,value){storage.set(key,String(value));},
+      removeItem(key){storage.delete(key);}
+    },
+    structuredClone,
+    console,
+    applySettings(){},
+    refreshBadge(){},
+    toast(){},
+    get pendingCalls(){return pendingCalls;}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(appSource,"function loadState("),sandbox);
+  vm.runInContext(extractFunction(appSource,"function persist(options = {})"),sandbox);
+  return sandbox;
+}
+const reloadStorage=new Map();
+const firstRuntime=createReloadSandbox(reloadStorage,{
+  version:10,settings:{themeKey:"royal-blue"},
+  students:[{id:"pupil-001",name:"تلميذ اختبار"}],
+  attendance:{"2026-12-24":{"pupil-001":"حاضر"}},
+  grades:[{id:"grade-001",studentId:"pupil-001",score:8}]
+});
+assert.equal(firstRuntime.persist(),true,"A local edit must persist successfully before any cloud operation");
+assert.equal(firstRuntime.pendingCalls,1,"A successful local save must queue cloud sync only after storage succeeds");
+const secondRuntime=createReloadSandbox(reloadStorage);
+secondRuntime.state=secondRuntime.loadState();
+assert.equal(secondRuntime.state.students[0].id,"pupil-001","A new runtime must restore the same pupil record from local storage");
+assert.equal(secondRuntime.state.attendance["2026-12-24"]["pupil-001"],"حاضر","Attendance must survive an application reload");
+assert.equal(secondRuntime.state.grades[0].score,8,"Assessment records must survive an application reload");
+assert.equal(secondRuntime.state.settings.themeKey,"royal-blue","User settings must survive an application reload");
+
+// Exercise the actual service-worker fetch handler: an uncached offline script
+// must not receive index.html, while an offline navigation may use the shell.
+const swHandlers={};
+const swCache=new Map([["./index.html",new Response("<html>cached shell</html>",{status:200,headers:{"Content-Type":"text/html"}})]]);
+const swSandbox={
+  self:{
+    location:{origin:"https://moalem.test"},
+    clients:{claim:async()=>{}},
+    skipWaiting:async()=>{},
+    addEventListener(type,handler){swHandlers[type]=handler;}
+  },
+  caches:{
+    async match(key){return swCache.get(typeof key==="string"?key:key.url)||null;},
+    async open(){return {async put(key,response){swCache.set(typeof key==="string"?key:key.url,response);}};},
+    async keys(){return ["moalem-manager-v17","moalem-manager-v18"];},
+    async delete(key){return key==="moalem-manager-v17";}
+  },
+  URL,Response,
+  async fetch(){throw new Error("offline");}
+};
+vm.createContext(swSandbox);
+vm.runInContext(swSource,swSandbox);
+async function dispatchFetch(request){
+  let responsePromise=null;const waits=[];
+  swHandlers.fetch({
+    request,
+    respondWith(promise){responsePromise=promise;},
+    waitUntil(promise){waits.push(promise);}
+  });
+  const response=await responsePromise;
+  await Promise.all(waits);
+  return response;
+}
+const missingScript=await dispatchFetch({method:"GET",url:"https://moalem.test/app.js",mode:"same-origin"});
+assert.equal(missingScript.status,503,"An uncached offline JavaScript dependency must return an explicit unavailable response");
+assert.match(missingScript.headers.get("Content-Type"),/text\\/plain/i,"An unavailable script must not be served as HTML");
+assert.doesNotMatch(await missingScript.text(),/<html>/i,"The offline worker must never substitute the HTML shell for a missing script");
+const offlineNavigation=await dispatchFetch({method:"GET",url:"https://moalem.test/",mode:"navigate"});
+assert.equal(offlineNavigation.status,200,"An offline navigation must fall back to the cached application shell");
+assert.match(await offlineNavigation.text(),/cached shell/,"The navigation fallback must return the cached index document");
+
+console.log("Auth-flow tests passed: Google authentication/progress, proactive token refresh, offline local queue, offline/online recovery, bounded retry backoff, account-switch retry isolation, safe first-account restoration, and per-account curriculum file isolation, offline reload persistence, and service-worker offline fallback.");
