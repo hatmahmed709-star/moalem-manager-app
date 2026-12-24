@@ -268,6 +268,7 @@ assert.equal(pendingSandbox.syncRetryAttempt,0,"A fresh edit must reset stale re
 assert(cloudSource.includes('window.addEventListener("offline"')&&cloudSource.includes("غير متصل بالإنترنت — البيانات محفوظة على الجهاز"),"The application must explicitly publish its offline state");
 assert(cloudSource.includes('window.addEventListener("online"')&&cloudSource.includes("عاد الاتصال — جارٍ استئناف المزامنة"),"The application must resume synchronization when connectivity returns");
 assert(cloudSource.includes("if (!offline) scheduleSyncRetry(userId);"),"Failed curriculum transfers must retry only while online");
+assert(cloudSource.includes('if (navigator.onLine === false) {\n      throw new Error("هذا الكتاب غير محفوظ على هذا الجهاز.'),"A curriculum PDF that is not cached locally must show a clear offline download requirement");
 assert(appSource.indexOf('localStorage.setItem(activeDbKey, JSON.stringify(state));')<appSource.indexOf('window.MoalemCloud?.markPending();'),"Local school data must be persisted before a cloud sync is queued");
 assert(appSource.includes("requestAnimationFrame")&&appSource.includes('busy(true, "جارٍ تجهيز اختيار حساب Google...")'),"Google login must show progress and yield a frame before opening the native chooser");
 assert(appSource.includes("moalem-google-auth-progress"),"The login screen must display native Google authentication progress stages");
