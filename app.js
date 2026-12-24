@@ -4473,7 +4473,6 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(window.Android?.printPage)window.Android.printPage();
     else if(nativePrint)nativePrint();
     else throw new Error("خدمة الطباعة غير متاحة في هذا المتصفح");
-    setTimeout(()=>document.body.classList.remove("print-color-mono"),1600);
   };
   initializeAuthGate();
   if (window.__moalemStorageRecoveryRequired) {
