@@ -277,7 +277,7 @@ if(!corruptStorageRestoreCheck.restored||!corruptStorageRestoreCheck.safetyExpor
 
 if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applicationJS.includes("if(!safetySnapshot(\"نسخة تلقائية قبل استعادة نقطة أمان\"))")||!applicationJS.includes("validateBackupState(candidate)"))throw new Error("استعادة النسخة الداخلية يجب أن تتحقق من البيانات وتحفظ الحالة الحالية أولاً");
 
-const automaticBackupFunction=applicationJS.slice(applicationJS.indexOf("function ensureAutomaticSafetySnapshot()"),applicationJS.indexOf("\\nfunction logOperation(",applicationJS.indexOf("function ensureAutomaticSafetySnapshot()")));
+const automaticBackupFunction=applicationJS.slice(applicationJS.indexOf("function ensureAutomaticSafetySnapshot()"),applicationJS.indexOf("\nfunction logOperation(",applicationJS.indexOf("function ensureAutomaticSafetySnapshot()")));
 if(!automaticBackupFunction.includes("if(!persist())")||!automaticBackupFunction.includes("state.settings.lastAutoSnapshotAt=previousTimestamp")||!automaticBackupFunction.includes("return true;"))throw new Error("النسخ التلقائي يجب ألا يحدّث موعده عند فشل حفظ الحالة");
 const automaticBackupHarness={state:{settings:{backupFrequency:"يومي",lastAutoSnapshotAt:""}},safetySnapshot:()=>true,persist:()=>false,Date,console};
 vm.createContext(automaticBackupHarness);
