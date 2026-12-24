@@ -86,6 +86,7 @@ public class MainActivity extends FragmentActivity {
     private boolean appWentToBackground = false;
     private boolean biometricPromptActive = false;
     private boolean initialLockCheckDone = false;
+    private volatile long biometricPinRecoveryUntilMs = 0L;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
     private byte[] pendingDocumentBytes;
@@ -186,10 +187,6 @@ public class MainActivity extends FragmentActivity {
 
     private void authenticateAppLock() {
         if (biometricPromptActive) return;
-        if (!getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).contains("app_lock_pin")) {
-            notifyPinRequired();
-            return;
-        }
         int biometricStatus = BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
         if (biometricStatus != BiometricManager.BIOMETRIC_SUCCESS) {
             notifyPinRequired();
@@ -199,6 +196,7 @@ public class MainActivity extends FragmentActivity {
         BiometricPrompt prompt = new BiometricPrompt(this, executor, new BiometricPrompt.AuthenticationCallback() {
             @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                 biometricPromptActive = false;
+                if (!hasAppLockPin()) biometricPinRecoveryUntilMs = System.currentTimeMillis() + 120_000L;
                 runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.MoalemAppLock&&window.MoalemAppLock.unlock()", null); });
             }
             @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
@@ -766,7 +764,8 @@ public class MainActivity extends FragmentActivity {
 
         @JavascriptInterface
         public boolean hasAppLockPin() {
-            return getSharedPreferences(SECRET_PREFS, MODE_PRIVATE).contains("app_lock_pin");
+            String saved = readSecret("app_lock_pin");
+            return saved != null && saved.matches("[0-9]{6}");
         }
 
         @JavascriptInterface
@@ -779,7 +778,10 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface
         public boolean saveAppLockPin(String pin) {
             if (pin == null || !pin.matches("[0-9]{6}")) return false;
-            return saveSecret("app_lock_pin", pin);
+            if (isAppLockEnabled() && !hasAppLockPin() && System.currentTimeMillis() > biometricPinRecoveryUntilMs) return false;
+            boolean saved = saveSecret("app_lock_pin", pin);
+            if (saved) biometricPinRecoveryUntilMs = 0L;
+            return saved;
         }
 
         @JavascriptInterface
