@@ -3032,6 +3032,7 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
   return true;
 }
 function renderDailySummary(session,pupils,cls) {
+  const key=dailySessionKey(session.date,session.classId),date=session.date;
   const records=session.records||{},values=Object.values(records),counts=values.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{}),missing=pupils.filter(student=>!records[student.id]);
   const scored=values.map(record=>record.dailyTotal??record.score).filter(Number.isFinite),averageScore=average(scored);
   const attendanceTotal=values.reduce((sum,record)=>sum+(Number(record.attendanceScore)||0),0);
