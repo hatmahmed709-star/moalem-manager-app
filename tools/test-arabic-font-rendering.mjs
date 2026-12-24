@@ -88,6 +88,98 @@ try {
   const failed = fontResults.filter(result => !result.loaded || !Number.isFinite(result.width) || result.width <= 0 || result.height <= 0 || result.overflow);
   if (failed.length) throw new Error("فشل تحميل/قياس أو ظهر قص في الخطوط: " + JSON.stringify(failed));
 
+  const reportAppPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await reportAppPage.goto(baseURL, { waitUntil: "networkidle" });
+  await reportAppPage.waitForFunction(() => typeof openUnifiedPrint === "function" && typeof state === "object");
+  await reportAppPage.evaluate(() => {
+    state.settings.appFontFamily = "amiri";
+    state.settings.schoolName = "مدرسة اختبار الطباعة";
+    state.settings.printAdministrationName = "إدارة الاختبار";
+    state.settings.printSchoolGender = "للبنين";
+    state.settings.teacherName = "معلم الاختبار";
+    state.settings.academicYear = "٢٠٢٦–٢٠٢٧";
+    state.settings.printTitleText = "كشف اختبار الترويسة";
+    state.settings.printHeaderEnabled = true;
+    state.settings.printFooterEnabled = true;
+    state.settings.printPageNumbers = false;
+    state.settings.printHeaderFields = {
+      administration: { enabled: true, label: "الإدارة", position: "right" },
+      school: { enabled: false, label: "", position: "right" },
+      schoolGender: { enabled: true, label: "", position: "right" },
+      reportTitle: { enabled: true, label: "", position: "center" },
+      reportSubtitle: { enabled: false, label: "", position: "center" },
+      academicYear: { enabled: true, label: "العام الدراسي", position: "center" },
+      term: { enabled: true, label: "الدور", position: "center" },
+      class: { enabled: true, label: "الصف", position: "left" },
+      subject: { enabled: true, label: "المادة", position: "left" },
+      teacher: { enabled: true, label: "معلم المادة", position: "footer" },
+      printDate: { enabled: false, label: "", position: "footer" }
+    };
+    state.classes = [{ id: "print-class", grade: "الأول", hidden: false }];
+    state.students = [{
+      id: "print-student", classId: "print-class", fullName: "أحمد محمد علي",
+      birthDate: "2020-01-15", guardianName: "محمد علي", phone: "07700000000",
+      fatherJob: "موظف", fatherIlliterate: false, orphan: "لا", notes: "متابعة القراءة"
+    }];
+    state.attendance = {
+      "2026-12-24|print-class": { "print-student": { status: "حاضر", note: "حضر مبكراً" } }
+    };
+    state.grades = [{
+      studentId: "print-student", date: "2026-12-24", subject: "اللغة العربية",
+      assessment: "يومي", score: 9, maxScore: 9, skill: "قراءة الحروف"
+    }];
+    state.homework = {
+      "2026-12-24|print-class|اللغة العربية": {
+        "print-student": { notebookRequired: true, notebook: true, activityRequired: true, workbook: false, status: "متابعة", note: "إكمال النشاط" }
+      }
+    };
+    state.behavior = [{
+      studentId: "print-student", date: "2026-12-24", kind: "إيجابي",
+      category: "المشاركة", severity: "منخفض", description: "شارك في الدرس",
+      action: "تعزيز", parentFollowup: "إبلاغ ولي الأمر", points: 0, resolved: true
+    }];
+  });
+
+  const groupPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
+  const groupPopup = await groupPopupPromise;
+  await groupPopup.waitForLoadState("load");
+  await groupPopup.evaluate(() => document.fonts.ready);
+  const groupPrintState = await groupPopup.evaluate(() => ({
+    fontFamily: getComputedStyle(document.body).fontFamily,
+    fontLoaded: document.fonts.check('14pt "Moalem-Amiri"', "مدرسة القادسية الابتدائية"),
+    schoolHidden: !document.querySelector(".print-field-school"),
+    administrationRight: !!document.querySelector(".unified-print-header .right .print-field-administration"),
+    titleCentered: !!document.querySelector(".unified-print-header .center .print-field-reportTitle"),
+    teacherInFooter: !!document.querySelector(".unified-print-footer .print-field-teacher"),
+    pageNumbersDisabled: !document.querySelector("style").textContent.includes("counter(page)"),
+    pupilRows: document.querySelectorAll(".unified-print-table tbody tr").length
+  }));
+  if (!groupPrintState.fontFamily.includes("Moalem-Amiri") || !groupPrintState.fontLoaded || !groupPrintState.schoolHidden ||
+      !groupPrintState.administrationRight || !groupPrintState.titleCentered || !groupPrintState.teacherInFooter ||
+      !groupPrintState.pageNumbersDisabled || groupPrintState.pupilRows !== 1) {
+    throw new Error("إعدادات التقرير الجماعي لم تنعكس في مستند الطباعة الفعلي: " + JSON.stringify(groupPrintState));
+  }
+  await groupPopup.close();
+
+  const individualPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("individual", "print-class", "print-student", "اللغة العربية", "2026-12", "الأول"));
+  const individualPopup = await individualPopupPromise;
+  await individualPopup.waitForLoadState("load");
+  const individualPrintState = await individualPopup.evaluate(() => ({
+    personalData: document.body.innerText.includes("أحمد محمد علي"),
+    attendance: document.body.innerText.includes("حضر مبكراً"),
+    grade: document.body.innerText.includes("قراءة الحروف"),
+    homework: document.body.innerText.includes("إكمال النشاط"),
+    behavior: document.body.innerText.includes("شارك في الدرس"),
+    pageNumberRule: document.querySelector("style").textContent.includes("counter(page)")
+  }));
+  if (Object.entries(individualPrintState).some(([key, value]) => key !== "pageNumberRule" && value !== true)) {
+    throw new Error("الملف الفردي لا يتضمن كل السجلات التجريبية: " + JSON.stringify(individualPrintState));
+  }
+  await individualPopup.close();
+  await reportAppPage.close();
+
   const printFontPage = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   await printFontPage.goto(baseURL, { waitUntil: "networkidle" });
   await printFontPage.evaluate(() => {
@@ -146,6 +238,8 @@ try {
     fontsLoaded: fontResults.filter(result => result.loaded).length,
     printDocumentFontsTested: printFontResults.length,
     printDocumentFontsLoaded: printFontResults.filter(result => result.loaded).length,
+    actualGroupPrint: groupPrintState,
+    actualIndividualPrint: individualPrintState,
     overflowFailures: failed.length,
     printToolbarHidden: printState.toolbarDisplay === "none",
     printHeaderVisible: printState.headerDisplay !== "none",
