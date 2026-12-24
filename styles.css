@@ -926,6 +926,7 @@ tr:last-child td { border-bottom: 0; }
 
 @media print {
   * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+  body.print-color-mono { --primary:#333333; --primary-2:#555555; --accent:#777777; --teal:#666666; --danger:#555555; --warning:#777777; --success:#555555; --on-primary:#ffffff; --on-accent:#111111; --surface:#ffffff; --surface-2:#f0f0f0; --text:#111111; --muted:#555555; --border:#999999; }
   body { background:var(--surface); color:var(--text); }
   .app-header, .bottom-nav, .no-print, .modal-backdrop { display:none !important; }
   .app-shell, .main-content { width:100%; max-width:none; padding:0; box-shadow:none; }
