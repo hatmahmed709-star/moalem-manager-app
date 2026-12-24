@@ -43,7 +43,9 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: "20.0"
-          packages: "platforms;android-35,build-tools;35.0.0"
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
