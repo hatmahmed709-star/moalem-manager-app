@@ -3499,13 +3499,32 @@ function openArchive(archive) {
   openModal(`أرشيف ${archive.academicYear}`,`<article class="archive-report"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(archive.academicYear)}</p></div><div class="dashboard-grid">${counts.map(([g,n])=>`<div class="card stat-card"><span class="label">الصف ${g}</span><span class="value">${n}</span><span class="hint">تلميذ</span></div>`).join("")}</div><div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الصف</th><th>عدد التقييمات</th></tr></thead><tbody>${archive.data.students.slice().sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar")).map((s,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td>${escapeHTML(classLabel(byId(state.classes,s.classId)))}</td><td>${archive.data.grades.filter(g=>g.studentId===s.id).length}</td></tr>`).join("")}</tbody></table></div></article><div class="form-actions no-print"><button id="print-archive" class="btn primary">🖨️ طباعة</button></div>`,root=>root.querySelector("#print-archive").onclick=printModal);
 }
 
+function getAutomaticSnapshotNextLabel(frequency,lastAuto,now=Date.now()) {
+  if(frequency==="معطل")return "النسخ التلقائي معطل";
+  if(!lastAuto)return "بانتظار أول نسخة تلقائية";
+  const interval=frequency==="يومي"?86400000:7*86400000;
+  const nextAt=lastAuto+interval;
+  if(nextAt<=now)return "مستحقة الآن؛ ستُنشأ عند فتح التطبيق أو عودته للواجهة";
+  return new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(nextAt));
+}
+
+function updateBackupFrequency(frequency) {
+  if(!["أسبوعي","يومي","معطل"].includes(frequency))return false;
+  const previousFrequency=state.settings.backupFrequency||"أسبوعي";
+  state.settings.backupFrequency=frequency;
+  if(!logOperation("تغيير تكرار النسخ الداخلية",frequency)){
+    state.settings.backupFrequency=previousFrequency;
+    return false;
+  }
+  return true;
+}
+
 function renderDataSafety() {
   const snapshotIndex=readSafetySnapshotIndex();
   const snapshots=snapshotIndex.snapshots;
   const frequency=state.settings.backupFrequency||"أسبوعي";
   const lastAuto=Date.parse(state.settings.lastAutoSnapshotAt||"")||0;
-  const interval=frequency==="يومي"?86400000:7*86400000;
-  const nextAutoLabel=frequency==="معطل"?"النسخ التلقائي معطل":lastAuto?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(lastAuto+interval)):"بانتظار أول نسخة تلقائية";
+  const nextAutoLabel=getAutomaticSnapshotNextLabel(frequency,lastAuto);
   const latestSnapshot=snapshots[0];
   const latestSnapshotLabel=latestSnapshot?.at?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(latestSnapshot.at)):"لا توجد نقاط استعادة بعد";
   el("main-content").innerHTML=`${renderHeader("حماية البيانات وسلة المحذوفات","نسخ احتياطي موثوق واستعادة آمنة للبيانات")}
@@ -3524,7 +3543,7 @@ function renderDataSafety() {
   el("export-backup").onclick=exportBackup;
   el("export-plain-backup").onclick=exportPlainBackup;
   el("backup-frequency").value=state.settings.backupFrequency||"أسبوعي";
-  el("backup-frequency").onchange=e=>{state.settings.backupFrequency=e.target.value;state.settings.lastAutoSnapshotAt="";logOperation("تغيير تكرار النسخ الداخلية",e.target.value);renderDataSafety();};
+  el("backup-frequency").onchange=e=>{if(!updateBackupFrequency(e.target.value)){e.target.value=state.settings.backupFrequency||"أسبوعي";toast("تعذر حفظ تكرار النسخ؛ أُعيد الإعداد السابق.");return;}renderDataSafety();};
   el("import-backup").onchange=importBackup;
   el("share-email").onclick=()=>{const subject=encodeURIComponent("نسخة احتياطية - "+state.settings.schoolName),body=encodeURIComponent("أرفق ملف النسخة الاحتياطية الذي تم تنزيله من تطبيق مساعد المعلم.");location.href="mailto:?subject="+subject+"&body="+body;};
   document.querySelectorAll("[data-restore-snapshot]").forEach(b=>b.onclick=()=>{const snapshot=snapshots.find(x=>x.id===b.dataset.restoreSnapshot);if(!snapshot||!confirm("استعادة نقطة الأمان؟ ستُحفظ نسخة من البيانات الحالية أولاً، مع إبقاء إعدادات الجهاز وأسرار الحساب الحالي."))return;if(!restoreSafetySnapshot(snapshot))return;navigate("home");});
