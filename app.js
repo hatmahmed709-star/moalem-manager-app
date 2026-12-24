@@ -2946,7 +2946,7 @@ function renderDailyCheckin() {
       <div class="card" style="margin-top:12px"><strong>طريقة احتساب التقييم اليومي</strong><p>من دون واجبات: 9 درجات. واجب واحد: 7 درجات للتقييم الأساسي + درجتان للإنجاز. الواجبان: 5 درجات للتقييم الأساسي + درجتان لكل واجب.</p><small>درجة الحضور مستقلة، والسلوك لا يخصم أي درجة.</small></div>
       <div class="form-actions"><button id="start-daily-inspection" class="btn primary">بدء التفقد</button><button class="btn secondary" data-go="home">إلغاء</button></div></section>`;
     document.querySelectorAll("[data-setup-choice]").forEach(button=>button.onclick=()=>{const field=button.dataset.setupChoice;draft[field]=button.dataset.value==="yes";document.querySelectorAll(`[data-setup-choice="${field}"]`).forEach(item=>item.classList.toggle("selected",item===button));});
-    el("start-daily-inspection").onclick=()=>{session.notebookRequired=!!draft.notebookRequired;session.activityRequired=!!draft.activityRequired;session.behaviorEnabled=!!draft.behaviorEnabled;session.setupCompleted=true;session.updatedAt=new Date().toISOString();persist();navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
+    el("start-daily-inspection").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{const current=state.dailySessions?.[key];if(!current)return false;current.notebookRequired=!!draft.notebookRequired;current.activityRequired=!!draft.activityRequired;current.behaviorEnabled=!!draft.behaviorEnabled;current.setupCompleted=true;current.updatedAt=now;return true;},"إعداد التفقد اليومي",classLabel(cls)+" • "+date)){toast("تعذر حفظ إعداد التفقد؛ لم يبدأ التسجيل");return;}navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
     return;
   }
   const liveCounters=dailyInspectionCounters(session.records,pupils.length);
@@ -3055,7 +3055,7 @@ function renderDailySummary(session,pupils,cls) {
   document.querySelectorAll("[data-recheck-index]").forEach(button=>button.onclick=()=>reopen(Number(button.dataset.recheckIndex)));
   document.querySelectorAll("[data-absence-whatsapp]").forEach(button=>button.onclick=()=>sendAbsenceNotice(byId(state.students,button.dataset.absenceWhatsapp),session.date));
   el("continue-daily").onclick=()=>{const first=missing.length?pupils.findIndex(student=>student.id===missing[0].id):0;reopen(first);};
-  el("complete-daily").onclick=()=>{session.completed=true;session.completedAt=new Date().toISOString();session.cursor=pupils.length;generateAbsenceAlerts(false);generateSmartAlerts(false);logOperation("اعتماد التفقد اليومي",`${classLabel(cls)} – حاضر ${(counts["حاضر"]||0)+(counts["متأخر"]||0)}، غائب ${absentCount}`);toast("تم اعتماد سجل اليوم وربطه بجميع الأقسام");navigate("attendance",{classId:session.classId,date:session.date});};
+  el("complete-daily").onclick=()=>{const now=new Date().toISOString();const saved=commitAuditedMutation(()=>{const current=state.dailySessions?.[key];if(!current)return false;current.completed=true;current.completedAt=now;current.cursor=pupils.length;appendAbsenceAlertsToState(state,now);generateSmartAlerts(false,state,false);return true;},"اعتماد التفقد اليومي",classLabel(cls)+" • "+date+" • حاضر "+((counts["حاضر"]||0)+(counts["متأخر"]||0))+"، غائب "+absentCount);if(!saved){toast("تعذر اعتماد التفقد؛ بقيت الجولة غير معتمدة");return;}refreshBadge();toast("تم اعتماد سجل اليوم وربطه بجميع الأقسام");navigate("attendance",{classId:session.classId,date:session.date});};
   el("print-daily").onclick=()=>window.print();
 }
 
@@ -3064,22 +3064,23 @@ function sendAbsenceNotice(student,date) {
   const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);logOperation("فتح إشعار غياب لولي الأمر",student.fullName);
 }
 
-function generateSmartAlerts(showToast=false) {
-  state.notifications ||= [];let added=0;
-  const add=(marker,title,message,category,studentId)=>{if(state.notifications.some(n=>n.marker===marker))return;state.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title,message,category,studentId,kind:category==="improvement"?"info":"warning",read:false});added++;};
-  for(const student of state.students){
-    const scores=state.grades.filter(g=>g.studentId===student.id&&g.assessment==="يومي").sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-    const lowCount=Number(state.settings.lowScoreAlertCount)||3,low=scores.slice(0,lowCount);
-    if(low.length===lowCount&&low.every(g=>Number(g.score)<=Number(state.settings.lowScoreThreshold||5)))add(`low:${student.id}:${low[0].date}`,"انخفاض مستوى التلميذ",`${student.fullName}: ${lowCount} تقييمات متتالية عند ${state.settings.lowScoreThreshold}/10 أو أقل.`,"learning",student.id);
-    if(scores.length>=6){const latest=average(scores.slice(0,3).map(g=>g.score)),before=average(scores.slice(3,6).map(g=>g.score));if(latest!==null&&before!==null&&latest-before>=2)add(`improve:${student.id}:${scores[0].date}`,"تحسن ملحوظ",`تحسن متوسط ${student.fullName} من ${displayGrade(before)} إلى ${displayGrade(latest)}.`,"improvement",student.id);}
-    const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));const hwCount=Number(state.settings.homeworkAlertCount)||3;
-    if(homework.length>=hwCount&&homework.slice(0,hwCount).every(r=>["يحتاج متابعة","غير مكتمل"].includes(r.status)))add(`homework:${student.id}:${homework[0].date}`,"تكرار عدم إنجاز الواجب",`${student.fullName}: لم يكتمل الواجب ${hwCount} مرات متتالية.`,"homework",student.id);
-    const behavior=state.behavior.filter(r=>r.studentId===student.id&&r.kind==="يحتاج متابعة").sort((a,b)=>b.date.localeCompare(a.date)),behaviorCount=Number(state.settings.behaviorAlertCount)||3;
-    if(behavior.length>=behaviorCount)add(`behavior:${student.id}:${behavior[0].date}`,"متابعة سلوكية",`${student.fullName}: تكررت ملاحظات السلوك ${behaviorCount} مرات أو أكثر.`,"behavior",student.id);
+function generateSmartAlerts(showToast=false,targetState=state,save=true) {
+  targetState.notifications=Array.isArray(targetState.notifications)?targetState.notifications:[];let added=0;
+  const add=(marker,title,message,category,studentId)=>{if(targetState.notifications.some(item=>item.marker===marker))return;targetState.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title,message,category,studentId,kind:category==="improvement"?"info":"warning",read:false});added++;};
+  for(const student of targetState.students||[]){
+    const scores=targetState.grades.filter(g=>g.studentId===student.id&&g.assessment==="يومي").sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const lowCount=Number(targetState.settings.lowScoreAlertCount)||3,low=scores.slice(0,lowCount);
+    if(low.length===lowCount&&low.every(g=>Number(g.score)<=Number(targetState.settings.lowScoreThreshold||5)))add("low:"+student.id+":"+low[0].date,"انخفاض مستوى التلميذ",student.fullName+": "+lowCount+" تقييمات متتالية عند "+targetState.settings.lowScoreThreshold+"/10 أو أقل.","learning",student.id);
+    if(scores.length>=6){const latest=average(scores.slice(0,3).map(g=>g.score)),before=average(scores.slice(3,6).map(g=>g.score));if(latest!==null&&before!==null&&latest-before>=2)add("improve:"+student.id+":"+scores[0].date,"تحسن ملحوظ","تحسن متوسط "+student.fullName+" من "+displayGrade(before)+" إلى "+displayGrade(latest)+".","improvement",student.id);}
+    const homework=Object.entries(targetState.homework||{}).filter(([,value])=>value[student.id]).map(([key,value])=>({date:key.split("|")[0],...value[student.id]})).sort((a,b)=>b.date.localeCompare(a.date)),hwCount=Number(targetState.settings.homeworkAlertCount)||3;
+    if(homework.length>=hwCount&&homework.slice(0,hwCount).every(row=>["يحتاج متابعة","غير مكتمل"].includes(row.status)))add("homework:"+student.id+":"+homework[0].date,"تكرار عدم إنجاز الواجب",student.fullName+": لم يكتمل الواجب "+hwCount+" مرات متتالية.","homework",student.id);
+    const behavior=targetState.behavior.filter(row=>row.studentId===student.id&&row.kind==="يحتاج متابعة").sort((a,b)=>b.date.localeCompare(a.date)),behaviorCount=Number(targetState.settings.behaviorAlertCount)||3;
+    if(behavior.length>=behaviorCount)add("behavior:"+student.id+":"+behavior[0].date,"متابعة سلوكية",student.fullName+": تكررت ملاحظات السلوك "+behaviorCount+" مرات أو أكثر.","behavior",student.id);
   }
-  state.notifications=state.notifications.slice(0,300);persist();if(showToast&&added)toast(`تم إنشاء ${added} تنبيهات ذكية`);return added;
+  targetState.notifications=targetState.notifications.slice(0,300);
+  if(save&&added){if(!persist())return 0;refreshBadge();}
+  if(showToast&&added)toast("تم إنشاء "+added+" تنبيهات ذكية");return added;
 }
-
 function homeworkRates(studentId,classId,subject,date) {
   const chosen=new Date(`${date}T12:00:00`),start=new Date(chosen);start.setDate(chosen.getDate()-chosen.getDay());
   const end=new Date(start);end.setDate(start.getDate()+6);
