@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const app=fs.readFileSync(new URL("../app.js",import.meta.url),"utf8");
+function extract(source,marker){
+  const start=source.indexOf(marker);assert.notEqual(start,-1,"Missing source: "+marker);
+  const open=source.indexOf("{",start);let depth=0,quote="",escaped=false;
+  for(let i=open;i<source.length;i++){const c=source[i];
+    if(quote){if(escaped)escaped=false;else if(c==="\\")escaped=true;else if(c===quote)quote="";continue;}
+    if(c==='"'||c==="'"||c="`"){quote=c;continue;}
+    if(c==="{")depth++;else if(c==="}"&&--depth===0)return source.slice(start,i+1);
+  }throw new Error("Unclosed source: "+marker);
+}
+const sandbox={
+  state:{students:[],grades:[],behavior:[],parentContacts:[],interventionFeedback:[],plans:[],aiPlans:[],aiToolHistory:[],notifications:[],announcements:[],attendance:{},homework:{},curriculumReadingProgress:{},curriculumLetterProgress:{},curriculumAnnotations:{},curriculumOcrPages:{},trash:[]},
+  structuredClone,console,
+  guardianFromName:name=>String(name).split(/\\s+/).slice(0,2).join(" "),
+  splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(c===delimiter&&!quoted){out.push(value);value="";}else value+=c;}out.push(value);return out;}
+};
+vm.createContext(sandbox);
+for(const marker of [
+  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
+])vm.runInContext(extract(app,marker),sandbox);
+
+assert.equal(sandbox.normalizeStudentName("  أَكْرَمـ   حاتم  "),"اكرم حاتم");
+assert.equal(sandbox.normalizeIraqiPhone("+964 770 123 4567"),"07701234567");
+assert.equal(sandbox.normalizeIraqiPhone("٠٧٧٠١٢٣٤٥٦٧"),"07701234567");
+assert.equal(sandbox.isValidIraqiMobile("07701234567"),true);
+assert.equal(sandbox.isValidIraqiMobile("+9647701234567"),true);
+assert.equal(sandbox.isValidIraqiMobile("12345"),false);
+assert.equal(sandbox.isValidStudentBirthDate("2020-02-29"),true);
+assert.equal(sandbox.isValidStudentBirthDate("2021-02-29"),false);
+assert.equal(sandbox.isValidStudentBirthDate("2020-13-01"),false);
+
+sandbox.state.students=[{id:"s1",classId:"c1",fullName:"أكرم حاتم الغزالي",phone:"07701234567"},{id:"s2",classId:"c2",fullName:"أكرم حاتم الغزالي",phone:"07800000000"}];
+assert.equal(sandbox.findStudentDuplicate({classId:"c1",fullName:"اكرم حاتم الغزالي",phone:"07900000000"}).id,"s1");
+assert.equal(sandbox.findStudentDuplicate({classId:"c1",fullName:"اسم مختلف",phone:"+9647800000000"}),null);
+assert.equal(sandbox.findStudentDuplicate({classId:"c2",fullName:"اسم مختلف",phone:"07800000000"}).id,"s2");
+
+const sid="s-delete";
+sandbox.state.grades=[{id:"g1",studentId:sid,score:8},{id:"g2",studentId:"other",score:9}];
+sandbox.state.behavior=[{id:"b1",studentId:sid,kind:"إيجابي"}];
+sandbox.state.parentContacts=[{id:"p1",studentId:sid}];
+sandbox.state.interventionFeedback=[{id:"i1",studentId:sid}];
+sandbox.state.announcements=[{id:"a1",studentId:sid}];
+sandbox.state.attendance={"2026-12-01|c1":{[sid]:{status:"حاضر"},other:{status:"غائب"}}};
+sandbox.state.homework={"2026-12-01|c1|علوم":{[sid]:{notebook:true}}};
+sandbox.state.curriculumLetterProgress={[sid]:{AR1_LETTER_A:true}};
+sandbox.state.curriculumReadingProgress={[sid]:{page:4}};
+sandbox.state.curriculumAnnotations={"book-1":{[sid]:[{note:"ملاحظة"}]}};
+const original=sandbox.captureStudentLinkedRecords(sandbox.state,sid);
+sandbox.removeStudentLinkedRecords(sandbox.state,sid);
+assert.equal(sandbox.state.grades.some(x=>x.studentId===sid),false);
+assert.equal(sandbox.state.attendance["2026-12-01|c1"][sid],undefined);
+assert.equal(sandbox.state.curriculumLetterProgress[sid],undefined);
+sandbox.restoreStudentLinkedRecords(sandbox.state,{student:{id:sid},linkedRecords:original});
+assert.equal(sandbox.state.grades.find(x=>x.id==="g1").score,8);
+assert.equal(sandbox.state.behavior[0].id,"b1");
+assert.equal(sandbox.state.parentContacts[0].id,"p1");
+assert.equal(sandbox.state.interventionFeedback[0].id,"i1");
+assert.equal(sandbox.state.announcements[0].id,"a1");
+assert.equal(sandbox.state.attendance["2026-12-01|c1"][sid].status,"حاضر");
+assert.equal(sandbox.state.homework["2026-12-01|c1|علوم"][sid].notebook,true);
+assert.equal(sandbox.state.curriculumLetterProgress[sid].AR1_LETTER_A,true);
+assert.equal(sandbox.state.curriculumReadingProgress[sid].page,4);
+assert.equal(sandbox.state.curriculumAnnotations["book-1"][sid][0].note,"ملاحظة");
+
+sandbox.state.students=[];
+sandbox.state.students.push({id:"old",classId:"c1",fullName:"محمد علي حسن",phone:"07701234567"});
+let rows=sandbox.parseStudentImport("محمد علي حسن,07701234567\nحيدر كريم جاسم,07812345678\nحيدر كريم جاسم,07812345678","c1");
+assert.equal(rows.length,3);
+assert.equal(rows[0].duplicate,true,"Import must detect a duplicate already stored");
+assert.equal(rows[1].valid,true);
+assert.equal(rows[2].duplicate,true,"Import must detect duplicates within the same batch");
+rows=sandbox.parseStudentImport("اسم غير ثلاثي,123\nاسم ثلاثي صحيح,07812345678,ولي الأمر,2021-02-29","c1");
+assert.equal(rows[0].valid,false);
+assert.match(rows[0].errors.join(" "),/ثلاثي/);
+assert.equal(rows[1].valid,false);
+assert.match(rows[1].errors.join(" "),/تاريخ الميلاد/);
+
+assert.match(app,/if\(!safetySnapshot\(\`قبل حذف/,"Delete must abort when its safety snapshot fails");
+assert.match(app,/if\(!safetySnapshot\("قبل استعادة التلميذ/,"Restore must abort when its safety snapshot fails");
+assert.doesNotMatch(app,/state\.trash=state\.trash\.slice\(0,100\)/,"Trash must not silently discard entries beyond 100");
+assert.match(app,/rows\.some\(r=>!r\.valid\|\|r\.duplicate\)/,"Import must reject partial batches");
+assert.match(app,/if\(!persist\(\)\)\{state=previous;return false;\}/,"Failed persistence must roll back in-memory student state");
+console.log("PASS: Iraqi phone normalization, Arabic name matching, date validation, complete student-linked record trash/restore, batch duplicate detection and atomic import safeguards.");
