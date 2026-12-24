@@ -33,7 +33,8 @@ function decodeBase64(value: string): Uint8Array {
 async function tokenEncryptionKey(): Promise<CryptoKey> {
   const raw = decodeBase64(readSecret("GOOGLE_TOKEN_ENCRYPTION_KEY"));
   if (raw.length !== 32) throw new Error("invalid_encryption_key");
-  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  const rawBuffer = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
+  return crypto.subtle.importKey("raw", rawBuffer, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
 
 async function encryptRefreshToken(token: string) {
@@ -55,7 +56,9 @@ async function decryptRefreshToken(row: { refresh_token_ciphertext: string; refr
   const ciphertext = Uint8Array.from(atob(row.refresh_token_ciphertext), (c) => c.charCodeAt(0));
   const iv = Uint8Array.from(atob(row.refresh_token_iv), (c) => c.charCodeAt(0));
   if (iv.length !== 12 || ciphertext.length < 16) throw new Error("stored_token_invalid");
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await tokenEncryptionKey(), ciphertext);
+  const ivBuffer = iv.buffer.slice(iv.byteOffset, iv.byteOffset + iv.byteLength) as ArrayBuffer;
+  const cipherBuffer = ciphertext.buffer.slice(ciphertext.byteOffset, ciphertext.byteOffset + ciphertext.byteLength) as ArrayBuffer;
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ivBuffer }, await tokenEncryptionKey(), cipherBuffer);
   return new TextDecoder("utf-8", { fatal: true }).decode(plain);
 }
 
