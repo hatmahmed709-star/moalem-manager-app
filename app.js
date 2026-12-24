@@ -3792,19 +3792,26 @@ function createEncryptedBackupPayload(source = state, exportedAt = new Date().to
   return {format:"moalem-encrypted-payload",schemaVersion:1,appVersion:plain.appVersion,exportedAt:plain.exportedAt,state:plain.state};
 }
 
-async function exportBackup() {
+async function exportBackup(sourceState = state) {
+  const exportAccountId=activeAccountId,exportDbKey=activeDbKey;
+  const exportState=structuredClone(sourceState);
+  const exportContextIsCurrent=()=>activeAccountId===exportAccountId&&activeDbKey===exportDbKey;
   try {
     if(!globalThis.crypto?.subtle){toast("التشفير غير مدعوم في هذا الجهاز");return false;}
     const password=await requestSecret("حماية النسخة الاحتياطية",{confirmEntry:true,minLength:8});if(password===null)return false;
+    if(!exportContextIsCurrent())throw new Error("account-changed");
     const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
-    const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(state)));
+    const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(exportState)));
     const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
+    if(!exportContextIsCurrent())throw new Error("account-changed");
     const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
     const content=JSON.stringify(envelope),filename="moalem-backup-"+todayISO()+".encrypted.json";
     if(window.Android?.saveTextFile){const saved=await saveNativeTextFile(filename,content);if(!saved){toast("أُلغي حفظ النسخة");return false;}}
     else{const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    if(!exportContextIsCurrent())throw new Error("account-changed");
     logOperation("تصدير نسخة احتياطية مشفّرة",todayISO());toast("تم تجهيز النسخة الاحتياطية المشفّرة");return true;
   } catch(error) {
+    if(error.message==="account-changed"){toast("تغير الحساب أثناء التصدير؛ أُوقفت العملية لحماية بيانات الحسابين.");return false;}
     console.error("Encrypted backup export failed",error);
     toast("تعذر تصدير النسخة المشفّرة؛ لم يُعتمد التصدير.");
     return false;
@@ -3870,9 +3877,15 @@ function commitImportedBackup(imported,fileName,recoveryMode=false) {
 
 async function importBackup(event) {
   const file=event.target.files?.[0];if(!file)return;
+  // Bind this asynchronous restore to the exact account storage context that
+  // initiated it. A login, logout, or account switch invalidates the operation.
+  const importAccountId=activeAccountId,importDbKey=activeDbKey;
+  const importContextIsCurrent=()=>activeAccountId===importAccountId&&activeDbKey===importDbKey;
   try {
     if(file.size>50*1024*1024)throw new Error("file-too-large");
-    const parsed=JSON.parse(await file.text());let imported;
+    const parsed=JSON.parse(await file.text());
+    if(!importContextIsCurrent())throw new Error("account-changed");
+    let imported;
     if(parsed?.format==="moalem-encrypted-v1") {
       if(parsed.algorithm!=="AES-256-GCM"||parsed.kdf!=="PBKDF2-SHA256"||parsed.iterations!==210000)throw new Error("unsupported-encryption");
       if(typeof parsed.salt!=="string"||typeof parsed.iv!=="string"||typeof parsed.data!=="string")throw new Error("invalid-envelope");
@@ -3880,19 +3893,24 @@ async function importBackup(event) {
       if(salt.length!==16||iv.length!==12||cipher.length<16)throw new Error("invalid-envelope");
       if(!globalThis.crypto?.subtle)throw new Error("crypto-unavailable");
       const password=await requestSecret("فتح النسخة الاحتياطية",{minLength:1});if(password===null)throw new Error("cancelled");
+      if(!importContextIsCurrent())throw new Error("account-changed");
       const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);
+      if(!importContextIsCurrent())throw new Error("account-changed");
       imported=extractBackupState(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain)));
     } else imported=extractBackupState(parsed);
-    const recoveryMode = !!window.__moalemStorageRecoveryRequired && (!window.__moalemStorageRecoveryKey || window.__moalemStorageRecoveryKey === activeDbKey);
+    if(!importContextIsCurrent())throw new Error("account-changed");
+    const recoveryMode = !!window.__moalemStorageRecoveryRequired && (!window.__moalemStorageRecoveryKey || window.__moalemStorageRecoveryKey === importDbKey);
     const confirmation = recoveryMode
       ? "تعذر قراءة التخزين الحالي. ستبقى البيانات الأصلية التالفة محفوظة دون تعديل، وسيُستبدل محتواها بنسخة الاستعادة التي تم التحقق منها. هل تتابع؟"
       : "تم فحص النسخة. ستُستبدل البيانات الحالية بعد إنشاء نسخة أمان مشفّرة. هل تتابع؟";
     if(!confirm(confirmation))throw new Error("cancelled");
-    if(!recoveryMode && !await exportBackup()){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");return;}
+    if(!importContextIsCurrent())throw new Error("account-changed");
+    if(!recoveryMode && !await exportBackup(state)){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");return;}
+    if(!importContextIsCurrent())throw new Error("account-changed");
     if(!commitImportedBackup(imported,file.name,recoveryMode))throw new Error("recovery-write-failed");
     toast("تمت استعادة النسخة بعد التحقق منها");navigate("home");
   } catch(error) {
-    const messages={"cancelled":"أُلغيت الاستعادة","file-too-large":"حجم ملف النسخة يتجاوز الحد المسموح","unsupported-version":"إصدار النسخة غير مدعوم","unsupported-encryption":"صيغة التشفير غير مدعومة","crypto-unavailable":"التشفير غير مدعوم في هذا الجهاز","recovery-write-failed":"تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الأصلية محفوظة ولم تُعتمد الاستعادة"};
+    const messages={"cancelled":"أُلغيت الاستعادة","account-changed":"تغير الحساب أثناء الاستعادة؛ أُلغيت العملية ولم تُكتب بيانات النسخة في حساب آخر.","file-too-large":"حجم ملف النسخة يتجاوز الحد المسموح","unsupported-version":"إصدار النسخة غير مدعوم","unsupported-encryption":"صيغة التشفير غير مدعومة","crypto-unavailable":"التشفير غير مدعوم في هذا الجهاز","recovery-write-failed":"تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الأصلية محفوظة ولم تُعتمد الاستعادة"};
     toast(messages[error.message]||"تعذرت الاستعادة: الملف تالف أو كلمة الحماية غير صحيحة أو بنية البيانات غير صالحة");
   } finally {if(event.target)event.target.value="";}
 }
