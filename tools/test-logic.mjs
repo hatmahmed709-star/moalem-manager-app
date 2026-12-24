@@ -671,3 +671,6 @@ for (const token of ["function renderReportImage(", "canvas.toBlob", "image/jpeg
 for (const token of ['id="export-png"', 'id="export-jpeg"', "exportUnifiedReport('png',type,content,title)", "exportUnifiedReport('jpeg',type,content,title)", "renderReportImage({"]) {
   if (!applicationJS.includes(token)) throw new Error("مركز التقارير لا يربط تصدير صور PNG/JPEG: " + token);
 }
+for (const token of ["const nativePreview=!!window.Android?.printPage", "unified-native-print-preview", "window.Android.printPage()", "body>*:not(#unified-native-print-preview)", "bindPreviewActions(overlay)"]) {
+  if (!applicationJS.includes(token)) throw new Error("مسار معاينة/طباعة Android لا يستخدم WebView الأصلي: " + token);
+}
