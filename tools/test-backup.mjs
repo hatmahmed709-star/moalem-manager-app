@@ -726,10 +726,10 @@ await runRejectedImport({size:20,name:"unreadable.json",text:async()=>{throw new
 // A valid AES-GCM envelope opened with the wrong password must never reach
 // confirmation, safety export, or the commit boundary.
 resetImportHarness();
-const salt=new Uint8Array(16).fill(7),iv=new Uint8Array(12).fill(9);
-const encryptionKey=await sandbox.backupKey("correct horse battery staple",salt);
-const cipher=new Uint8Array(await webcrypto.subtle.encrypt({name:"AES-GCM",iv},encryptionKey,new TextEncoder().encode(JSON.stringify(flowPayload))));
-const encryptedEnvelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:sandbox.bytesToBase64(salt),iv:sandbox.bytesToBase64(iv),data:sandbox.bytesToBase64(cipher)};
+const importSalt=new Uint8Array(16).fill(7),importIv=new Uint8Array(12).fill(9);
+const importEncryptionKey=await sandbox.backupKey("correct horse battery staple",importSalt);
+const importCipher=new Uint8Array(await webcrypto.subtle.encrypt({name:"AES-GCM",iv:importIv},importEncryptionKey,new TextEncoder().encode(JSON.stringify(flowPayload))));
+const encryptedEnvelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:sandbox.bytesToBase64(importSalt),iv:sandbox.bytesToBase64(importIv),data:sandbox.bytesToBase64(importCipher)};
 const beforeWrongPassword=importStateSnapshot();
 let wrongPasswordConfirmations=0,wrongPasswordExports=0;
 importFlowHarness.confirm=()=>{wrongPasswordConfirmations++;return true;};
