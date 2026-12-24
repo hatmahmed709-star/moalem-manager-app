@@ -176,9 +176,12 @@ const snapshotSandbox={
   activeSafetyKey:"safety-index",state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"new-state"}]},
   localStorage:{getItem:key=>snapshotValues.has(key)?snapshotValues.get(key):null,setItem:(key,value)=>snapshotValues.set(key,String(value))},
   structuredClone,uid:(prefix)=>prefix+"_"+Math.random().toString(36).slice(2),
-  console:{error(){},warn(){}},Object,Array,Error,JSON,Date
+  activeAccountId:"account-A",activeDbKey:"db-account-A",activeSafetyKey:"safety-index",
+  console:{error(){},warn(){}},Object,Array,Error,JSON,Date,Math,String
 };
 vm.createContext(snapshotSandbox);
+vm.runInContext(extractDeclaration(app,"function stableStateStringify"),snapshotSandbox);
+vm.runInContext(extractDeclaration(app,"function safetySnapshotChecksum"),snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function safetySnapshot"),snapshotSandbox);
 assert.equal(snapshotSandbox.readSafetySnapshotIndex().snapshots.length,0,"Missing safety index should be treated as empty");
@@ -372,16 +375,23 @@ assert.ok(app.includes("تعذر قراءة التخزين الحالي"),"Recov
 assert.ok(app.includes('PBKDF2-SHA256'),"PBKDF2 envelope marker missing");
 
 
+const restoreIndexStore=new Map();
 const restoreHarness={
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"current",fullName:"الحالي"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"keep-secret"}},
+  activeAccountId:"account-A",activeDbKey:"db-account-A",activeSafetyKey:"restore-index",
+  localStorage:{getItem:key=>restoreIndexStore.get(key)??null,setItem:(key,value)=>restoreIndexStore.set(key,String(value))},
   validateBackupState:sandbox.validateBackupState,mergeRestoredState:sandbox.mergeRestoredState,
-  structuredClone,uid:p=>p+"_test",safetySnapshot:()=>true,
-  persist:()=>false,syncNativeBellSchedule(){},toast:message=>{restoreHarness.lastToast=message;},console
+  structuredClone,uid:p=>p+"_test",safetySnapshot:()=>true,confirm:()=>true,
+  persist:()=>false,syncNativeBellSchedule(){},toast:message=>{restoreHarness.lastToast=message;},console,
+  stableStateStringify:sandbox.stableStateStringify
 };
 vm.createContext(restoreHarness);
-vm.runInContext(extractDeclaration(app,"function restoreSafetySnapshot"),restoreHarness);
+for(const marker of ["function stableStateStringify","function safetySnapshotChecksum","function readSafetySnapshotIndex","function restoreSafetySnapshot"])vm.runInContext(extractDeclaration(app,marker),restoreHarness);
 const oldRestoreState=restoreHarness.state;
-const snapshot={reason:"اختبار",data:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"restored",fullName:"المستعاد"}]}};
+const snapshotData={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"restored",fullName:"المستعاد"}]};
+const snapshot={id:"snapshot-A",schemaVersion:1,ownerId:"account-A",reason:"اختبار",at:"2026-12-24T10:00:00.000Z",data:snapshotData};
+snapshot.checksum=restoreHarness.safetySnapshotChecksum(snapshotData);
+restoreIndexStore.set("restore-index",JSON.stringify([snapshot]));
 assert.equal(restoreHarness.restoreSafetySnapshot(snapshot),false,"Failed persistence must reject internal snapshot restore");
 assert.equal(restoreHarness.state,oldRestoreState,"Failed snapshot restore must roll back the in-memory state");
 restoreHarness.persist=()=>true;
@@ -389,6 +399,27 @@ assert.equal(restoreHarness.restoreSafetySnapshot(snapshot),true,"A validated sn
 assert.equal(restoreHarness.state.students[0].id,"restored");
 assert.equal(restoreHarness.state.settings.telegramBotToken,"keep-secret","Snapshot restore must preserve current account secrets");
 assert.equal(restoreHarness.state.operations[0].action,"استعادة نقطة أمان داخلية");
+
+// Foreign-owner and checksum failures must be rejected before the safety pre-restore write.
+const beforeForeignRestore=restoreHarness.state;
+const foreignSnapshot={...snapshot,id:"foreign",ownerId:"account-B"};
+foreignSnapshot.checksum=restoreHarness.safetySnapshotChecksum(foreignSnapshot.data);
+restoreIndexStore.set("restore-index",JSON.stringify([foreignSnapshot]));
+assert.equal(restoreHarness.restoreSafetySnapshot(foreignSnapshot),false,"A safety snapshot owned by another account must be rejected");
+assert.equal(restoreHarness.state,beforeForeignRestore,"Foreign snapshot rejection must not mutate live state");
+const corruptSnapshot={...snapshot,id:"corrupt",data:{...snapshotData,students:[{id:"tampered"}]}};
+restoreIndexStore.set("restore-index",JSON.stringify([corruptSnapshot]));
+assert.equal(restoreHarness.restoreSafetySnapshot(corruptSnapshot),false,"A snapshot with a mismatched integrity checksum must be rejected");
+const staleSnapshot={...snapshot,id:"stale"};
+restoreIndexStore.set("restore-index",JSON.stringify([snapshot]));
+assert.equal(restoreHarness.restoreSafetySnapshot(staleSnapshot),false,"A snapshot reference absent from the active account index must be rejected");
+
+// Legacy ownerless snapshots remain recoverable only after an explicit warning.
+const legacySnapshot={id:"legacy-safe",reason:"قديمة",at:"2026-12-20T10:00:00.000Z",data:snapshotData};
+restoreIndexStore.set("restore-index",JSON.stringify([legacySnapshot]));
+let legacyWarning=false;restoreHarness.confirm=message=>{legacyWarning=message.includes("قديمة");return false;};
+assert.equal(restoreHarness.restoreSafetySnapshot(legacySnapshot),false,"Declining the legacy ownership warning must stop restoration");
+assert.equal(legacyWarning,true,"Legacy snapshots must display an explicit ownership warning");
 
 const rolloverHarness={
   state:{...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox.__DEFAULT_STATE.settings,academicYear:"2026–2027"},classes:[{id:"c1",grade:"الأول"},{id:"c2",grade:"الثاني"}],students:[{id:"p1",classId:"c1",repeated:false},{id:"p2",classId:"c1",repeated:true}],schoolArchives:[],operations:[],notifications:[],schedule:{mon:1},scheduleHistory:[{id:"h1"}]},
