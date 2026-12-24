@@ -16,6 +16,7 @@ function loadModule(window) {
   let savedName = "";
   const window = {
     btoa: value => Buffer.from(value, "binary").toString("base64"),
+    setTimeout: callback => callback(),
     URL: {
       createObjectURL: () => "blob:test-export",
       revokeObjectURL: value => { assert.equal(value, "blob:test-export"); revoked = true; }
