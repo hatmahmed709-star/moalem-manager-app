@@ -18,7 +18,7 @@ if(!js.includes('ترتيب الأعداد تصاعدياً وتنازلياً')
 if(!js.includes('دورة حياة النبات')||!js.includes('دورة حياة الحيوان'))throw new Error("وسائل دورات الحياة ناقصة");
 if(!js.includes('a.reviewStatus!=="APPROVED"&&a.status!=="APPROVED"'))throw new Error("إدخال درجات الاختبار متاح قبل مراجعة المعلم");
 const aidStart=js.indexOf("function aidTemplates(");
-const aidEnd=js.indexOf("\\n  function renderEducationalAidsStudio",aidStart);
+const aidEnd=js.indexOf("\n  function renderEducationalAidsStudio",aidStart);
 if(aidStart<0||aidEnd<=aidStart)throw new Error("مولد الوسائل التعليمية غير قابل للاختبار");
 const aidSandbox={subjectMeta:()=>({subjectId:"subject_arabic_reading_g1",grade:1})};
 vm.runInNewContext(`${js.slice(aidStart,aidEnd)};globalThis.aidTemplates=aidTemplates;`,aidSandbox);
