@@ -259,7 +259,7 @@ function readSafetySnapshotIndex() {
     const raw=localStorage.getItem(activeSafetyKey);
     const parsed=raw===null||raw===""?[]:JSON.parse(raw);
     if(!Array.isArray(parsed))return {snapshots:[],corruptCount:1,unreadable:true,rawEntries:[]};
-    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data));
+    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data)&&(item.schemaVersion===undefined||item.schemaVersion===1)&&(item.ownerId===undefined||item.ownerId===null||typeof item.ownerId==="string")&&(item.checksum===undefined||item.checksum===safetySnapshotChecksum(item.data)));
     const snapshots=parsed.filter(isValid);
     const quarantinedRaw=localStorage.getItem(activeSafetyKey+"_corrupt");
     let quarantined=[];
@@ -293,7 +293,7 @@ function safetySnapshot(reason = "حفظ تلقائي") {
     const index=readSafetySnapshotIndex();
     if(index.unreadable)throw new Error("unreadable-snapshot-index-preserved");
     const rawEntries=index.rawEntries||[];
-    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data));
+    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data)&&(item.schemaVersion===undefined||item.schemaVersion===1)&&(item.ownerId===undefined||item.ownerId===null||typeof item.ownerId==="string")&&(item.checksum===undefined||item.checksum===safetySnapshotChecksum(item.data)));
     const malformed=rawEntries.filter(item=>!isValid(item));
     const quarantineKey=snapshotSafetyKey+"_corrupt";
     let quarantine=[];
