@@ -125,6 +125,7 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
       client_id: readSecret("GOOGLE_CLIENT_ID"),
       client_secret: readSecret("GOOGLE_CLIENT_SECRET"),
       grant_type: "authorization_code",
+      redirect_uri: "",
     });
     const token = await googleTokenRequest(params);
     const scopes = String(token.scope || "").split(/\s+/).filter(Boolean);
