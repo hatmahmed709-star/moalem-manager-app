@@ -44,4 +44,42 @@ assert.match(source,/const refs=subjectReferenceCount\(item\),nextActive=!item\.
 assert.match(source,/if\(refs\)\{toast\(/,"يجب منع حذف أي مادة مرتبطة بسجلات");
 assert.match(source,/id="subject-search"/,"يجب توفير بحث محلي في سجل المواد");
 assert.match(source,/card\.textContent\.toLocaleLowerCase\("ar"\)\.includes\(query\)/,"يجب أن يرشح البحث بطاقات المواد دون اتصال");
+
+const migrationContext={
+  state:{
+    subjects:[
+      {id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],active:false,aliases:[]},
+      {id:"subject_science",name:"العلوم",gradeIds:[3,4],active:false,aliases:[]},
+      {id:"subject_math_g1",name:"الرياضيات",gradeIds:[1],active:true,aliases:[]},
+      {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[2],active:true,aliases:[]}
+    ],
+    subjectsInitialized:true,userManagedSubjectsVersion:1,classes:[],schedule:{},savedFullSchedule:null,
+    scheduleHistory:[],grades:[],homework:{},curriculumDocuments:[],curriculumArchive:[],
+    aiPlans:[],plans:[],questionBank:[],assessments:[],educationalAids:[],announcements:[]
+  },
+  GRADES:["الأول","الثاني","الثالث","الرابع","الخامس","السادس"],
+  CURRICULUM_SUBJECTS:[
+    {key:"ARABIC_READING_GRADE_1",subject:"اللغة العربية (القراءة الجديدة)",grade:1,gradeName:"الأول",icon:"📖"},
+    {key:"SCIENCE_GRADE_3",subject:"العلوم",grade:3,gradeName:"الثالث",icon:"🔬"},
+    {key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"}
+  ],
+  uid:(prefix)=>prefix+"_test",
+  persist:()=>true
+};
+vm.createContext(migrationContext);
+vm.runInContext(source,migrationContext,{filename:"subject-management-migration.js"});
+migrationContext.ensureSubjectRegistry();
+const activeNames=migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort();
+assert.deepEqual(activeNames,["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort(),"يجب أن يقتصر سجل المواد الافتراضي النشط على مادتي المعلم المعتمدتين");
+assert.equal(migrationContext.state.subjects.find(item=>item.id==="subject_arabic_reading_g1").active,true,"يجب استعادة مادة القراءة الجديدة دون تغيير معرفها");
+assert.equal(migrationContext.state.subjects.find(item=>item.id==="subject_arabic_reading_g1").aliases.includes("اللغة العربية (القراءة الجديدة)"),true,"يجب حفظ الاسم التاريخي كاسم بديل");
+assert.equal(migrationContext.state.subjects.find(item=>item.id==="subject_science").active,false,"يجب أرشفة سجل العلوم القديم");
+assert.deepEqual(migrationContext.state.subjects.find(item=>item.id==="subject_science").gradeIds,[3],"يجب فصل الصف الرابع عن سجل العلوم التاريخي دون حذف ارتباط الصف الثالث");
+assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_4").subject,"علوم الرابع الابتدائي","يجب ربط مفتاح كتاب العلوم الرابع بالمادة الجديدة الصحيحة");
+assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_4").active,true,"يجب تفعيل مرجع العلوم للصف الرابع");
+assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_3").active,false,"يجب إبقاء مرجع العلوم الثالث التاريخي غير نشط");
+const countBefore=migrationContext.state.subjects.length;
+migrationContext.ensureSubjectRegistry();
+assert.equal(migrationContext.state.subjects.length,countBefore,"يجب أن تكون ترقية سجل المواد آمنة عند تكرار تشغيلها");
+
 console.log("نجحت اختبارات إدارة المواد: أرشيف المنهج، إسنادات الصفوف، تعارض توزيع الحصص، تعارض الواجبات، الأسماء المكررة، ومنع الحذف المرتبط.");
