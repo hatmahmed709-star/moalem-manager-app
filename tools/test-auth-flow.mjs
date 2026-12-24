@@ -423,6 +423,8 @@ function createEnsureCurriculumSandbox({switchDuringDownload=false}={}){
   const values=new Map();
   const sandbox={
     activeUserId,
+    FILE_MARKER_PREFIX:"moalem_sync_files_v1_",
+    CURRICULUM_BUCKET:"moalem-curriculum",
     navigator:{onLine:true},
     async currentSession(){return sessionFor();},
     window:{MoalemApp:{
