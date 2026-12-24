@@ -279,14 +279,15 @@ if(!corruptStorageRestoreCheck.restored||!corruptStorageRestoreCheck.safetyExpor
 if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applicationJS.includes("if(!safetySnapshot(\"نسخة تلقائية قبل استعادة نقطة أمان\"))")||!applicationJS.includes("validateBackupState(candidate)"))throw new Error("استعادة النسخة الداخلية يجب أن تتحقق من البيانات وتحفظ الحالة الحالية أولاً");
 
 // Activity log and notification mutations must roll back if local persistence fails.
+const extractActivityFunction=(source,marker)=>{const start=source.indexOf(marker);const end=source.indexOf("\n}\n",start);if(start<0||end<0)throw new Error("Activity function missing: "+marker);return source.slice(start,end+2);};
 const activityHarness={
   state:{operations:Array.from({length:1500},(_,i)=>({id:"op-"+i})),notifications:Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}))},
   persistResult:true,persist(){return activityHarness.persistResult;},uid:prefix=>prefix+"_new",
   refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},badgeRefreshes:0,Date
 };
 vm.createContext(activityHarness);
-vm.runInContext(extractDeclaration(applicationJS,"function logOperation("),activityHarness);
-vm.runInContext(extractDeclaration(applicationJS,"function notify("),activityHarness);
+vm.runInContext(extractActivityFunction(applicationJS,"function logOperation("),activityHarness);
+vm.runInContext(extractActivityFunction(applicationJS,"function notify("),activityHarness);
 assert.equal(activityHarness.logOperation("اختبار","تفاصيل"),true,"A persisted activity entry should report success");
 assert.equal(activityHarness.state.operations.length,1500,"The activity log must remain capped at 1500 entries");
 assert.equal(activityHarness.state.operations[0].action,"اختبار","The newest activity entry must be first");
