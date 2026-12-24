@@ -81,8 +81,8 @@ for (const token of [
 ]) assert.ok(app.includes(token), "App backup/restore behavior missing: " + token);
 
 // Exercise the exact app encryption helper and verify the generated envelope decrypts correctly.
-const backupKeySource = app.match(/async function backupKey\\(password,salt\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
-const envelopeSource = app.match(/async function createEncryptedBackupEnvelope\\(source,password\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
+const backupKeySource = app.match(/async function backupKey\(password,salt\) \{[\s\S]*?\n\}/)?.[0];
+const envelopeSource = app.match(/async function createEncryptedBackupEnvelope\(source,password\) \{[\s\S]*?\n\}/)?.[0];
 assert.ok(backupKeySource && envelopeSource, "Backup encryption helpers must be extractable for a runtime test");
 const runtime = {
   crypto: webcrypto,
@@ -91,7 +91,7 @@ const runtime = {
   bytesToBase64: bytes => Buffer.from(bytes).toString("base64"),
   createEncryptedBackupPayload: source => ({ ...source, ownerId: "drive-test-user" }),
 };
-vm.runInNewContext(backupKeySource + "\\n" + envelopeSource, runtime);
+vm.runInNewContext(backupKeySource + "\n" + envelopeSource, runtime);
 const samplePayload = { schemaVersion: 1, students: [{ id: "student-1", name: "اختبار" }] };
 const envelope = JSON.parse(await runtime.createEncryptedBackupEnvelope(samplePayload, "correct-horse-battery"));
 assert.equal(envelope.format, "moalem-encrypted-v1");
