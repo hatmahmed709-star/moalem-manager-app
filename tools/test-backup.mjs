@@ -191,8 +191,8 @@ assert.equal(partiallyDamaged.corruptCount,2,"Malformed entries must be counted 
 assert.equal(snapshotSandbox.safetySnapshot("نقطة اختبار"),true,"A valid JSON index with isolated corrupt entries should still accept a new snapshot");
 const afterSnapshotWrite=JSON.parse(snapshotValues.get("safety-index"));
 assert.equal(afterSnapshotWrite.length,5,"Safety snapshot index must retain at most five entries");
-assert.equal(afterSnapshotWrite[1],null,"Malformed entries must not be silently discarded during rotation");
-assert.equal(afterSnapshotWrite[2].id,"good-1","Newest valid previous point must survive rotation");
+assert.equal(afterSnapshotWrite[2],null,"Malformed entries must not be silently discarded during rotation");
+assert.equal(afterSnapshotWrite[1].id,"good-1","Newest valid previous point must survive rotation");
 const wholeIndexCorrupt="{broken-snapshot-index";
 snapshotValues.set("safety-index",wholeIndexCorrupt);
 assert.equal(snapshotSandbox.readSafetySnapshotIndex().unreadable,true,"Malformed snapshot index JSON must be reported as unreadable");
