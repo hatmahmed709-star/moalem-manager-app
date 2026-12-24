@@ -920,6 +920,68 @@
     }).catch(() => {});
   }
 
+  async function invokeDriveBackup(action, payload = {}) {
+    const session = await currentSession();
+    if (!session?.user) throw new Error("سجّل الدخول أولاً.");
+    const userId = String(session.user.id);
+    if (activeUserId !== userId) throw new Error("تغير الحساب؛ أعد فتح شاشة النسخ الاحتياطي.");
+    if (navigator.onLine === false) throw new Error("يلزم الاتصال بالإنترنت للوصول إلى Google Drive.");
+    const { data, error } = await getClient().functions.invoke("moalem-drive-backup", {
+      body: { action, ...payload }
+    });
+    if (error) {
+      let detail = "";
+      try {
+        const response = error.context;
+        if (response && typeof response.json === "function") {
+          const body = await response.json();
+          detail = String(body?.error || "");
+        }
+      } catch (_) {}
+      const messages = {
+        drive_not_connected: "لم يتم ربط Google Drive بهذا الحساب.",
+        google_authorization_expired: "انتهى تفويض Google Drive؛ أعد الربط.",
+        google_drive_access_denied: "رفض Google الوصول إلى ملف النسخة.",
+        backup_integrity_check_failed: "فشل التحقق من سلامة ملف النسخة؛ لم تُستعد البيانات."
+      };
+      throw new Error(messages[detail] || "تعذر تنفيذ عملية Google Drive.");
+    }
+    if (!data || data.ok !== true) throw new Error("لم يؤكد الخادم عملية Google Drive.");
+    return data;
+  }
+
+  async function handleDriveAuthorizationCode(code) {
+    const authorizationCode = String(code || "").trim();
+    if (!authorizationCode) throw new Error("لم يصل رمز تفويض Google Drive.");
+    const result = await invokeDriveBackup("connect", { authorizationCode });
+    window.dispatchEvent(new CustomEvent("moalem-drive-status", { detail: { connected: true } }));
+    return result;
+  }
+
+  function handleDriveAuthorizationError(message) {
+    window.dispatchEvent(new CustomEvent("moalem-drive-error", {
+      detail: { message: String(message || "تعذر تفويض Google Drive.") }
+    }));
+  }
+
+  async function getDriveBackupStatus() {
+    return invokeDriveBackup("status");
+  }
+
+  async function uploadDriveBackup(encryptedEnvelope) {
+    return invokeDriveBackup("backup", { encryptedEnvelope: String(encryptedEnvelope || "") });
+  }
+
+  async function downloadDriveBackup(backupId) {
+    return invokeDriveBackup("restore", { backupId: String(backupId || "") });
+  }
+
+  async function disconnectDriveBackup() {
+    const result = await invokeDriveBackup("disconnect");
+    window.dispatchEvent(new CustomEvent("moalem-drive-status", { detail: { connected: false } }));
+    return result;
+  }
+
   function init() {
     const auth = getClient().auth;
     auth.onAuthStateChange((event, session) => {
@@ -983,7 +1045,13 @@
     getConflict,
     resolveConflict,
     queueCurriculumFileDeletion,
-    ensureCurriculumFile
+    ensureCurriculumFile,
+    handleDriveAuthorizationCode,
+    handleDriveAuthorizationError,
+    getDriveBackupStatus,
+    uploadDriveBackup,
+    downloadDriveBackup,
+    disconnectDriveBackup
   };
 
   try { init(); } catch (error) {
