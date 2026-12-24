@@ -762,7 +762,8 @@ assert.match(importFlowHarness.lastToast,/تعذرت كتابة النسخة ا�
 // decrypting or committing the backup into a different account.
 resetImportHarness();
 const beforePasswordRace=importStateSnapshot();
-importFlowHarness.requestSecret=async()=>{importFlowHarness.activeAccountId="account-B";importFlowHarness.activeDbKey="db-account-B";return "correct horse battery staple";};
+importFlowHarness.requestSecret=async()=>"correct horse battery staple";
+importFlowHarness.backupKey=async(password,requestedSalt)=>{const key=await sandbox.backupKey(password,requestedSalt);importFlowHarness.activeAccountId="account-B";importFlowHarness.activeDbKey="db-account-B";return key;};
 const passwordRaceEvent={target:{files:[{size:JSON.stringify(encryptedEnvelope).length,name:"password-race.json",text:async()=>JSON.stringify(encryptedEnvelope)}],value:"selected"}};
 await importFlowHarness.importBackup(passwordRaceEvent);
 assert.equal(JSON.stringify(importFlowHarness.state),JSON.stringify(beforePasswordRace),"Account switch during password entry must not mutate the destination account");
