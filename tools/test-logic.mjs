@@ -754,6 +754,18 @@ for(const key of configurablePrintKeys){
  if(!printStudio.includes("print-show-'+field[0]")||!printStudio.includes("print-label-'+field[0]")||!printStudio.includes("print-position-'+field[0]"))throw new Error("عناصر الترويسة لا تملك تحكماً بالإظهار والعنوان والموضع");
 }
 for(const token of ["printHeaderEnabled","printFooterEnabled","printPageNumbers","printPaperMode","printMarginMode","printFontSize","printTitleText","printSubtitleText","printLesson","printHeaderFields","حفظ جميع إعدادات الطباعة","position:"])if(!printStudio.includes(token)&&!applicationJS.includes(token))throw new Error("إعداد الطباعة القابل للتغيير مفقود: "+token);
+
+if(!printStudio.includes('id="print-color-mode"')||!printStudio.includes('value="color"')||!printStudio.includes('value="mono"'))throw new Error("إعداد الطباعة يجب أن يتيح اختيار الملون أو الأبيض والأسود");
+if(!printStudio.includes("state.settings.printColorMode=el('print-color-mode').value==='mono'?'mono':'color'")||!printStudio.includes("if(!persist()){state=previousState"))throw new Error("اختيار ألوان الطباعة يجب أن يُحفظ مع التراجع عند فشل التخزين");
+const reportPaletteHelper=applicationJS.slice(applicationJS.indexOf("function getReportPalette()"),applicationJS.indexOf("\nasync function exportUnifiedReport",applicationJS.indexOf("function getReportPalette()")));
+for(const token of ["getComputedStyle(document.documentElement)","--primary","--accent","--on-primary","printColorMode===","surface:\"FFFFFF\"","text:\"172332\""])if(!reportPaletteHelper.includes(token))throw new Error("لوحة ألوان التقارير يجب أن تستخدم ألوان الثيم مع ورق ونص عاليي التباين: "+token);
+const unifiedPrintComposer=applicationJS.slice(applicationJS.indexOf("function openUnifiedPrint("),applicationJS.indexOf("function renderUnifiedPrintStudio()",applicationJS.indexOf("function openUnifiedPrint(")));
+for(const token of ["palette=getReportPalette()","palette.primary","palette.accent","palette.onPrimary","print-color-adjust:exact","printColorMode"])if(!unifiedPrintComposer.includes(token))throw new Error("معاينة وطباعة التقرير لا تطبق ألوان الطباعة: "+token);
+for(const token of ["buildXlsx(sheets,{palette})","sections,palette","scale:1.0,palette"])if(!applicationJS.includes(token))throw new Error("تصدير التقارير لا يمرر لوحة الألوان إلى الصيغة: "+token);
+for(const token of ["function reportPalette(options={})","w:shd w:val=\"clear\"","<fonts count=\"2\">","<fills count=\"3\">","options.palette","palette.primary","palette.surface2","palette.onPrimary"])if(!reportFormatsJS.includes(token))throw new Error("تنسيق Word/Excel/الصورة لا يدعم لوحة الألوان: "+token);
+if(/body \\{ background:white; color:black; \\}|th, td \\{ color:black; border-color:#aaa; \\}/.test(stylesheetCSS))throw new Error("أنماط الطباعة العامة ما زالت تفرض الأبيض والأسود");
+if(!stylesheetCSS.includes("-webkit-print-color-adjust:exact !important")||!stylesheetCSS.includes("background:var(--primary); color:var(--on-primary)"))throw new Error("أنماط الطباعة العامة لا تحافظ على ألوان الثيم عند الطباعة");
+
 const printComposerStart=applicationJS.indexOf("function openUnifiedPrint(");
 const printComposerEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printComposerStart);
 const configurablePrintComposer=applicationJS.slice(printComposerStart,printComposerEnd);
