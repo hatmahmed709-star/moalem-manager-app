@@ -7,7 +7,7 @@ const required=[
   "renderAssessmentStudio","renderEducationalAidsStudio","renderPosterStudio","generateQuestions","openAssessmentGrades",
   "HP LaserJet Pro M12w","Canon imageCLASS MF3010","Epson EcoTank L8050","Brother DCP-T420W",
   "printPosterTiles","overlap","printerProfiles","assessmentId","questionBank","educationalAids","printProjects","normalizePrinterProfile","state.printerProfiles[p.id]=normalizePrinterProfile(f.margin.value,f.mono.checked)","المشروع يتجاوز الحد الآمن: 36 ورقة A4 كحد أقصى",
-  "function islamicQuestion","requiresTeacherReview","reviewStatus","اعتماد الاختبار بعد المراجعة","makeKey(pupil.id,subject,assessmentType,date)","rawScore/maxScore","prepareAssessmentGradeCommit","generated.flatMap(form=>form.questions.map(question=>({...question,formLabel:form.label})))","escapeHTML(s.fullName)"
+  "function islamicQuestion","requiresTeacherReview","reviewStatus","اعتماد الاختبار بعد المراجعة","makeKey(pupil.id,subject,assessmentType,date)","rawScore/maxScore","prepareAssessmentGradeCommit","generated.flatMap(form=>form.questions.map(question=>({...question,formLabel:form.label})))","escapeHTML(s.fullName)","name=\\"classId\\"","visibleClasses().filter(c=>c.grade===meta.gradeName)","classId:cls.id","step=\\"0.5\\"","function commitAssessmentGradesTransaction("
 ];
 for(const token of required){if(!js.includes(token))throw new Error(`ميزة الاستوديو مفقودة: ${token}`);}
 if(!html.includes('assessment-print-studio.js'))throw new Error("ملف الاستوديو غير مربوط بواجهة الويب");
