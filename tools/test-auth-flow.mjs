@@ -429,7 +429,20 @@ function createEnsureCurriculumSandbox({switchDuringDownload=false}={}){
       async getCurriculumFile(){return null;},
       async putCurriculumFile(id,data,ownerId){putCalls.push({id,data,ownerId});}
     }},
-    getClient(){return {storage:{from(){return {async download(){if(switchDuringDownload)activeUserId="account-B";return {data:{size:12},error:null};}};}};}},
+    getClient(){
+      return {
+        storage:{
+          from(){
+            return {
+              async download(){
+                if(switchDuringDownload)activeUserId="account-B";
+                return {data:{size:12},error:null};
+              }
+            };
+          }
+        }
+      };
+    },
     userKey:(prefix,id)=>prefix+id,
     localState:()=>({curriculumDocuments:[{id:"book-1",sizeBytes:12,uploadedAt:"2026-12-24"}]}),
     localStorage:{
