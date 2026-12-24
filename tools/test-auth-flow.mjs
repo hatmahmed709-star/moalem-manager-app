@@ -232,6 +232,10 @@ function createRetrySandbox(online=true){
   const sandbox={
     activeUserId:"user-A",navigator:{onLine:online},syncRetryTimer:null,syncRetryAttempt:0,syncing:false,syncRequested:false,
     syncCalls:0,timers,debounceClears:0,
+    PENDING_PREFIX:"moalem_sync_pending_v1_",
+    getMeta(){return null;},
+    localStorage:{getItem(){return null;}},
+    emitStatus(){},
     setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
     clearTimeout(id){timers.delete(id);},
     clearSyncDebounce(){sandbox.debounceClears++;},
