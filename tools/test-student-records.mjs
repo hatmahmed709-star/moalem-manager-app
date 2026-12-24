@@ -14,7 +14,7 @@ function extract(source,marker){
 }
 const sandbox={
   state:{classes:[],students:[],grades:[],behavior:[],parentContacts:[],interventionFeedback:[],plans:[],aiPlans:[],aiToolHistory:[],notifications:[],announcements:[],attendance:{},homework:{},curriculumLetterProgress:{},dailySessions:{},trash:[]},
-  structuredClone,console,
+  structuredClone,console,byId:(items,id)=>items.find(item=>item.id===id),
   guardianFromName:name=>String(name).split(/\\s+/).slice(0,2).join(" "),
   splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(c===delimiter&&!quoted){out.push(value);value="";}else value+=c;}out.push(value);return out;}
 };
