@@ -314,11 +314,13 @@ try {
         const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
         sampleContext.drawImage(bitmap, 0, 0, sampleCanvas.width, sampleCanvas.height);
         const pixels = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
-        let inkPixels = 0;
+        let inkPixels = 0, themeBluePixels=0;
         for (let offset = 0; offset < pixels.length; offset += 4) {
-          if (pixels[offset] < 220 && pixels[offset + 1] < 220 && pixels[offset + 2] < 220) inkPixels++;
+          const red=pixels[offset],green=pixels[offset+1],blue=pixels[offset+2];
+          if (red < 220 && green < 220 && blue < 220) inkPixels++;
+          if (red < 110 && green < 150 && blue > red + 25) themeBluePixels++;
         }
-        imageDecodes.push({ filename: artifact.filename, width: bitmap.width, height: bitmap.height, inkPixels });
+        imageDecodes.push({ filename: artifact.filename, width: bitmap.width, height: bitmap.height, inkPixels, themeBluePixels });
         bitmap.close();
       }
       return { captured, imageDecodes };
@@ -328,7 +330,7 @@ try {
     }
   });
   if (completeReportExports.captured.length !== 24) throw new Error("لم تُنشأ ملفات Excel وWord وصور PNG وJPEG لكل أنواع التقارير الستة");
-  if (completeReportExports.imageDecodes.length !== 12 || completeReportExports.imageDecodes.some(image => image.width !== 1600 || image.height < 300 || image.inkPixels < 30)) {
+  if (completeReportExports.imageDecodes.length !== 12 || completeReportExports.imageDecodes.some(image => image.width !== 1600 || image.height < 300 || image.inkPixels < 30 || image.themeBluePixels < 20)) {
     throw new Error("تعذر فك إحدى صور التقارير أو كانت أبعادها غير صالحة");
   }
   const exportMarkers = {
