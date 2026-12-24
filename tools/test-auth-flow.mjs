@@ -231,9 +231,10 @@ function createRetrySandbox(online=true){
   const timers=new Map();let timerId=0;
   const sandbox={
     activeUserId:"user-A",navigator:{onLine:online},syncRetryTimer:null,syncRetryAttempt:0,syncing:false,syncRequested:false,
-    syncCalls:0,timers,
+    syncCalls:0,timers,debounceClears:0,
     setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
     clearTimeout(id){timers.delete(id);},
+    clearSyncDebounce(){sandbox.debounceClears++;},
     syncNow(){sandbox.syncCalls++;return Promise.resolve();}
   };
   vm.createContext(sandbox);
@@ -256,6 +257,7 @@ assert.equal(retrySandbox.syncCalls,1,"A delayed retry must never sync after the
 retrySandbox.scheduleSyncRetry("user-B");
 assert.equal(retrySandbox.timers.size,1,"The new account must be able to schedule its own retry after switching");
 retrySandbox.setActiveUserId(null);
+assert.equal(retrySandbox.debounceClears,1,"Signing out must cancel the pending sync debounce timer");
 assert.equal(retrySandbox.timers.size,0,"Signing out must cancel the previous account's pending retry timer");
 assert.equal(retrySandbox.syncRetryAttempt,0,"Signing out must reset retry backoff for the next account");
 const offlineRetrySandbox=createRetrySandbox(false);
