@@ -3618,7 +3618,7 @@ function getReportPalette(){
   return "";
  };
  const read=(name,fallback)=>toHex(styles.getPropertyValue(name))||fallback;
- const palette={primary:read("--primary","123A6D"),accent:read("--accent","D8A31A"),surface:read("--surface","FFFFFF"),surface2:read("--surface-2","F1F4F8"),text:read("--text","172332"),onPrimary:read("--on-primary","FFFFFF"),border:read("--border","C9D2DC")};
+ const palette={primary:read("--primary","123A6D"),accent:read("--accent","D8A31A"),surface:"FFFFFF",surface2:"F2F4F7",text:"172332",onPrimary:read("--on-primary","FFFFFF"),border:read("--border","C9D2DC")};
  if(state.settings.printColorMode==="mono")return {primary:"333333",accent:"777777",surface:"FFFFFF",surface2:"F0F0F0",text:"111111",onPrimary:"FFFFFF",border:"999999"};
  return palette;
 }
