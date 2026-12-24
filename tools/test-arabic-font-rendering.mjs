@@ -283,6 +283,38 @@ try {
   await individualPopup.close();
 
   await reportAppPage.evaluate(() => {
+    const keys = ["administration","school","schoolGender","reportTitle","reportSubtitle","academicYear","term","class","subject","lesson","date","time","teacher","printDate"];
+    state.settings.printHeaderEnabled = true;
+    state.settings.printFooterEnabled = true;
+    state.settings.printHeaderFields = Object.fromEntries(keys.map(key => [key, {
+      enabled: key === "subject" || key === "printDate",
+      label: key === "subject" ? "المادة المعدلة" : key === "printDate" ? "تاريخ النسخة" : "",
+      position: key === "subject" ? "right" : key === "printDate" ? "footer" : "left"
+    }]));
+  });
+  const customFieldsPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
+  const customFieldsPopup = await customFieldsPopupPromise;
+  await customFieldsPopup.waitForLoadState("load");
+  const customFieldsState = await customFieldsPopup.evaluate(() => {
+    const fields = [...document.querySelectorAll(".print-field")];
+    return {
+      count: fields.length,
+      visibleKeys: fields.map(node => node.className),
+      subjectOnRight: !!document.querySelector(".unified-print-header .right .print-field-subject"),
+      subjectLabel: document.querySelector(".print-field-subject")?.innerText || "",
+      printDateInFooter: !!document.querySelector(".unified-print-footer .print-field-printDate"),
+      footerLabel: document.querySelector(".print-field-printDate")?.innerText || ""
+    };
+  });
+  if (customFieldsState.count !== 2 || !customFieldsState.subjectOnRight ||
+      !customFieldsState.subjectLabel.includes("المادة المعدلة") ||
+      !customFieldsState.printDateInFooter || !customFieldsState.footerLabel.includes("تاريخ النسخة")) {
+    throw new Error("خيارات إظهار الحقول وتغيير نصوصها ومواضعها لم تنعكس بدقة: " + JSON.stringify(customFieldsState));
+  }
+  await customFieldsPopup.close();
+
+  await reportAppPage.evaluate(() => {
     state.settings.printHeaderEnabled = false;
     state.settings.printFooterEnabled = false;
   });
@@ -362,6 +394,7 @@ try {
     actualIndividualPrint: individualPrintState,
     groupReports: groupReportResults,
     groupListPdfPages: groupPdfDocument.numPages,
+    customHeaderFieldConfiguration: customFieldsState,
     globalHeaderFooterVisibility: globalVisibilityState,
     overflowFailures: failed.length,
     printToolbarHidden: printState.toolbarDisplay === "none",
