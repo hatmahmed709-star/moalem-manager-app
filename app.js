@@ -1824,7 +1824,7 @@ async function indexAllCurriculumDocuments() {
   if(!pending.length){toast("جميع الكتب المحفوظة مفهرسة بالفعل");return;}
   button.disabled=true;let completed=0,failed=0;
   for(const item of pending){button.textContent=`فهرسة ${completed+failed+1}/${pending.length}: ${item.title}`;const file=await getCurriculumFile(item.id).catch(()=>null);if(!file){item.error="نسخة PDF غير موجودة على هذا الجهاز";failed++;continue;}await uploadCurriculumDocument(item,file);if(item.status==="READY")completed++;else failed++;}
-  persist();logOperation("فهرسة جميع الكتب المحفوظة",`${completed} ناجح • ${failed} متعذر`);notify("اكتملت فهرسة المناهج",`تمت فهرسة ${completed} كتاب${failed?`، وتعذر ${failed}`:""}.`);if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+  if(!commitAuditedMutation(()=>true,"فهرسة جميع الكتب المحفوظة",`${completed} ناجح • ${failed} متعذر`)){toast("انتهت محاولة الفهرسة، لكن تعذر حفظ ملخص العملية؛ تحقق من سجل الكتب");if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();return;}notify("اكتملت فهرسة المناهج",`تمت فهرسة ${completed} كتاب${failed?`، وتعذر ${failed}`:""}.`);if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
 }
 
 function openCurriculumUpload(catalog=null) {
