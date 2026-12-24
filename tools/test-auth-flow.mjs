@@ -167,6 +167,10 @@ function createSyncStatusSandbox(activeUserId){
   const values=new Map(),events=[];
   const sandbox={
     activeUserId,
+    META_PREFIX:"moalem_sync_meta_v1_",
+    PENDING_PREFIX:"moalem_sync_pending_v1_",
+    PENDING_VERSION_KEY:"moalem_sync_pending_version_v1_",
+    CONFLICT_PREFIX:"moalem_sync_conflict_v1_",
     marked:0,
     events,
     userKey(prefix,userId){return prefix+String(userId);},
