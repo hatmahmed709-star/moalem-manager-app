@@ -749,6 +749,8 @@
 
   function markPending() {
     if (!activeUserId) return;
+    // A new edit deserves the short debounce window, not an older backoff timer.
+    clearSyncRetry(true);
     const generation = Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, activeUserId)) || "0") + 1;
     localStorage.setItem(userKey(PENDING_VERSION_KEY, activeUserId), String(generation));
     localStorage.setItem(userKey(PENDING_PREFIX, activeUserId), "1");
