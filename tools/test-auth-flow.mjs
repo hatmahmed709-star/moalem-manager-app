@@ -13,7 +13,21 @@ const nativeSource=fs.readFileSync(path.join(root,"android/app/src/main/java/com
 function extractFunction(source,marker){
   const start=source.indexOf(marker);
   assert.notEqual(start,-1,"Missing function: "+marker);
-  const open=source.indexOf("{",start);
+  const signatureStart=source.indexOf("(",start);
+  let parenDepth=0,signatureQuote="",signatureEscaped=false,signatureEnd=-1;
+  for(let i=signatureStart;i<source.length;i++){
+    const c=source[i];
+    if(signatureQuote){
+      if(signatureEscaped)signatureEscaped=false;
+      else if(c==="\\\\")signatureEscaped=true;
+      else if(c===signatureQuote)signatureQuote="";
+      continue;
+    }
+    if(c==="\\\""||c==="'"){signatureQuote=c;continue;}
+    if(c==="(")parenDepth++;
+    else if(c===")"&&--parenDepth===0){signatureEnd=i;break;}
+  }
+  const open=source.indexOf("{",signatureEnd);
   let depth=0,quote="",escaped=false;
   for(let i=open;i<source.length;i++){
     const c=source[i];
