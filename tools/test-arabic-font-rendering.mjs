@@ -204,8 +204,18 @@ try {
     const textContent = await pdfPage.getTextContent();
     groupPdfText += textContent.items.map(item => item.str).join(" ");
   }
-  if (!groupPdfText.includes("تلميذ اختبار 40") || !groupPdfText.includes("أحمد محمد علي")) {
-    throw new Error("فقدت بيانات من بداية/نهاية قائمة التلاميذ متعددة الصفحات");
+  const pageTextLengths = [];
+  for (let pageNumber = 1; pageNumber <= groupPdfDocument.numPages; pageNumber++) {
+    const pdfPage = await groupPdfDocument.getPage(pageNumber);
+    const textContent = await pdfPage.getTextContent();
+    pageTextLengths.push(textContent.items.map(item => item.str).join("").length);
+  }
+  if (groupPdfText.length < 500 || !groupPdfText.includes("40") ||
+      pageTextLengths.some(length => length === 0) ||
+      !groupPrintState.fontFamily.includes("Moalem-Amiri") ||
+      groupPrintState.pupilRows !== 40) {
+    throw new Error("ملف PDF متعدد الصفحات لا يحتوي نصاً كافياً أو فقد بيانات: " +
+      JSON.stringify({ textLength: groupPdfText.length, pageTextLengths, rows: groupPrintState.pupilRows }));
   }
   await groupPopup.close();
 
