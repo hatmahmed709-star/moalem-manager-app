@@ -3779,7 +3779,7 @@ async function exportBackup() {
   }
 }
 
-window.__backupSaveResult=success=>{if(nativeSaveResolver)nativeSaveResolver(!!success);};
+window.__backupSaveResult=success=>{if(nativeSaveResolver){const finish=nativeSaveResolver;nativeSaveResolver=null;finish(!!success);}};
 window.__gallerySaveResult=(success,error)=>{if(success)toast("تم حفظ صورة الصفحة في الاستديو داخل مجلد Pictures/Moalem");else toast("تعذر حفظ الصورة في الاستديو"+(error?": "+error:""));};
 
 function validateBackupState(candidate) {
