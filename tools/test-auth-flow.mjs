@@ -17,11 +17,11 @@ function extractFunction(source,marker){
     const c=source[i];
     if(quote){
       if(escaped)escaped=false;
-      else if(c==="\\\\")escaped=true;
+      else if(c==="\\")escaped=true;
       else if(c===quote)quote="";
       continue;
     }
-    if(c==="'"||c==='"'||c==="\\x60"){quote=c;continue;}
+    if(c==="\x60"){quote=c;continue;}
     if(c==="{")depth++;
     if(c==="}"&&--depth===0)return source.slice(start,i+1);
   }
