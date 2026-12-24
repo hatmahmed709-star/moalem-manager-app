@@ -86,7 +86,7 @@ async function googleTokenRequest(params: URLSearchParams) {
   return body as { access_token?: string; refresh_token?: string; scope?: string; expires_in?: number };
 }
 
-async function getDriveAccessToken(admin: ReturnType<typeof createClient>, userId: string) {
+async function getDriveAccessToken(admin: any, userId: string) {
   const { data, error } = await admin.from("moalem_drive_connections")
     .select("refresh_token_ciphertext,refresh_token_iv,token_key_version")
     .eq("user_id", userId).maybeSingle();
@@ -193,7 +193,7 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
     const response = await driveRequest(
       "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,createdTime",
       accessToken,
-      { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart },
+      { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: multipart.buffer as ArrayBuffer },
     );
     const file = await response.json();
     if (!file.id) throw new Error("google_drive_file_id_missing");
