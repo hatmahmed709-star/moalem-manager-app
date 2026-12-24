@@ -3302,7 +3302,7 @@ async function exportUnifiedReport(format,type,content,title){
    blob=await window.MoalemReportFormats.renderReportImage({
     title:title||"تقرير مدرسي",schoolName:metadata[0][1],teacherName:metadata[1][1],
     academicYear:metadata[2][1],exportedAt:metadata[4][1],sections
-   },{mimeType:format==="jpeg"?"image/jpeg":"image/png",fontFamily:selectedFont.family,scale:1.5});
+   },{mimeType:format==="jpeg"?"image/jpeg":"image/png",fontFamily:selectedFont.family,scale:1.0});
    extension=format==="jpeg"?"jpg":"png";
   }else throw new Error("صيغة التصدير غير مدعومة");
   const saved=await window.MoalemReportExport.saveBlob(blob,filename+"."+extension);
