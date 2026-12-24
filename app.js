@@ -343,15 +343,22 @@ function ensureAutomaticSafetySnapshot() {
 }
 
 function logOperation(action, details = "") {
-  state.operations.unshift({id: uid("op"), at: new Date().toISOString(), action, details});
-  state.operations = state.operations.slice(0, 1500);
-  persist();
+  const previous=state.operations;
+  const next=Array.isArray(previous)?previous.slice():[];
+  next.unshift({id:uid("op"),at:new Date().toISOString(),action:String(action||""),details:String(details||"")});
+  state.operations=next.slice(0,1500);
+  if(!persist()){state.operations=previous;return false;}
+  return true;
 }
 
 function notify(title, message, kind = "info") {
-  state.notifications.unshift({id: uid("nt"), at: new Date().toISOString(), title, message, kind, read: false});
-  state.notifications = state.notifications.slice(0, 300);
-  persist();
+  const previous=state.notifications;
+  const next=Array.isArray(previous)?previous.slice():[];
+  next.unshift({id:uid("nt"),at:new Date().toISOString(),title:String(title||""),message:String(message||""),kind:String(kind||"info"),read:false});
+  state.notifications=next.slice(0,300);
+  if(!persist()){state.notifications=previous;refreshBadge();return false;}
+  refreshBadge();
+  return true;
 }
 
 function toast(message) {
@@ -4019,7 +4026,15 @@ function renderOperations() {
     <div class="toolbar no-print"><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button><button id="clear-ops" class="btn danger">مسح السجل</button></div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل العمليات • ${state.settings.academicYear}</p></div>
     ${state.operations.length?`<div class="list">${state.operations.map(op=>`<article class="list-item"><div><strong>${escapeHTML(op.action)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(op.at))}</small><div class="hint">${escapeHTML(op.details)}</div></div></article>`).join("")}</div>`:emptyState("🧾","السجل فارغ","ستظهر العمليات هنا تلقائياً.")}`;
-  el("clear-ops").onclick=()=>{if(!confirm("مسح سجل العمليات بالكامل؟"))return;state.operations=[];persist();toast("تم مسح السجل");renderOperations();};
+  el("clear-ops").onclick=()=>{
+    if(!confirm("مسح سجل العمليات بالكامل؟"))return;
+    const previous=state.operations;
+    const removedCount=Array.isArray(previous)?previous.length:0;
+    state.operations=[{id:uid("op"),at:new Date().toISOString(),action:"مسح سجل العمليات",details:`تم مسح ${removedCount} عملية مع الاحتفاظ بهذا الأثر الرقابي.`}];
+    if(!persist()){state.operations=previous;toast("تعذر حفظ عملية المسح؛ بقي السجل السابق كما هو.");return;}
+    toast("تم مسح السجل مع الاحتفاظ بأثر عملية المسح");
+    renderOperations();
+  };
 }
 
 function openSettings() {
@@ -4382,8 +4397,34 @@ function openSocialSettings() {
 }
 
 function openAlerts() {
-  const list=state.notifications;
-  openModal("التنبيهات",`${list.length?`<div class="list">${list.map(n=>`<article class="list-item"><div><strong>${escapeHTML(n.title)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(n.at))}</small><div class="hint">${escapeHTML(n.message)}</div></div><div class="form-actions">${n.studentId?`<button class="btn small primary" data-alert-student="${n.studentId}">فتح الملف</button>`:""}<button class="btn small secondary" data-read-alert="${n.id}">${n.read?"مقروء":"تعليم كمقروء"}</button></div></article>`).join("")}</div>`:emptyState("🔔","لا توجد تنبيهات","ستظهر تنبيهات الغياب والتعارضات هنا.")}<div class="form-actions"><button id="read-all" class="btn secondary">تحديد الكل كمقروء</button><button id="clear-alerts" class="btn danger">حذف الكل</button></div>`,root=>{root.querySelectorAll("[data-read-alert]").forEach(b=>b.onclick=()=>{const n=byId(state.notifications,b.dataset.readAlert);n.read=true;persist();b.textContent="مقروء";});root.querySelectorAll("[data-alert-student]").forEach(b=>b.onclick=()=>{closeModal();navigate("studentProfile",{studentId:b.dataset.alertStudent});});root.querySelector("#read-all").onclick=()=>{state.notifications.forEach(n=>n.read=true);persist();closeModal();};root.querySelector("#clear-alerts").onclick=()=>{if(!confirm("حذف جميع التنبيهات؟"))return;state.notifications=[];persist();closeModal();};});
+  const list=(Array.isArray(state.notifications)?state.notifications:[]).slice().sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
+  openModal("التنبيهات",`${list.length?`<div class="list">${list.map(n=>`<article class="list-item"><div><strong>${escapeHTML(n.title)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(n.at))}</small><div class="hint">${escapeHTML(n.message)}</div></div><div class="form-actions">${n.studentId?`<button class="btn small primary" data-alert-student="${n.studentId}">فتح الملف</button>`:""}<button class="btn small secondary" data-read-alert="${n.id}">${n.read?"مقروء":"تعليم كمقروء"}</button></div></article>`).join("")}</div>`:emptyState("🔔","لا توجد تنبيهات","ستظهر تنبيهات الغياب والتعارضات هنا.")}<div class="form-actions"><button id="read-all" class="btn secondary">تحديد الكل كمقروء</button><button id="clear-alerts" class="btn danger">حذف الكل</button></div>`,root=>{
+    root.querySelectorAll("[data-read-alert]").forEach(button=>button.onclick=()=>{
+      const notification=byId(state.notifications,button.dataset.readAlert);
+      if(!notification)return;
+      const previous=notification.read;
+      notification.read=true;
+      if(!persist()){notification.read=previous;toast("تعذر حفظ حالة التنبيه؛ لم يتغير وضعه.");return;}
+      refreshBadge();button.textContent="مقروء";
+    });
+    root.querySelectorAll("[data-alert-student]").forEach(button=>button.onclick=()=>{closeModal();navigate("studentProfile",{studentId:button.dataset.alertStudent});});
+    root.querySelector("#read-all").onclick=()=>{
+      const previous=state.notifications.map(item=>({item,read:item.read}));
+      state.notifications.forEach(item=>item.read=true);
+      if(!persist()){previous.forEach(entry=>entry.item.read=entry.read);refreshBadge();toast("تعذر حفظ حالة التنبيهات؛ لم تُعتمد التغييرات.");return;}
+      refreshBadge();closeModal();
+    };
+    root.querySelector("#clear-alerts").onclick=()=>{
+      if(!confirm("حذف جميع التنبيهات؟"))return;
+      const previous=state.notifications;
+      const removedCount=previous.length;
+      state.notifications=[];
+      if(!persist()){state.notifications=previous;refreshBadge();toast("تعذر حذف التنبيهات؛ بقيت كما هي.");return;}
+      refreshBadge();
+      logOperation("حذف جميع التنبيهات",`تم حذف ${removedCount} تنبيهاً.`);
+      closeModal();
+    };
+  });
 }
 
 function openModal(title, body, onReady) {
