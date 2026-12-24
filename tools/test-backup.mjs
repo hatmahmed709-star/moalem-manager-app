@@ -191,4 +191,48 @@ assert.ok(app.includes("if(!recoveryMode && !await exportBackup())"),"Normal res
 assert.ok(app.includes("تعذر قراءة التخزين الحالي"),"Recovery confirmation must disclose preserved corrupt data");
 assert.ok(app.includes('PBKDF2-SHA256'),"PBKDF2 envelope marker missing");
 
-console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, and Android bridge contracts.");
+
+const restoreHarness={
+  state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"current",fullName:"الحالي"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"keep-secret"}},
+  validateBackupState:sandbox.validateBackupState,mergeRestoredState:sandbox.mergeRestoredState,
+  structuredClone,uid:p=>p+"_test",safetySnapshot:()=>true,
+  persist:()=>false,syncNativeBellSchedule(){},toast(message){this.lastToast=message;},console
+};
+vm.createContext(restoreHarness);
+vm.runInContext(extractDeclaration(app,"function restoreSafetySnapshot"),restoreHarness);
+const oldRestoreState=restoreHarness.state;
+const snapshot={reason:"اختبار",data:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"restored",fullName:"المستعاد"}]}};
+assert.equal(restoreHarness.restoreSafetySnapshot(snapshot),false,"Failed persistence must reject internal snapshot restore");
+assert.equal(restoreHarness.state,oldRestoreState,"Failed snapshot restore must roll back the in-memory state");
+restoreHarness.persist=()=>true;
+assert.equal(restoreHarness.restoreSafetySnapshot(snapshot),true,"A validated snapshot should restore when persistence succeeds");
+assert.equal(restoreHarness.state.students[0].id,"restored");
+assert.equal(restoreHarness.state.settings.telegramBotToken,"keep-secret","Snapshot restore must preserve current account secrets");
+assert.equal(restoreHarness.state.operations[0].action,"استعادة نقطة أمان داخلية");
+
+const rolloverHarness={
+  state:{...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox.__DEFAULT_STATE.settings,academicYear:"2026–2027"},classes:[{id:"c1",grade:"الأول"},{id:"c2",grade:"الثاني"}],students:[{id:"p1",classId:"c1",repeated:false},{id:"p2",classId:"c1",repeated:true}],schoolArchives:[],operations:[],notifications:[],schedule:{mon:1},scheduleHistory:[{id:"h1"}]},
+  structuredClone,GRADES:["الأول","الثاني","الثالث","الرابع","الخامس","السادس"],
+  byId:(rows,id)=>rows.find(x=>x.id===id),uid:p=>p+"_test",
+  confirm:()=>true,safetySnapshot:()=>false,persist:()=>true,
+  toast(message){this.lastToast=message;},console,syncNativeBellSchedule(){},renderSchoolYear(){}
+};
+vm.createContext(rolloverHarness);
+vm.runInContext(extractDeclaration(app,"function rollAcademicYear"),rolloverHarness);
+const beforeFailedRollover=rolloverHarness.state;
+assert.equal(rolloverHarness.rollAcademicYear("2027–2028",false),false,"Rollover must abort when safety snapshot creation fails");
+assert.equal(rolloverHarness.state,beforeFailedRollover,"Aborted rollover must not mutate school data");
+rolloverHarness.safetySnapshot=()=>true;
+rolloverHarness.persist=()=>false;
+assert.equal(rolloverHarness.rollAcademicYear("2027–2028",false),false,"Rollover must reject failed persistence");
+assert.equal(rolloverHarness.state,beforeFailedRollover,"Failed rollover persistence must roll back in-memory state");
+rolloverHarness.persist=()=>true;
+assert.equal(rolloverHarness.rollAcademicYear("2027–2028",false),true,"Rollover should commit after successful safety snapshot and persistence");
+assert.equal(rolloverHarness.state.settings.academicYear,"2027–2028");
+assert.equal(rolloverHarness.state.schoolArchives.length,1);
+assert.equal(rolloverHarness.state.students.length,2);
+assert.equal(rolloverHarness.state.students[0].classId,"c2");
+assert.equal(rolloverHarness.state.schedule.mon,undefined,"Schedule must clear when keepSchedule is false");
+assert.equal(rolloverHarness.state.operations[0].action,"ترحيل السنة الدراسية");
+
+console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, Android bridge contracts, atomic snapshot restore rollback, and academic-year rollover abort/rollback/commit.");
