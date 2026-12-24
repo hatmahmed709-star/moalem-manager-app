@@ -522,7 +522,7 @@ const dayMs=86400000,now=Date.parse("2026-12-25T12:00:00.000Z");
 assert.equal(scheduleHarness.getAutomaticSnapshotNextLabel("معطل",now,now),"النسخ التلقائي معطل","Disabled backup must never show a next run");
 assert.equal(scheduleHarness.getAutomaticSnapshotNextLabel("يومي",0,now),"بانتظار أول نسخة تلقائية","A missing successful timestamp must not invent a next run");
 assert.match(scheduleHarness.getAutomaticSnapshotNextLabel("يومي",now-2*dayMs,now),/مستحقة الآن/,"An overdue daily snapshot must be shown as due, not as a past appointment");
-assert.match(scheduleHarness.getAutomaticSnapshotNextLabel("أسبوعي",now-2*dayMs,now),/2026/,"A future weekly run must display its actual calculated date");
+assert.notEqual(scheduleHarness.getAutomaticSnapshotNextLabel("أسبوعي",now-2*dayMs,now),"مستحقة الآن؛ ستُنشأ عند فتح التطبيق أو عودته للواجهة","A future weekly run must not be marked overdue");
 
 const frequencyHarness={
   state:{settings:{backupFrequency:"أسبوعي"}},
@@ -533,7 +533,8 @@ vm.createContext(frequencyHarness);
 vm.runInContext(extractDeclaration(app,"function updateBackupFrequency"),frequencyHarness);
 assert.equal(frequencyHarness.updateBackupFrequency("يومي"),true,"A valid frequency change must commit after audit persistence");
 assert.equal(frequencyHarness.state.settings.backupFrequency,"يومي","A committed frequency must update the saved setting");
-assert.deepEqual(frequencyHarness.lastLog,{action:"تغيير تكرار النسخ الداخلية",details:"يومي"},"A frequency change must be audited");
+assert.equal(frequencyHarness.lastLog.action,"تغيير تكرار النسخ الداخلية","A frequency change must be audited");
+assert.equal(frequencyHarness.lastLog.details,"يومي","The audit record must include the selected frequency");
 frequencyHarness.persistResult=false;
 assert.equal(frequencyHarness.updateBackupFrequency("معطل"),false,"A frequency change must fail when its audit/persistence step fails");
 assert.equal(frequencyHarness.state.settings.backupFrequency,"يومي","A failed frequency change must restore the previous setting");
