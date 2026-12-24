@@ -568,11 +568,14 @@ try {
     classLeft: !!document.querySelector(".unified-print-header .left .print-field-class"),
     teacherInFooter: !!document.querySelector(".unified-print-footer .print-field-teacher"),
     pageNumbersDisabled: !document.querySelector("style").textContent.includes("counter(page)"),
+    headerBackground: getComputedStyle(document.querySelector(".unified-print-table th")).backgroundColor,
+    headerTextColor: getComputedStyle(document.querySelector(".unified-print-table th")).color,
     pupilRows: document.querySelectorAll(".unified-print-table tbody tr").length
   }));
   if (!groupPrintState.fontFamily.includes("Moalem-Amiri") || !groupPrintState.fontLoaded || !groupPrintState.schoolHidden ||
       !groupPrintState.administrationRight || !groupPrintState.titleCentered || !groupPrintState.classLeft || !groupPrintState.teacherInFooter ||
-      !groupPrintState.pageNumbersDisabled || groupPrintState.pupilRows !== 40) {
+      !groupPrintState.pageNumbersDisabled || groupPrintState.headerBackground !== "rgb(18, 58, 109)" ||
+      groupPrintState.headerTextColor !== "rgb(255, 255, 255)" || groupPrintState.pupilRows !== 40) {
     throw new Error("إعدادات التقرير الجماعي لم تنعكس في مستند الطباعة الفعلي: " + JSON.stringify(groupPrintState));
   }
   const groupPdf = await groupPopup.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
@@ -599,6 +602,24 @@ try {
       JSON.stringify({ textLength: groupPdfText.length, pageTextLengths, rows: groupPrintState.pupilRows }));
   }
   await groupPopup.close();
+
+  await reportAppPage.evaluate(() => { state.settings.printColorMode = "mono"; });
+  const monoPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
+  const monoPopup = await monoPopupPromise;
+  await monoPopup.waitForLoadState("load");
+  const monoPrintColors = await monoPopup.evaluate(() => ({
+    headerBackground: getComputedStyle(document.querySelector(".unified-print-table th")).backgroundColor,
+    headerText: getComputedStyle(document.querySelector(".unified-print-table th")).color,
+    accent: getComputedStyle(document.querySelector(".print-field-reportSubtitle")).color
+  }));
+  if (monoPrintColors.headerBackground !== "rgb(51, 51, 51)" ||
+      monoPrintColors.headerText !== "rgb(255, 255, 255)" ||
+      monoPrintColors.accent !== "rgb(119, 119, 119)") {
+    throw new Error("وضع الأبيض والأسود لم ينعكس على معاينة التقرير: " + JSON.stringify(monoPrintColors));
+  }
+  await monoPopup.close();
+  await reportAppPage.evaluate(() => { state.settings.printColorMode = "color"; });
 
   const groupReportTypes = ["attendance", "grades", "behavior", "homework", "plans", "schedule"];
   const groupReportResults = {};
