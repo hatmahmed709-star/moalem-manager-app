@@ -61,6 +61,10 @@ if(!androidMainActivity.includes('GOOGLE_WEB_CLIENT_ID = "130736194566-v2al0pfde
 if(!cloudAuthSyncJS.includes('window.Android.signInWithGoogle()')||!cloudAuthSyncJS.includes('auth.signInWithIdToken')||!cloudAuthSyncJS.includes('handleNativeGoogleToken'))throw new Error("ربط رمز Google الأصلي بمصادقة Supabase");
 if(!applicationJS.includes('sync-connect-google')||!applicationJS.includes('sync-account-name')||!applicationJS.includes('sync-signout')||!applicationJS.includes('تبديل حساب Google'))throw new Error("إدارة حساب Google من الإعدادات");
 if(!applicationJS.includes('moalem-native-google-signed-in')||!applicationJS.includes('cloud.signOut()'))throw new Error("تحديث بيانات الحساب وتسجيل الخروج من الإعدادات");
+const authErrorHandlerStart=applicationJS.indexOf('window.addEventListener("moalem-auth-error", event => {');
+const authErrorHandlerEnd=applicationJS.indexOf("\\n  });",authErrorHandlerStart);
+const authErrorHandler=applicationJS.slice(authErrorHandlerStart,authErrorHandlerEnd);
+if(authErrorHandlerStart<0||!authErrorHandler.includes("if (appStarted && activeAccountId) return;"))throw new Error("إلغاء تبديل حساب Google يجب ألا يخفي جلسة الحساب الحالية");
 const enterAccountStart=applicationJS.indexOf("function enterAccount(user) {");
 const enterAccountEnd=applicationJS.indexOf("\nfunction initializeAuthGate()",enterAccountStart);
 const enterAccountSource=applicationJS.slice(enterAccountStart,enterAccountEnd);
