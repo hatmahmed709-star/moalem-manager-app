@@ -143,15 +143,24 @@ const encryptedState=sandbox.createEncryptedBackupPayload(sample);
 const salt=webcrypto.getRandomValues(new Uint8Array(16)),iv=webcrypto.getRandomValues(new Uint8Array(12));
 const key=await sandbox.backupKey("correct horse battery staple",salt);
 const encryptedBytes=new Uint8Array(await webcrypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(encryptedState))));
+const decryptedPayload=JSON.parse(new TextDecoder().decode(await webcrypto.subtle.decrypt({name:"AES-GCM",iv},key,encryptedBytes)));
+assert.equal(sandbox.extractBackupState(decryptedPayload).students[0].id,"s1","Versioned encrypted payload must validate after decryption");
 const decrypted=await webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("correct horse battery staple",salt),encryptedBytes);
 assert.deepEqual(JSON.parse(new TextDecoder().decode(decrypted)).students.map(x=>x.id),["s1"],"Encrypted backup must round-trip");
 await assert.rejects(async()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("wrong password",salt),encryptedBytes),{name:"OperationError"},"Wrong password must fail authentication");
 const tampered=new Uint8Array(encryptedBytes);tampered[tampered.length-1]^=1;
 await assert.rejects(async()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("correct horse battery staple",salt),tampered),{name:"OperationError"},"Tampered ciphertext must fail authentication");
 assert.equal(sandbox.base64ToBytes(sandbox.bytesToBase64(salt)).length,16,"Base64 salt encoding must round-trip");
-assert.equal(encryptedState.students[0].id,"s1");
-assert.equal(Object.hasOwn(encryptedState,"security"),false);
-assert.equal(Object.hasOwn(encryptedState.settings,"telegramBotToken"),false);
+assert.equal(encryptedState.format,"moalem-encrypted-payload");
+assert.equal(encryptedState.schemaVersion,1);
+assert.equal(encryptedState.state.students[0].id,"s1");
+assert.equal(Object.hasOwn(encryptedState.state,"security"),false);
+assert.equal(Object.hasOwn(encryptedState.state.settings,"telegramBotToken"),false);
+assert.equal(sandbox.extractBackupState(encryptedState).students[0].id,"s1");
+assert.throws(()=>sandbox.extractBackupState({...encryptedState,schemaVersion:99}),/unsupported-version/);
+assert.throws(()=>sandbox.base64ToBytes("%%%="),/invalid-base64/);
+assert.throws(()=>sandbox.base64ToBytes("AA=A"),/invalid-base64/);
+assert.equal(sandbox.base64ToBytes(sandbox.bytesToBase64(new Uint8Array([0,1,2,253,254,255]))).join(","),"0,1,2,253,254,255");
 
 assert.equal(sandbox.validateBackupState(sample).students.length,1);
 assert.throws(()=>sandbox.validateBackupState(null),/invalid-state/);
@@ -164,6 +173,7 @@ assert.throws(()=>sandbox.validateBackupState({...sample,students:[null]}),/inva
 assert.throws(()=>sandbox.extractBackupState({format:"moalem-json-backup",schemaVersion:99,state:sample}),/unsupported-version/);
 assert.throws(()=>sandbox.extractBackupState({format:"moalem-encrypted-v1"}),/encrypted-envelope-not-opened/);
 assert.equal(sandbox.extractBackupState(plain).students[0].id,"s1");
+assert.equal(sandbox.extractBackupState(sample).students[0].id,"s1","Legacy unwrapped encrypted payloads must remain importable");
 
 const current={settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"current-token",geminiApiKey:"current-api",backendPassword:"current-password",serviceRoleKey:"current-role"},security:{pin:"local"}};
 const restored=sandbox.mergeRestoredState(sample,current);
