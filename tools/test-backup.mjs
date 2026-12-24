@@ -13,7 +13,19 @@ function extractDeclaration(source, marker) {
   let start=source.indexOf(marker);
   assert.notEqual(start,-1,"Missing declaration: "+marker);
   if (source.slice(Math.max(0,start-6),start)==="async ") start-=6;
-  const open=source.indexOf("{",start);
+  const paramsOpen=source.indexOf("(",start);
+  assert.notEqual(paramsOpen,-1,"Missing parameter list: "+marker);
+  let paramsDepth=0,paramsString="",paramsEscaped=false,paramsClose=-1;
+  for(let i=paramsOpen;i<source.length;i++){
+    const c=source[i];
+    if(paramsString){if(paramsEscaped)paramsEscaped=false;else if(c==="\\\\")paramsEscaped=true;else if(c===paramsString)paramsString="";continue;}
+    if(c==="'"||c==='"'||c==="\\x60"){paramsString=c;continue;}
+    if(c==="(")paramsDepth++;
+    if(c===")"&&--paramsDepth===0){paramsClose=i;break;}
+  }
+  assert.notEqual(paramsClose,-1,"Unclosed parameter list: "+marker);
+  const open=source.indexOf("{",paramsClose+1);
+  assert.notEqual(open,-1,"Missing function body: "+marker);
   let depth=0,inString="",escaped=false;
   for(let i=open;i<source.length;i++){
     const c=source[i];
