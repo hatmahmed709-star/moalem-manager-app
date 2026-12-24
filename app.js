@@ -3931,7 +3931,10 @@ function openAboutSettings() {
 
 
 function appLockNativeAvailable() {
-  return !!(window.Android && typeof window.Android.isAppLockEnabled === "function" && typeof window.Android.saveAppLockPin === "function" && typeof window.Android.verifyAppLockPin === "function");
+  const bridge = window.Android;
+  return !!(bridge &&
+    ["isAppLockEnabled","hasAppLockPin","setAppLockEnabled","saveAppLockPin","verifyAppLockPin","getAppLockPinLockoutSeconds"]
+      .every(method => typeof bridge[method] === "function"));
 }
 function openAppLockSettings() {
   if (!appLockNativeAvailable()) { toast("قفل التطبيق متاح في نسخة Android فقط."); return; }
@@ -3965,7 +3968,7 @@ function openAppLockSettings() {
 }
 function requireAppLockPin() {
   if (!appLockNativeAvailable() || !window.Android.isAppLockEnabled()) return;
-  openModal("التحقق من هوية المستخدم", '<form id="app-lock-verify-form" class="card"><p>أدخل رمز PIN الاحتياطي المكوّن من ٦ أرقام لفتح مساعد المعلم.</p><div class="field"><label>رمز PIN</label><input id="app-lock-verify-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••••"></div><p id="app-lock-verify-error" class="hint" role="alert"></p><button class="btn primary" type="submit">فتح التطبيق</button></form>', root => {
+  openModal("التحقق من هوية المستخدم", '<form id="app-lock-verify-form" class="card"><p>أدخل رمز PIN الاحتياطي المكوّن من ٦ أرقام لفتح مساعد المعلم. إذا تعذّر فك الرمز المحفوظ، افتح القفل بالبصمة ثم أنشئ رمزاً جديداً من إعدادات الأمان.</p><div class="field"><label>رمز PIN</label><input id="app-lock-verify-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••••"></div><p id="app-lock-verify-error" class="hint" role="alert"></p><button class="btn primary" type="submit">فتح التطبيق</button></form>', root => {
     root.querySelector(".modal-close").hidden = true;
     root.addEventListener("click", event => { if (event.target === root) event.stopImmediatePropagation(); }, true);
     const input = root.querySelector("#app-lock-verify-pin");
