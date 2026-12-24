@@ -75,12 +75,30 @@ function ensureSubjectRegistry(){
   if(changed)persist();
   return state.subjects;
 }
+function subjectRenameConflict(subject,newName){
+  const target=normalizeSubjectName(newName),oldName=normalizeSubjectName(subject?.name);
+  if(!target||!oldName||target.toLocaleLowerCase("ar")===oldName.toLocaleLowerCase("ar"))return "";
+  const duplicate=(state.subjects||[]).find(item=>item.id!==subject.id&&[item.name,...(item.aliases||[])].some(value=>normalizeSubjectName(value).toLocaleLowerCase("ar")===target.toLocaleLowerCase("ar")));
+  if(duplicate)return "يوجد سجل مادة آخر بالاسم الجديد أو بأحد أسمائه السابقة.";
+  for(const cls of state.classes||[]){
+    const quotas=cls.subjectQuotas||{};
+    if(Object.prototype.hasOwnProperty.call(quotas,oldName)&&Object.prototype.hasOwnProperty.call(quotas,target))return "يوجد توزيع حصص بالاسم الجديد داخل أحد الصفوف؛ عالج التعارض قبل إعادة التسمية.";
+  }
+  for(const key of Object.keys(state.homework||{})){
+    const parts=key.split("|");
+    if(normalizeSubjectName(parts.at(-1))!==oldName)continue;
+    parts[parts.length-1]=target;
+    const destination=parts.join("|");
+    if(destination!==key&&Object.prototype.hasOwnProperty.call(state.homework,destination))return "يوجد سجل واجب محفوظ بالاسم الجديد لنفس الصف؛ لم تُغيّر أي بيانات.";
+  }
+  return "";
+}
 function subjectReferenceCount(subject){
   const matches=name=>subjectNameMatches(subject,name);
   let count=0;
   for(const cls of state.classes||[]){count+=(cls.subjectAssignments||[]).filter(row=>row.subjectId===subject.id||matches(row.subject)).length;for(const name of Object.keys(cls.subjectQuotas||{}))if(matches(name))count++;}
   for(const schedule of [state.schedule,state.savedFullSchedule?.schedule,...(state.scheduleHistory||[]).map(item=>item.schedule)])for(const item of Object.values(schedule||{}))if(item?.subjectId===subject.id||matches(item?.subject))count++;
-  for(const list of [state.grades,state.curriculumDocuments,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])count+=(list||[]).filter(row=>row.subjectId===subject.id||matches(row.subjectName||row.subject)).length;
+  for(const list of [state.grades,state.curriculumDocuments,state.curriculumArchive,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])count+=(list||[]).filter(row=>row.subjectId===subject.id||matches(row.subjectName||row.subject)).length;
   for(const key of Object.keys(state.homework||{}))if(matches(key.split("|").at(-1)))count++;
   for(const row of state.announcements||[])if(matches(row.subject))count++;
   return count;
@@ -115,7 +133,7 @@ function openSubjectEditor(id=""){
       const duplicate=state.subjects.find(item=>item.id!==subject.id&&([item.name,...(item.aliases||[])].some(value=>normalizeSubjectName(value).toLocaleLowerCase("ar")===name.toLocaleLowerCase("ar")) ));
       if(duplicate){toast("هذه المادة موجودة بالفعل");return;}
       const oldName=normalizeSubjectName(subject.name);
-      if(existing){subject.aliases=[...new Set([...(subject.aliases||[]),oldName].filter(Boolean))];subject.name=name;subject.gradeIds=gradeIds;subject.icon=icon;subject.updatedAt=new Date().toISOString();renameSubjectReferences(subject,oldName,name);}
+      if(existing){const conflict=subjectRenameConflict(subject,name);if(conflict){toast(conflict);return;}subject.aliases=[...new Set([...(subject.aliases||[]),oldName].filter(Boolean))];subject.name=name;subject.gradeIds=gradeIds;subject.icon=icon;subject.updatedAt=new Date().toISOString();renameSubjectReferences(subject,oldName,name);}
       else state.subjects.push({id:uid("subject"),name,gradeIds,icon,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
       logOperation(existing?"تعديل مادة دراسية":"إضافة مادة دراسية",name);closeModal();navigate("subjectsManagement");
     };
@@ -157,6 +175,6 @@ function renderSubjectManagement(){
   el("subject-add").onclick=()=>openSubjectEditor();
   el("subject-archive-toggle").onclick=()=>navigate("subjectsManagement",{showArchived:!showArchived});
   document.querySelectorAll("[data-subject-edit]").forEach(button=>button.onclick=()=>openSubjectEditor(button.dataset.subjectEdit));
-  document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;item.active=!item.active;item.updatedAt=new Date().toISOString();logOperation(item.active?"استعادة مادة":"إيقاف مادة",item.name);renderSubjectManagement();});
+  document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;const refs=subjectReferenceCount(item),nextActive=!item.active;const message=nextActive?`استعادة مادة «${item.name}» وإظهارها مجدداً في الاختيارات؟`:`إيقاف مادة «${item.name}»؟\\n\\nلها ${refs} ارتباط محفوظ. سيقتصر الإيقاف على منع استخدامها في العمليات الجديدة، ولن تُحذف درجات أو حصص أو كتب أو سجلات سابقة.`;if(!confirm(message))return;item.active=nextActive;item.updatedAt=new Date().toISOString();logOperation(item.active?"استعادة مادة":"إيقاف مادة",`${item.name} • ${refs} ارتباط محفوظ`);renderSubjectManagement();});
   document.querySelectorAll("[data-subject-delete]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectDelete);if(!item)return;const refs=subjectReferenceCount(item);if(refs){toast(`لا يمكن حذف المادة؛ توجد ${refs} ارتباطات محفوظة. أوقفها بدلاً من ذلك.`);return;}if(!confirm(`حذف مادة «${item.name}» نهائياً؟`))return;state.subjects=state.subjects.filter(row=>row.id!==item.id);logOperation("حذف مادة غير مرتبطة",item.name);renderSubjectManagement();});
 }
