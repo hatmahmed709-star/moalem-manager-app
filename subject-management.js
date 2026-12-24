@@ -109,9 +109,10 @@ function subjectRenameConflict(subject,newName){
 }
 function subjectRowMatches(subject,row){
   if(!row)return false;
-  if(row.subjectId===subject.id||subjectNameMatches(subject,row.subjectName||row.subject))return true;
+  if(row.subjectId===subject.id)return true;
   const meta=CURRICULUM_SUBJECTS.find(item=>item.key===(row.subjectEnum||row.subject));
-  return !!meta&&(subject.gradeIds||[]).includes(Number(meta.grade))&&subjectNameMatches(subject,meta.subject);
+  if(meta)return (subject.gradeIds||[]).includes(Number(meta.grade))&&subjectNameMatches(subject,meta.subject);
+  return subjectNameMatches(subject,row.subjectName||row.subject);
 }
 function subjectReferenceCount(subject){
   const matches=name=>subjectNameMatches(subject,name);
@@ -133,7 +134,7 @@ function renameSubjectReferences(subject,oldName,newName){
   const renameSchedule=schedule=>{for(const item of Object.values(schedule||{}))if(item?.subjectId===subject.id||normalizeSubjectName(item?.subject)===oldName){item.subjectId=subject.id;item.subject=newName;}};
   for(const history of state.scheduleHistory||[])renameSchedule(history.schedule);
   renameSchedule(state.savedFullSchedule?.schedule);
-  for(const list of [state.grades,state.curriculumDocuments,state.curriculumArchive,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of list||[])if(subjectRowMatches(subject,row)||normalizeSubjectName(row.subjectName||row.subject)===oldName){row.subjectId=subject.id;if(row.subjectName!==undefined)row.subjectName=newName;if(row.subject!==undefined&& !CURRICULUM_SUBJECTS.some(meta=>meta.key===row.subject))row.subject=newName;}
+  for(const list of [state.grades,state.curriculumDocuments,state.curriculumArchive,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])for(const row of list||[])if(subjectRowMatches(subject,row)){row.subjectId=subject.id;if(row.subjectName!==undefined)row.subjectName=newName;if(row.subject!==undefined&& !CURRICULUM_SUBJECTS.some(meta=>meta.key===row.subject))row.subject=newName;}
   const homework={};for(const [key,value] of Object.entries(state.homework||{})){const parts=key.split("|");if(normalizeSubjectName(parts.at(-1))===oldName)parts[parts.length-1]=newName;homework[parts.join("|")]=value;}state.homework=homework;
   for(const row of state.announcements||[])if(normalizeSubjectName(row.subject)===oldName)row.subject=newName;
 }
