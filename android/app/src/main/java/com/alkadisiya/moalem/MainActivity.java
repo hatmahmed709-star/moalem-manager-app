@@ -652,13 +652,32 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface
         public void saveTextFile(String filename, String content) {
             runOnUiThread(() -> {
-                pendingFileContent = content;
-                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/json");
-                intent.putExtra(Intent.EXTRA_TITLE, filename);
-                try { startActivityForResult(intent, BACKUP_CREATE_REQUEST); }
-                catch (Exception error) { pendingFileContent = null; reportBackupSave(false); Toast.makeText(MainActivity.this, "تعذر فتح نافذة الحفظ", Toast.LENGTH_LONG).show(); }
+                try {
+                    if (content == null || content.isEmpty()) {
+                        throw new IllegalArgumentException("محتوى النسخة الاحتياطية فارغ");
+                    }
+                    byte[] contentBytes = content.getBytes(StandardCharsets.UTF_8);
+                    if (contentBytes.length > 50 * 1024 * 1024) {
+                        throw new IllegalArgumentException("حجم النسخة الاحتياطية يتجاوز 50 ميغابايت");
+                    }
+                    if (pendingFileContent != null) {
+                        throw new IllegalStateException("توجد عملية حفظ نسخة احتياطية قيد التنفيذ");
+                    }
+                    pendingFileContent = content;
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    String safeFilename = filename == null || filename.trim().isEmpty()
+                            ? "moalem-backup.json" : filename.trim();
+                    intent.putExtra(Intent.EXTRA_TITLE, safeFilename);
+                    startActivityForResult(intent, BACKUP_CREATE_REQUEST);
+                } catch (Exception error) {
+                    pendingFileContent = null;
+                    reportBackupSave(false);
+                    Toast.makeText(MainActivity.this,
+                            error.getMessage() == null ? "تعذر فتح نافذة الحفظ" : error.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                }
             });
         }
 
@@ -842,7 +861,7 @@ public class MainActivity extends FragmentActivity {
     }
 
     private void reportBackupSave(boolean success) {
-        webView.post(() -> webView.evaluateJavascript("window.__backupSaveResult(" + success + ")", null));
+        webView.post(() -> webView.evaluateJavascript("window.__backupSaveResult&&window.__backupSaveResult(" + success + ")", null));
     }
 
     private void reportDocumentSave(boolean success) {
