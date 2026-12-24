@@ -95,5 +95,13 @@ assert.equal(migrationContext.state.curriculumArchive.find(row=>row.id==="curren
 const countBefore=migrationContext.state.subjects.length;
 migrationContext.ensureSubjectRegistry();
 assert.equal(migrationContext.state.subjects.length,countBefore,"يجب أن تكون ترقية سجل المواد آمنة عند تكرار تشغيلها");
+migrationContext.state={
+  subjects:[],subjectsInitialized:false,userManagedSubjectsVersion:0,classes:[],schedule:{},savedFullSchedule:null,
+  scheduleHistory:[],grades:[],homework:{},curriculumDocuments:[],curriculumArchive:[],
+  aiPlans:[],plans:[],questionBank:[],assessments:[],educationalAids:[],announcements:[]
+};
+migrationContext.ensureSubjectRegistry();
+assert.deepEqual(migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort(),["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort(),"يجب إعداد المادتين المعتمدتين تلقائياً للحساب الجديد");
+
 
 console.log("نجحت اختبارات إدارة المواد: أرشيف المنهج، إسنادات الصفوف، تعارض توزيع الحصص، تعارض الواجبات، الأسماء المكررة، ومنع الحذف المرتبط.");
