@@ -3706,17 +3706,18 @@ function saveNativeTextFile(filename, content) {
   }
   return new Promise(resolve => {
     let settled = false;
+    let timedOut = false;
     const finish = success => {
       if (settled) return;
       settled = true;
       if (nativeSaveTimeout !== null) { clearTimeout(nativeSaveTimeout); nativeSaveTimeout = null; }
-      if (nativeSaveResolver === finish) nativeSaveResolver = null;
+      if (nativeSaveResolver === finish && !timedOut) nativeSaveResolver = null;
       resolve(!!success);
     };
     nativeSaveResolver = finish;
     nativeSaveTimeout = setTimeout(() => {
-      if (nativeSaveResolver === finish) { nativeSaveResolver = null; nativeSaveTimeout = null; }
-      finish(false); toast("انتهت مهلة حفظ الملف؛ لم يتم تأكيد اكتمال الحفظ.");
+      timedOut = true; nativeSaveTimeout = null;
+      finish(false); toast("تأخر رد نافذة الحفظ؛ أكمل الحفظ أو ألغِ النافذة قبل بدء عملية أخرى.");
     }, 60000);
     try {
       window.Android.saveTextFile(filename, content);
