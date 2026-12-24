@@ -656,3 +656,7 @@ if (!indexHTML.includes('src="report-formats.js"') || !serviceWorkerJS.includes(
 for (const token of ["function buildXlsx(", "function zipStored(", "[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "inlineStr", "xml:space=\"preserve\""]) {
   if (!reportFormatsJS.includes(token)) throw new Error("مولّد Excel لا ينشئ بنية OOXML المطلوبة: " + token);
 }
+
+for (const token of ["function buildDocx(", "word/document.xml", "word/styles.xml", "w:bidi", "w:rtl", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]) {
+  if (!reportFormatsJS.includes(token)) throw new Error("مولّد Word لا ينشئ مستند OOXML عربياً باتجاه RTL: " + token);
+}
