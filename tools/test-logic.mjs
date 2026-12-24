@@ -163,7 +163,7 @@ const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
   state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"اللغة العربية (القراءة الجديدة)",subjectId:arabic.id,score:8});
   ensureSubjectRegistry();
   const active=(state.subjects||[]).filter(item=>item.active!==false);
-  if(active.length!==2||!active.some(item=>item.name==="اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)")||!active.some(item=>item.name==="علوم الرابع الابتدائي"))throw new Error("يجب تفعيل مادتي القراءة الجديدة للأول والعلوم للرابع فقط من المواد الافتراضية");
+  if(active.length!==2||!active.some(item=>item.name==="اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)")||!active.some(item=>item.name==="علوم الرابع الابتدائي"))throw new Error("يجب تفعيل مادتي القراءة الجديدة للأول والعلوم للرابع فقط من المواد الافتراضية: "+JSON.stringify(active.map(item=>({id:item.id,name:item.name,grades:item.gradeIds}))));
   if(arabic.active!==true||science.active!==false||subjectReferenceCount(arabic)<1)throw new Error("يجب إبقاء القراءة الجديدة نشطة وأرشفة سجل العلوم القديم مع حفظ سجلاته المرتبطة");
   const legacy={id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]};
   state.subjects.push(legacy);
