@@ -268,6 +268,14 @@ function readSafetySnapshotIndex() {
   }
 }
 
+function safetySnapshotChecksum(data) {
+  // Deterministic corruption check (not a cryptographic authenticity signature).
+  const source=stableStateStringify(data);
+  let hash=2166136261;
+  for(let i=0;i<source.length;i++){hash^=source.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return (hash>>>0).toString(16).padStart(8,"0");
+}
+
 function safetySnapshot(reason = "حفظ تلقائي") {
   try {
     const index=readSafetySnapshotIndex();
@@ -275,7 +283,9 @@ function safetySnapshot(reason = "حفظ تلقائي") {
     const previous=index.rawEntries||[];
     const copy=structuredClone(state);
     delete copy.security;
-    previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
+    const snapshot={id:uid("safe"),schemaVersion:1,ownerId:activeAccountId==null?null:String(activeAccountId),at:new Date().toISOString(),reason,data:copy};
+    snapshot.checksum=safetySnapshotChecksum(snapshot.data);
+    previous.unshift(snapshot);
     localStorage.setItem(activeSafetyKey,JSON.stringify(previous.slice(0,5)));
     return true;
   } catch(error) {
@@ -3471,15 +3481,32 @@ function renderDataSafety() {
 
 function restoreSafetySnapshot(snapshot) {
   const previousState=state;
+  const restoreAccountId=activeAccountId==null?null:String(activeAccountId);
+  const restoreDbKey=activeDbKey;
+  const restoreSafetyKey=activeSafetyKey;
   try {
-    if(!snapshot||!snapshot.data||typeof snapshot.data!=="object")throw new Error("invalid-snapshot");
-    const candidate={...snapshot.data,schoolArchives:snapshot.data.schoolArchives||state.schoolArchives||[]};
+    if(!snapshot||typeof snapshot.id!=="string"||!snapshot.id)throw new Error("invalid-snapshot-reference");
+    if(activeDbKey!==restoreDbKey||activeSafetyKey!==restoreSafetyKey||String(activeAccountId??"")!==String(restoreAccountId??""))throw new Error("snapshot-account-context-changed");
+    const index=readSafetySnapshotIndex();
+    if(index.unreadable)throw new Error("unreadable-snapshot-index");
+    const matches=index.snapshots.filter(item=>item.id===snapshot.id);
+    if(matches.length!==1)throw new Error(matches.length?"ambiguous-snapshot-id":"snapshot-not-in-active-index");
+    const stored=matches[0];
+    if(snapshot.data&&stableStateStringify(snapshot.data)!==stableStateStringify(stored.data))throw new Error("snapshot-reference-mismatch");
+    if(stored.schemaVersion!==undefined&&stored.schemaVersion!==1)throw new Error("unsupported-snapshot-version");
+    if(stored.ownerId!==undefined&&stored.ownerId!==null&&String(stored.ownerId)!==restoreAccountId)throw new Error("foreign-snapshot-owner");
+    if(stored.ownerId===null&&restoreAccountId!==null&&!confirm("هذه نقطة استعادة محلية غير مرتبطة بحساب. هل تريد استعادتها إلى الحساب الحالي؟"))return false;
+    if(stored.ownerId===undefined&&!confirm("هذه نقطة استعادة قديمة لا تحتوي هوية الحساب. تحقق من مصدرها قبل المتابعة. هل تريد استعادتها؟"))return false;
+    if(stored.checksum!==undefined&&stored.checksum!==safetySnapshotChecksum(stored.data))throw new Error("snapshot-checksum-mismatch");
+    if(!stored.data||typeof stored.data!=="object"||Array.isArray(stored.data))throw new Error("invalid-snapshot-data");
+    const candidate={...stored.data,schoolArchives:stored.data.schoolArchives||state.schoolArchives||[]};
     const validated=validateBackupState(candidate);
     if(!safetySnapshot("نسخة تلقائية قبل استعادة نقطة أمان")){toast("تعذّر حفظ الحالة الحالية؛ أُلغيت الاستعادة لحماية البيانات");return false;}
     const next=mergeRestoredState(validated,previousState);
     next.operations=Array.isArray(next.operations)?next.operations:[];
-    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نقطة أمان داخلية",details:String(snapshot.reason||"نسخة داخلية")});
+    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نقطة أمان داخلية",details:String(stored.reason||"نسخة داخلية")});
     next.operations=next.operations.slice(0,1500);
+    if(activeDbKey!==restoreDbKey||activeSafetyKey!==restoreSafetyKey||String(activeAccountId??"")!==String(restoreAccountId??""))throw new Error("snapshot-account-context-changed");
     state=next;
     if(!persist()){state=previousState;toast("فشل حفظ نقطة الأمان المستعادة؛ أُعيدت الحالة السابقة ولم تُعتمد الاستعادة");return false;}
     try { syncNativeBellSchedule(); } catch(error) { console.warn("Safety snapshot restored, but native notification refresh failed.",error); }
