@@ -4535,18 +4535,14 @@ function openAlerts() {
   const list=(Array.isArray(state.notifications)?state.notifications:[]).slice().sort((a,b)=>(Date.parse(b.at)||0)-(Date.parse(a.at)||0));
   openModal("التنبيهات",`${list.length?`<div class="list">${list.map(n=>`<article class="list-item"><div><strong>${escapeHTML(n.title)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(n.at))}</small><div class="hint">${escapeHTML(n.message)}</div></div><div class="form-actions">${n.studentId?`<button class="btn small primary" data-alert-student="${n.studentId}">فتح الملف</button>`:""}<button class="btn small secondary" data-read-alert="${n.id}">${n.read?"مقروء":"تعليم كمقروء"}</button></div></article>`).join("")}</div>`:emptyState("🔔","لا توجد تنبيهات","ستظهر تنبيهات الغياب والتعارضات هنا.")}<div class="form-actions"><button id="read-all" class="btn secondary">تحديد الكل كمقروء</button><button id="clear-alerts" class="btn danger">حذف الكل</button></div>`,root=>{
     root.querySelectorAll("[data-read-alert]").forEach(button=>button.onclick=()=>{
-      const notification=byId(state.notifications,button.dataset.readAlert);
-      if(!notification)return;
-      const previous=notification.read;
-      notification.read=true;
-      if(!persist()){notification.read=previous;toast("تعذر حفظ حالة التنبيه؛ لم يتغير وضعه.");return;}
+      const notification=byId(state.notifications,button.dataset.readAlert);if(!notification)return;if(notification.read){button.textContent="مقروء";return;}
+      if(!commitAuditedMutation(()=>{const current=byId(state.notifications,button.dataset.readAlert);if(!current)return false;current.read=true;return true;},"تعليم تنبيه كمقروء",notification.category||notification.kind||"عام")){toast("تعذر حفظ حالة التنبيه؛ لم يتغير وضعه.");return;}
       refreshBadge();button.textContent="مقروء";
     });
     root.querySelectorAll("[data-alert-student]").forEach(button=>button.onclick=()=>{closeModal();navigate("studentProfile",{studentId:button.dataset.alertStudent});});
     root.querySelector("#read-all").onclick=()=>{
-      const previous=state.notifications.map(item=>({item,read:item.read}));
-      state.notifications.forEach(item=>item.read=true);
-      if(!persist()){previous.forEach(entry=>entry.item.read=entry.read);refreshBadge();toast("تعذر حفظ حالة التنبيهات؛ لم تُعتمد التغييرات.");return;}
+      const unread=state.notifications.filter(item=>!item.read).length;if(!unread){closeModal();return;}
+      if(!commitAuditedMutation(()=>{state.notifications.forEach(item=>item.read=true);return true;},"تعليم جميع التنبيهات كمقروءة","عدد التنبيهات: "+unread)){refreshBadge();toast("تعذر حفظ حالة التنبيهات؛ لم تُعتمد التغييرات.");return;}
       refreshBadge();closeModal();
     };
     root.querySelector("#clear-alerts").onclick=()=>{
