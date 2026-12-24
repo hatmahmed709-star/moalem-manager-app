@@ -229,6 +229,36 @@ try {
     renderUnifiedPrintStudio();
   });
 
+  const nativePrintPreviewState = await reportAppPage.evaluate(async () => {
+    let printCalls = 0;
+    const originalOpen = window.open;
+    window.open = () => { throw new Error("Android preview must not open a popup window"); };
+    window.Android = { printPage: () => { printCalls++; } };
+    try {
+      openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول");
+      const overlay = document.getElementById("unified-native-print-preview");
+      if (!overlay) throw new Error("لم تُنشأ معاينة الطباعة داخل WebView");
+      const rows = overlay.querySelectorAll(".unified-print-table tbody tr").length;
+      const hasActions = ["confirm-print", "export-xlsx", "export-docx", "export-png", "export-jpeg", "close-preview"]
+        .every(id => !!overlay.querySelector("#" + id));
+      await document.fonts.ready;
+      overlay.querySelector("#confirm-print").click();
+      await new Promise(resolve => setTimeout(resolve, 30));
+      const calledNativePrint = printCalls === 1;
+      overlay.querySelector("#close-preview").click();
+      const closed = !document.getElementById("unified-native-print-preview") &&
+        !document.getElementById("unified-native-print-style");
+      return { rows, hasActions, calledNativePrint, closed };
+    } finally {
+      window.open = originalOpen;
+      delete window.Android;
+    }
+  });
+  if (nativePrintPreviewState.rows !== 40 || !nativePrintPreviewState.hasActions ||
+      !nativePrintPreviewState.calledNativePrint || !nativePrintPreviewState.closed) {
+    throw new Error("معاينة Android أو جسر الطباعة الأصلي غير مكتمل: " + JSON.stringify(nativePrintPreviewState));
+  }
+
   await reportAppPage.evaluate(() => {
     const setValue = (id, value) => {
       const node = document.getElementById(id);
