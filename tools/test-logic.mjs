@@ -293,6 +293,7 @@ automaticBackupHarness.state.settings.backupFrequency="معطل";
 if(automaticBackupHarness.ensureAutomaticSafetySnapshot()!==false)throw new Error("خيار تعطيل النسخ يجب أن يمنع النسخ التلقائي");
 
 if(!applicationJS.includes("آخر نقطة استعادة ناجحة")||!applicationJS.includes("موعد النسخة التلقائية القادمة")||!applicationJS.includes("نقاط الاستعادة المتاحة")||!applicationJS.includes("آخر تعثر خلال الجلسة الحالية")||!applicationJS.includes("automaticSnapshotLastError"))throw new Error("لوحة حالة النسخ يجب أن تعرض آخر نسخة والموعد القادم والعدد وسبب التعثر");
+if(!applicationJS.includes('logOperation("تغيير تكرار النسخ الداخلية",e.target.value);renderDataSafety();'))throw new Error("تغيير تكرار النسخ يجب أن يحدّث الموعد الظاهر فوراً");
 if(!stylesheetCSS.includes(".backup-status-grid")||!stylesheetCSS.includes("var(--surface-2)")||!stylesheetCSS.includes("var(--text)"))throw new Error("تنسيق حالة النسخ يجب أن يستخدم ألوان الثيم النشط");
 
 const safetyRestoreCheck=vm.runInContext(`(()=>{
