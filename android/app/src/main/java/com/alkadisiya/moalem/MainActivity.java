@@ -245,8 +245,30 @@ public class MainActivity extends FragmentActivity {
         }
     }
 
+    private void reportNativeGoogleProgress(String message) {
+        if (message == null || message.trim().isEmpty()) return;
+        String script = "window.dispatchEvent(new CustomEvent('moalem-google-auth-progress',{detail:{message:"
+                + JSONObject.quote(message) + "}}));";
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
     private void recordGoogleAuthDiagnostic(String stage, String detail, Throwable error) {
         try {
+            if ("START".equals(stage)) {
+                reportNativeGoogleProgress("جارٍ تجهيز تسجيل الدخول بواسطة Google...");
+            } else if ("REQUEST".equals(stage)) {
+                reportNativeGoogleProgress(detail != null && detail.contains("authorizedOnly=true")
+                        ? "جارٍ البحث عن حساب Google محفوظ..."
+                        : "جارٍ البحث عن حسابات Google المتاحة...");
+            } else if ("FALLBACK_REQUEST".equals(stage)) {
+                reportNativeGoogleProgress("جارٍ فتح اختيار حساب Google...");
+            } else if ("CREDENTIAL_RESULT".equals(stage) || "FALLBACK_RESULT".equals(stage)) {
+                reportNativeGoogleProgress("تم اختيار الحساب، جارٍ قراءة بياناته...");
+            } else if ("TOKEN_RECEIVED".equals(stage)) {
+                reportNativeGoogleProgress("تم استلام الحساب، جارٍ تأكيده مع الخادم...");
+            }
             StringBuilder entry = new StringBuilder();
             entry.append(new java.util.Date()).append(" | ").append(stage);
             long elapsedMs = googleAuthStartedAtMs > 0L ? System.currentTimeMillis() - googleAuthStartedAtMs : -1L;
