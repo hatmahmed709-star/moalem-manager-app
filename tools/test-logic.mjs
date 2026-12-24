@@ -660,3 +660,8 @@ for (const token of ["function buildXlsx(", "function zipStored(", "[Content_Typ
 for (const token of ["function buildDocx(", "word/document.xml", "word/styles.xml", "w:bidi", "w:rtl", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]) {
   if (!reportFormatsJS.includes(token)) throw new Error("مولّد Word لا ينشئ مستند OOXML عربياً باتجاه RTL: " + token);
 }
+
+// The report preview exposes real XLSX/DOCX actions and routes them through the shared save bridge.
+for (const token of ['id="export-xlsx"', 'id="export-docx"', "exportUnifiedReport('xlsx',type,content,title)", "exportUnifiedReport('docx',type,content,title)", "buildXlsx(sheets)", "buildDocx({"]) {
+  if (!applicationJS.includes(token)) throw new Error("مركز معاينة التقرير لا يربط تصدير Excel وWord: " + token);
+}
