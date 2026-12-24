@@ -61,10 +61,10 @@ vm.runInContext(declarations[0],sandbox);
 vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",sandbox);
 vm.runInContext(declarations.slice(1).join("\n"),sandbox);
 
-const saveSandbox={nativeSaveResolver:null,window:{Android:{saveTextFile(filename,content){saveSandbox.nativeCalls.push({filename,content});}}},nativeCalls:[],toast(message){saveSandbox.lastToast=message;},console};
+const saveSandbox={nativeSaveResolver:null,nativeSaveTimeout:null,window:{Android:{saveTextFile(filename,content){saveSandbox.nativeCalls.push({filename,content});}}},nativeCalls:[],timeoutCallback:null,timeoutDelay:0,timeoutCleared:false,setTimeout(callback,delay){saveSandbox.timeoutCallback=callback;saveSandbox.timeoutDelay=delay;return 1;},clearTimeout(id){saveSandbox.timeoutCleared=id===1;},toast(message){saveSandbox.lastToast=message;},console};
 vm.createContext(saveSandbox);
 vm.runInContext(extractDeclaration(app,"function saveNativeTextFile"),saveSandbox);
-vm.runInContext("window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};",saveSandbox);
+vm.runInContext("window.__backupSaveResult=success=>{if(nativeSaveResolver)nativeSaveResolver(!!success);};",saveSandbox);
 const firstSave=vm.runInContext('saveNativeTextFile("first.json","first-content")',saveSandbox);
 const secondSave=await vm.runInContext('saveNativeTextFile("second.json","second-content")',saveSandbox);
 assert.equal(secondSave,false,"A concurrent backup save must be rejected");
@@ -74,6 +74,13 @@ assert.equal(typeof saveSandbox.nativeSaveResolver,"function","Rejecting a dupli
 vm.runInContext('window.__backupSaveResult(true)',saveSandbox);
 assert.equal(await firstSave,true,"The first native save must resolve from its own callback");
 assert.equal(saveSandbox.nativeSaveResolver,null,"The completed save resolver must be cleared");
+assert.equal(saveSandbox.timeoutCleared,true,"A completed native save must clear its timeout");
+const timedSave=vm.runInContext('saveNativeTextFile("timeout.json","timeout-content")',saveSandbox);
+assert.equal(saveSandbox.timeoutDelay,60000,"Native save must have a bounded timeout");
+saveSandbox.timeoutCallback();
+assert.equal(await timedSave,false,"A native save without callback must fail after timeout");
+assert.equal(saveSandbox.nativeSaveResolver,null,"Timed-out save must release the in-flight lock");
+assert.match(saveSandbox.lastToast,/انتهت مهلة حفظ الملف/,"Timeout must explain that save completion was not confirmed");
 
 const storageValues=new Map([["moalem_manager_v1","{broken-json-preserve-me"]]);
 let failWrites=false;
