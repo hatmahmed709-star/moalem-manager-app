@@ -391,23 +391,36 @@ function hasMeaningfulLocalData(value = state) {
 
 function activateAccount(user) {
   if (!user?.id) throw new Error("تعذر تحديد حساب المستخدم.");
-  activeAccountId = String(user.id);
-  const userKey = DB_KEY + "_user_" + user.id;
+  const userId=String(user.id);
+  activeAccountId = userId;
+  const userKey = DB_KEY + "_user_" + userId;
   if (!localStorage.getItem(userKey)) {
     const legacyData = localStorage.getItem(DB_KEY);
     const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
-    if (legacyData && (!legacyOwner || legacyOwner === user.id)) {
+    if (legacyData && (!legacyOwner || legacyOwner === userId)) {
       localStorage.setItem(userKey, legacyData);
-      if (!legacyOwner) localStorage.setItem(LEGACY_OWNER_KEY, user.id);
+      if (!legacyOwner) localStorage.setItem(LEGACY_OWNER_KEY, userId);
     }
   }
   activeDbKey = userKey;
-  activeSafetyKey = SAFETY_KEY + "_user_" + user.id;
-  window.MoalemCloud?.setActiveUserId(user.id);
+  activeSafetyKey = SAFETY_KEY + "_user_" + userId;
+  window.MoalemCloud?.setActiveUserId(userId);
   state = loadState(activeDbKey);
   accountHadLocalData = hasMeaningfulLocalData(state);
   applySettings();
   return state;
+}
+
+function resetSignedOutAccountContext() {
+  activeAccountId = null;
+  accountEntryPromise = null;
+  // Never leave the previous user's storage keys active after SIGNED_OUT.
+  // Delayed UI/background callbacks may still call persist().
+  activeDbKey = DB_KEY + "_signed_out";
+  activeSafetyKey = SAFETY_KEY + "_signed_out";
+  state = loadState(activeDbKey);
+  accountHadLocalData = hasMeaningfulLocalData(state);
+  automaticSnapshotLastError = "";
 }
 let appStarted = false;
 let accountEntryPromise = null;
@@ -678,8 +691,7 @@ function initializeAuthGate() {
     if (d.session?.user && d.event === "SIGNED_IN") {
       enterAccount(d.session.user).catch(error => renderAuthScreen("home", error.message || "تعذر فتح الحساب."));
     } else if (d.event === "SIGNED_OUT") {
-      activeAccountId = null;
-      accountEntryPromise = null;
+      resetSignedOutAccountContext();
       if (introFinished) renderAuthScreen("home");
     }
   });
