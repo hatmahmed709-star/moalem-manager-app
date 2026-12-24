@@ -293,7 +293,7 @@ assert(appSource.indexOf('localStorage.setItem(activeDbKey, JSON.stringify(state
 assert(appSource.includes("requestAnimationFrame")&&appSource.includes('busy(true, "جارٍ تجهيز اختيار حساب Google...")'),"Google login must show progress and yield a frame before opening the native chooser");
 assert(appSource.includes("moalem-google-auth-progress"),"The login screen must display native Google authentication progress stages");
 assert(nativeSource.includes("reportNativeGoogleProgress")&&nativeSource.includes("جارٍ البحث عن حساب Google محفوظ")&&nativeSource.includes("تم استلام الحساب، جارٍ تأكيده مع الخادم"),"Android must report Google chooser and token stages to the login screen");
-assert(appSource.includes("const freshUser = await cloud.refreshUser();")&&appSource.includes("renderAccount(cachedUser);"),"Account details must render from the cached session before refreshing the remote profile");
+assert(appSource.includes("const freshUser = await cloud.refreshUser();")&&appSource.includes("renderAccount(cachedUser, requestVersion);")&&appSource.includes("if (!isCurrentAccountRequest(requestVersion)) return;"),"Account details must render from the cached session before refreshing, while rejecting stale account requests");
 
 function createSyncStatusSandbox(activeUserId){
   const values=new Map(),events=[];
