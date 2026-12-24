@@ -56,18 +56,18 @@ const first=google.signInWithGoogle();
 const duplicate=google.signInWithGoogle();
 assert.strictEqual(first,duplicate,"Concurrent Google taps must share one in-flight request");
 assert.equal(google.androidCalls,1,"Only one native Credential Manager request may start");
-assert.equal(google.listenerCount(),2,"Success and error listeners must be registered before opening Google");
+assert.equal(google.window.listenerCount(),2,"Success and error listeners must be registered before opening Google");
 google.window.emit("moalem-native-google-signed-in",{user:{id:"google-user-1"}});
 const signedInUser=await first;
 assert.equal(signedInUser.id,"google-user-1","Successful Google result must resolve the pending sign-in");
-assert.equal(google.listenerCount(),0,"Successful sign-in must remove temporary event listeners");
+assert.equal(google.window.listenerCount(),0,"Successful sign-in must remove temporary event listeners");
 assert.equal(google.nativeGoogleSignInPromise,null,"Successful sign-in must release the in-flight guard");
 assert.equal(google.timers.size,0,"Successful sign-in must clear its timeout");
 
 const failed=google.signInWithGoogle();
 google.window.emit("moalem-auth-error",{message:"اختيار الحساب أُلغي"});
 await assert.rejects(failed,/اختيار الحساب أُلغي/,"Native cancellation/error must reject the pending sign-in");
-assert.equal(google.listenerCount(),0,"Failed sign-in must remove temporary event listeners");
+assert.equal(google.window.listenerCount(),0,"Failed sign-in must remove temporary event listeners");
 assert.equal(google.nativeGoogleSignInPromise,null,"Failed sign-in must release the in-flight guard");
 
 const timed=google.signInWithGoogle();
@@ -75,12 +75,12 @@ const timeout=[...google.timers.values()][0];
 assert.equal(timeout.delay,120000,"Native sign-in must have a bounded timeout");
 timeout.callback();
 await assert.rejects(timed,/انتهت مهلة تسجيل الدخول/,"A missing native callback must not leave the button locked forever");
-assert.equal(google.listenerCount(),0,"Timeout must remove temporary event listeners");
+assert.equal(google.window.listenerCount(),0,"Timeout must remove temporary event listeners");
 
 google.window.Android.signInWithGoogle=()=>{throw new Error("bridge failure");};
 const bridgeFailure=google.signInWithGoogle();
 await assert.rejects(bridgeFailure,/bridge failure/,"Synchronous Android bridge errors must reject");
-assert.equal(google.listenerCount(),0,"Bridge failure must remove temporary event listeners");
+assert.equal(google.window.listenerCount(),0,"Bridge failure must remove temporary event listeners");
 
 const webSandbox={
   nativeGoogleSignInPromise:null,
