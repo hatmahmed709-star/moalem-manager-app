@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { webcrypto } from "node:crypto";
+import vm from "node:vm";
 
 const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 const [migration, edge, native, gradle, cloud, app] = await Promise.all([
@@ -77,5 +79,31 @@ for (const token of [
   '24*60*60*1000',
   'driveBackupLastAttemptAt',
 ]) assert.ok(app.includes(token), "App backup/restore behavior missing: " + token);
+
+// Exercise the exact app encryption helper and verify the generated envelope decrypts correctly.
+const backupKeySource = app.match(/async function backupKey\\(password,salt\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
+const envelopeSource = app.match(/async function createEncryptedBackupEnvelope\\(source,password\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
+assert.ok(backupKeySource && envelopeSource, "Backup encryption helpers must be extractable for a runtime test");
+const runtime = {
+  crypto: webcrypto,
+  TextEncoder,
+  Uint8Array,
+  bytesToBase64: bytes => Buffer.from(bytes).toString("base64"),
+  createEncryptedBackupPayload: source => ({ ...source, ownerId: "drive-test-user" }),
+};
+vm.runInNewContext(backupKeySource + "\\n" + envelopeSource, runtime);
+const samplePayload = { schemaVersion: 1, students: [{ id: "student-1", name: "اختبار" }] };
+const envelope = JSON.parse(await runtime.createEncryptedBackupEnvelope(samplePayload, "correct-horse-battery"));
+assert.equal(envelope.format, "moalem-encrypted-v1");
+assert.equal(envelope.algorithm, "AES-256-GCM");
+assert.equal(envelope.kdf, "PBKDF2-SHA256");
+assert.equal(envelope.iterations, 210000);
+const salt = Buffer.from(envelope.salt, "base64");
+const iv = Buffer.from(envelope.iv, "base64");
+const cipher = Buffer.from(envelope.data, "base64");
+const material = await webcrypto.subtle.importKey("raw", new TextEncoder().encode("correct-horse-battery"), "PBKDF2", false, ["deriveKey"]);
+const key = await webcrypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 210000, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+const plaintext = await webcrypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+assert.deepEqual(JSON.parse(new TextDecoder().decode(plaintext)), { ...samplePayload, ownerId: "drive-test-user" });
 
 console.log("Google Drive backup security and integration contract checks passed.");
