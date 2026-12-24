@@ -13,6 +13,7 @@ const arabicFontDownloader=fs.readFileSync(path.join(root,"tools/download-arabic
 const androidAssetVerifier=fs.readFileSync(path.join(root,"tools/verify-android-assets.sh"),"utf8");
 const apkAssetVerifier=fs.readFileSync(path.join(root,"tools/verify-apk-assets.sh"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const reportExportJS=fs.readFileSync(path.join(root,"report-export.js"),"utf8");
 const stylesheetCSS=fs.readFileSync(path.join(root,"styles.css"),"utf8");
 const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
@@ -637,4 +638,12 @@ for (const token of [
 }
 if (!androidMainActivity.includes('intent.setType("application/json")') || !androidMainActivity.includes("pendingFileContent.getBytes(StandardCharsets.UTF_8)") || !androidMainActivity.includes("reportBackupSave(saved)")) {
   throw new Error("يجب الحفاظ على مسار النسخ الاحتياطي JSON دون تغيير عند إضافة حفظ الملفات الثنائية");
+}
+
+// Shared report-export utility must ship in web, offline PWA and Android asset bundles.
+if (!indexHTML.includes('src="report-export.js"') || !serviceWorkerJS.includes('"./report-export.js"') || !assetSyncScript.includes('cp "$project_dir/report-export.js" "$asset_dir/report-export.js"')) {
+  throw new Error("وحدة تصدير التقارير غير مربوطة في الويب أو التخزين دون اتصال أو أصول Android");
+}
+for (const token of ["saveBlob", "blob.arrayBuffer()", "saveDocumentFile(safeName, mimeType", "URL.createObjectURL(blob)", "application/pdf", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]) {
+  if (!reportExportJS.includes(token)) throw new Error("وحدة حفظ التقارير تفتقد دعماً أساسياً: " + token);
 }
