@@ -156,7 +156,8 @@ if(!applicationJS.includes('visibleClasses().map(c=>`<option value="${c.id}">${c
 
 
 const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
-  state.userManagedSubjectsVersion=0;
+  const previousState=state;
+  state={...structuredClone(DEFAULT_STATE),subjects:[],subjectsInitialized:true,userManagedSubjectsVersion:0};
   const arabic={id:"subject_arabic_reading_g1",name:"اللغة العربية (القراءة الجديدة)",gradeIds:[1],icon:"📖",active:true,aliases:[]};
   const science={id:"subject_science",name:"العلوم",gradeIds:[4],icon:"🔬",active:true,aliases:[]};
   state.subjects.push(arabic,science);
@@ -170,7 +171,7 @@ const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
   state.grades.push({studentId:"profile-test-2",classId:"profile-class",subject:"الرياضيات",subjectId:"legacy_math",score:8});
   ensureSubjectRegistry();
   if(subjectById("legacy_math")?.active!==false||subjectReferenceCount(legacy)<1)throw new Error("يجب الحفاظ على ارتباطات المواد القديمة في الأرشيف");
-  state.grades=state.grades.filter(row=>!String(row.studentId).startsWith("profile-test"));
+  state=previousState;
   return {activeSubjects:active.length,archivedDefaultsPreserved:true};
 })()`,context);
 if(teacherSubjectProfileCheck.activeSubjects!==2||!teacherSubjectProfileCheck.archivedDefaultsPreserved)throw new Error("يجب تهيئة مادتي المعلم المعتمدتين مع الحفاظ على السجلات التاريخية");
