@@ -504,6 +504,40 @@ assert.equal(rolloverHarness.state.students.length,2);
 assert.equal(rolloverHarness.state.students[0].classId,"c2");
 assert.equal(rolloverHarness.state.schedule.mon,undefined,"Schedule must clear when keepSchedule is false");
 assert.equal(rolloverHarness.state.operations[0].action,"ترحيل السنة الدراسية");
+const durableRolloverState={...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox.__DEFAULT_STATE.settings,academicYear:"2027–2028"},classes:[{id:"c1",grade:"الأول"},{id:"c2",grade:"الثاني"},{id:"c3",grade:"الثالث"}],students:[{id:"durable-pupil",classId:"c1",repeated:false}],schoolArchives:[],operations:[],notifications:[],schedule:{},scheduleHistory:[]};
+rolloverHarness.state=durableRolloverState;
+let persistedAcademicYear="";
+rolloverHarness.persist=()=>{persistedAcademicYear=rolloverHarness.state.settings.academicYear;return true;};
+rolloverHarness.syncNativeBellSchedule=()=>{throw new Error("native-notification-unavailable");};
+rolloverHarness.renderSchoolYear=()=>{throw new Error("view-refresh-unavailable");};
+rolloverHarness.console={warn(){},error(){}};
+assert.equal(rolloverHarness.rollAcademicYear("2028–2029",true),true,"Post-commit native/UI refresh failures must not reverse a durable rollover");
+assert.equal(persistedAcademicYear,"2028–2029","The durable store must contain the new academic year after rollover");
+assert.equal(rolloverHarness.state.settings.academicYear,"2028–2029","In-memory state must remain aligned with durable state after post-commit failures");
+
+const autoSnapshotHarness={
+  state:{settings:{backupFrequency:"يومي",lastAutoSnapshotAt:""}},
+  automaticSnapshotLastError:"",
+  safetySnapshot:()=>true,
+  persist:()=>false,
+  Date
+};
+vm.createContext(autoSnapshotHarness);
+vm.runInContext(extractDeclaration(app,"function ensureAutomaticSafetySnapshot"),autoSnapshotHarness);
+const initialAutoTimestamp=autoSnapshotHarness.state.settings.lastAutoSnapshotAt;
+assert.equal(autoSnapshotHarness.ensureAutomaticSafetySnapshot(),false,"Automatic snapshot scheduling must report a failed timestamp persistence");
+assert.equal(autoSnapshotHarness.state.settings.lastAutoSnapshotAt,initialAutoTimestamp,"Failed automatic snapshot scheduling must roll back its timestamp");
+assert.match(autoSnapshotHarness.automaticSnapshotLastError,/تعذر حفظ موعد النسخ القادم/,"Automatic snapshot persistence failure must remain visible");
+autoSnapshotHarness.persist=()=>true;
+assert.equal(autoSnapshotHarness.ensureAutomaticSafetySnapshot(),true,"Automatic snapshot scheduling must succeed after persistence recovers");
+assert.ok(autoSnapshotHarness.state.settings.lastAutoSnapshotAt,"Successful automatic snapshot scheduling must save its timestamp");
+assert.equal(autoSnapshotHarness.automaticSnapshotLastError,"","Successful automatic snapshot scheduling must clear the previous error");
+let disabledSnapshotCalls=0;
+autoSnapshotHarness.state.settings.backupFrequency="معطل";
+autoSnapshotHarness.safetySnapshot=()=>{disabledSnapshotCalls++;return true;};
+assert.equal(autoSnapshotHarness.ensureAutomaticSafetySnapshot(),false,"Disabled automatic snapshots must not create a safety point");
+assert.equal(disabledSnapshotCalls,0,"Disabled automatic snapshots must skip snapshot creation entirely");
+
 
 
 const importedCommitHarness={
