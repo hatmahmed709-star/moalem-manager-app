@@ -4023,7 +4023,10 @@ function openSyncSettings() {
       if(error)error.textContent=s.lastError||(s.pending?"توجد تغييرات بانتظار الإرسال.":"التغييرات تحفظ محلياً ثم ترفع تلقائياً عند توفر الاتصال.");
       root.querySelector("#sync-conflict")?.classList.toggle("hidden",!s.conflict);
     };
-    const renderAccount = user => {
+    let accountRequestVersion = 0;
+    const isCurrentAccountRequest = version => version === accountRequestVersion && root.isConnected;
+    const renderAccount = (user, version = accountRequestVersion) => {
+      if (!isCurrentAccountRequest(version)) return;
       const account=root.querySelector("#sync-account"), nameNode=root.querySelector("#sync-account-name"), avatar=root.querySelector("#sync-avatar"), hint=root.querySelector("#sync-account-hint");
       if(!account)return;
       const name=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.user_metadata?.fullName||"";
@@ -4036,20 +4039,26 @@ function openSyncSettings() {
       if(hint)hint.textContent=user?"هذا هو الحساب المستخدم للمزامنة السحابية. تسجيل الخروج لا يحذف البيانات المحفوظة محلياً.":"لا يوجد حساب مرتبط حالياً. اربط حساب Google لتفعيل المزامنة السحابية.";
     };
     const loadAccount = async () => {
+      const requestVersion = ++accountRequestVersion;
       let cachedUser = null;
       try {
         const session = await cloud?.getSession();
+        if (!isCurrentAccountRequest(requestVersion)) return;
         cachedUser = session?.user || null;
-        renderAccount(cachedUser);
+        renderAccount(cachedUser, requestVersion);
       } catch (_) {
-        renderAccount(null);
+        if (!isCurrentAccountRequest(requestVersion)) return;
+        renderAccount(null, requestVersion);
       }
-      // Show locally cached identity immediately, then refresh the profile from
-      // Supabase without blocking the account card on another network request.
+      // Keep the cached identity visible offline. Ignore a delayed profile
+      // response if another auth event or account switch happened meanwhile.
       if (cachedUser && cloud?.refreshUser) {
         try {
           const freshUser = await cloud.refreshUser();
-          if (freshUser) renderAccount(freshUser);
+          if (freshUser && isCurrentAccountRequest(requestVersion)
+            && String(freshUser.id) === String(cachedUser.id)) {
+            renderAccount(freshUser, requestVersion);
+          }
         } catch (_) { /* Keep the cached name, email and avatar visible offline. */ }
       }
     };
@@ -4078,9 +4087,15 @@ function openSyncSettings() {
     root.querySelector("#sync-use-local")?.addEventListener("click",async()=>{if(!confirm("سيتم رفع النسخة المحلية فوق النسخة السحابية الحالية. هل راجعت البيانات وتؤكد ذلك؟"))return;try{await cloud.resolveConflict("local");refresh();toast("تم رفع النسخة المحلية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
     root.querySelector("#sync-export-backup").onclick=()=>exportBackup();
     root.querySelector("#sync-import-backup").onchange=event=>importBackup(event);
-    window.addEventListener("moalem-sync-status",event=>refresh(event.detail));
-    window.addEventListener("moalem-native-google-signed-in",event=>renderAccount(event.detail?.user||null));
-    window.addEventListener("moalem-auth-state",event=>renderAccount(event.detail?.user||null));
+    window.addEventListener("moalem-sync-status",event=>{if(root.isConnected)refresh(event.detail);});
+    window.addEventListener("moalem-native-google-signed-in",event=>{
+      accountRequestVersion++;
+      renderAccount(event.detail?.user||null);
+    });
+    window.addEventListener("moalem-auth-state",event=>{
+      accountRequestVersion++;
+      renderAccount(event.detail?.session?.user||null);
+    });
     refresh(status);
   });
 }
