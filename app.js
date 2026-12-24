@@ -370,6 +370,24 @@ function logOperation(action, details = "") {
   return true;
 }
 
+function commitAuditedMutation(mutator, action, details = "") {
+  const previousState=state;
+  let nextState;
+  try {
+    nextState=structuredClone(previousState);
+    state=nextState;
+    if(mutator()===false)throw new Error("mutation-rejected");
+    nextState.operations=Array.isArray(nextState.operations)?nextState.operations:[];
+    nextState.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:sanitizeAuditText(action),details:sanitizeAuditText(details)});
+    nextState.operations=nextState.operations.slice(0,1500);
+    if(!persist())throw new Error("persistence-failed");
+    return true;
+  } catch(error) {
+    state=previousState;
+    return false;
+  }
+}
+
 function notify(title, message, kind = "info") {
   const previous=state.notifications;
   const next=Array.isArray(previous)?previous.slice():[];
@@ -1062,7 +1080,11 @@ function getCurrentPeriod() {
 function isClassVisible(cls) { return cls?.hidden !== true; }
 function visibleClasses() { return state.classes.filter(isClassVisible); }
 function hiddenClasses() { return state.classes.filter(cls => !isClassVisible(cls)); }
-function setClassVisibility(classId, visible) { const cls=byId(state.classes,classId); if(!cls)return false; cls.hidden=!visible; persist(); return true; }
+function setClassVisibility(classId, visible) {
+  const cls=byId(state.classes,classId);if(!cls)return false;
+  const label=cls.name||cls.grade||classId;
+  return commitAuditedMutation(()=>{const target=byId(state.classes,classId);if(!target)return false;target.hidden=!visible;return true;},visible?"إظهار صف":"إخفاء صف",label);
+}
 
 function defaultSubjectForGrade(grade) {
   const gradeNumber=GRADES.indexOf(grade)+1,preferred=DEFAULT_SUBJECT_DEFINITIONS.find(item=>item.gradeIds.includes(gradeNumber)),preferredSubject=preferred?subjectById(preferred.id):null;
@@ -1752,16 +1774,16 @@ function renderCurriculumDocuments() {
 function archiveCurriculumDocument(id){
   const item=byId(state.curriculumDocuments||[],id);if(!item)return;
   if(!confirm(`نقل «${item.title}» إلى أرشيف الكتب؟ سيبقى ملف PDF محفوظاً ويمكن استعادته لاحقاً.`))return;
-  item.archivedAt=new Date().toISOString();state.curriculumArchive||=[];state.curriculumArchive.unshift(item);
-  state.curriculumDocuments=state.curriculumDocuments.filter(row=>row.id!==id);
-  logOperation("أرشفة كتاب منهجي",item.title);renderCurriculumDocuments();
+  const title=item.title;
+  if(!commitAuditedMutation(()=>{const current=byId(state.curriculumDocuments||[],id);if(!current)return false;current.archivedAt=new Date().toISOString();state.curriculumArchive||=[];state.curriculumArchive.unshift(current);state.curriculumDocuments=state.curriculumDocuments.filter(row=>row.id!==id);return true;},"أرشفة كتاب منهجي",title)){toast("تعذر حفظ أرشفة الكتاب؛ لم يتغير السجل");return;}
+  renderCurriculumDocuments();
 }
 function renderCurriculumArchive(){
   const items=state.curriculumArchive||[];
   el("main-content").innerHTML=`${renderHeader("أرشيف الكتب والمناهج","الكتب المؤرشفة تبقى محفوظة ويمكن استعادتها دون إعادة رفع الملف")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="curriculumDocuments">→ المكتبة</button></div>
     ${items.length?`<section class="list">${items.map(item=>`<article class="list-item"><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||"")} • الصف ${item.gradeLevel||"—"} • ${new Date(item.archivedAt).toLocaleDateString("ar-IQ")}</small></div><div class="form-actions"><button class="btn small success" data-restore-book="${item.id}">استعادة</button><button class="btn small danger" data-purge-book="${item.id}">حذف نهائي</button></div></article>`).join("")}</section>`:emptyState("🗄️","الأرشيف فارغ","عند أرشفة كتاب من المكتبة سيظهر هنا.")}`;
-  document.querySelectorAll("[data-restore-book]").forEach(button=>button.onclick=()=>{const item=byId(state.curriculumArchive,button.dataset.restoreBook);if(!item)return;delete item.archivedAt;state.curriculumDocuments.unshift(item);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==item.id);logOperation("استعادة كتاب من الأرشيف",item.title);renderCurriculumArchive();});
+  document.querySelectorAll("[data-restore-book]").forEach(button=>button.onclick=()=>{const id=button.dataset.restoreBook,item=byId(state.curriculumArchive,id);if(!item)return;const title=item.title;if(!commitAuditedMutation(()=>{const current=byId(state.curriculumArchive,id);if(!current)return false;delete current.archivedAt;state.curriculumDocuments.unshift(current);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==id);return true;},"استعادة كتاب من الأرشيف",title)){toast("تعذر حفظ استعادة الكتاب؛ بقي في الأرشيف");return;}renderCurriculumArchive();});
   document.querySelectorAll("[data-purge-book]").forEach(button=>button.onclick=async()=>{const item=byId(state.curriculumArchive,button.dataset.purgeBook);if(!item||!confirm(`حذف «${item.title}» نهائياً مع ملفه المحفوظ؟ لا يمكن التراجع.`))return;state.curriculumDocuments.unshift(item);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==item.id);await deleteCurriculumDocument(item.id,true);renderCurriculumArchive();});
 }
 function renderCurriculumProgress(){
@@ -1774,7 +1796,7 @@ function renderCurriculumProgress(){
     ${rows.length?`<section class="list">${rows.map(({item,p,percent,done})=>`<article class="list-item"><div class="curriculum-completion-row"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||"")} • الصف ${item.gradeLevel||"—"}</small><small>آخر صفحة: ${p.lastPage||0} من ${p.pageCount||item.pageCount||"—"} • آخر قراءة: ${p.lastOpenedAt?new Date(p.lastOpenedAt).toLocaleDateString("ar-IQ"):"لم يبدأ"}</small><progress max="100" value="${percent}"></progress><span class="pill ${done?"success":""}">${done?"مكتمل":percent+"٪ قراءة"}</span></div><div class="form-actions"><button class="btn small secondary" data-progress-open="${item.id}">متابعة القراءة</button><button class="btn small ${done?"warning":"success"}" data-progress-toggle="${item.id}">${done?"إلغاء الاكتمال":"اعتماد إكمال المنهج"}</button></div></article>`).join("")}</section>`:emptyState("📈","لا توجد كتب لمتابعتها","أضف كتاباً إلى المكتبة ليظهر تقدم قراءته هنا.")}`;
   el("print-curriculum-progress").onclick=()=>window.print();
   document.querySelectorAll("[data-progress-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.progressOpen));
-  document.querySelectorAll("[data-progress-toggle]").forEach(button=>button.onclick=()=>{const item=byId(state.curriculumDocuments,button.dataset.progressToggle);if(!item)return;if(item.completedAt)delete item.completedAt;else item.completedAt=new Date().toISOString();persist();logOperation(item.completedAt?"اعتماد إكمال منهج":"إلغاء اعتماد إكمال منهج",item.title);renderCurriculumProgress();});
+  document.querySelectorAll("[data-progress-toggle]").forEach(button=>button.onclick=()=>{const id=button.dataset.progressToggle,item=byId(state.curriculumDocuments,id);if(!item)return;const wasComplete=!!item.completedAt,title=item.title;if(!commitAuditedMutation(()=>{const current=byId(state.curriculumDocuments,id);if(!current)return false;if(current.completedAt)delete current.completedAt;else current.completedAt=new Date().toISOString();return true;},wasComplete?"إلغاء اعتماد إكمال منهج":"اعتماد إكمال منهج",title)){toast("تعذر حفظ تقدم المنهج؛ لم يتغير الاعتماد");return;}renderCurriculumProgress();});
 }
 
 async function indexAllCurriculumDocuments() {
@@ -3425,8 +3447,8 @@ function renderCalendar() {
     <div class="toolbar"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button></div>
     <form id="calendar-form" class="card"><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>النوع</label><select name="type"><option>عطلة</option><option>امتحان</option><option>اجتماع</option><option>استدعاء أولياء الأمور</option><option>مناسبة</option><option>أخرى</option></select></div></div><div class="field"><label>العنوان</label><input name="title" required placeholder="مثال: امتحان الرياضيات"></div><div class="field"><label>التفاصيل</label><textarea name="details" placeholder="الوقت أو الصف أو تعليمات إضافية"></textarea></div><button class="btn primary">إضافة إلى التقويم</button></form>
     <h2 class="section-title">المواعيد المسجلة</h2>${events.length?`<div class="list">${events.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.title)}</strong><small>${fmtDate(x.date)} • ${escapeHTML(x.type)}</small><div class="hint">${escapeHTML(x.details||"")}</div></div><div class="form-actions"><button class="btn small secondary" data-calendar-message="${x.id}">تبليغ</button><button class="btn small danger" data-delete-calendar="${x.id}">حذف</button></div></article>`).join("")}</div>`:emptyState("📅","لا توجد مواعيد","أضف عطلة أو امتحاناً أو اجتماعاً.")}`;
-  el("calendar-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),item={id:uid("event"),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")).trim(),details:String(fd.get("details")||""),createdAt:new Date().toISOString()};state.calendar.push(item);logOperation("إضافة موعد للتقويم",`${item.date}: ${item.title}`);syncNativeBellSchedule();renderCalendar();};
-  document.querySelectorAll("[data-delete-calendar]").forEach(b=>b.onclick=()=>{const item=byId(state.calendar,b.dataset.deleteCalendar);if(!confirm(`حذف ${item.title}؟`))return;state.calendar=state.calendar.filter(x=>x.id!==item.id);logOperation("حذف موعد من التقويم",item.title);syncNativeBellSchedule();renderCalendar();});
+  el("calendar-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),item={id:uid("event"),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")).trim(),details:String(fd.get("details")||""),createdAt:new Date().toISOString()};if(!commitAuditedMutation(()=>{state.calendar.push(item);return true;},"إضافة موعد للتقويم",`${item.date}: ${item.title}`)){toast("تعذر حفظ الموعد؛ لم تتم إضافته");return;}syncNativeBellSchedule();renderCalendar();};
+  document.querySelectorAll("[data-delete-calendar]").forEach(b=>b.onclick=()=>{const id=b.dataset.deleteCalendar,item=byId(state.calendar,id);if(!item||!confirm(`حذف ${item.title}؟`))return;if(!commitAuditedMutation(()=>{const current=byId(state.calendar,id);if(!current)return false;state.calendar=state.calendar.filter(x=>x.id!==id);return true;},"حذف موعد من التقويم",item.title)){toast("تعذر حفظ حذف الموعد؛ بقي كما هو");return;}syncNativeBellSchedule();renderCalendar();});
   document.querySelectorAll("[data-calendar-message]").forEach(b=>b.onclick=()=>{const item=byId(state.calendar,b.dataset.calendarMessage);navigate("announcements",{prefill:{template:item.type==="عطلة"?"يوم عطلة":item.type==="امتحان"?"موعد امتحان":"إعلان عام",date:item.date,subject:item.title,details:item.details}});});
 }
 
