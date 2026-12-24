@@ -44,9 +44,10 @@ const declarations=[
 const sandbox={structuredClone,DEFAULT_STATE:undefined,state:{settings:{telegramBotToken:"KEEP-ME",geminiApiKey:"KEEP-API"},security:{pin:"never-export"}},Object,Array,Error};
 vm.createContext(sandbox);
 vm.runInContext(declarations[0],sandbox);
+vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",sandbox);
 vm.runInContext(declarations.slice(1).join("\n"),sandbox);
 
-const sample={...structuredClone(sandbox.DEFAULT_STATE),settings:{...sandbox.DEFAULT_STATE.settings,telegramBotToken:"secret-token",geminiApiKey:"secret-key"},students:[{id:"s1",fullName:"تلميذ تجريبي"}],classes:[{id:"c1",grade:"الأول"}],grades:[{id:"g1",studentId:"s1",score:8}],security:{pin:"123456"}};
+const sample={...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"secret-token",geminiApiKey:"secret-key"},students:[{id:"s1",fullName:"تلميذ تجريبي"}],classes:[{id:"c1",grade:"الأول"}],grades:[{id:"g1",studentId:"s1",score:8}],security:{pin:"123456"}};
 const plain=sandbox.createPlainBackupPayload(sample,"2026-12-24T00:00:00.000Z");
 assert.equal(plain.format,"moalem-json-backup");
 assert.equal(plain.schemaVersion,1);
@@ -72,7 +73,7 @@ assert.throws(()=>sandbox.extractBackupState({format:"moalem-json-backup",schema
 assert.throws(()=>sandbox.extractBackupState({format:"moalem-encrypted-v1"}),/encrypted-envelope-not-opened/);
 assert.equal(sandbox.extractBackupState(plain).students[0].id,"s1");
 
-const current={settings:{...sandbox.DEFAULT_STATE.settings,telegramBotToken:"current-token",geminiApiKey:"current-api",backendPassword:"current-password",serviceRoleKey:"current-role"},security:{pin:"local"}};
+const current={settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"current-token",geminiApiKey:"current-api",backendPassword:"current-password",serviceRoleKey:"current-role"},security:{pin:"local"}};
 const restored=sandbox.mergeRestoredState(sample,current);
 assert.equal(restored.students[0].id,"s1");
 assert.equal(restored.settings.telegramBotToken,"current-token");
