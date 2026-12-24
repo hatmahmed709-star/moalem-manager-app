@@ -58,6 +58,17 @@ for(const token of [
   'background:var(--surface-2)',
   'background:linear-gradient(135deg,var(--accent)'
 ])if(!stylesheetCSS.includes(token))throw new Error("شاشة الدخول يجب أن تستخدم ألوان الثيم النشط: "+token);
+
+const welcomeSceneStyles=stylesheetCSS.slice(stylesheetCSS.indexOf(".welcome-skip"),stylesheetCSS.indexOf(".welcome-progress span"));
+for(const token of ["var(--primary)","var(--primary-2)","var(--accent)","var(--on-primary)","var(--surface-2)","var(--teal)"])if(!welcomeSceneStyles.includes(token))throw new Error("مشهد دخول المعلم يجب أن يتبع ألوان الثيم: "+token);
+for(const selector of [".welcome-stage{",".welcome-board{",".welcome-board-content{",".welcome-desk{",".welcome-bag{",".teacher-body{",".teacher-pointer{"]){
+  const start=welcomeSceneStyles.indexOf(selector);
+  if(start<0)throw new Error("عنصر مشهد الدخول مفقود: "+selector);
+  const end=welcomeSceneStyles.indexOf("}",start);
+  const block=welcomeSceneStyles.slice(start,end);
+  if(!block.includes("var(--"))throw new Error("عنصر مشهد الدخول لا يستخدم ألوان الثيم: "+selector);
+}
+
 for(const selector of [".app-header {",".bottom-nav {",".badge {",".toast {",".class-card {",".hero {"]){
   const start=stylesheetCSS.indexOf(selector),end=stylesheetCSS.indexOf("}",start);
   if(start<0||end<0)throw new Error("مكوّن رئيسي مفقود من نظام الثيم: "+selector);
