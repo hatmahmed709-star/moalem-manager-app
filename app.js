@@ -4525,13 +4525,11 @@ function openAlerts() {
     };
     root.querySelector("#clear-alerts").onclick=()=>{
       if(!confirm("حذف جميع التنبيهات؟"))return;
-      const previous=state.notifications;
-      const removedCount=previous.length;
-      state.notifications=[];
-      if(!persist()){state.notifications=previous;refreshBadge();toast("تعذر حذف التنبيهات؛ بقيت كما هي.");return;}
-      refreshBadge();
-      logOperation("حذف جميع التنبيهات",`تم حذف ${removedCount} تنبيهاً.`);
-      closeModal();
+      const removedCount=state.notifications.length;
+      if(!commitAuditedMutation(()=>{state.notifications=[];return true;},"حذف جميع التنبيهات",`تم حذف ${removedCount} تنبيهاً.`)){
+        refreshBadge();toast("تعذر حذف التنبيهات أو تسجيل العملية؛ بقيت كما هي.");return;
+      }
+      refreshBadge();closeModal();
     };
   });
 }
