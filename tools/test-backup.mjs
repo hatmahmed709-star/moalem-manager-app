@@ -747,11 +747,12 @@ assert.match(importFlowHarness.lastToast,/تعذرت الاستعادة/,"Wrong 
 // roll back the in-memory state and must not navigate to the restored app.
 resetImportHarness();
 const beforeFailedRestoreWrite=importStateSnapshot();
+const navigationsBeforeFailedRestoreWrite=importFlowHarness.navigations;
 importFlowHarness.persist=()=>false;
 const failedWriteEvent={target:{files:[{size:JSON.stringify(flowPayload).length,name:"write-failure.json",text:async()=>JSON.stringify(flowPayload)}],value:"selected"}};
 await importFlowHarness.importBackup(failedWriteEvent);
 assert.deepEqual(importFlowHarness.state,beforeFailedRestoreWrite,"A failed restore storage write must roll back the complete in-memory state");
-assert.equal(importFlowHarness.navigations,1,"A failed restore write must not navigate; only the earlier successful import may have navigated");
+assert.equal(importFlowHarness.navigations,navigationsBeforeFailedRestoreWrite,"A failed restore write must not navigate");
 assert.equal(failedWriteEvent.target.value,"","Failed restore write must reset the file input");
 assert.match(importFlowHarness.lastToast,/تعذرت كتابة النسخة المستعادة/,"A failed restore write must explain that the original data was retained");
 
