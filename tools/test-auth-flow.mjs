@@ -144,4 +144,20 @@ switchedSync.resolve({state:"synced"});
 await switchedEntry;
 assert.equal(switchedAccount.startCount,0,"A delayed response for a previous account must not open that account's data");
 
-console.log("Auth-flow tests passed: native Google single-flight, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account entry, fresh-account restoration, and account-switch race protection.");
+const storageSandbox={
+  activeAccountId:"account-A",
+  LEGACY_OWNER_KEY:"legacy-owner",
+  localStorage:{getItem(key){return key==="legacy-owner"?"account-A":null;}}
+};
+vm.createContext(storageSandbox);
+vm.runInContext(extractFunction(appSource,"function curriculumStorageKey("),storageSandbox);
+vm.runInContext(extractFunction(appSource,"function canReadLegacyCurriculumFile("),storageSandbox);
+assert.equal(storageSandbox.curriculumStorageKey("book-1","account-A"),"account-A|book-1","Account A curriculum files must use an account-scoped key");
+assert.equal(storageSandbox.curriculumStorageKey("book-1","account-B"),"account-B|book-1","Account B must not share Account A's local curriculum file key");
+assert.notEqual(storageSandbox.curriculumStorageKey("book-1","account-A"),storageSandbox.curriculumStorageKey("book-1","account-B"),"Identical document IDs must remain isolated across accounts");
+assert.equal(storageSandbox.canReadLegacyCurriculumFile("account-A"),true,"Legacy unscoped files may migrate only to their recorded owner");
+assert.equal(storageSandbox.canReadLegacyCurriculumFile("account-B"),false,"A different account must never read the legacy owner's unscoped files");
+assert(appSource.includes('getCurriculumFile(id,ownerId=activeAccountId)')&&appSource.includes('putCurriculumFile(id,file,ownerId=activeAccountId)')&&appSource.includes('curriculumStorageKey(documentId,ownerId)'),"PDF and extracted page text storage must consistently use the account namespace");
+assert(cloudSource.includes('getCurriculumFile(id, userId)')&&cloudSource.includes('putCurriculumFile(id, data, userId)')&&cloudSource.includes('getCurriculumFile(id, session.user.id)'),"Cloud file upload and download must pass the authenticated owner ID");
+
+console.log("Auth-flow tests passed: native Google single-flight, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account entry, fresh-account restoration, account-switch race protection, and per-account curriculum file isolation.");
