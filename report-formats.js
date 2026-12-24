@@ -186,8 +186,11 @@
       let line = "";
       for (const word of words) {
         const candidate = line ? line + " " + word : word;
-        if (context.measureText(candidate).width <= maxWidth || !line) {
-          if (context.measureText(candidate).width <= maxWidth) line = candidate;
+        if (context.measureText(candidate).width <= maxWidth) {
+          line = candidate;
+        } else {
+          if (line) lines.push(line);
+          if (context.measureText(word).width <= maxWidth) line = word;
           else {
             let part = "";
             for (const character of word) {
@@ -196,7 +199,7 @@
             }
             line = part;
           }
-        } else { lines.push(line); line = word; }
+        }
       }
       if (line) lines.push(line);
       return lines;
