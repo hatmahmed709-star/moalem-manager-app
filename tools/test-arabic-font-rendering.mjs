@@ -254,7 +254,7 @@ try {
   for (const config of [
     {paper:"landscape", margin:"narrow", fontSize:16, expectedWidth:842, expectedHeight:595},
     {paper:"portrait", margin:"normal", fontSize:10, expectedWidth:595, expectedHeight:842},
-    {paper:"auto", margin:"auto", fontSize:14, expectedWidth:842, expectedHeight:595},
+    {paper:"auto", margin:"auto", fontSize:14, expectedWidth:595, expectedHeight:842},
     {paper:"portrait", margin:"narrow", fontSize:18, expectedWidth:595, expectedHeight:842}
   ]) {
     await reportAppPage.evaluate(config => {
@@ -285,7 +285,7 @@ try {
     const expectedMargin = config.margin === "narrow" ? "6mm" : config.margin === "normal" ? "14mm" :
       (config.paper === "portrait" ? "14mm" : "6mm");
     if (Math.abs(metrics.fontSize-config.fontSize*4/3)>1 ||
-        !metrics.pageRule.includes(config.paper === "auto" ? "landscape" : config.paper) ||
+        !metrics.pageRule.includes(config.paper === "auto" ? "portrait" : config.paper) ||
         !metrics.pageRule.includes(expectedMargin) || !dimensionsMatch ||
         metrics.bodyWidth > metrics.bodyClientWidth + 1) {
       throw new Error("إعداد ورق/خط/هوامش غير مطبق كما ينبغي: " + JSON.stringify({config,metrics,viewport:{width:viewport.width,height:viewport.height}}));
