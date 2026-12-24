@@ -2746,7 +2746,7 @@ function restoreStudentLinkedRecords(target,item){
 }
 function commitStudentState(nextState,reason){
   const previous=state;
-  if(reason){nextState.operations||=[];nextState.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"إدارة سجلات التلاميذ",details:reason});nextState.operations=nextState.operations.slice(0,1500);}
+  if(reason){nextState.operations||=[];nextState.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"إدارة سجلات التلاميذ",details:sanitizeAuditText(reason)});nextState.operations=nextState.operations.slice(0,1500);}
   state=nextState;if(!persist()){state=previous;return false;}return true;
 }
 
@@ -2791,7 +2791,7 @@ function openStudentForm(student, defaultClassId="") {
       const now=new Date().toISOString(),item={...s,id:s.id||uid("student"),fullName:name,classId:candidate.classId,studentNumber:String(fd.get("studentNumber")||""),phone,guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate,orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
       const next=structuredClone(state);
       if(student){const index=next.students.findIndex(x=>x.id===s.id);if(index<0){toast("لم يعد سجل التلميذ موجوداً؛ أُلغيت العملية");return;}next.students[index]=item;}else next.students.push(item);
-      if(!commitStudentState(next,student?"تعديل تلميذ: "+item.fullName:"إضافة تلميذ: "+item.fullName)){toast("تعذر حفظ بيانات التلميذ؛ لم تُعتمد العملية");return;}
+      if(!commitStudentState(next,student?"تعديل بيانات تلميذ":"إضافة تلميذ")){toast("تعذر حفظ بيانات التلميذ؛ لم تُعتمد العملية");return;}
       routeContext.classId=item.classId;closeModal();if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();
     };
     const del=root.querySelector("#delete-student"); if(del)del.onclick=()=>{
@@ -2801,7 +2801,7 @@ function openStudentForm(student, defaultClassId="") {
       if(!studentRecord){toast("سجل التلميذ غير موجود؛ أُلغي الحذف");return;}
       next.trash||=[];next.trash.unshift({id:uid("trash"),deletedAt:new Date().toISOString(),student:structuredClone(studentRecord),linkedRecords:captureStudentLinkedRecords(next,s.id)});
       removeStudentLinkedRecords(next,s.id);next.students=next.students.filter(x=>x.id!==s.id);
-      if(!commitStudentState(next,"نقل تلميذ إلى سلة المحذوفات: "+s.fullName)){toast("تعذر حفظ الحذف؛ بقيت بيانات التلميذ دون تغيير");return;}
+      if(!commitStudentState(next,"نقل تلميذ إلى سلة المحذوفات")){toast("تعذر حفظ الحذف؛ بقيت بيانات التلميذ دون تغيير");return;}
       closeModal();if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();
     };
   });
@@ -2810,7 +2810,7 @@ function openStudentForm(student, defaultClassId="") {
 function shareTelegram(student) {
   const text = `السلام عليكم، ولي أمر التلميذ ${student.fullName}.\nتحية طيبة من ${state.settings.schoolName}.`;
   openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(text)}`);
-  logOperation("فتح Telegram للتواصل", student.fullName);
+  logOperation("فتح Telegram للتواصل","فتح وسيلة تواصل لولي الأمر");
 }
 
 function shareWhatsApp(student) {
@@ -2818,7 +2818,7 @@ function shareWhatsApp(student) {
   const text=`السلام عليكم، ولي أمر التلميذ ${student.fullName}.\nتحية طيبة من ${state.settings.schoolName}.`;
   const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");
   openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`);
-  logOperation("فتح WhatsApp للتواصل",student.fullName);
+  logOperation("فتح WhatsApp للتواصل","فتح وسيلة تواصل لولي الأمر");
 }
 
 function openExternal(url) {
@@ -3046,7 +3046,7 @@ function renderDailySummary(session,pupils,cls) {
     ${dailyLevelsMarkup}
     <div class="list" style="margin-top:14px">${pupils.map((student,i)=>{const record=records[student.id];const scoreText=record&&Number.isFinite(record.dailyTotal??record.score)?`التقييم ${record.dailyTotal??record.score}/9 (أساس ${record.dailyBaseScore??"—"}/${record.availableDailyScore??9}) • واجبات ${record.homeworkScore??0}/4 • حضور ${record.attendanceScore??0}/1`:"غير مُقيّم";return`<article class="list-item"><div><strong>${i+1}. ${escapeHTML(student.fullName)}</strong><small>${record?`${escapeHTML(record.status)} • ${scoreText} • ${escapeHTML(record.behavior||"السلوك غير مقيم")}`:"لم يتم التفقد"}</small></div><div class="form-actions"><button class="btn small secondary" data-recheck-index="${i}">تعديل</button>${record&&["غائب","غائب بعذر"].includes(record.status)?`<button class="btn small secondary" data-absence-whatsapp="${student.id}">إبلاغ ولي الأمر</button>`:""}</div></article>`;}).join("")}</div>
     <div class="form-actions no-print"><button id="continue-daily" class="btn secondary">${missing.length?"متابعة الحالات الناقصة":"مراجعة من البداية"}</button><button id="complete-daily" class="btn primary" ${missing.length?"disabled":""}>✓ اعتماد تفقد اليوم</button><button id="print-daily" class="btn secondary">🖨️ طباعة الملخص</button></div>`;
-  const reopen=index=>{if(session.completed&&!confirm("سجل اليوم معتمد. هل تريد فتحه للتعديل؟ سيُسجل ذلك في سجل العمليات."))return;if(session.completed){session.completed=false;logOperation("إعادة فتح تفقد يوم معتمد",`${classLabel(cls)} • ${session.date}`);}navigate("dailyCheckin",{classId:session.classId,date:session.date,index});};
+  const reopen=index=>{if(session.completed&&!confirm("سجل اليوم معتمد. هل تريد فتحه للتعديل؟ سيُسجل ذلك في سجل العمليات."))return;if(session.completed&&!commitAuditedMutation(()=>{const current=state.dailySessions?.[key];if(!current)return false;current.completed=false;current.reopenedAt=new Date().toISOString();return true;},"إعادة فتح تفقد يوم معتمد",`${classLabel(cls)} • ${session.date}`)){toast("تعذر إعادة فتح الجولة؛ بقيت معتمدة");return;}navigate("dailyCheckin",{classId:session.classId,date:session.date,index});};
   document.querySelectorAll("[data-daily-level]").forEach(button=>button.onclick=()=>{
     const level=button.dataset.dailyLevel,members=dailyLevelMembers[level]||[],container=el("daily-level-members");
     container.hidden=false;
@@ -3062,7 +3062,7 @@ function renderDailySummary(session,pupils,cls) {
 
 function sendAbsenceNotice(student,date) {
   if(!student)return;const message=`السلام عليكم، ولي أمر التلميذ ${student.fullName}. نعلمكم بتسجيل غيابه يوم ${fmtDate(date)}. يرجى التواصل مع ${state.settings.schoolName}.`;
-  const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);logOperation("فتح إشعار غياب لولي الأمر",student.fullName);
+  const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`);logOperation("فتح إشعار غياب لولي الأمر","فتح وسيلة تواصل بشأن الغياب");
 }
 
 function generateSmartAlerts(showToast=false,targetState=state,save=true) {
@@ -3669,7 +3669,7 @@ function restoreTrashedStudent(id) {
   if(!safetySnapshot("قبل استعادة التلميذ "+item.student.fullName)){toast("تعذر إنشاء نسخة أمان؛ أُلغيت الاستعادة لحماية البيانات");return false;}
   const next=structuredClone(state);next.students.push(structuredClone(item.student));restoreStudentLinkedRecords(next,item);
   next.trash=next.trash.filter(x=>x.id!==id);
-  if(!commitStudentState(next,"استعادة تلميذ من السلة: "+item.student.fullName)){toast("تعذر حفظ الاستعادة؛ بقيت النسخة في سلة المحذوفات");return false;}
+  if(!commitStudentState(next,"استعادة تلميذ من السلة")){toast("تعذر حفظ الاستعادة؛ بقيت النسخة في سلة المحذوفات");return false;}
   renderDataSafety();return true;
 }
 
