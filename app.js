@@ -4467,7 +4467,14 @@ function closeModal(){el("modal-root").innerHTML="";}
 function printModal(){document.body.classList.add("printing-modal");window.print();setTimeout(()=>document.body.classList.remove("printing-modal"),700);}
 
 document.addEventListener("DOMContentLoaded",()=>{
-  if (window.Android?.printPage) window.print = () => window.Android.printPage();
+  const nativePrint=typeof window.print==="function"?window.print.bind(window):null;
+  window.print=()=>{
+    document.body.classList.toggle("print-color-mono",state.settings.printColorMode==="mono");
+    if(window.Android?.printPage)window.Android.printPage();
+    else if(nativePrint)nativePrint();
+    else throw new Error("خدمة الطباعة غير متاحة في هذا المتصفح");
+    setTimeout(()=>document.body.classList.remove("print-color-mono"),1600);
+  };
   initializeAuthGate();
   if (window.__moalemStorageRecoveryRequired) {
     toast("تنبيه سلامة البيانات: تعذرت قراءة التخزين السابق. لم تُحذف البيانات الأصلية أو تُستبدل. استعد نسخة احتياطية سليمة قبل إجراء أي تعديل.");
