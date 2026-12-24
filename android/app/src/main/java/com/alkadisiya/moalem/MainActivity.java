@@ -652,6 +652,11 @@ public class MainActivity extends FragmentActivity {
         @JavascriptInterface
         public void saveTextFile(String filename, String content) {
             runOnUiThread(() -> {
+                if (pendingFileContent != null) {
+                    Toast.makeText(MainActivity.this,
+                            "توجد عملية حفظ نسخة احتياطية قيد التنفيذ", Toast.LENGTH_LONG).show();
+                    return;
+                }
                 try {
                     if (content == null || content.isEmpty()) {
                         throw new IllegalArgumentException("محتوى النسخة الاحتياطية فارغ");
