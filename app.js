@@ -2539,6 +2539,49 @@ function guardianFromName(name) {
   return parts.length >= 3 ? `${parts[1]} ${parts[2]}` : parts.slice(1).join(" ");
 }
 
+
+function normalizeStudentName(value) {
+  return String(value||"").normalize("NFKC").replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
+}
+function normalizeIraqiPhone(value) {
+  const arabicDigits="٠١٢٣٤٥٦٧٨٩",persianDigits="۰۱۲۳۴۵۶۷۸۹";
+  let digits=String(value||"").replace(/[٠-٩]/g,d=>String(arabicDigits.indexOf(d))).replace(/[۰-۹]/g,d=>String(persianDigits.indexOf(d))).replace(/[^0-9]/g,"");
+  if(digits.startsWith("00964"))digits=digits.slice(5);else if(digits.startsWith("964"))digits=digits.slice(3);
+  if(/^7[0-9]{9}$/.test(digits))digits="0"+digits;
+  return digits;
+}
+function isValidIraqiMobile(value){return /^07[3-9][0-9]{8}$/.test(normalizeIraqiPhone(value));}
+function isValidStudentBirthDate(value){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return false;const date=new Date(String(value)+"T00:00:00");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
+function findStudentDuplicate(candidate,excludeId=""){
+  const name=normalizeStudentName(candidate.fullName),phone=normalizeIraqiPhone(candidate.phone);
+  return (state.students||[]).find(item=>item.id!==excludeId&&item.classId===candidate.classId&&((name&&normalizeStudentName(item.fullName)===name)||(phone&&normalizeIraqiPhone(item.phone)===phone)))||null;
+}
+const STUDENT_LINKED_ARRAYS=["grades","behavior","parentContacts","interventionFeedback","plans","aiPlans","aiToolHistory","notifications","announcements"];
+const STUDENT_LINKED_MAPS=["attendance","homework","curriculumReadingProgress","curriculumLetterProgress","curriculumAnnotations","curriculumOcrPages"];
+function captureStudentLinkedRecords(source,studentId){
+  const records={arrays:{},maps:{}};
+  for(const key of STUDENT_LINKED_ARRAYS){const rows=Array.isArray(source[key])?source[key].filter(item=>item?.studentId===studentId):[];if(rows.length)records.arrays[key]=structuredClone(rows);}
+  for(const key of STUDENT_LINKED_MAPS){const collection=source[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;
+    if(Object.prototype.hasOwnProperty.call(collection,studentId))records.maps[key]={[studentId]:structuredClone(collection[studentId])};
+    else{const nested={};for(const [recordKey,value] of Object.entries(collection))if(value&&typeof value==="object"&&Object.prototype.hasOwnProperty.call(value,studentId))nested[recordKey]=structuredClone(value[studentId]);if(Object.keys(nested).length)records.maps[key]=nested;}
+  }return records;
+}
+function removeStudentLinkedRecords(target,studentId){
+  for(const key of STUDENT_LINKED_ARRAYS)if(Array.isArray(target[key]))target[key]=target[key].filter(item=>item?.studentId!==studentId);
+  for(const key of STUDENT_LINKED_MAPS){const collection=target[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;delete collection[studentId];for(const value of Object.values(collection))if(value&&typeof value==="object")delete value[studentId];}
+}
+function restoreStudentLinkedRecords(target,item){
+  const studentId=item.student.id,records=item.linkedRecords||{arrays:{},maps:{}};
+  for(const [key,rows] of Object.entries(records.arrays||{})){if(!Array.isArray(target[key]))target[key]=[];const existing=new Set(target[key].map(row=>row?.id).filter(Boolean));target[key].push(...rows.filter(row=>!row?.id||!existing.has(row.id)));}
+  for(const [key,entries] of Object.entries(records.maps||{})){target[key]||={};for(const [recordKey,value] of Object.entries(entries||{})){if(recordKey===studentId)target[key][studentId]=structuredClone(value);else{target[key][recordKey]||={};target[key][recordKey][studentId]=structuredClone(value);}}}
+  if(item.grades)target.grades.push(...item.grades);if(item.behavior)target.behavior.push(...item.behavior);if(item.parentContacts)target.parentContacts.push(...item.parentContacts);
+  for(const [key,value] of Object.entries(item.attendance||{})){target.attendance[key]||={};target.attendance[key][studentId]=value;}
+  for(const [key,value] of Object.entries(item.homework||{})){target.homework[key]||={};target.homework[key][studentId]=value;}
+}
+function commitStudentState(nextState,reason){
+  const previous=state;state=nextState;if(!persist()){state=previous;return false;}if(reason)logOperation(reason);return true;
+}
+
 function openStudentForm(student, defaultClassId="") {
   ensurePrimaryClasses();
   const returnRoute=currentRoute;
@@ -2571,15 +2614,28 @@ function openStudentForm(student, defaultClassId="") {
     root.querySelector("#lives-select").onchange=e=>root.querySelector("#lives-field").classList.toggle("hidden",e.target.value!=="لا");
     root.querySelector("#student-form").onsubmit=event=>{
       event.preventDefault(); const fd=new FormData(event.currentTarget); const name=String(fd.get("fullName")||"").trim();
-      if(name.split(/\s+/).length<3){toast("اكتب اسم التلميذ الثلاثي");return;}
-      const duplicate=state.students.find(x=>x.id!==s.id&&x.fullName===name&&x.classId===String(fd.get("classId")));
-      if(duplicate&&!confirm("يوجد تلميذ بالاسم نفسه في الصف. هل تريد المتابعة؟"))return;
-      const now=new Date().toISOString();
-      const item={...s,id:s.id||uid("student"),fullName:name,classId:String(fd.get("classId")),studentNumber:String(fd.get("studentNumber")||""),phone:String(fd.get("phone")||""),guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate:String(fd.get("birthDate")||""),orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
-      if(student)state.students[state.students.findIndex(x=>x.id===s.id)]=item;else state.students.push(item);
-      routeContext.classId=item.classId; logOperation(student?"تعديل تلميذ":"إضافة تلميذ",item.fullName); closeModal(); if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();
+      if(name.split(/\s+/).filter(Boolean).length<3){toast("اكتب اسم التلميذ الثلاثي");return;}
+      const phone=String(fd.get("phone")||"").trim(),birthDate=String(fd.get("birthDate")||"");
+      if(!isValidIraqiMobile(phone)){toast("رقم الهاتف غير صحيح. أدخل رقماً عراقياً مثل 07XXXXXXXXX أو +9647XXXXXXXXX");return;}
+      if(!isValidStudentBirthDate(birthDate)){toast("تاريخ الميلاد غير صحيح");return;}
+      const candidate={fullName:name,classId:String(fd.get("classId")),phone},duplicate=findStudentDuplicate(candidate,s.id||"");
+      if(duplicate&&!confirm("يوجد تلميذ في الصف نفسه بالاسم أو رقم الهاتف ذاته. هل تريد المتابعة؟"))return;
+      const now=new Date().toISOString(),item={...s,id:s.id||uid("student"),fullName:name,classId:candidate.classId,studentNumber:String(fd.get("studentNumber")||""),phone,guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate,orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
+      const next=structuredClone(state);
+      if(student){const index=next.students.findIndex(x=>x.id===s.id);if(index<0){toast("لم يعد سجل التلميذ موجوداً؛ أُلغيت العملية");return;}next.students[index]=item;}else next.students.push(item);
+      if(!commitStudentState(next,student?"تعديل تلميذ: "+item.fullName:"إضافة تلميذ: "+item.fullName)){toast("تعذر حفظ بيانات التلميذ؛ لم تُعتمد العملية");return;}
+      routeContext.classId=item.classId;closeModal();if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();
     };
-    const del=root.querySelector("#delete-student"); if(del)del.onclick=()=>{if(!confirm(`نقل ملف ${s.fullName} إلى سلة المحذوفات؟ يمكن استعادته لاحقاً.`))return;safetySnapshot(`قبل حذف ${s.fullName}`);state.trash.unshift({id:uid("trash"),deletedAt:new Date().toISOString(),student:structuredClone(s),grades:state.grades.filter(x=>x.studentId===s.id),behavior:state.behavior.filter(x=>x.studentId===s.id),parentContacts:state.parentContacts.filter(x=>x.studentId===s.id),attendance:Object.fromEntries(Object.entries(state.attendance).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])])),homework:Object.fromEntries(Object.entries(state.homework).filter(([,v])=>v[s.id]).map(([k,v])=>[k,structuredClone(v[s.id])]))});state.trash=state.trash.slice(0,100);state.students=state.students.filter(x=>x.id!==s.id);state.grades=state.grades.filter(x=>x.studentId!==s.id);state.behavior=state.behavior.filter(x=>x.studentId!==s.id);state.parentContacts=state.parentContacts.filter(x=>x.studentId!==s.id);Object.values(state.attendance).forEach(v=>delete v[s.id]);Object.values(state.homework).forEach(v=>delete v[s.id]);logOperation("نقل تلميذ إلى سلة المحذوفات",s.fullName);closeModal();if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();};
+    const del=root.querySelector("#delete-student"); if(del)del.onclick=()=>{
+      if(!confirm(`نقل ملف ${s.fullName} إلى سلة المحذوفات؟ يمكن استعادته لاحقاً.`))return;
+      if(!safetySnapshot(`قبل حذف ${s.fullName}`)){toast("تعذر إنشاء نسخة أمان؛ أُلغي الحذف لحماية بيانات التلميذ");return;}
+      const next=structuredClone(state),studentRecord=next.students.find(x=>x.id===s.id);
+      if(!studentRecord){toast("سجل التلميذ غير موجود؛ أُلغي الحذف");return;}
+      next.trash||=[];next.trash.unshift({id:uid("trash"),deletedAt:new Date().toISOString(),student:structuredClone(studentRecord),linkedRecords:captureStudentLinkedRecords(next,s.id)});
+      removeStudentLinkedRecords(next,s.id);next.students=next.students.filter(x=>x.id!==s.id);
+      if(!commitStudentState(next,"نقل تلميذ إلى سلة المحذوفات: "+s.fullName)){toast("تعذر حفظ الحذف؛ بقيت بيانات التلميذ دون تغيير");return;}
+      closeModal();if(returnRoute==="studentRecordsManagement")renderStudentRecordsManagement();else renderClasses();
+    };
   });
 }
 
@@ -2904,24 +2960,37 @@ function renderImportStudents() {
   el("main-content").innerHTML=`${renderHeader("استيراد التلاميذ",`${classLabel(cls)} • إدخال جماعي مع كشف التكرار`)}
     <div class="toolbar"><button class="btn secondary" id="back-import">→ العودة إلى الصف</button></div>
     <section class="card"><div class="field"><label>الصق الأسماء — كل تلميذ في سطر</label><textarea id="import-text" placeholder="الاسم الثلاثي، رقم الهاتف، اسم ولي الأمر، تاريخ الميلاد، ملاحظات"></textarea></div><div class="form-actions"><button id="parse-import" class="btn primary">معاينة الأسماء</button><button id="native-spreadsheet" class="btn secondary ${window.Android?.pickStudentSpreadsheet?"":"hidden"}">اختيار Excel أو CSV</button><label class="btn secondary ${window.Android?.pickStudentSpreadsheet?"hidden":""}">اختيار CSV<input id="import-file" type="file" accept=".csv,.txt,text/csv" class="hidden"></label></div><p class="hint">على الهاتف يقرأ التطبيق ملف Excel بصيغة XLSX أو CSV مباشرة. ترتيب الأعمدة: الاسم، الهاتف، ولي الأمر، الميلاد، الملاحظات.</p></section>
-    ${rows.length?`<section class="card" style="margin-top:14px"><h2>المعاينة (${rows.length})</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>ولي الأمر</th><th>الحالة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.fullName)}</td><td>${escapeHTML(r.phone)}</td><td>${escapeHTML(r.guardianName)}</td><td><span class="pill ${r.valid&&!r.duplicate?"success":"danger"}">${r.duplicate?"مكرر":r.valid?"جاهز":"الاسم غير ثلاثي"}</span></td></tr>`).join("")}</tbody></table></div><button id="confirm-import" class="btn success" style="margin-top:12px">إضافة الأسماء السليمة</button></section>`:""}`;
+    ${rows.length?`<section class="card" style="margin-top:14px"><h2>المعاينة (${rows.length})</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>ولي الأمر</th><th>الحالة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.fullName)}</td><td>${escapeHTML(r.phone)}</td><td>${escapeHTML(r.guardianName)}</td><td><span class="pill ${r.valid&&!r.duplicate?"success":"danger"}">${r.errors?.length?escapeHTML(r.errors.join("، ")):"جاهز"}</span></td></tr>`).join("")}</tbody></table></div><p class="hint">${rows.some(r=>!r.valid||r.duplicate)?"لن تتم إضافة أي تلميذ قبل تصحيح جميع الصفوف غير الصالحة أو المكررة.":"جميع الصفوف اجتازت التحقق ويمكن إضافتها دفعة واحدة."}</p><button id="confirm-import" class="btn success" style="margin-top:12px" ${rows.some(r=>!r.valid||r.duplicate)?"disabled":""}>إضافة جميع الأسماء</button></section>`:""}`;
   el("back-import").onclick=()=>navigate("classes",{classId});
   const process=text=>{routeContext.importRows=parseStudentImport(text,classId);renderImportStudents();};
   el("parse-import").onclick=()=>process(el("import-text").value);el("import-file").onchange=e=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>process(String(reader.result||""));reader.readAsText(file,"UTF-8");};
   el("native-spreadsheet").onclick=()=>window.Android.pickStudentSpreadsheet();
-  el("confirm-import")?.addEventListener("click",()=>{const ready=rows.filter(r=>r.valid&&!r.duplicate);if(!ready.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString();ready.forEach(r=>state.students.push({...r,id:uid("student"),classId,orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",createdAt:now,updatedAt:now}));logOperation("استيراد تلاميذ",`${ready.length} تلميذاً إلى ${classLabel(cls)}`);toast(`تمت إضافة ${ready.length} تلميذاً`);navigate("classes",{classId});});
+  el("confirm-import")?.addEventListener("click",()=>{if(rows.some(r=>!r.valid||r.duplicate)){toast("الاستيراد متوقف: عالج جميع الأخطاء والتكرارات أولاً");return;}if(!rows.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString(),next=structuredClone(state);for(const row of rows)next.students.push({...row,id:uid("student"),classId,orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",createdAt:now,updatedAt:now});if(!commitStudentState(next,`استيراد تلاميذ: ${rows.length} إلى ${classLabel(cls)}`)){toast("تعذر حفظ الاستيراد؛ لم تتم إضافة أي تلميذ");return;}toast(`تمت إضافة ${rows.length} تلميذاً`);navigate("classes",{classId});});
 }
 
 window.__spreadsheetImportResult=(encoded,error)=>{if(error){toast(error);return;}try{routeContext.importRows=parseStudentImport(new TextDecoder().decode(base64ToBytes(encoded)),routeContext.classId);renderImportStudents();}catch{toast("تعذر تحليل الملف");}};
 
 function parseStudentImport(text,classId) {
   const lines=String(text||"").replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  const normalized=value=>String(value||"").trim().replace(/\s+/g," ");
-  return lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",";const parts=splitDelimitedLine(line,delimiter).map(normalized),fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، ");const duplicate=state.students.some(s=>s.classId===classId&&(normalized(s.fullName)===fullName||(phone&&String(s.phone).replace(/\D/g,"")===phone.replace(/\D/g,""))));return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:fullName.split(/\s+/).length>=3,duplicate};});
+  const rows=lines.filter((line,i)=>!(i===0&&/الاسم|اسم التلميذ/.test(line))).map(line=>{
+    const delimiter=line.includes("\t")?"\t":line.includes(";")?";":",",parts=splitDelimitedLine(line,delimiter).map(value=>String(value||"").trim().replace(/\s+/g," "));
+    const fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، "),errors=[];
+    if(normalizeStudentName(fullName).split(" ").filter(Boolean).length<3)errors.push("الاسم ليس ثلاثياً");
+    if(!isValidIraqiMobile(phone))errors.push("رقم الهاتف غير صحيح");
+    if(!isValidStudentBirthDate(birthDate))errors.push("تاريخ الميلاد غير صحيح");
+    return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:errors.length===0,errors,duplicate:false};
+  });
+  const seenNames=new Set(),seenPhones=new Set();
+  for(const row of rows){const nameKey=normalizeStudentName(row.fullName),phoneKey=normalizeIraqiPhone(row.phone);
+    const exists=(state.students||[]).some(student=>student.classId===classId&&((nameKey&&normalizeStudentName(student.fullName)===nameKey)||(phoneKey&&normalizeIraqiPhone(student.phone)===phoneKey)));
+    row.duplicate=!!(exists||(nameKey&&seenNames.has(nameKey))||(phoneKey&&seenPhones.has(phoneKey)));
+    if(row.duplicate)row.errors.push("مكرر بالاسم أو الهاتف");if(nameKey)seenNames.add(nameKey);if(phoneKey)seenPhones.add(phoneKey);
+  }
+  return rows;
 }
-
 function normalizeImportedDate(value){if(!/^\d{4,5}$/.test(value))return value;const date=new Date(Date.UTC(1899,11,30)+Number(value)*86400000);return `${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,"0")}-${String(date.getUTCDate()).padStart(2,"0")}`;}
-function normalizeImportedPhone(value){let phone=String(value||"").trim();if(/[eE][+-]?\d+/.test(phone))phone=String(Math.round(Number(phone)));phone=phone.replace(/\.0+$/,"");if(/^7\d{9}$/.test(phone))phone=`0${phone}`;return phone;}
+function normalizeImportedPhone(value){let phone=String(value||"").trim();if(/[eE][+-]?\d+/.test(phone))phone=String(Math.round(Number(phone)));phone=phone.replace(/\.0+$/,"");return normalizeIraqiPhone(phone);}
+
 function splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(value);value="";}else value+=ch;}out.push(value);return out;}
 
 function numberToArabicWords(score) {
@@ -3331,7 +3400,13 @@ function restoreSafetySnapshot(snapshot) {
 }
 
 function restoreTrashedStudent(id) {
-  const item=byId(state.trash,id);if(!item)return;if(state.students.some(s=>s.id===item.student.id)){toast("التلميذ موجود بالفعل");return;}state.students.push(item.student);state.grades.push(...item.grades);state.behavior.push(...item.behavior);state.parentContacts.push(...item.parentContacts);for(const [key,value] of Object.entries(item.attendance)){state.attendance[key]||={};state.attendance[key][item.student.id]=value;}for(const [key,value] of Object.entries(item.homework)){state.homework[key]||={};state.homework[key][item.student.id]=value;}state.trash=state.trash.filter(x=>x.id!==id);logOperation("استعادة تلميذ من السلة",item.student.fullName);renderDataSafety();
+  const item=byId(state.trash,id);if(!item)return false;
+  if(state.students.some(s=>s.id===item.student.id)){toast("التلميذ موجود بالفعل");return false;}
+  if(!safetySnapshot("قبل استعادة التلميذ "+item.student.fullName)){toast("تعذر إنشاء نسخة أمان؛ أُلغيت الاستعادة لحماية البيانات");return false;}
+  const next=structuredClone(state);next.students.push(structuredClone(item.student));restoreStudentLinkedRecords(next,item);
+  next.trash=next.trash.filter(x=>x.id!==id);
+  if(!commitStudentState(next,"استعادة تلميذ من السلة: "+item.student.fullName)){toast("تعذر حفظ الاستعادة؛ بقيت النسخة في سلة المحذوفات");return false;}
+  renderDataSafety();return true;
 }
 
 
