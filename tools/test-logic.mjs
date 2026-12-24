@@ -665,3 +665,9 @@ for (const token of ["function buildDocx(", "word/document.xml", "word/styles.xm
 for (const token of ['id="export-xlsx"', 'id="export-docx"', "exportUnifiedReport('xlsx',type,content,title)", "exportUnifiedReport('docx',type,content,title)", "buildXlsx(sheets)", "buildDocx({"]) {
   if (!applicationJS.includes(token)) throw new Error("مركز معاينة التقرير لا يربط تصدير Excel وWord: " + token);
 }
+for (const token of ["function renderReportImage(", "canvas.toBlob", "image/jpeg"]) {
+  if (!reportFormatsJS.includes(token)) throw new Error("مولّد الصور لا ينشئ صورة تقرير فعلية: " + token);
+}
+for (const token of ['id="export-png"', 'id="export-jpeg"', "exportUnifiedReport('png',type,content,title)", "exportUnifiedReport('jpeg',type,content,title)", "renderReportImage({"]) {
+  if (!applicationJS.includes(token)) throw new Error("مركز التقارير لا يربط تصدير صور PNG/JPEG: " + token);
+}
