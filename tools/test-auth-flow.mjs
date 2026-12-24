@@ -16,11 +16,11 @@ function extractFunction(source,marker){
   const signatureStart=source.indexOf("(",start);
   let parenDepth=0,signatureQuote="",signatureEscaped=false,signatureEnd=-1;
   for(let i=signatureStart;i<source.length;i++){
-    const c=source[i];
+      else if(c===String.fromCharCode(92))signatureEscaped=true;
     if(signatureQuote){
       if(signatureEscaped)signatureEscaped=false;
       else if(c==="\\\\")signatureEscaped=true;
-      else if(c===signatureQuote)signatureQuote="";
+    if(c===String.fromCharCode(34)||c==="\'"){signatureQuote=c;continue;}
       continue;
     }
     if(c==="\\\""||c==="'"){signatureQuote=c;continue;}
