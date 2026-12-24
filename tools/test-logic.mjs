@@ -341,7 +341,7 @@ const extractActivityFunction=(source,marker)=>{const start=source.indexOf(marke
 const activityHarness={
   state:{operations:Array.from({length:1500},(_,i)=>({id:"op-"+i})),notifications:Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}))},
   persistResult:true,persist(){if(!activityHarness.persistResult)return false;activityHarness.durableActivityState=JSON.stringify(activityHarness.state);return true;},localStorage:{getItem:()=>activityHarness.durableActivityState||null},activeDbKey:"activity-test",durableActivityState:"",auditWriteFailurePending:false,setTimeout:()=>{},uid:prefix=>prefix+"_new",
-  refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},badgeRefreshes:0,Date
+  refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},toast(message){activityHarness.lastToast=message;},badgeRefreshes:0,Date
 };
 vm.createContext(activityHarness);
 vm.runInContext(extractActivityFunction(applicationJS,"function sanitizeAuditText("),activityHarness);
@@ -404,6 +404,10 @@ const firstNotification=activityHarness.state.notifications[0],firstPersistCalls
 assert.equal(activityHarness.notify("تنبيه اختبار","رسالة اختبار"),true,"A duplicate notification inside the deduplication window should be treated as already present");
 assert.equal(activityHarness.state.notifications.length,1,"Duplicate notifications must not be added");
 assert.equal(activityHarness.persistCalls,firstPersistCalls,"A duplicate notification must not trigger another persistence write");
+activityHarness.auditWriteFailurePending=true;
+assert.equal(activityHarness.notify("نجاح زائف","لا ينبغي عرضه"),false,"A pending audit failure must suppress a subsequent success notification");
+assert.equal(activityHarness.lastToast,"تعذر حفظ العملية؛ أُعيدت البيانات إلى آخر حالة محفوظة.","The user must receive the rollback explanation instead of false success feedback");
+assert.equal(activityHarness.state.notifications.length,1,"A suppressed success notification must not create a notification record");
 const stableNotificationState=activityHarness.state;
 activityHarness.persistResult=false;
 assert.equal(activityHarness.notify("تنبيه فاشل","لا يحفظ"),false,"A notification must report a failed persistence attempt");
