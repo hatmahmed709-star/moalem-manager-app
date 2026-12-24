@@ -242,7 +242,17 @@ const corruptStorageRestoreCheck=await vm.runInContext(`(async()=>{
   const result={student:state.students[0]?.id,backups,persisted,cleared:window.__moalemStorageRecoveryRequired===false,confirmation,selectionCleared:event.target.value===""};
   state=originalState;window.__moalemStorageRecoveryRequired=false;
   if(result.student!=="corrupt-restore-1"||backups!==0||persisted!==1||!result.cleared||!result.confirmation.includes("دون تعديل")||!result.selectionCleared)throw new Error("يجب استعادة التخزين التالف دون إنشاء نسخة أمان زائفة أو الكتابة فوق المصدر قبل التحقق");
-  return {restored:true,safetyExportSkipped:true,explicitRecoveryWrite:true,originalDataDisclosure:true};
+  const beforeFailedRestore=state;
+  window.__moalemStorageRecoveryRequired=true;
+  let failureMessage="";
+  toast=message=>{failureMessage=message;};
+  persist=()=>false;
+  const failedEvent={target:{files:[file],value:"selected"}};
+  await importBackup(failedEvent);
+  const writeFailurePreservedState=state===beforeFailedRestore&&window.__moalemStorageRecoveryRequired===true&&failedEvent.target.value===""&&failureMessage.includes("تعذرت الاستعادة");
+  state=originalState;window.__moalemStorageRecoveryRequired=false;
+  if(!writeFailurePreservedState)throw new Error("فشل كتابة الاستعادة يجب أن يعيد حالة الذاكرة ويبقي وضع الاسترداد فعالاً");
+  return {restored:true,safetyExportSkipped:true,explicitRecoveryWrite:true,originalDataDisclosure:true,writeFailureRollback:true};
 })()`,context);
 if(!corruptStorageRestoreCheck.restored||!corruptStorageRestoreCheck.safetyExportSkipped||!corruptStorageRestoreCheck.explicitRecoveryWrite||!corruptStorageRestoreCheck.originalDataDisclosure)throw new Error("اختبار استعادة التخزين التالف");
 
