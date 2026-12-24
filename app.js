@@ -3001,29 +3001,33 @@ function renderDailyCheckin() {
 
 function saveDailyInspection({session,pupils,index,student,cls,subject,status,score,skill,notebookCompleted,activityCompleted,behavior,note}) {
   const date=session.date,classId=session.classId,key=dailySessionKey(date,classId),now=new Date().toISOString();
-  state.attendance[`${date}|${classId}`] ||= {};
-  state.attendance[`${date}|${classId}`][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
-  const isAvailable=["حاضر","متأخر"].includes(status);
-  const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(item=>item.key===gradeKeyValue);
-  const result=calculateDailyInspectionScore({dailyScore:score??0,notebookRequired:session.notebookRequired,activityRequired:session.activityRequired,notebookCompleted:isAvailable&&notebookCompleted,activityCompleted:isAvailable&&activityCompleted,attendanceStatus:status});
-  const assessed=isAvailable&&Number.isFinite(score)&&score!==null;
-  if(assessed){
-    const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score:result.totalDaily,maxScore:9,baseScore:result.dailyScore,availableDailyScore:result.availableDailyScore,notebookScore:result.notebookScore,activityScore:result.activityScore,attendanceScore:result.attendanceScore,skill,updatedAt:now,source:"التفقد اليومي"};
-    if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);
-  }else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
-  const homeworkKey=`${date}|${classId}|${subject}`;state.homework ||= {};state.homework[homeworkKey] ||= {};
-  state.homework[homeworkKey][student.id]={notebook:!!(isAvailable&&session.notebookRequired&&notebookCompleted),workbook:!!(isAvailable&&session.activityRequired&&activityCompleted),notebookRequired:!!session.notebookRequired,activityRequired:!!session.activityRequired,status:!isAvailable?"غائب":(session.notebookRequired||session.activityRequired)?(notebookCompleted||activityCompleted?"تمت المتابعة":"لم ينجز"): "لا يوجد واجب",note,updatedAt:now,source:"التفقد اليومي"};
-  const sourceKey=`${key}|${student.id}`;state.behavior=state.behavior.filter(item=>item.sourceKey!==sourceKey);
-  if(isAvailable&&session.behaviorEnabled&&behavior&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:0,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
-  session.records ||= {};
-  session.records[student.id]={status,score:assessed?result.totalDaily:null,dailyTotal:assessed?result.totalDaily:null,dailyBaseScore:assessed?result.dailyScore:null,availableDailyScore:result.availableDailyScore,notebookRequired:!!session.notebookRequired,activityRequired:!!session.activityRequired,notebookCompleted:!!(isAvailable&&notebookCompleted),activityCompleted:!!(isAvailable&&activityCompleted),notebookScore:result.notebookScore,activityScore:result.activityScore,homeworkScore:result.homeworkScore,attendanceScore:result.attendanceScore,skill:isAvailable?skill:"غير مُقيّم",behavior:isAvailable&&session.behaviorEnabled?behavior:"غير مُقيّم",note,updatedAt:now};
-  session.cursor=index+1;session.completed=false;session.updatedAt=now;
-  state.operations.unshift({id:uid("op"),at:now,action:"تفقد تلميذ",details:`${student.fullName}: ${status}${assessed?`، تقييم يومي ${result.totalDaily}/9`:"، غير مُقيّم"} • حضور ${result.attendanceScore}/1`});state.operations=state.operations.slice(0,1500);persist();
-  navigator.vibrate?.(35);
-  if(status==="غائب"||status==="غائب بعذر"){const marker=`daily-absence:${student.id}:${date}`;if(!state.notifications.some(item=>item.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:`تم تسجيل غياب ${student.fullName}. يمكن إبلاغ ولي الأمر من ملخص الجولة.`,kind:"warning",read:false});persist();}}
+  const allowedStatuses=["حاضر","غائب","غائب بعذر","إجازة","استئذان","متأخر","مريض"];
+  if(!allowedStatuses.includes(status)){toast("حالة الحضور غير معروفة؛ لم يتم الحفظ");return false;}
+  const saved=commitAuditedMutation(()=>{
+    const currentSession=state.dailySessions?.[key];if(!currentSession)return false;
+    state.attendance||={};state.attendance[date+"|"+classId]||={};
+    state.attendance[date+"|"+classId][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
+    const isAvailable=["حاضر","متأخر"].includes(status);
+    const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(item=>item.key===gradeKeyValue);
+    const result=calculateDailyInspectionScore({dailyScore:score??0,notebookRequired:currentSession.notebookRequired,activityRequired:currentSession.activityRequired,notebookCompleted:isAvailable&&notebookCompleted,activityCompleted:isAvailable&&activityCompleted,attendanceStatus:status});
+    const assessed=isAvailable&&score!==null&&score!==undefined&&Number.isFinite(Number(score));
+    if(assessed){if(Number(score)<0||Number(score)>result.availableDailyScore)return false;const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score:result.totalDaily,maxScore:9,baseScore:result.dailyScore,availableDailyScore:result.availableDailyScore,notebookScore:result.notebookScore,activityScore:result.activityScore,attendanceScore:result.attendanceScore,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}
+    else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
+    const homeworkKey=date+"|"+classId+"|"+subject;state.homework||={};state.homework[homeworkKey]||={};
+    state.homework[homeworkKey][student.id]={notebook:!!(isAvailable&&currentSession.notebookRequired&&notebookCompleted),workbook:!!(isAvailable&&currentSession.activityRequired&&activityCompleted),notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,status:!isAvailable?"غائب":(currentSession.notebookRequired||currentSession.activityRequired)?(notebookCompleted||activityCompleted?"تمت المتابعة":"لم ينجز"):"لا يوجد واجب",note,updatedAt:now,source:"التفقد اليومي"};
+    const sourceKey=key+"|"+student.id;state.behavior=state.behavior.filter(item=>item.sourceKey!==sourceKey);
+    if(isAvailable&&currentSession.behaviorEnabled&&behavior&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:0,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
+    currentSession.records||={};
+    currentSession.records[student.id]={status,score:assessed?result.totalDaily:null,dailyTotal:assessed?result.totalDaily:null,dailyBaseScore:assessed?result.dailyScore:null,availableDailyScore:result.availableDailyScore,notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,notebookCompleted:!!(isAvailable&&notebookCompleted),activityCompleted:!!(isAvailable&&activityCompleted),notebookScore:result.notebookScore,activityScore:result.activityScore,homeworkScore:result.homeworkScore,attendanceScore:result.attendanceScore,skill:isAvailable?skill:"غير مُقيّم",behavior:isAvailable&&currentSession.behaviorEnabled?behavior:"غير مُقيّم",note,updatedAt:now};
+    currentSession.cursor=index+1;currentSession.completed=false;currentSession.updatedAt=now;
+    if(status==="غائب"||status==="غائب بعذر"){state.notifications||=[];const marker="daily-absence:"+student.id+":"+date;if(!state.notifications.some(item=>item.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:"تم تسجيل غياب "+student.fullName+". يمكن إبلاغ ولي الأمر من ملخص الجولة.",kind:"warning",read:false});state.notifications=state.notifications.slice(0,300);}}
+    return true;
+  },"تفقد تلميذ",classLabel(cls)+" • "+date+" • "+status+(score===null?" • غير مُقيّم":" • تقييم مسجل"));
+  if(!saved){toast("تعذر حفظ التفقد؛ لم تُعتمد أي من التغييرات");return false;}
+  refreshBadge();navigator.vibrate?.(35);
   if(index+1>=pupils.length)navigate("dailyCheckin",{classId,date,summary:true});else navigate("dailyCheckin",{classId,date,index:index+1});
+  return true;
 }
-
 function renderDailySummary(session,pupils,cls) {
   const records=session.records||{},values=Object.values(records),counts=values.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{}),missing=pupils.filter(student=>!records[student.id]);
   const scored=values.map(record=>record.dailyTotal??record.score).filter(Number.isFinite),averageScore=average(scored);
