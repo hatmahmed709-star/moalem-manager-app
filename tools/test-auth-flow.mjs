@@ -413,4 +413,44 @@ const offlineNavigation=await dispatchFetch({method:"GET",url:"https://moalem.te
 assert.equal(offlineNavigation.status,200,"An offline navigation must fall back to the cached application shell");
 assert.match(await offlineNavigation.text(),/cached shell/,"The navigation fallback must return the cached index document");
 
+
+assert(cloudSource.includes("if (isRetryableAuthError(error)) scheduleSyncRetry(startingUserId);"),"A transient getSession failure must schedule a retry for the still-active account");
+assert(cloudSource.includes("const latestSession = await currentSession();")&&cloudSource.includes("await window.MoalemApp.putCurriculumFile(id, data, session.user.id);"),"Downloaded curriculum files must revalidate the account and persist under the authenticated owner");
+
+function createEnsureCurriculumSandbox({switchDuringDownload=false}={}){
+  let activeUserId="account-A",putCalls=[];
+  const sessionFor=()=>({user:{id:activeUserId}});
+  const values=new Map();
+  const sandbox={
+    activeUserId,
+    navigator:{onLine:true},
+    async currentSession(){return sessionFor();},
+    window:{MoalemApp:{
+      async getCurriculumFile(){return null;},
+      async putCurriculumFile(id,data,ownerId){putCalls.push({id,data,ownerId});}
+    }},
+    getClient(){return {storage:{from(){return {async download(){if(switchDuringDownload)activeUserId="account-B";return {data:{size:12},error:null};}};}};}},
+    userKey:(prefix,id)=>prefix+id,
+    localState:()=>({curriculumDocuments:[{id:"book-1",sizeBytes:12,uploadedAt:"2026-12-24"}]}),
+    localStorage:{
+      getItem(key){return values.has(key)?values.get(key):null;},
+      setItem(key,value){values.set(key,String(value));}
+    },
+    get putCalls(){return putCalls;},
+    set activeUserId(value){activeUserId=value;},
+    get activeUserId(){return activeUserId;}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(cloudSource,"async function ensureCurriculumFile("),sandbox);
+  return sandbox;
+}
+const downloadSandbox=createEnsureCurriculumSandbox();
+const downloaded=await downloadSandbox.ensureCurriculumFile("book-1");
+assert.equal(downloaded.size,12,"A downloaded curriculum book must be returned to the requesting view");
+assert.equal(downloadSandbox.putCalls.length,1,"A successful download must be cached once");
+assert.equal(downloadSandbox.putCalls[0].ownerId,"account-A","A downloaded book must be stored in the original authenticated account namespace");
+const switchedDownloadSandbox=createEnsureCurriculumSandbox({switchDuringDownload:true});
+await assert.rejects(switchedDownloadSandbox.ensureCurriculumFile("book-1"),/تغير الحساب أثناء تنزيل الكتاب/,"A download finishing after an account switch must be discarded");
+assert.equal(switchedDownloadSandbox.putCalls.length,0,"A stale account download must never be written into local storage");
+
 console.log("Auth-flow tests passed: Google authentication/progress, proactive token refresh, offline local queue, offline/online recovery, bounded retry backoff, account-switch retry isolation, safe first-account restoration, and per-account curriculum file isolation, offline reload persistence, and service-worker offline fallback.");
