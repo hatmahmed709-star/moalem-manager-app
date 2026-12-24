@@ -15,6 +15,7 @@
   const AUTH_STORAGE_KEY = "moalem_supabase_auth_v1";
 
   let client = null;
+  let nativeGoogleSignInPromise = null;
   let syncTimer = null;
   let activeUserId = null;
   let syncing = false;
@@ -159,22 +160,50 @@
     return null;
   }
 
-  async function signInWithGoogle() {
+  function signInWithGoogle() {
     if (window.Android && typeof window.Android.signInWithGoogle === "function") {
-      window.Android.signInWithGoogle();
-      return;
+      if (nativeGoogleSignInPromise) return nativeGoogleSignInPromise;
+      const pending = new Promise((resolve, reject) => {
+        let settled = false;
+        const cleanup = () => {
+          clearTimeout(timeoutId);
+          window.removeEventListener("moalem-native-google-signed-in", onSuccess);
+          window.removeEventListener("moalem-auth-error", onError);
+        };
+        const finish = (error, user) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (error) reject(error);
+          else resolve(user || null);
+        };
+        const onSuccess = event => finish(null, event.detail?.user || null);
+        const onError = event => finish(new Error(event.detail?.message || "تعذر تسجيل الدخول بحساب Google."));
+        const timeoutId = setTimeout(() => finish(new Error("انتهت مهلة تسجيل الدخول بواسطة Google. أعد المحاولة.")), 120000);
+        window.addEventListener("moalem-native-google-signed-in", onSuccess);
+        window.addEventListener("moalem-auth-error", onError);
+        try { window.Android.signInWithGoogle(); }
+        catch (error) { finish(error); }
+      });
+      nativeGoogleSignInPromise = pending.finally(() => {
+        nativeGoogleSignInPromise = null;
+      });
+      return nativeGoogleSignInPromise;
     }
-    const { data, error } = await getClient().auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: REDIRECT_URL,
-        skipBrowserRedirect: true,
-        queryParams: { prompt: "select_account" }
-      }
-    });
-    if (error) throw error;
-    if (!data || !data.url) throw new Error("لم يُنشئ مزود Google رابط تسجيل الدخول.");
-    window.location.href = data.url;
+    return (async () => {
+      const { data, error } = await getClient().auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: REDIRECT_URL,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: "select_account" }
+        }
+      });
+      if (error) throw error;
+      if (!data || !data.url) throw new Error("لم يُنشئ مزود Google رابط تسجيل الدخول.");
+      window.location.href = data.url;
+      return data;
+    })();
   }
 
   function logNativeGoogleStage(detail) {
