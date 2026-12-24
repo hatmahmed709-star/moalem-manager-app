@@ -250,19 +250,20 @@ assert.equal(offlineRetrySandbox.timers.size,0,"Offline state must not create a 
 
 const pendingValues=new Map();let pendingStatus=null;
 const pendingSandbox={
-  activeUserId:"user-A",navigator:{onLine:false},syncTimer:null,
+  activeUserId:"user-A",navigator:{onLine:false},syncTimer:null,syncRetryTimer:null,syncRetryAttempt:2,
   PENDING_PREFIX:"moalem_sync_pending_v1_",PENDING_VERSION_KEY:"moalem_sync_pending_version_v1_",
   localStorage:{getItem:key=>pendingValues.has(key)?pendingValues.get(key):null,setItem:(key,value)=>pendingValues.set(key,String(value))},
-  userKey:(prefix,id)=>prefix+id,emitStatus:status=>{pendingStatus=status;},clearSyncRetry(){pendingSandbox.retryCleared++;},retryCleared:0,
+  userKey:(prefix,id)=>prefix+id,emitStatus:status=>{pendingStatus=status;},
   setTimeout(){return 1;},clearTimeout(){},syncNow(){}
 };
 vm.createContext(pendingSandbox);
+vm.runInContext(extractFunction(cloudSource,"function clearSyncRetry("),pendingSandbox);
 vm.runInContext(extractFunction(cloudSource,"function markPending()"),pendingSandbox);
 pendingSandbox.markPending();
 assert.equal(pendingValues.get("moalem_sync_pending_version_v1_user-A"),"1","An offline edit must increment the local pending generation");
 assert.equal(pendingValues.get("moalem_sync_pending_v1_user-A"),"1","An offline edit must remain queued for later synchronization");
 assert.match(pendingStatus.state,/محفوظ محلياً — بانتظار الإنترنت/,"An offline edit must immediately report local-only persistence");
-assert.equal(pendingSandbox.retryCleared,1,"A fresh edit must cancel stale backoff and use the short local-change debounce");
+assert.equal(pendingSandbox.syncRetryAttempt,0,"A fresh edit must reset stale retry backoff and use the short local-change debounce");
 
 assert(cloudSource.includes('window.addEventListener("offline"')&&cloudSource.includes("غير متصل بالإنترنت — البيانات محفوظة على الجهاز"),"The application must explicitly publish its offline state");
 assert(cloudSource.includes('window.addEventListener("online"')&&cloudSource.includes("عاد الاتصال — جارٍ استئناف المزامنة"),"The application must resume synchronization when connectivity returns");
