@@ -1895,14 +1895,14 @@ async function openStoredCurriculum(id) {
 
 async function deleteCurriculumDocument(id,confirmed=false) {
   const item=byId(state.curriculumDocuments,id)||byId(state.curriculumArchive,id);if(!item||(!confirmed&&!confirm(`حذف ${item.title} من قائمة التطبيق؟`)))return false;
-  const snapshot=structuredClone(item);
+  const snapshot=structuredClone(item),wasArchived=!!byId(state.curriculumArchive,id);
   const removed=commitAuditedMutation(()=>{state.curriculumDocuments=(state.curriculumDocuments||[]).filter(value=>value.id!==id);state.curriculumArchive=(state.curriculumArchive||[]).filter(value=>value.id!==id);state.curriculumAnnotations||={};delete state.curriculumAnnotations[id];state.curriculumOcrPages||={};delete state.curriculumOcrPages[id];state.curriculumReadingProgress||={};delete state.curriculumReadingProgress[id];return true;},"حذف كتاب منهجي",snapshot.title);
   if(!removed){toast("تعذر حفظ حذف الكتاب؛ بقي في المكتبة دون تغيير");return false;}
   let remoteDeleted=!snapshot.serverDocumentId;
   try{if(snapshot.serverDocumentId&&backendIsConnected()){await backendRequest(`/api/v1/curriculum/documents/${snapshot.serverDocumentId}`,{method:"DELETE"});remoteDeleted=true;}}catch(error){console.warn("Remote curriculum deletion will be retried.",error);}
   try{await removeCurriculumFile(id);}catch(error){
     const restoreItem={...snapshot,status:remoteDeleted?"LOCAL_READY":snapshot.status,serverDocumentId:remoteDeleted?"":snapshot.serverDocumentId,error:"تعذر حذف الملف المحلي: "+error.message};
-    const restored=commitAuditedMutation(()=>{state.curriculumDocuments.unshift(restoreItem);return true;},"استعادة سجل كتاب بعد فشل حذف الملف",snapshot.title);
+    const restored=commitAuditedMutation(()=>{if(wasArchived)state.curriculumArchive.unshift({...restoreItem,archivedAt:snapshot.archivedAt||new Date().toISOString()});else state.curriculumDocuments.unshift(restoreItem);return true;},"استعادة سجل كتاب بعد فشل حذف الملف",snapshot.title);
     toast(restored?"تعذر حذف ملف الكتاب؛ أُعيد سجل الكتاب إلى المكتبة":"تعذر حذف الملف وإعادة سجل الكتاب؛ راجع النسخة الاحتياطية");if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();return false;
   }
   try{await window.MoalemCloud?.queueCurriculumFileDeletion(id);}catch(error){toast("حُذف الكتاب محلياً، لكن تعذر تجهيز حذف النسخة السحابية؛ تحقق من المزامنة.");console.warn("Curriculum cloud deletion queue failed.",error);}
