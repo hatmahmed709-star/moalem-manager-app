@@ -466,4 +466,33 @@ assert.equal(importFlowHarness.state.operations[0].action,"استعادة نسخ
 assert.equal(importFlowHarness.navigations,1,"Successful restore must navigate to the home screen");
 assert.equal(successfulEvent.target.value,"","Import file input must reset after success");
 
+// Account changes during any asynchronous import stage must cancel before commit.
+importFlowHarness.activeAccountId="account-A";
+importFlowHarness.activeDbKey="db-account-A";
+importFlowHarness.confirm=()=>{importFlowHarness.confirmCalls=(importFlowHarness.confirmCalls||0)+1;return true;};
+importFlowHarness.exportBackup=async()=>{importFlowHarness.exportCalls=(importFlowHarness.exportCalls||0)+1;return true;};
+const beforeReadRace=importFlowHarness.state;
+const readRaceEvent={target:{files:[{size:10,name:"account-a.json",text:async()=>{importFlowHarness.activeAccountId="account-B";importFlowHarness.activeDbKey="db-account-B";return JSON.stringify(flowPayload);}}],value:"selected"}};
+await importFlowHarness.importBackup(readRaceEvent);
+assert.equal(importFlowHarness.state,beforeReadRace,"Account switch while reading a backup must not commit into the new account");
+assert.equal(importFlowHarness.confirmCalls||0,0,"Account switch during file read must stop before confirmation");
+assert.equal(importFlowHarness.exportCalls||0,0,"Account switch during file read must stop before creating a safety export");
+assert.match(importFlowHarness.lastToast,/تغير الحساب/,"Account switch during file read must explain why restore was cancelled");
+assert.equal(readRaceEvent.target.value,"","File input must reset after account-switch cancellation");
+
+// A switch while the pre-restore safety export is awaiting completion is also fatal.
+importFlowHarness.activeAccountId="account-A";
+importFlowHarness.activeDbKey="db-account-A";
+importFlowHarness.exportBackup=async(source)=>{assert.equal(source,importFlowHarness.state,"Safety export must receive the exact state captured for this restore");importFlowHarness.activeAccountId="account-B";importFlowHarness.activeDbKey="db-account-B";return true;};
+const beforeExportRace=importFlowHarness.state;
+const exportRaceEvent={target:{files:[{size:10,name:"account-a.json",text:async()=>JSON.stringify(flowPayload)}],value:"selected"}};
+await importFlowHarness.importBackup(exportRaceEvent);
+assert.equal(importFlowHarness.state,beforeExportRace,"Account switch during safety export must abort before imported data is committed");
+assert.match(importFlowHarness.lastToast,/تغير الحساب/,"Account switch during safety export must be reported");
+assert.equal(exportRaceEvent.target.value,"","File input must reset after export-race cancellation");
+assert.ok(app.includes("const importAccountId=activeAccountId,importDbKey=activeDbKey"),"Import must capture its initiating account and storage key");
+assert.ok(app.includes("if(!importContextIsCurrent())throw new Error(\"account-changed\")"),"Import must revalidate its account context after asynchronous work");
+assert.ok(app.includes("async function exportBackup(sourceState = state)"),"Safety export must accept the captured pre-restore state");
+assert.ok(app.includes("const exportState=structuredClone(sourceState)"),"Export must snapshot its source before awaiting password entry");
+
 console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, Android bridge contracts, atomic snapshot restore rollback, imported backup commit/rollback with atomic audit logging, and academic-year rollover abort/rollback/commit.");
