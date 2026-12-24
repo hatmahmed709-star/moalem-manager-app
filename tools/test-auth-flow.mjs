@@ -424,10 +424,10 @@ function createAccountSwitchSandbox(){
   ]);
   let retryClears=0,timeoutClears=0,statusEvents=[];
   const sandbox={
-    activeUserId:"account-A",syncing:true,syncRequested:false,syncTimer:42,
+    activeUserId:"account-A",syncing:true,syncRequested:false,
     navigator:{onLine:true},
     clearSyncRetry(){retryClears++;},
-    clearTimeout(){timeoutClears++;},
+    clearSyncDebounce(){timeoutClears++;},
     getMeta(id){return JSON.parse(values.get("moalem_sync_meta_v1_"+id)||"null");},
     userKey:(prefix,id)=>prefix+id,
     PENDING_PREFIX:"moalem_sync_pending_v1_",
@@ -439,15 +439,13 @@ function createAccountSwitchSandbox(){
     get statusEvents(){return statusEvents;}
   };
   vm.createContext(sandbox);
-  vm.runInContext("var syncTimer = 42;",sandbox);
   vm.runInContext(accountSwitchFn,sandbox);
   return sandbox;
 }
 const accountSwitchSandbox=createAccountSwitchSandbox();
 accountSwitchSandbox.setActiveUserId("account-B");
 assert.equal(accountSwitchSandbox.activeUserId,"account-B","Switching accounts must update the active account ID");
-assert.equal(accountSwitchSandbox.syncTimer,null,"A pending debounce timer from the previous account must be canceled");
-assert.equal(accountSwitchSandbox.timeoutClears,1,"Account switching must clear the old debounce timeout");
+assert.equal(accountSwitchSandbox.timeoutClears,1,"Account switching must clear the old debounce timer through its lifecycle helper");
 assert.equal(accountSwitchSandbox.retryClears,1,"Account switching must clear the old retry timer");
 assert.equal(accountSwitchSandbox.syncRequested,true,"An in-flight sync must yield and allow the new account to sync next");
 assert.equal(accountSwitchSandbox.lastStatus.conflict,null,"A previous account's conflict must not remain visible");
