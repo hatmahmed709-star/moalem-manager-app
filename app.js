@@ -3613,7 +3613,7 @@ function getReportPalette(){
  const toHex=value=>{
   const text=String(value||"").trim();
   const hex=text.match(/^#([0-9a-f]{6})$/i);if(hex)return hex[1].toUpperCase();
-  const rgb=text.match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/i);
+  const rgb=text.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
   if(rgb)return rgb.slice(1,4).map(part=>Math.max(0,Math.min(255,Number(part))).toString(16).padStart(2,"0")).join("").toUpperCase();
   return "";
  };
