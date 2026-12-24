@@ -5,7 +5,7 @@ const sync=fs.readFileSync("sync-assets.sh","utf8");
 const required=[
   "renderAssessmentStudio","renderEducationalAidsStudio","renderPosterStudio","generateQuestions","openAssessmentGrades",
   "HP LaserJet Pro M12w","Canon imageCLASS MF3010","Epson EcoTank L8050","Brother DCP-T420W",
-  "printPosterTiles","overlap","printerProfiles","assessmentId","questionBank","educationalAids","printProjects",
+  "printPosterTiles","overlap","printerProfiles","assessmentId","questionBank","educationalAids","printProjects","normalizePrinterProfile","state.printerProfiles[p.id]=normalizePrinterProfile(f.margin.value,f.mono.checked)","المشروع يتجاوز الحد الآمن: 36 ورقة A4 كحد أقصى",
   "function islamicQuestion","requiresTeacherReview","reviewStatus","اعتماد الاختبار بعد المراجعة","gradeKey(s.id,subject,assessment,date)","rawScore/a.questionsPerForm","generated.flatMap(form=>form.questions.map(question=>({...question,formLabel:form.label})))","escapeHTML(s.fullName)"
 ];
 for(const token of required){if(!js.includes(token))throw new Error(`ميزة الاستوديو مفقودة: ${token}`);}
