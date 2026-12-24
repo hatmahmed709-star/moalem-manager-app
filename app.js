@@ -516,8 +516,25 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   const setMessage = (text, ok = false) => { const node = el("auth-message"); if (node) { node.textContent = text; node.classList.toggle("success", !!ok); } };
   const busy = (value, text = "") => { root.querySelectorAll("button").forEach(button => button.disabled = value); if (text) setMessage(text); };
   root.querySelector("#auth-google")?.addEventListener("click", async () => {
-    try { busy(true, "جارٍ بدء التحقق الآمن بواسطة Google..."); await window.MoalemCloud.signInWithGoogle(); }
-    catch (error) { busy(false); setMessage(error.message || "تعذر بدء تسجيل الدخول بواسطة Google."); }
+    const progressHandler = event => {
+      const message = event.detail?.message;
+      if (message) setMessage(message);
+    };
+    window.addEventListener("moalem-google-auth-progress", progressHandler);
+    try {
+      busy(true, "جارٍ تجهيز اختيار حساب Google...");
+      // Let WebView paint the progress state before entering the native account picker.
+      await new Promise(resolve => {
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => resolve());
+        else setTimeout(resolve, 0);
+      });
+      await window.MoalemCloud.signInWithGoogle();
+    } catch (error) {
+      busy(false);
+      setMessage(error.message || "تعذر بدء تسجيل الدخول بواسطة Google.");
+    } finally {
+      window.removeEventListener("moalem-google-auth-progress", progressHandler);
+    }
   });
   root.querySelector("#auth-diagnostics")?.addEventListener("click", () => {
     let diagnostic = "";
@@ -578,8 +595,18 @@ function enterAccount(user) {
   // A fresh installation must wait for the first cloud read so remote data is
   // restored before the empty local state can be shown or initialized.
   renderAuthScreen("loading", "تم التحقق من الحساب. جارٍ استعادة بيانات المدرسة...");
-  const promise = window.MoalemCloud.syncNow().then(() => {
-    if (activeAccountId === userId) startApp();
+  const promise = window.MoalemCloud.syncNow().then(status => {
+    if (activeAccountId !== userId) return;
+    const stateLabel = String(status?.state || "");
+    const restored = /^(تمت المزامنة|تمت مزامنة البيانات|تمت مزامنة البيانات والملفات|تمت مزامنة البيانات — تعذرت مزامنة ملفات PDF|تمت مزامنة بيانات المدرسة — جارٍ نقل ملفات PDF|تغييرات أحدث بانتظار المزامنة|يوجد تعارض يحتاج مراجعة)$/.test(stateLabel);
+    if (restored) {
+      startApp();
+      return;
+    }
+    const detail = status?.lastError || (stateLabel === "محفوظ محلياً — بانتظار الإنترنت"
+      ? "اتصل بالإنترنت لإكمال استعادة بيانات هذا الحساب. لم نفتح سجلاً فارغاً."
+      : "لم تكتمل استعادة بيانات الحساب. بقيت البيانات المحلية كما هي؛ أعد المحاولة عند استقرار الاتصال.");
+    renderAuthScreen("home", detail);
   });
   accountEntryPromise = promise;
   return promise.finally(() => {
@@ -3918,8 +3945,22 @@ function openSyncSettings() {
       if(hint)hint.textContent=user?"هذا هو الحساب المستخدم للمزامنة السحابية. تسجيل الخروج لا يحذف البيانات المحفوظة محلياً.":"لا يوجد حساب مرتبط حالياً. اربط حساب Google لتفعيل المزامنة السحابية.";
     };
     const loadAccount = async () => {
-      try { const session=await cloud?.getSession(); renderAccount(session?.user||null); }
-      catch (_) { renderAccount(null); }
+      let cachedUser = null;
+      try {
+        const session = await cloud?.getSession();
+        cachedUser = session?.user || null;
+        renderAccount(cachedUser);
+      } catch (_) {
+        renderAccount(null);
+      }
+      // Show locally cached identity immediately, then refresh the profile from
+      // Supabase without blocking the account card on another network request.
+      if (cachedUser && cloud?.refreshUser) {
+        try {
+          const freshUser = await cloud.refreshUser();
+          if (freshUser) renderAccount(freshUser);
+        } catch (_) { /* Keep the cached name, email and avatar visible offline. */ }
+      }
     };
     loadAccount();
     connectButton.onclick=async()=>{
