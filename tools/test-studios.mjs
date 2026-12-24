@@ -34,7 +34,7 @@ const sukunAids=aidSandbox.aidTemplates(readingKey,"تنوين الضم والس
 if(!sukunAids.some(aid=>aid.steps.includes("تنوين الضم والسكون فقط")))throw new Error("قيد الحركات الحالية غير مطبق");
 
 const gradeHelperStart=js.indexOf("function prepareAssessmentGradeCommit(");
-const gradeHelperEnd=js.indexOf("\\n  function generateQuestions(",gradeHelperStart);
+const gradeHelperEnd=js.indexOf("\n  function generateQuestions(",gradeHelperStart);
 if(gradeHelperStart<0||gradeHelperEnd<=gradeHelperStart)throw new Error("دالة تجهيز درجات الاختبار الذرية غير موجودة");
 const gradeSandbox={};
 vm.runInNewContext(`${js.slice(gradeHelperStart,gradeHelperEnd)};globalThis.prepareAssessmentGradeCommit=prepareAssessmentGradeCommit;`,gradeSandbox);
@@ -61,7 +61,7 @@ try{prepare({assessment:exam,pupils:[pupils[0],{...pupils[1],classId:"class-1"}]
 if(!rejected)throw new Error("يجب رفض تلميذ من صف مختلف");
 
 const generatorStart=js.indexOf("function generateQuestions(");
-const generatorEnd=js.indexOf("\\n\\n  function renderAssessmentStudio",generatorStart);
+const generatorEnd=js.indexOf("\n\n  function renderAssessmentStudio",generatorStart);
 if(generatorStart<0||generatorEnd<=generatorStart)throw new Error("مولد الأسئلة غير قابل للاختبار");
 let scienceCalls=0,readingCalls=0;
 const activeArabic="SUBJECT_subject_arabic_reading_g1_GRADE_1",activeScience="SUBJECT_subject_science_g4_GRADE_4";
