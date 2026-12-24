@@ -158,6 +158,7 @@ function renderSubjectManagement(){
       <button id="subject-add" class="btn primary">＋ إضافة مادة</button>
       <button id="subject-archive-toggle" class="btn secondary">${showArchived?"عرض المواد المفعلة":"المواد المؤرشفة"} · ${showArchived?activeCount:archivedCount}</button>
       <button class="btn secondary" data-go="materials">العودة إلى المواد ‹</button>
+      <div class="field subject-admin-search"><label for="subject-search">البحث عن مادة</label><input id="subject-search" type="search" placeholder="ابحث بالاسم أو الصف..." autocomplete="off"></div>
     </div>
     <div class="subject-admin-notice"><strong>حفظ السجلات</strong><span>إيقاف المادة يخفيها من الاختيارات والعمليات الجديدة، لكنه لا يحذف درجاتها أو حصصها أو كتبها وسجلاتها السابقة. لا يمكن حذف مادة مرتبطة بسجلات محفوظة.</span></div>
     <div class="subject-admin-list-heading"><h3>${showArchived?"المواد المؤرشفة":"المواد المفعلة"}</h3><span>${subjects.length} مادة</span></div>
@@ -171,7 +172,8 @@ function renderSubjectManagement(){
           <button class="btn small ${subject.active?"warning":"success"}" data-subject-toggle="${subject.id}">${subject.active?"إيقاف":"استعادة"}</button>
           <button class="btn small danger" data-subject-delete="${subject.id}">حذف</button>
         </div>
-      </article>`;}).join("")}</section>`:emptyState("📚",showArchived?"لا توجد مواد مؤرشفة":"لا توجد مواد مفعلة",showArchived?"ستظهر هنا المواد التي أوقفتها ويمكن استعادتها لاحقاً.":"أضف المادة وحدد الصفوف التي تُدرّس فيها.")}`;
+      </article>`;}).join("")}</section><div id="subject-search-empty" class="empty-state" hidden>لا توجد نتائج مطابقة لبحثك.</div>`:emptyState("📚",showArchived?"لا توجد مواد مؤرشفة":"لا توجد مواد مفعلة",showArchived?"ستظهر هنا المواد التي أوقفتها ويمكن استعادتها لاحقاً.":"أضف المادة وحدد الصفوف التي تُدرّس فيها.")}`;
+  const search=el("subject-search");if(search)search.oninput=()=>{const query=normalizeSubjectName(search.value).toLocaleLowerCase("ar");let visible=0;document.querySelectorAll(".subject-admin-item").forEach(card=>{const matches=!query||card.textContent.toLocaleLowerCase("ar").includes(query);card.hidden=!matches;if(matches)visible++;});const empty=el("subject-search-empty");if(empty)empty.hidden=visible>0;};
   el("subject-add").onclick=()=>openSubjectEditor();
   el("subject-archive-toggle").onclick=()=>navigate("subjectsManagement",{showArchived:!showArchived});
   document.querySelectorAll("[data-subject-edit]").forEach(button=>button.onclick=()=>openSubjectEditor(button.dataset.subjectEdit));
