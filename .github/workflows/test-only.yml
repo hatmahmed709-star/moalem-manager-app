@@ -35,15 +35,15 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v5
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install Android 35 compile platform
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Android SDK and compile platform
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: "16.0"
+          packages: "platforms;android-35,build-tools;35.0.0"
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
