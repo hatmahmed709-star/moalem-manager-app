@@ -145,6 +145,7 @@ const DEFAULT_STATE = {
   operations: []
 };
 
+let automaticSnapshotLastError = "";
 let state = loadState();
 let currentRoute = "home";
 let routeContext = {};
@@ -269,13 +270,18 @@ function ensureAutomaticSafetySnapshot() {
   const last=Date.parse(state.settings.lastAutoSnapshotAt||"")||0;
   const interval=frequency==="يومي"?86400000:7*86400000;
   if(Date.now()-last<interval)return false;
-  if(!safetySnapshot(`نسخة أمان ${frequency}ة`))return false;
+  if(!safetySnapshot(`نسخة أمان ${frequency}ة`)){
+    automaticSnapshotLastError="تعذر إنشاء نسخة الأمان المحلية؛ تحقق من مساحة التخزين أو صلاحية التخزين.";
+    return false;
+  }
   const previousTimestamp=state.settings.lastAutoSnapshotAt||"";
   state.settings.lastAutoSnapshotAt=new Date().toISOString();
   if(!persist()){
     state.settings.lastAutoSnapshotAt=previousTimestamp;
+    automaticSnapshotLastError="أُنشئت نقطة الأمان، لكن تعذر حفظ موعد النسخ القادم.";
     return false;
   }
+  automaticSnapshotLastError="";
   return true;
 }
 
@@ -3400,10 +3406,25 @@ function openArchive(archive) {
 }
 
 function renderDataSafety() {
-  let snapshots=[];try{snapshots=JSON.parse(localStorage.getItem(activeSafetyKey)||"[]");}catch{}
+  let snapshots=[];try{snapshots=JSON.parse(localStorage.getItem(activeSafetyKey)||"[]");if(!Array.isArray(snapshots))snapshots=[];}catch{}
+  const frequency=state.settings.backupFrequency||"أسبوعي";
+  const lastAuto=Date.parse(state.settings.lastAutoSnapshotAt||"")||0;
+  const interval=frequency==="يومي"?86400000:7*86400000;
+  const nextAutoLabel=frequency==="معطل"?"النسخ التلقائي معطل":lastAuto?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(lastAuto+interval)):"بانتظار أول نسخة تلقائية";
+  const latestSnapshot=snapshots[0];
+  const latestSnapshotLabel=latestSnapshot?.at?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(latestSnapshot.at)):"لا توجد نقاط استعادة بعد";
   el("main-content").innerHTML=`${renderHeader("حماية البيانات وسلة المحذوفات","نسخ احتياطي موثوق واستعادة آمنة للبيانات")}
     <section class="card safety-panel"><div class="safety-panel-heading"><div><h2>نسخ الأمان الداخلية</h2><p class="hint">نسخ محلية محفوظة على هذا الجهاز قبل العمليات المهمة.</p></div><span class="safety-count">${snapshots.length} / ٥</span></div><button id="manual-snapshot" class="btn primary">إنشاء نقطة استعادة الآن</button>${snapshots.length?`<div class="list safety-snapshot-list">${snapshots.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.reason)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.at))}</small></div><button class="btn small secondary" data-restore-snapshot="${x.id}">استعادة</button></article>`).join("")}</div>`:""}<p class="hint safety-note">تُحفظ آخر خمس نقاط فقط على الجهاز. إذا امتلأت مساحة التخزين فلن تُسجّل نقطة جديدة، ولن تبدأ الاستعادة دون نجاح حفظ نسخة من الحالة الحالية.</p></section>
-    <section class="card safety-panel"><div class="safety-panel-heading"><div><h2>سلة المحذوفات</h2><p class="hint">استعد التلميذ مع سجلاته المرتبطة دون إعادة إدخالها.</p></div><span class="safety-count">${state.trash.length}</span></div>${state.trash.length?`<div class="list">${state.trash.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.student.fullName)}</strong><small>حُذف ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.deletedAt))}</small></div><button class="btn small success" data-restore-student="${x.id}">استعادة</button></article>`).join("")}</div>`:emptyState("🗑️","السلة فارغة","يمكن استعادة التلميذ المحذوف وجميع سجلاته من هنا.")}</section><section class="card safety-panel"><h2>تصدير النسخ الاحتياطية واستعادتها</h2><p class="hint">النسخة المشفّرة تحمي بيانات المدرسة بكلمة مرور، وملف JSON غير مشفّر ويحتوي بيانات التلاميذ؛ لا تشاركه إلا عبر قناة موثوقة.</p><div class="field"><label>تكرار نسخ الأمان المحلية</label><select id="backup-frequency"><option selected>أسبوعي</option><option>يومي</option><option>معطل</option></select></div><div class="form-actions"><button id="export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><button id="export-plain-backup" class="btn secondary">تصدير JSON غير مشفّر</button><label class="btn secondary">استعادة نسخة<input id="import-backup" type="file" accept="application/json" class="hidden"></label><button id="share-email" class="btn secondary">فتح البريد لإرفاق النسخة</button></div><p class="hint">زر البريد يفتح رسالة جديدة ولا يرفق الملف تلقائياً. النسخ التلقائي إلى Google Drive غير مفعّل؛ المزامنة بين الأجهزة تتم عبر Supabase.</p></section>`;
+    <section class="card safety-panel"><div class="safety-panel-heading"><div><h2>سلة المحذوفات</h2><p class="hint">استعد التلميذ مع سجلاته المرتبطة دون إعادة إدخالها.</p></div><span class="safety-count">${state.trash.length}</span></div>${state.trash.length?`<div class="list">${state.trash.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.student.fullName)}</strong><small>حُذف ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.deletedAt))}</small></div><button class="btn small success" data-restore-student="${x.id}">استعادة</button></article>`).join("")}</div>`:emptyState("🗑️","السلة فارغة","يمكن استعادة التلميذ المحذوف وجميع سجلاته من هنا.")}</section><section class="card safety-panel"><h2>حالة النسخ الاحتياطي</h2>
+      <div class="backup-status-grid">
+        <div class="backup-status-item"><span class="backup-status-label">آخر نقطة استعادة ناجحة</span><strong class="backup-status-value">${escapeHTML(latestSnapshotLabel)}</strong></div>
+        <div class="backup-status-item"><span class="backup-status-label">موعد النسخة التلقائية القادمة</span><strong class="backup-status-value">${escapeHTML(nextAutoLabel)}</strong></div>
+        <div class="backup-status-item"><span class="backup-status-label">نقاط الاستعادة المتاحة</span><strong class="backup-status-value">${snapshots.length} من ٥</strong></div>
+        <div class="backup-status-item"><span class="backup-status-label">آخر تعثر خلال الجلسة الحالية</span><strong class="backup-status-value">${escapeHTML(automaticSnapshotLastError||"لا توجد محاولة فاشلة مسجلة في هذه الجلسة")}</strong></div>
+      </div>
+      <p class="hint">حالة التعثر مؤقتة داخل الجلسة؛ إذا تعذر التخزين المحلي بالكامل فقد لا يمكن حفظ سجل الخطأ بعد إغلاق التطبيق.</p>
+    </section>
+    <section class="card safety-panel"><h2>تصدير النسخ الاحتياطية واستعادتها</h2><p class="hint">النسخة المشفّرة تحمي بيانات المدرسة بكلمة مرور، وملف JSON غير مشفّر ويحتوي بيانات التلاميذ؛ لا تشاركه إلا عبر قناة موثوقة.</p><div class="field"><label>تكرار نسخ الأمان المحلية</label><select id="backup-frequency"><option selected>أسبوعي</option><option>يومي</option><option>معطل</option></select></div><div class="form-actions"><button id="export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><button id="export-plain-backup" class="btn secondary">تصدير JSON غير مشفّر</button><label class="btn secondary">استعادة نسخة<input id="import-backup" type="file" accept="application/json" class="hidden"></label><button id="share-email" class="btn secondary">فتح البريد لإرفاق النسخة</button></div><p class="hint">زر البريد يفتح رسالة جديدة ولا يرفق الملف تلقائياً. النسخ التلقائي إلى Google Drive غير مفعّل؛ المزامنة بين الأجهزة تتم عبر Supabase.</p></section>`;
   el("manual-snapshot").onclick=()=>{if(!safetySnapshot("نقطة استعادة يدوية")){toast("تعذر إنشاء نقطة الأمان؛ تحقق من مساحة التخزين");return;}logOperation("إنشاء نقطة استعادة داخلية",todayISO());renderDataSafety();};
   el("export-backup").onclick=exportBackup;
   el("export-plain-backup").onclick=exportPlainBackup;
