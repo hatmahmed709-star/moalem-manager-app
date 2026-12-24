@@ -37,14 +37,12 @@ try {
     if (typeof exportUnifiedReport !== "function" || !window.MoalemReportFormats || !window.MoalemReportExport) {
       throw new Error("وحدات تصدير التقارير غير متاحة في صفحة التطبيق");
     }
-    const originalSave = window.MoalemReportExport.saveBlob;
     const captured = [];
-    window.MoalemReportExport.saveBlob = async (blob, filename) => {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let binary = "";
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-      captured.push({ filename, type: blob.type, base64: btoa(binary) });
-      return true;
+    window.Android = {
+      saveDocumentFile: (filename, mimeType, base64) => {
+        captured.push({ filename, type: mimeType, base64 });
+        Promise.resolve().then(() => window.__documentSaveResult(true));
+      }
     };
     try {
       state.settings.schoolName = "مدرسة اختبار التصدير";
@@ -55,7 +53,8 @@ try {
       await exportUnifiedReport("docx", "students", html, "قائمة التلاميذ");
       return captured;
     } finally {
-      window.MoalemReportExport.saveBlob = originalSave;
+      delete window.Android;
+      delete window.__documentSaveResult;
     }
   });
   if (exportIntegration.length !== 2 || !exportIntegration[0].filename.endsWith(".xlsx") || !exportIntegration[1].filename.endsWith(".docx")) {
