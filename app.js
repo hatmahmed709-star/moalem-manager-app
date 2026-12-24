@@ -3484,7 +3484,11 @@ function rollAcademicYear(nextYear,keepSchedule) {
     next.notifications.unshift({id:uid("nt"),at:new Date().toISOString(),title:"بدأت سنة دراسية جديدة",message:`تم أرشفة السنة السابقة وترحيل ${promoted.length} تلميذاً.`,kind:"info",read:false});next.notifications=next.notifications.slice(0,300);
     state=next;
     if(!persist()){state=previousState;toast("فشل حفظ ترحيل السنة؛ أُعيدت البيانات السابقة ولم يُعتمد الترحيل");return false;}
-    syncNativeBellSchedule();renderSchoolYear();return true;
+    // localStorage persistence is the commit point. Post-commit UI/native refresh
+    // failures must not roll memory back after the new academic year is durable.
+    try { syncNativeBellSchedule(); } catch(error) { console.warn("Academic year saved, but native bell refresh failed.",error); }
+    try { renderSchoolYear(); } catch(error) { console.warn("Academic year saved, but school-year view refresh failed.",error); }
+    return true;
   } catch(error) {
     state=previousState;console.error("Academic year rollover failed",error);toast("تعذر ترحيل السنة؛ أُعيدت الحالة السابقة");return false;
   }
