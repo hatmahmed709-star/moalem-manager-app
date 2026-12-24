@@ -170,6 +170,37 @@ assert.equal(failedSandbox.commitImportedBackup(importedForDurableCommit,"failed
 assert.equal(failedSandbox.state,failedBefore,"A failed storage write must preserve the previous in-memory state");
 assert.equal(failedValues.get("restore-transaction"),JSON.stringify({sentinel:"original"}),"A failed storage write must preserve the previous stored bytes");
 
+// Safety snapshot index: one malformed entry must not hide valid restore points.
+const snapshotValues=new Map();
+const snapshotSandbox={
+  activeSafetyKey:"safety-index",state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"new-state"}]},
+  localStorage:{getItem:key=>snapshotValues.has(key)?snapshotValues.get(key):null,setItem:(key,value)=>snapshotValues.set(key,String(value))},
+  structuredClone,uid:(prefix)=>prefix+"_"+Math.random().toString(36).slice(2),
+  console:{error(){},warn(){}},Object,Array,Error,JSON,Date
+};
+vm.createContext(snapshotSandbox);
+vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),snapshotSandbox);
+vm.runInContext(extractDeclaration(app,"function safetySnapshot"),snapshotSandbox);
+assert.deepEqual(snapshotSandbox.readSafetySnapshotIndex().snapshots,[],"Missing safety index should be treated as empty");
+const goodPoint={id:"good-1",at:"2026-12-20T10:00:00.000Z",reason:"سليمة",data:structuredClone(sandbox.__DEFAULT_STATE)};
+const secondGoodPoint={id:"good-2",at:"2026-12-19T10:00:00.000Z",reason:"سليمة ثانية",data:structuredClone(sandbox.__DEFAULT_STATE)};
+snapshotValues.set("safety-index",JSON.stringify([goodPoint,null,{id:"bad-shape",at:"not-a-date",data:{}},secondGoodPoint]));
+const partiallyDamaged=snapshotSandbox.readSafetySnapshotIndex();
+assert.equal(partiallyDamaged.snapshots.length,2,"Valid snapshots must remain accessible beside malformed entries");
+assert.equal(partiallyDamaged.corruptCount,2,"Malformed entries must be counted and isolated");
+assert.equal(snapshotSandbox.safetySnapshot("نقطة اختبار"),true,"A valid JSON index with isolated corrupt entries should still accept a new snapshot");
+const afterSnapshotWrite=JSON.parse(snapshotValues.get("safety-index"));
+assert.equal(afterSnapshotWrite.length,5,"Safety snapshot index must retain at most five entries");
+assert.equal(afterSnapshotWrite[1],null,"Malformed entries must not be silently discarded during rotation");
+assert.equal(afterSnapshotWrite[2].id,"good-1","Newest valid previous point must survive rotation");
+const wholeIndexCorrupt="{broken-snapshot-index";
+snapshotValues.set("safety-index",wholeIndexCorrupt);
+assert.equal(snapshotSandbox.readSafetySnapshotIndex().unreadable,true,"Malformed snapshot index JSON must be reported as unreadable");
+assert.equal(snapshotSandbox.safetySnapshot("يجب ألا تكتب"),false,"Snapshot creation must stop rather than overwrite an unreadable index");
+assert.equal(snapshotValues.get("safety-index"),wholeIndexCorrupt,"Unreadable snapshot index bytes must remain untouched");
+assert.ok(app.includes("snapshotIndex.unreadable"),"Safety UI must disclose an unreadable snapshot index");
+assert.ok(app.includes("snapshotIndex.corruptCount"),"Safety UI must disclose isolated corrupt snapshot entries");
+
 const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
 const validRaw=JSON.stringify(validWithLegacySecret);
 storageValues.set("moalem_manager_v1",validRaw);
