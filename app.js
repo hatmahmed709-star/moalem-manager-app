@@ -3902,7 +3902,7 @@ function openSyncSettings() {
     connectButton.onclick=async()=>{
       if(!cloud?.signInWithGoogle){toast("خدمة ربط Google غير متاحة في هذه النسخة.");return;}
       connectButton.disabled=true;
-      try{await cloud.signInWithGoogle();toast("تم بدء اختيار حساب Google.");}
+      try{await cloud.signInWithGoogle();toast("تم ربط حساب Google بنجاح.");}
       catch(error){toast(error.message||"تعذر بدء ربط Google.");}
       finally{connectButton.disabled=false;}
     };
