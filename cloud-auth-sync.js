@@ -522,6 +522,9 @@
     const id = String(documentId);
     const localFile = await window.MoalemApp.getCurriculumFile(id, session.user.id);
     if (localFile) return localFile;
+    if (navigator.onLine === false) {
+      throw new Error("هذا الكتاب غير محفوظ على هذا الجهاز. اتصل بالإنترنت لتنزيله أولاً، ثم يمكنك فتحه دون اتصال.");
+    }
     const path = session.user.id + "/" + encodeURIComponent(id) + ".pdf";
     const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
     if (error) throw error;
