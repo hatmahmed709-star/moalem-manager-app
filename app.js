@@ -4161,9 +4161,16 @@ let driveBackupBusy = false;
 let driveBackupEventsBound = false;
 let driveBackupLastAttemptAt = 0;
 
+function driveBackupPasswordSecretName() {
+  const accountId=activeAccountId?String(activeAccountId):"";
+  if(!accountId)throw new Error("سجّل الدخول إلى حساب التطبيق قبل إعداد كلمة حماية النسخ.");
+  return "moalem_drive_backup_password_"+accountId;
+}
+
 async function getDriveBackupPassword(promptIfMissing=false) {
   let saved="";
-  try { saved=String(window.Android?.readSecret?.("moalem_drive_backup_password")||""); } catch (_) {}
+  const secretName=driveBackupPasswordSecretName();
+  try { saved=String(window.Android?.readSecret?.(secretName)||""); } catch (_) {}
   if(saved.length>=8)return saved;
   if(!promptIfMissing)return "";
   if(!window.Android||typeof window.Android.saveSecret!=="function") {
@@ -4171,7 +4178,7 @@ async function getDriveBackupPassword(promptIfMissing=false) {
   }
   const password=await requestSecret("كلمة حماية نسخ Google Drive",{confirmEntry:true,minLength:8});
   if(password===null)return "";
-  if(!window.Android.saveSecret("moalem_drive_backup_password",password)) {
+  if(!window.Android.saveSecret(secretName,password)) {
     throw new Error("تعذر حفظ كلمة الحماية داخل Android Keystore.");
   }
   return password;
@@ -4260,6 +4267,8 @@ async function createDriveBackupNow(interactive=true) {
 
 async function maybeAutoDriveBackup() {
   if(driveBackupBusy||navigator.onLine===false||Date.now()-driveBackupLastAttemptAt<60000)return;
+  driveBackupBusy=true;
+  driveBackupLastAttemptAt=Date.now();
   try {
     const status=await window.MoalemCloud.getDriveBackupStatus();
     if(!status.connected)return;
@@ -4267,7 +4276,6 @@ async function maybeAutoDriveBackup() {
     if(latest&&Date.now()-latest<24*60*60*1000)return;
     const password=await getDriveBackupPassword(false);
     if(!password)return;
-    driveBackupBusy=true;
     const accountId=activeAccountId,dbKey=activeDbKey;
     const envelope=await createEncryptedBackupEnvelope(state,password);
     if(activeAccountId!==accountId||activeDbKey!==dbKey)return;
@@ -4296,7 +4304,11 @@ async function restoreDriveBackup(backupId) {
     const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain));
     const imported=extractBackupState(payload);
     const currentOwnerId=activeAccountId?String(activeAccountId):null;
-    if(Object.prototype.hasOwnProperty.call(payload,"ownerId")&&payload.ownerId!==null&&payload.ownerId!==currentOwnerId)throw new Error("هذه النسخة تخص حساباً آخر؛ رُفضت الاستعادة.");
+    if(Object.prototype.hasOwnProperty.call(payload,"ownerId")) {
+      if(payload.ownerId!==null&&typeof payload.ownerId!=="string")throw new Error("معرّف مالك النسخة غير صالح.");
+      if(payload.ownerId!==null&&payload.ownerId!==currentOwnerId)throw new Error("هذه النسخة تخص حساباً آخر؛ رُفضت الاستعادة.");
+      if(payload.ownerId===null&&currentOwnerId!==null&&!confirm("هذه النسخة لا تحتوي على معرّف مالك. هل تؤكد استعادتها إلى الحساب الحالي؟"))return false;
+    }
     if(!confirm("تم التحقق من سلامة النسخة وفك تشفيرها. ستُستبدل البيانات الحالية بعد إنشاء نسخة أمان محلية. هل تتابع؟"))return false;
     if(!await exportBackup(state)){toast("أُلغيت الاستعادة لأن نسخة الأمان الحالية لم تُنشأ.");return false;}
     if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب قبل اعتماد الاستعادة.");
