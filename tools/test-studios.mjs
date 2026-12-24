@@ -32,5 +32,62 @@ for(const topic of readingTopics){
 }
 const sukunAids=aidSandbox.aidTemplates(readingKey,"تنوين الضم والسكون");
 if(!sukunAids.some(aid=>aid.steps.includes("تنوين الضم والسكون فقط")))throw new Error("قيد الحركات الحالية غير مطبق");
+
+const gradeHelperStart=js.indexOf("function prepareAssessmentGradeCommit(");
+const gradeHelperEnd=js.indexOf("\\n  function generateQuestions(",gradeHelperStart);
+if(gradeHelperStart<0||gradeHelperEnd<=gradeHelperStart)throw new Error("دالة تجهيز درجات الاختبار الذرية غير موجودة");
+const gradeSandbox={};
+vm.runInNewContext(`${js.slice(gradeHelperStart,gradeHelperEnd)};globalThis.prepareAssessmentGradeCommit=prepareAssessmentGradeCommit;`,gradeSandbox);
+const prepare=gradeSandbox.prepareAssessmentGradeCommit;
+const exam={id:"exam-1",classId:"class-4",kind:"اختبار أسبوعي",topic:"دورة حياة النبات",questionsPerForm:10,forms:[{label:"A"},{label:"B"}]};
+const pupils=[{id:"p1",classId:"class-4",fullName:"تلميذ أول"},{id:"p2",classId:"class-4",fullName:"تلميذ ثان"}];
+const makeKey=(id,subject,kind,date)=>[id,subject,kind,date].join("|");
+const makeId=(()=>{let n=0;return()=>`grade-${++n}`;})();
+const originalGrades=[{id:"old",assessmentId:"exam-1",studentId:"p1",score:2}];
+const invalidScores={p1:"8",p2:"11"};
+let rejected=false;
+try{prepare({assessment:exam,pupils,grades:originalGrades,scoreValues:invalidScores,formValues:{p1:"A",p2:"B"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});}catch(error){rejected=/درجة غير صالحة/.test(error.message);}
+if(!rejected||originalGrades.length!==1||originalGrades[0].score!==2)throw new Error("الدرجة غير الصالحة يجب أن ترفض المعاملة كاملة دون تعديل السجل الأصلي");
+const valid=prepare({assessment:exam,pupils,grades:originalGrades,scoreValues:{p1:"8.5",p2:""},formValues:{p1:"B"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});
+if(valid.saved!==1||valid.grades.length!==1||valid.grades[0].id!=="old"||valid.grades[0].score!==8.5||valid.grades[0].assessment!=="أسبوعي"||valid.grades[0].assessmentForm!=="B")throw new Error("تحديث درجة الاختبار لا يحافظ على الدرجة والنموذج وتصنيف التقييم");
+const dailyExam={...exam,kind:"ورقة عمل"};
+const daily=prepare({assessment:dailyExam,pupils:[pupils[0]],grades:[],scoreValues:{p1:"5"},formValues:{p1:"A"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});
+if(daily.grades[0].assessment!=="يومي")throw new Error("ورقة العمل يجب أن تندرج تحت التقييم اليومي كما في سجل الدرجات");
+rejected=false;
+try{prepare({assessment:exam,pupils,grades:[],scoreValues:{p1:"2.25"},formValues:{p1:"A"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});}catch(error){rejected=/درجة غير صالحة/.test(error.message);}
+if(!rejected)throw new Error("يجب رفض الدرجات التي لا تطابق خطوة نصف درجة");
+rejected=false;
+try{prepare({assessment:exam,pupils:[pupils[0],{...pupils[1],classId:"class-1"}],grades:[],scoreValues:{p1:"2"},formValues:{p1:"A"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});}catch(error){rejected=/لا ينتمي إلى صف الاختبار/.test(error.message);}
+if(!rejected)throw new Error("يجب رفض تلميذ من صف مختلف");
+
+const generatorStart=js.indexOf("function generateQuestions(");
+const generatorEnd=js.indexOf("\\n\\n  function renderAssessmentStudio",generatorStart);
+if(generatorStart<0||generatorEnd<=generatorStart)throw new Error("مولد الأسئلة غير قابل للاختبار");
+let scienceCalls=0,readingCalls=0;
+const activeArabic="SUBJECT_subject_arabic_reading_g1_GRADE_1",activeScience="SUBJECT_subject_science_g4_GRADE_4";
+const generatorSandbox={
+ subjectMeta:key=>({active:true,subjectId:key===activeArabic?"subject_arabic_reading_g1":"subject_science_g4",grade:key===activeArabic?1:4,subject:key===activeArabic?"اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)":"علوم الرابع الابتدائي"}),
+ curriculumSubjectOptions:()=>[{key:activeArabic},{key:activeScience}],
+ TOPICS:{[activeArabic]:readingTopics,[activeScience]:["دورة حياة النبات","دورة حياة الحيوان"]},
+ rand:()=>()=>0.5,uid:()=> "question-id",
+ readingQuestion:(topic,i)=>{readingCalls++;return {text:"سؤال قراءة",answer:"وفق الكتاب",topicIndex:i};},
+ scienceQuestion:(topic,i)=>{scienceCalls++;return {text:"سؤال علوم",answer:"وفق الدرس",topicIndex:i};},
+ genericSubjectQuestion:()=>({text:"عام",answer:"عام"})
+};
+vm.runInNewContext(`${js.slice(generatorStart,generatorEnd)};globalThis.generateQuestions=generateQuestions;`,generatorSandbox);
+const generatedScience=generatorSandbox.generateQuestions(activeScience,"دورة حياة النبات",2,"متوسط",123);
+if(generatedScience.length!==2||scienceCalls!==2||generatedScience.some(q=>q.subjectId!=="subject_science_g4"||q.grade!==4))throw new Error("توليد أسئلة علوم الرابع لا يستخدم مولد العلوم والصف الصحيح");
+const generatedReading=generatorSandbox.generateQuestions(activeArabic,readingTopics[0],1,"متوسط",123);
+if(generatedReading.length!==1||readingCalls!==1||generatedReading[0].subjectId!=="subject_arabic_reading_g1"||!generatedReading[0].requiresTeacherReview)throw new Error("توليد القراءة لا يستخدم أسئلة قراءة مناسبة أو لا يشترط مراجعة المعلم");
+rejected=false;
+try{generatorSandbox.generateQuestions("SUBJECT_subject_math_GRADE_1","الجمع",1,"متوسط",123);}catch(error){rejected=/مادة غير نشطة/.test(error.message);}
+if(!rejected)throw new Error("يجب منع توليد الأسئلة لمادة غير نشطة");
+rejected=false;
+try{generatorSandbox.generateQuestions(activeScience,"موضوع خارج المنهج",1,"متوسط",123);}catch(error){rejected=/لا ينتمي/.test(error.message);}
+if(!rejected)throw new Error("يجب منع اختيار موضوع خارج موضوعات المادة والصف");
+for(const token of ["if(!persist()){state.grades=previousGrades;state.operations=previousOperations;a.gradesStatus=previousGradesStatus;a.status=previousStatus;return;}","state.assessments=[item,...previousAssessments]","if(!persist()){state.assessments=previousAssessments;state.questionBank=previousBank;state.operations=previousOperations;return;}","state.reviewStatus=\\"APPROVED\\""])if(!js.includes(token))throw new Error("حفظ الاختبارات والمراجعة والدرجات يجب أن يكون ذرياً مع التراجع عند فشل التخزين: "+token);
+console.log("✓ assessment grade transaction and rollback behavior passed");
+console.log("✓ active curriculum question generation passed");
+
 console.log("✓ grade-one Arabic reading aid templates passed");
 console.log("✓ assessment/aids/poster studio static contract passed");
