@@ -365,7 +365,7 @@ assert.ok(app.includes('parsed.iterations!==210000'),"Encrypted backup KDF polic
 assert.ok(app.includes('name:"AES-GCM"'),"AES-GCM encryption/decryption missing");
 assert.ok(app.includes("window.__moalemStorageRecoveryRequired"),"Corrupted-storage recovery guard missing");
 assert.ok(app.includes("persist({allowRecovery:recoveryMode})"),"Verified recovery write path missing");
-assert.ok(app.includes("if(!recoveryMode && !await exportBackup())"),"Normal restore must require a successful safety export");
+assert.ok(app.includes("if(!recoveryMode && !await exportBackup(state))"),"Normal restore must require a successful safety export of the captured pre-restore state");
 assert.ok(app.includes("تعذر قراءة التخزين الحالي"),"Recovery confirmation must disclose preserved corrupt data");
 assert.ok(app.includes('PBKDF2-SHA256'),"PBKDF2 envelope marker missing");
 
