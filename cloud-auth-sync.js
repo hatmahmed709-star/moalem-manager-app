@@ -561,11 +561,14 @@
 
   async function syncNow() {
     if (syncing) return waitForCurrentSync();
+    const startingUserId = activeUserId;
     let session = null;
     let requestUserId = null;
     try { session = await currentSession(); }
     catch (error) {
-      emitStatus({ state: "تعذر التحقق من الحساب", pending: true, lastError: error.message || "تعذر قراءة جلسة الحساب." });
+      if (activeUserId === startingUserId) {
+        emitStatus({ state: "تعذر التحقق من الحساب", pending: true, lastError: error.message || "تعذر قراءة جلسة الحساب." });
+      }
       return getStatus();
     }
     if (!session || !session.user) {
