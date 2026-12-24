@@ -795,14 +795,19 @@ public class MainActivity extends FragmentActivity {
             String saved = readSecret("app_lock_pin");
             boolean valid = !saved.isEmpty() && java.security.MessageDigest.isEqual(saved.getBytes(StandardCharsets.UTF_8), pin.getBytes(StandardCharsets.UTF_8));
             if (valid) {
-                prefs.edit().remove("app_lock_pin_lockout_until").putInt("app_lock_pin_failed_attempts", 0).apply();
+                prefs.edit().remove("app_lock_pin_lockout_until")
+                        .putInt("app_lock_pin_failed_attempts", 0)
+                        .putInt("app_lock_pin_lockout_level", 0).apply();
                 return true;
             }
             int attempts = prefs.getInt("app_lock_pin_failed_attempts", 0) + 1;
             android.content.SharedPreferences.Editor editor = prefs.edit();
             if (attempts >= 5) {
+                int level = Math.min(3, prefs.getInt("app_lock_pin_lockout_level", 0));
+                long[] lockoutDurations = {30_000L, 60_000L, 300_000L, 900_000L};
                 editor.putInt("app_lock_pin_failed_attempts", 0)
-                        .putLong("app_lock_pin_lockout_until", now + 30_000L);
+                        .putInt("app_lock_pin_lockout_level", Math.min(3, level + 1))
+                        .putLong("app_lock_pin_lockout_until", now + lockoutDurations[level]);
             } else {
                 editor.putInt("app_lock_pin_failed_attempts", attempts);
             }
