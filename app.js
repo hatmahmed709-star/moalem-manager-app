@@ -1853,14 +1853,20 @@ async function uploadCurriculumDocument(item,providedFile=null) {
   let file=providedFile;try{
     if(!backendIsConnected())throw new Error("اربط خادم الذكاء الاصطناعي أولاً");
     file=file||await getCurriculumFile(item.id);if(!file)throw new Error("تعذر العثور على نسخة PDF المحفوظة");
-    item.status="UPLOADING";item.error="";persist();if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+    const oldStatus=item.status,oldError=item.error;item.status="UPLOADING";item.error="";if(!persist()){item.status=oldStatus;item.error=oldError;throw new Error("تعذر حفظ حالة رفع الكتاب محلياً");}if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
     const query=new URLSearchParams({subject:item.subjectEnum,grade_level:String(item.gradeLevel),title:item.title}),body=new FormData();body.append("file",file,item.fileName||"curriculum.pdf");
     const document=await backendRequest(`/api/v1/curriculum/documents?${query}`,{method:"POST",body});
-    item.serverDocumentId=document.document_id;item.status="PROCESSING";persist();if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+    const previousServerId=item.serverDocumentId,previousStatus=item.status;item.serverDocumentId=document.document_id;item.status="PROCESSING";if(!persist()){item.serverDocumentId=previousServerId;item.status=previousStatus;throw new Error("رُفع الكتاب لكن تعذر حفظ رقم المستند وحالة المعالجة محلياً");}if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
     const processed=await backendRequest(`/api/v1/curriculum/documents/${document.document_id}/process`,{method:"POST",body:{ocr_mode:"auto",document_role:item.role}});
-    item.status="READY";item.nodeCount=processed.nodeCount;item.ocrUsed=processed.ocrUsed;item.processedAt=new Date().toISOString();
-    logOperation("فهرسة كتاب منهجي",`${item.title}: ${processed.nodeCount} مفهوم`);notify("اكتملت فهرسة الكتاب",`${item.title} جاهز الآن لتوليد الخطط الذكية.`);if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
-  }catch(error){item.status=item.serverDocumentId?"FAILED":"LOCAL_READY";item.error=error.message;persist();if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();toast(error.message);}
+    const completedAt=new Date().toISOString();
+    if(!commitAuditedMutation(()=>{const current=byId(state.curriculumDocuments,item.id);if(!current)return false;current.status="READY";current.nodeCount=processed.nodeCount;current.ocrUsed=processed.ocrUsed;current.processedAt=completedAt;current.error="";return true;},"فهرسة كتاب منهجي",`${item.title}: ${processed.nodeCount} مفهوم`))throw new Error("اكتملت المعالجة على الخادم لكن تعذر حفظ حالة الكتاب وسجل العملية محلياً");
+    notify("اكتملت فهرسة الكتاب",`${item.title} جاهز الآن لتوليد الخطط الذكية.`);if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();
+  }catch(error){
+    const message=String(error?.message||"تعذر فهرسة الكتاب");
+    const saved=commitAuditedMutation(()=>{const current=byId(state.curriculumDocuments,item.id);if(!current)return false;current.status=current.serverDocumentId?"FAILED":"LOCAL_READY";current.error=message;return true;},"تعذر فهرسة كتاب منهجي",item.title);
+    if(!saved)console.warn("Could not persist curriculum indexing failure status.",error);
+    if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();toast(message);
+  }
 }
 
 async function syncCurriculumDocuments() {
