@@ -149,6 +149,7 @@ let automaticSnapshotLastError = "";
 let state = loadState();
 let lastPersistedState = structuredClone(state);
 let lastPersistedStateKey = activeDbKey;
+let auditWriteFailurePending = false;
 let currentRoute = "home";
 let routeContext = {};
 let nativeSaveResolver = null;
@@ -372,7 +373,7 @@ function logOperation(action, details = "") {
   const next=Array.isArray(state.operations)?state.operations.slice():[];
   next.unshift({id:uid("op"),at:new Date().toISOString(),action:sanitizeAuditText(action),details:sanitizeAuditText(details)});
   state.operations=next.slice(0,1500);
-  if(!persist()){state=rollbackState;return false;}
+  if(!persist()){state=rollbackState;auditWriteFailurePending=true;setTimeout(()=>{auditWriteFailurePending=false;},0);return false;}
   return true;
 }
 
@@ -395,6 +396,7 @@ function commitAuditedMutation(mutator, action, details = "") {
 }
 
 function notify(title, message, kind = "info") {
+  if(auditWriteFailurePending){toast("تعذر حفظ العملية؛ أُعيدت البيانات إلى آخر حالة محفوظة.");auditWriteFailurePending=false;return false;}
   const normalizedTitle=String(title||"").trim(),normalizedMessage=String(message||"").trim(),normalizedKind=String(kind||"info");
   const previous=Array.isArray(state.notifications)?state.notifications:[];
   const now=Date.now(),dedupeWindowMs=10*60*1000;
@@ -413,6 +415,7 @@ function notify(title, message, kind = "info") {
 }
 
 function toast(message) {
+  if(auditWriteFailurePending){auditWriteFailurePending=false;message="تعذر حفظ العملية؛ أُعيدت البيانات إلى آخر حالة محفوظة.";} 
   const node = document.createElement("div");
   node.className = "toast";
   node.textContent = message;
