@@ -512,8 +512,44 @@ assert.equal(importFlowHarness.state,beforeOwnerMismatch,"A backup owned by acco
 assert.equal(importFlowHarness.exportCalls,0,"Owner mismatch must be rejected before making a safety export");
 assert.match(importFlowHarness.lastToast,/تخص حساباً آخر/,"Owner mismatch must explain the rejection");
 assert.equal(ownerMismatchEvent.target.value,"","File input must reset after owner-mismatch rejection");
+
+// Offline exports carry ownerId:null. They may be restored into a signed-in
+// account only after an explicit ownership warning, unlike foreign account IDs.
+importFlowHarness.confirmations=[];
+importFlowHarness.confirm=message=>{importFlowHarness.confirmations.push(message);return true;};
+const offlinePayload={...flowPayload,ownerId:null,students:[{id:"offline-unbound",fullName:"نسخة محلية"}]};
+const offlineEvent={target:{files:[{size:10,name:"offline.json",text:async()=>JSON.stringify(offlinePayload)}],value:"selected"}};
+const beforeOfflineRestore=importFlowHarness.state;
+await importFlowHarness.importBackup(offlineEvent);
+assert.notEqual(importFlowHarness.state,beforeOfflineRestore,"Confirmed unbound offline backup must restore into the active account");
+assert.equal(importFlowHarness.state.students[0].id,"offline-unbound","Confirmed offline backup must restore its student data");
+assert.ok(importFlowHarness.confirmations.some(message=>message.includes("أُنشئت دون ربط بحساب")),"Unbound offline backup must display an ownership warning");
+assert.equal(offlineEvent.target.value,"","Offline backup input must reset after restore");
+
+// Declining the unbound-backup warning must stop before safety export or commit.
+importFlowHarness.confirm=()=>false;
+const beforeDeclinedOffline=importFlowHarness.state;
+const exportsBeforeDecline=importFlowHarness.exportCalls;
+const declinedOfflineEvent={target:{files:[{size:10,name:"offline-declined.json",text:async()=>JSON.stringify(offlinePayload)}],value:"selected"}};
+await importFlowHarness.importBackup(declinedOfflineEvent);
+assert.equal(importFlowHarness.state,beforeDeclinedOffline,"Declined unbound backup must not mutate state");
+assert.equal(importFlowHarness.exportCalls,exportsBeforeDecline,"Declined unbound backup must stop before safety export");
+assert.match(importFlowHarness.lastToast,/أُلغيت الاستعادة/,"Declining unbound backup must report cancellation");
+assert.equal(declinedOfflineEvent.target.value,"","Declined offline backup input must reset");
+
+// Legacy schema-v1 files without ownerId remain importable after a clear warning.
+importFlowHarness.confirmations=[];
+importFlowHarness.confirm=message=>{importFlowHarness.confirmations.push(message);return true;};
+const legacyPayload={...flowPayload,students:[{id:"legacy-unbound",fullName:"نسخة قديمة"}]};
+delete legacyPayload.ownerId;
+const legacyEvent={target:{files:[{size:10,name:"legacy-v1.json",text:async()=>JSON.stringify(legacyPayload)}],value:"selected"}};
+await importFlowHarness.importBackup(legacyEvent);
+assert.equal(importFlowHarness.state.students[0].id,"legacy-unbound","Legacy schema-v1 backup without ownerId must remain restorable");
+assert.ok(importFlowHarness.confirmations.some(message=>message.includes("نسخة قديمة")),"Legacy backup without ownerId must display the legacy ownership warning");
+assert.equal(legacyEvent.target.value,"","Legacy backup input must reset after restore");
+
 assert.ok(app.includes("ownerId: (typeof activeAccountId !== \"undefined\" && activeAccountId) ? String(activeAccountId) : null"),"New backup exports must include their owner account ID");
-assert.ok(app.includes("if(backupEnvelope.ownerId!==currentOwnerId)throw new Error(\"account-mismatch\")"),"Import must reject backups belonging to a different account");
+assert.ok(app.includes("if(backupEnvelope.ownerId!==null && backupEnvelope.ownerId!==currentOwnerId)throw new Error(\"account-mismatch\")"),"Import must reject backups belonging to a different account");
 assert.ok(app.includes("هذه نسخة قديمة لا تحتوي على معرّف الحساب"),"Legacy unbound backups must require explicit user confirmation");
 assert.ok(app.includes("const importAccountId=activeAccountId,importDbKey=activeDbKey"),"Import must capture its initiating account and storage key");
 assert.ok(app.includes("if(!importContextIsCurrent())throw new Error(\"account-changed\")"),"Import must revalidate its account context after asynchronous work");
