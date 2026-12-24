@@ -658,7 +658,7 @@ try {
   // PDF.js may reorder mixed RTL/LTR text runs (e.g. "Stress 41" and "Pupil-041").
   // Check the stable identifier fragments independently; exact first/last names are
   // already asserted against the rendered DOM rows above.
-  const compactStressPdfText = stressPdfText.replace(/[\\s\\u200e\\u200f\\u202a-\\u202e]/g, "");
+  const compactStressPdfText = stressPdfText.replace(/[\s\u200e\u200f\u202a-\u202e]/g, "");
   const pdfHasPupilPrefix = compactStressPdfText.includes("Pupil-");
   const pdfHasFirstSentinel = pdfHasPupilPrefix && compactStressPdfText.includes("041");
   const pdfHasLastSentinel = pdfHasPupilPrefix && compactStressPdfText.includes("120");
