@@ -420,6 +420,7 @@ try {
     setValue("print-school", "مدرسة اختبار الحفظ");
     setValue("print-teacher", "معلم اختبار الحفظ");
     setValue("print-year", "٢٠٢٦–٢٠٢٧");
+    setValue("print-color-mode", "mono");
     setValue("print-paper-mode", "landscape");
     setValue("print-margin-mode", "narrow");
     setValue("print-font-size", "16");
@@ -432,6 +433,8 @@ try {
     document.getElementById("save-print-header").click();
   });
   const savedPrintSettings = await reportAppPage.evaluate(() => ({
+    colorMode: state.settings.printColorMode,
+    colorMode: state.settings.printColorMode,
     paper: state.settings.printPaperMode,
     margin: state.settings.printMarginMode,
     fontSize: state.settings.printFontSize,
@@ -442,9 +445,11 @@ try {
     teacher: state.settings.teacherName,
     classField: state.settings.printHeaderFields.class,
     subjectEnabled: state.settings.printHeaderFields.subject.enabled,
-    stored: JSON.parse(localStorage.getItem("moalem_manager_v1")).settings.printPaperMode
+    stored: JSON.parse(localStorage.getItem("moalem_manager_v1")).settings.printPaperMode,
+    storedColorMode: JSON.parse(localStorage.getItem("moalem_manager_v1")).settings.printColorMode
   }));
-  if (savedPrintSettings.paper !== "landscape" || savedPrintSettings.margin !== "narrow" ||
+  if (savedPrintSettings.colorMode !== "mono" || savedPrintSettings.storedColorMode !== "mono" ||
+      savedPrintSettings.paper !== "landscape" || savedPrintSettings.margin !== "narrow" ||
       savedPrintSettings.fontSize !== 16 || !savedPrintSettings.header || savedPrintSettings.footer ||
       !savedPrintSettings.pageNumbers || savedPrintSettings.school !== "مدرسة اختبار الحفظ" ||
       savedPrintSettings.teacher !== "معلم اختبار الحفظ" ||
@@ -468,7 +473,7 @@ try {
     pupilCount: state.students.length
   }));
   if (JSON.stringify(restoredPrintSettings) !== JSON.stringify({
-    paper: savedPrintSettings.paper, margin: savedPrintSettings.margin, fontSize: savedPrintSettings.fontSize,
+    colorMode: savedPrintSettings.colorMode, paper: savedPrintSettings.paper, margin: savedPrintSettings.margin, fontSize: savedPrintSettings.fontSize,
     header: savedPrintSettings.header, footer: savedPrintSettings.footer, pageNumbers: savedPrintSettings.pageNumbers,
     school: savedPrintSettings.school, teacher: savedPrintSettings.teacher, classField: savedPrintSettings.classField,
     subjectEnabled: savedPrintSettings.subjectEnabled, pupilCount: 40
@@ -477,6 +482,7 @@ try {
   }
   await reportAppPage.evaluate(() => renderUnifiedPrintStudio());
   const restoredFormValues = await reportAppPage.evaluate(() => ({
+    colorMode: document.getElementById("print-color-mode").value,
     paper: document.getElementById("print-paper-mode").value,
     margin: document.getElementById("print-margin-mode").value,
     fontSize: document.getElementById("print-font-size").value,
@@ -485,7 +491,7 @@ try {
     classPosition: document.getElementById("print-position-class").value,
     subjectChecked: document.getElementById("print-show-subject").checked
   }));
-  if (restoredFormValues.paper !== "landscape" || restoredFormValues.margin !== "narrow" ||
+  if (restoredFormValues.colorMode !== "mono" || restoredFormValues.paper !== "landscape" || restoredFormValues.margin !== "narrow" ||
       restoredFormValues.fontSize !== "16" || restoredFormValues.school !== "مدرسة اختبار الحفظ" ||
       restoredFormValues.classLabel !== "الصف المحفوظ" || restoredFormValues.classPosition !== "center" ||
       restoredFormValues.subjectChecked) {
@@ -497,6 +503,7 @@ try {
     state.settings.printPaperMode = "auto";
     state.settings.printMarginMode = "auto";
     state.settings.printFontSize = 14;
+    state.settings.printColorMode = "color";
     state.settings.printHeaderFields.class.position = "left";
   });
 
