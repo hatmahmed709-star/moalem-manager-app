@@ -622,6 +622,8 @@ function initializeAuthGate() {
   });
   window.addEventListener("moalem-auth-error", event => {
     const message = event.detail?.message || "تعذر إكمال تسجيل الدخول.";
+    // A canceled account switch must not hide an already authenticated session.
+    if (appStarted && activeAccountId) return;
     if (introFinished) renderAuthScreen("home", message);
     else initializationError = message;
   });
