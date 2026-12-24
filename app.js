@@ -414,7 +414,7 @@ function activateAccount(user) {
 function resetSignedOutAccountContext() {
   activeAccountId = null;
   accountEntryPromise = null;
-  // Never leave the previous user's storage keys active after SIGNED_OUT.
+  // Never leave the prior account storage keys active after SIGNED_OUT.
   // Delayed UI/background callbacks may still call persist().
   activeDbKey = DB_KEY + "_signed_out";
   activeSafetyKey = SAFETY_KEY + "_signed_out";
