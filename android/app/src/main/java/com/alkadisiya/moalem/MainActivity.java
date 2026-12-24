@@ -207,7 +207,7 @@ public class MainActivity extends FragmentActivity {
                 biometricPromptActive = false;
                 long authorizationUntil = System.currentTimeMillis() + 120_000L;
                 pinManagementAuthorizedUntilMs = authorizationUntil;
-                if (!hasAppLockPin()) biometricPinRecoveryUntilMs = authorizationUntil;
+                if (!hasStoredAppLockPin()) biometricPinRecoveryUntilMs = authorizationUntil;
                 runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript("window.MoalemAppLock&&window.MoalemAppLock.unlock()", null); });
             }
             @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
@@ -301,12 +301,20 @@ public class MainActivity extends FragmentActivity {
         } catch (Throwable ignored) { }
     }
 
+    private boolean hasStoredAppLockPin() {
+        try {
+            String saved = readEncryptedSecret("app_lock_pin");
+            return saved != null && saved.matches("[0-9]{6}");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private void beginGoogleDriveAuthorization() {
         try {
             AuthorizationRequest request = AuthorizationRequest.builder()
-                    .requestOfflineAccess(GOOGLE_WEB_CLIENT_ID)
+                    .requestOfflineAccess(GOOGLE_WEB_CLIENT_ID, true)
                     .setRequestedScopes(Collections.singletonList(new Scope(GOOGLE_DRIVE_SCOPE)))
-                    .setPrompt(AuthorizationRequest.Prompt.CONSENT)
                     .build();
             Identity.getAuthorizationClient(this).authorize(request)
                     .addOnSuccessListener(result -> handleGoogleDriveAuthorizationResult(result))
