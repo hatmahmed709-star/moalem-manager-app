@@ -38,15 +38,15 @@ function ensureSubjectRegistry(){
   }
   if(state.userManagedSubjectsVersion!==2){
     const now=new Date().toISOString();
-    const ensureCanonical=(id,name,gradeIds,icon,aliases)=>{
+    const ensureCanonical=(id,name,gradeIds,icon,aliases,matchLegacyAliases=true)=>{
       let item=subjectById(id);
-      if(!item)item=state.subjects.find(row=>subjectNameMatches(row,name)||aliases.some(alias=>subjectNameMatches(row,alias)));
+      if(!item)item=state.subjects.find(row=>normalizeSubjectName(row.name)===name||(matchLegacyAliases&&aliases.some(alias=>subjectNameMatches(row,alias))));
       if(!item){item={id,name,gradeIds:[...gradeIds],icon,active:true,aliases:[...aliases],createdAt:now,updatedAt:now};state.subjects.push(item);}
-      else{item.aliases=[...new Set([...(item.aliases||[]),...(item.name!==name?[item.name]:[]),...aliases].filter(Boolean))];item.id=id;item.name=name;item.gradeIds=[...gradeIds];item.icon=icon;item.active=true;item.updatedAt=now;}
+      else{item.aliases=[...new Set([...(item.aliases||[]),...(item.name!==name?[item.name]:[]),...aliases].filter(Boolean))];item.name=name;item.gradeIds=[...gradeIds];item.icon=icon;item.active=true;item.updatedAt=now;}
       changed=true;return item;
     };
     ensureCanonical("subject_arabic_reading_g1","اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)",[1],"📖",["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"]);
-    ensureCanonical("subject_science_g4","علوم الرابع الابتدائي",[4],"🧪",["العلوم للصف الرابع","العلوم"]);
+    ensureCanonical("subject_science_g4","علوم الرابع الابتدائي",[4],"🧪",["العلوم للصف الرابع","العلوم"],false);
     for(const item of state.subjects){
       if(["الرياضيات","التربية الإسلامية"].includes(normalizeSubjectName(item.name))||(["العلوم"].includes(normalizeSubjectName(item.name))&&item.id!=="subject_science_g4")){
         if(item.active!==false){item.active=false;item.updatedAt=now;changed=true;}
@@ -58,7 +58,7 @@ function ensureSubjectRegistry(){
   const addLegacy=(name,grades=[])=>{
     name=normalizeSubjectName(name);if(!name)return;
     const gradeNumbers=grades.map(Number);
-    const preferred=gradeNumbers.length===1&&gradeNumbers[0]===1&&["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"].includes(name)?subjectById("subject_arabic_reading_g1"):gradeNumbers.length===1&&gradeNumbers[0]===4&&name==="العلوم"?subjectById("subject_science_g4"):null;
+    const preferred=gradeNumbers.length===1&&gradeNumbers[0]===1&&["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"].includes(name)?state.subjects.find(row=>row.active!==false&&(row.gradeIds||[]).includes(1)&&subjectNameMatches(row,name)):gradeNumbers.length===1&&gradeNumbers[0]===4&&name==="العلوم"?state.subjects.find(row=>row.active!==false&&(row.gradeIds||[]).includes(4)&&subjectNameMatches(row,"علوم الرابع الابتدائي")):null;
     let item=preferred||subjectByName(name);
     if(!item){item={id:uid("subject"),name,gradeIds:[],icon:"📚",active:false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};state.subjects.push(item);changed=true;}
     const discoveredGrades=state.teacherSubjectProfileVersion===1&&item.active!==false?[]:grades.map(Number).filter(n=>n>=1&&n<=6);
