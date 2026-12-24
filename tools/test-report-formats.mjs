@@ -5,7 +5,7 @@ import vm from "node:vm";
 const source = fs.readFileSync(new URL("../report-formats.js", import.meta.url), "utf8");
 const window = {};
 vm.runInNewContext(source, { window, Blob, TextEncoder, Uint8Array, Uint32Array, DataView, Set, String, Object, TypeError, RangeError });
-const { buildXlsx } = window.MoalemReportFormats;
+const { buildXlsx, buildDocx } = window.MoalemReportFormats;
 const rows = [["ت", "اسم التلميذ", "التقدير", "الملاحظات"]];
 for (let i = 1; i <= 40; i++) rows.push([i, "التلميذ " + i + " — أحمد محمد علي", i % 10, "متابعة القراءة والنشاط"]);
 const blob = buildXlsx([
@@ -46,3 +46,47 @@ assert.match(sheet, /xml:space="preserve"/);
 assert.throws(() => buildXlsx([]), /ورقة بيانات/);
 assert.throws(() => buildXlsx(Array.from({ length: 21 }, (_, i) => ({ name: "ورقة " + i, rows: [] }))), /عدد أوراق/);
 console.log("XLSX OOXML tests passed: ZIP structure, workbook relationships, unique sheet names, Arabic cells, numeric cells and 40-row integrity.");
+
+function readStoredZip(zipBytes) {
+  const decoder = new TextDecoder();
+  const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+  const entries = new Map();
+  let cursor = 0;
+  while (cursor + 4 <= zipBytes.length && view.getUint32(cursor, true) === 0x04034B50) {
+    const nameLength = view.getUint16(cursor + 26, true);
+    const extraLength = view.getUint16(cursor + 28, true);
+    const size = view.getUint32(cursor + 18, true);
+    const name = decoder.decode(zipBytes.subarray(cursor + 30, cursor + 30 + nameLength));
+    const start = cursor + 30 + nameLength + extraLength;
+    entries.set(name, decoder.decode(zipBytes.subarray(start, start + size)));
+    cursor = start + size;
+  }
+  return entries;
+}
+
+const docxRows = [["ت", "اسم التلميذ", "الملاحظات"]];
+for (let i = 1; i <= 70; i++) docxRows.push([i, "تلميذ رقم " + i + " — أحمد محمد علي", "متابعة القراءة & النشاط"]);
+const docx = buildDocx({
+  title: "الملف المدرسي الشامل",
+  schoolName: "مدرسة القادسية الابتدائية للبنين",
+  teacherName: "أكرم حاتم الغزالي",
+  academicYear: "٢٠٢٦–٢٠٢٧",
+  sections: [{ title: "سجل التلاميذ", rows: docxRows }]
+});
+assert.equal(docx.type, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+const docxParts = readStoredZip(new Uint8Array(await docx.arrayBuffer()));
+assert.ok(docxParts.has("[Content_Types].xml"));
+assert.ok(docxParts.has("_rels/.rels"));
+assert.ok(docxParts.has("word/document.xml"));
+assert.ok(docxParts.has("word/styles.xml"));
+const documentXml = docxParts.get("word/document.xml");
+assert.match(documentXml, /مدرسة القادسية الابتدائية للبنين/);
+assert.match(documentXml, /معلم المادة: أكرم حاتم الغزالي/);
+assert.match(documentXml, /٢٠٢٦–٢٠٢٧/);
+assert.match(documentXml, /w:bidi/);
+assert.match(documentXml, /w:rtl/);
+assert.match(documentXml, /تلميذ رقم 70 — أحمد محمد علي/);
+assert.match(documentXml, /متابعة القراءة &amp; النشاط/);
+assert.equal((documentXml.match(/<w:tr>/g) || []).length, 71);
+assert.throws(() => buildDocx({ title: "ناقص", sections: [] }), /أقسام مستند Word/);
+console.log("DOCX OOXML tests passed: ZIP structure, Arabic RTL, school/teacher metadata, escaped content and 70 historical rows.");
