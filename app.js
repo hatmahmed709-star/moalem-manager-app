@@ -264,11 +264,19 @@ function safetySnapshot(reason = "حفظ تلقائي") {
 }
 
 function ensureAutomaticSafetySnapshot() {
-  const frequency=state.settings.backupFrequency||"أسبوعي";if(frequency==="معطل")return;
-  const last=Date.parse(state.settings.lastAutoSnapshotAt||"")||0,interval=frequency==="يومي"?86400000:7*86400000;
-  if(Date.now()-last<interval)return;
-  if(!safetySnapshot(`نسخة أمان ${frequency}ة`))return;
-  state.settings.lastAutoSnapshotAt=new Date().toISOString();persist();
+  const frequency=state.settings.backupFrequency||"أسبوعي";
+  if(frequency==="معطل")return false;
+  const last=Date.parse(state.settings.lastAutoSnapshotAt||"")||0;
+  const interval=frequency==="يومي"?86400000:7*86400000;
+  if(Date.now()-last<interval)return false;
+  if(!safetySnapshot(`نسخة أمان ${frequency}ة`))return false;
+  const previousTimestamp=state.settings.lastAutoSnapshotAt||"";
+  state.settings.lastAutoSnapshotAt=new Date().toISOString();
+  if(!persist()){
+    state.settings.lastAutoSnapshotAt=previousTimestamp;
+    return false;
+  }
+  return true;
 }
 
 function logOperation(action, details = "") {
