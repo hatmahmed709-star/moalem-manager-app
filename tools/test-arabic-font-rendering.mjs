@@ -351,15 +351,15 @@ try {
       if (!zipEntries.has(entryName)) throw new Error("ملف " + artifact.filename + " يفتقد مدخل OOXML: " + entryName);
     }
     const contentEntries = [...zipEntries.entries()].filter(([name]) =>
-      isWorkbook ? /^xl\\/worksheets\\/sheet\\d+\\.xml$/.test(name) : name === "word/document.xml");
+      isWorkbook ? /^xl\/worksheets\/sheet\d+\.xml$/.test(name) : name === "word/document.xml");
     if (!contentEntries.length) throw new Error("ملف " + artifact.filename + " لا يحتوي بيانات التقرير الفعلية");
-    const xmlContent = contentEntries.map(([, xml]) => xml).join("\\n");
+    const xmlContent = contentEntries.map(([, xml]) => xml).join("\n");
     for (const marker of exportMarkers[kind]) {
       if (!xmlContent.includes(marker)) {
         throw new Error("فقد ملف " + artifact.filename + " الحقل " + marker + " داخل XML الفعلي");
       }
     }
-    if (isWorkbook && !/<row\\b/g.test(xmlContent)) throw new Error("مصنف Excel لا يحتوي صفوف بيانات: " + artifact.filename);
+    if (isWorkbook && !/<row\b/g.test(xmlContent)) throw new Error("مصنف Excel لا يحتوي صفوف بيانات: " + artifact.filename);
     if (!isWorkbook && !/<w:body[ >]/.test(xmlContent)) throw new Error("مستند Word لا يحتوي متن التقرير: " + artifact.filename);
   }
 
