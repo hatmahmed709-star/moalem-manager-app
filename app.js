@@ -3716,6 +3716,7 @@ function requestSecret(title,{confirmEntry=false,minLength=1}={}) {
 }
 
 function createPlainBackupPayload(source = state, exportedAt = new Date().toISOString()) {
+  // ownerId keeps portable backup files bound to the account that created them.
   if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error("بيانات النسخة غير صالحة");
   const snapshot = structuredClone(source);
   delete snapshot.security;
