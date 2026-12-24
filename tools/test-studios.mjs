@@ -78,7 +78,7 @@ if(generatorStart<0||generatorEnd<=generatorStart)throw new Error("مولد ال
 let scienceCalls=0,readingCalls=0;
 const activeArabic="SUBJECT_subject_arabic_reading_g1_GRADE_1",activeScience="SUBJECT_subject_science_g4_GRADE_4";
 const generatorSandbox={
- subjectMeta:key=>({active:true,subjectId:key===activeArabic?"subject_arabic_reading_g1":"subject_science_g4",grade:key===activeArabic?1:4,subject:key===activeArabic?"اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)":"علوم الرابع الابتدائي"}),
+ subjectMeta:key=>key===activeArabic?({active:true,subjectId:"subject_arabic_reading_g1",grade:1,subject:"اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)"}):key===activeScience?({active:true,subjectId:"subject_science_g4",grade:4,subject:"علوم الرابع الابتدائي"}):({active:false,subjectId:"subject_math",grade:1,subject:"الرياضيات"}),
  curriculumSubjectOptions:()=>[{key:activeArabic},{key:activeScience}],
  TOPICS:{[activeArabic]:readingTopics,[activeScience]:["دورة حياة النبات","دورة حياة الحيوان"]},
  rand:()=>()=>0.5,uid:()=> "question-id",
