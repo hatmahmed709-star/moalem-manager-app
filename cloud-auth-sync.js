@@ -496,6 +496,7 @@
             lastError: "",
             lastSuccessAt: lastSuccessAt || new Date().toISOString()
           });
+          window.dispatchEvent(new CustomEvent("moalem-cloud-sync-success", { detail: { userId } }));
         }
       } catch (error) {
         const offline = navigator.onLine === false;
