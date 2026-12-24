@@ -98,7 +98,7 @@
     const next = { ...getMeta(userId), ...values };
     localStorage.setItem(userKey(META_PREFIX, userId), JSON.stringify(next));
     const pendingKey = userKey(PENDING_PREFIX, userId);
-    const currentGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    const currentGeneration = Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, userId)) || "0");
     const hasNewerChanges = syncedGeneration !== null && currentGeneration !== syncedGeneration;
     if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
     else localStorage.removeItem(pendingKey);
@@ -186,6 +186,7 @@
   }
 
   async function handleNativeGoogleToken(idToken) {
+    const startedAt = Date.now();
     const token = String(idToken || "").trim();
     logNativeGoogleStage("Supabase ID-token exchange started; tokenPresent=" + Boolean(token));
     if (!token) throw new Error("لم يصل رمز Google إلى التطبيق.");
@@ -194,7 +195,7 @@
       logNativeGoogleStage("Supabase ID-token exchange failed: " + (error.message || error.name || "unknown"));
       throw error;
     }
-    logNativeGoogleStage("Supabase ID-token exchange succeeded");
+    logNativeGoogleStage("Supabase ID-token exchange succeeded in " + (Date.now() - startedAt) + "ms");
     window.dispatchEvent(new CustomEvent("moalem-native-google-signed-in", {
       detail: { user: data?.user || data?.session?.user || null }
     }));
@@ -526,7 +527,7 @@
 
     if (syncing) return waitForCurrentSync();
     syncing = true;
-    const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    const syncGeneration = Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, userId)) || "0");
     emitStatus({ state: "جارٍ مزامنة البيانات", lastError: "" });
     try {
       const meta = getMeta(userId);
@@ -536,7 +537,7 @@
 
       if (!meta.initialized) {
         if (remote && !localHasData()) {
-          if (Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") !== syncGeneration) {
+          if (Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, userId)) || "0") !== syncGeneration) {
             const latestPayload = cleanPayload(localState());
             const firstWrite = await writeSnapshot(userId, latestPayload, 0);
             if (firstWrite.status === "conflict") {
@@ -591,7 +592,7 @@
       }
 
       if (Number(remote.revision || 0) > Number(meta.revision || 0)) {
-        if (Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") !== syncGeneration) {
+        if (Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, userId)) || "0") !== syncGeneration) {
           const latestPayload = cleanPayload(localState());
           const result = await writeSnapshot(userId, latestPayload, Number(meta.revision || 0));
           if (result.status === "conflict") {
@@ -653,8 +654,8 @@
 
   function markPending() {
     if (!activeUserId) return;
-    const generation = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0") + 1;
-    localStorage.setItem(PENDING_VERSION_KEY, String(generation));
+    const generation = Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, activeUserId)) || "0") + 1;
+    localStorage.setItem(userKey(PENDING_VERSION_KEY, activeUserId), String(generation));
     localStorage.setItem(userKey(PENDING_PREFIX, activeUserId), "1");
     emitStatus({ state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تغييرات بانتظار المزامنة", pending: true });
     if (syncTimer) clearTimeout(syncTimer);
@@ -725,7 +726,7 @@
     if (!session || !session.user) throw new Error("سجّل الدخول أولاً.");
     const userId = session.user.id;
     if (activeUserId !== userId) throw new Error("تغير الحساب؛ أعد فتح شاشة المزامنة.");
-    const syncGeneration = Number(localStorage.getItem(PENDING_VERSION_KEY) || "0");
+    const syncGeneration = Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, userId)) || "0");
     const key = userKey(CONFLICT_PREFIX, userId);
     const conflict = JSON.parse(localStorage.getItem(key) || "null");
     if (!conflict) return getStatus();
