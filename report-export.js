@@ -58,7 +58,7 @@
       anchor.remove();
       return true;
     } finally {
-      root.URL.revokeObjectURL(url);
+      root.setTimeout(() => root.URL.revokeObjectURL(url), 1000);
     }
   }
 
