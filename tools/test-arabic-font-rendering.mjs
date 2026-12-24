@@ -263,6 +263,7 @@ try {
       restoredFormValues.subjectChecked) {
     throw new Error("واجهة إعدادات الطباعة لم تعرض القيم المستعادة: " + JSON.stringify(restoredFormValues));
   }
+  // Restore baseline fixture before checking the previously existing report assertions.
   await reportAppPage.evaluate(() => {
     state.settings.printPageNumbers = false;
     state.settings.printPaperMode = "auto";
