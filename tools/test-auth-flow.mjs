@@ -418,6 +418,7 @@ assert.match(await offlineNavigation.text(),/cached shell/,"The navigation fallb
 
 assert.match(cloudSource,/function clearSyncDebounce\(\) \{\s*if \(syncTimer\) clearTimeout\(syncTimer\);\s*syncTimer = null;/,"The account lifecycle helper must cancel and clear the previous debounce timer");
 const accountSwitchFn=extractFunction(cloudSource,"function setActiveUserId(userId)");
+const clearSyncDebounceFn=extractFunction(cloudSource,"function clearSyncDebounce()");
 function createAccountSwitchSandbox(){
   const values=new Map([
     ["moalem_sync_pending_v1_account-B","1"],
@@ -428,7 +429,7 @@ function createAccountSwitchSandbox(){
     activeUserId:"account-A",syncing:true,syncRequested:false,
     navigator:{onLine:true},
     clearSyncRetry(){retryClears++;},
-    clearSyncDebounce(){timeoutClears++;},
+    clearTimeout(){timeoutClears++;},
     getMeta(id){return JSON.parse(values.get("moalem_sync_meta_v1_"+id)||"null");},
     userKey:(prefix,id)=>prefix+id,
     PENDING_PREFIX:"moalem_sync_pending_v1_",
@@ -440,7 +441,7 @@ function createAccountSwitchSandbox(){
     get statusEvents(){return statusEvents;}
   };
   vm.createContext(sandbox);
-  vm.runInContext(accountSwitchFn,sandbox);
+  vm.runInContext("let syncTimer = 42;\\n"+clearSyncDebounceFn+"\\n"+accountSwitchFn,sandbox);
   return sandbox;
 }
 const accountSwitchSandbox=createAccountSwitchSandbox();
