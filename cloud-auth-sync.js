@@ -103,14 +103,16 @@
     const hasNewerChanges = syncedGeneration !== null && currentGeneration !== syncedGeneration;
     if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
     else localStorage.removeItem(pendingKey);
-    if (activeUserId === userId) window.MoalemApp?.markCloudInitialized?.();
-    emitStatus({
-      state: hasNewerChanges ? "تغييرات أحدث بانتظار المزامنة" : "تمت المزامنة",
-      pending: hasNewerChanges,
-      conflict: null,
-      lastError: "",
-      lastSuccessAt: next.lastSuccessAt || new Date().toISOString()
-    });
+    if (activeUserId === userId) {
+      window.MoalemApp?.markCloudInitialized?.();
+      emitStatus({
+        state: hasNewerChanges ? "تغييرات أحدث بانتظار المزامنة" : "تمت المزامنة",
+        pending: hasNewerChanges,
+        conflict: null,
+        lastError: "",
+        lastSuccessAt: next.lastSuccessAt || new Date().toISOString()
+      });
+    }
   }
 
   function getDeviceId() {
@@ -519,12 +521,14 @@
       pendingResolution: null
     };
     localStorage.setItem(userKey(CONFLICT_PREFIX, userId), JSON.stringify(conflict));
-    emitStatus({
-      state: "يوجد تعارض يحتاج مراجعة",
-      conflict,
-      pending: true,
-      lastError: "حُفظ الإصداران ولم تُستبدل بيانات أي جهاز."
-    });
+    if (activeUserId === userId) {
+      emitStatus({
+        state: "يوجد تعارض يحتاج مراجعة",
+        conflict,
+        pending: true,
+        lastError: "حُفظ الإصداران ولم تُستبدل بيانات أي جهاز."
+      });
+    }
     return conflict;
   }
 
@@ -821,7 +825,7 @@
 
   function getConflict() {
     currentSession().then(session => {
-      if (!session || !session.user) return;
+      if (!session || !session.user || activeUserId !== session.user.id) return;
       const raw = localStorage.getItem(userKey(CONFLICT_PREFIX, session.user.id));
       if (!raw) return;
       try {
