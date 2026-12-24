@@ -394,7 +394,7 @@
       const id = String(item.id);
       const path = userId + "/" + encodeURIComponent(id) + ".pdf";
       try {
-        const localFile = await window.MoalemApp.getCurriculumFile(id);
+        const localFile = await window.MoalemApp.getCurriculumFile(id, userId);
         const marker = String(item.sizeBytes || localFile?.size || 0) + "|" + String(item.uploadedAt || "");
         if (localFile) {
           if (markers[id] === marker) continue;
@@ -408,7 +408,7 @@
         } else {
           const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
           if (error) throw error;
-          await window.MoalemApp.putCurriculumFile(id, data);
+          await window.MoalemApp.putCurriculumFile(id, data, userId);
           markers[id] = marker;
         }
       } catch (error) {
@@ -479,7 +479,7 @@
     const session = await currentSession();
     if (!session?.user) throw new Error("سجّل الدخول أولاً لتنزيل الكتاب.");
     const id = String(documentId);
-    const localFile = await window.MoalemApp.getCurriculumFile(id);
+    const localFile = await window.MoalemApp.getCurriculumFile(id, session.user.id);
     if (localFile) return localFile;
     const path = session.user.id + "/" + encodeURIComponent(id) + ".pdf";
     const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
