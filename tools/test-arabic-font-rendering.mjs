@@ -351,7 +351,7 @@ try {
       if (!zipEntries.has(entryName)) throw new Error("ملف " + artifact.filename + " يفتقد مدخل OOXML: " + entryName);
     }
     const contentEntries = [...zipEntries.entries()].filter(([name]) =>
-      isWorkbook ? /^xl\/worksheets\/sheet\d+\.xml$/.test(name) : name === "word/document.xml");
+      isWorkbook ? name === "xl/workbook.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(name) : name === "word/document.xml");
     if (!contentEntries.length) throw new Error("ملف " + artifact.filename + " لا يحتوي بيانات التقرير الفعلية");
     const xmlContent = contentEntries.map(([, xml]) => xml).join("\n");
     for (const marker of exportMarkers[kind]) {
