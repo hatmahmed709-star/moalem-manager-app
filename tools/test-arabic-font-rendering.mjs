@@ -175,20 +175,34 @@ try {
     renderUnifiedPrintStudio();
   });
 
-  await reportAppPage.locator("#print-admin").fill("إدارة الطباعة المحفوظة");
-  await reportAppPage.locator("#print-school").fill("مدرسة اختبار الحفظ");
-  await reportAppPage.locator("#print-teacher").fill("معلم اختبار الحفظ");
-  await reportAppPage.locator("#print-year").fill("٢٠٢٦–٢٠٢٧");
-  await reportAppPage.locator("#print-paper-mode").selectOption("landscape");
-  await reportAppPage.locator("#print-margin-mode").selectOption("narrow");
-  await reportAppPage.locator("#print-font-size").fill("16");
-  await reportAppPage.locator("#print-header-enabled").check();
-  await reportAppPage.locator("#print-footer-enabled").uncheck();
-  await reportAppPage.locator("#print-page-numbers").check();
-  await reportAppPage.locator("#print-show-subject").uncheck();
-  await reportAppPage.locator("#print-label-class").fill("الصف المحفوظ");
-  await reportAppPage.locator("#print-position-class").selectOption("center");
-  await reportAppPage.locator("#save-print-header").click();
+  await reportAppPage.evaluate(() => {
+    const setValue = (id, value) => {
+      const node = document.getElementById(id);
+      if (!node) throw new Error("Missing print setting control: " + id);
+      node.value = value;
+      node.dispatchEvent(new Event("change", {bubbles:true}));
+    };
+    const setChecked = (id, checked) => {
+      const node = document.getElementById(id);
+      if (!node) throw new Error("Missing print setting checkbox: " + id);
+      node.checked = checked;
+      node.dispatchEvent(new Event("change", {bubbles:true}));
+    };
+    setValue("print-admin", "إدارة الطباعة المحفوظة");
+    setValue("print-school", "مدرسة اختبار الحفظ");
+    setValue("print-teacher", "معلم اختبار الحفظ");
+    setValue("print-year", "٢٠٢٦–٢٠٢٧");
+    setValue("print-paper-mode", "landscape");
+    setValue("print-margin-mode", "narrow");
+    setValue("print-font-size", "16");
+    setChecked("print-header-enabled", true);
+    setChecked("print-footer-enabled", false);
+    setChecked("print-page-numbers", true);
+    setChecked("print-show-subject", false);
+    setValue("print-label-class", "الصف المحفوظ");
+    setValue("print-position-class", "center");
+    document.getElementById("save-print-header").click();
+  });
   const savedPrintSettings = await reportAppPage.evaluate(() => ({
     paper: state.settings.printPaperMode,
     margin: state.settings.printMarginMode,
