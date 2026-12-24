@@ -1099,7 +1099,7 @@ async function removeCurriculumFile(id,ownerId=activeAccountId) {
     const pageText=tx.objectStore("pageText");
     storageIds.forEach(storageId=>{
       tx.objectStore("pdfs").delete(storageId);
-      const prefix=`${storageId}|`,range=IDBKeyRange.bound(prefix,prefix+"\\uffff");
+      const prefix=`${storageId}|`,range=IDBKeyRange.bound(prefix,prefix+"\uffff");
       const cursor=pageText.openKeyCursor(range);
       cursor.onsuccess=()=>{const current=cursor.result;if(!current)return;pageText.delete(current.primaryKey);current.continue();};
       cursor.onerror=()=>{try{tx.abort();}catch{}};
