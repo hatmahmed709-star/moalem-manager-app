@@ -4303,7 +4303,6 @@ async function restoreDriveBackup(backupId) {
     if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب أثناء فك التشفير؛ أُلغيت الاستعادة.");
     const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain));
     const imported=extractBackupState(payload);
-    if(window.Android?.saveSecret)window.Android.saveSecret(driveBackupPasswordSecretName(),password);
     const currentOwnerId=activeAccountId?String(activeAccountId):null;
     if(Object.prototype.hasOwnProperty.call(payload,"ownerId")) {
       if(payload.ownerId!==null&&typeof payload.ownerId!=="string")throw new Error("معرّف مالك النسخة غير صالح.");
@@ -4314,6 +4313,8 @@ async function restoreDriveBackup(backupId) {
     if(!await exportBackup(state)){toast("أُلغيت الاستعادة لأن نسخة الأمان الحالية لم تُنشأ.");return false;}
     if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب قبل اعتماد الاستعادة.");
     if(!commitImportedBackup(imported,result.fileName||"Google Drive",false,{accountId:restoreAccountId,dbKey:restoreDbKey}))throw new Error("تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الحالية دون اعتماد التغيير.");
+    // Persist the password only after ownership checks, user confirmation, and durable restore commit.
+    if(window.Android?.saveSecret)window.Android.saveSecret(driveBackupPasswordSecretName(),password);
     toast("تمت استعادة النسخة من Google Drive بعد التحقق منها.");
     navigate("home");
     return true;
