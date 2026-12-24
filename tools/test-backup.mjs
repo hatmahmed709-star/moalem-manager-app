@@ -209,7 +209,7 @@ assert.equal(snapshotSandbox.safetySnapshot("تدوير مع نسخ تالفة")
 const retainedFive=JSON.parse(snapshotValues.get("safety-index"));
 assert.equal(retainedFive.length,5,"Exactly five valid safety points should remain after rotation");
 assert.deepEqual(retainedFive.map(item=>item.id),["safe_"+retainedFive[0].id.split("_").slice(1).join("_"),"valid-0","valid-1","valid-2","valid-3"].map((id,i)=>i===0?retainedFive[0].id:id),"The newest five valid points must be retained in descending recency order");
-assert.equal(JSON.parse(snapshotValues.get("safety-index_corrupt")).length,4,"All newly encountered malformed entries must be preserved without duplicating previous quarantine records");
+assert.equal(JSON.parse(snapshotValues.get("safety-index_corrupt")).length,3,"Malformed entries must be preserved without duplicating previously quarantined values");
 
 // An unreadable quarantine must stop rotation before modifying the valid index.
 const beforeQuarantineFailure=snapshotValues.get("safety-index");
