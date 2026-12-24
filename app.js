@@ -1803,7 +1803,7 @@ function renderCurriculumArchive(){
     <div class="toolbar no-print"><button class="btn secondary" data-go="curriculumDocuments">→ المكتبة</button></div>
     ${items.length?`<section class="list">${items.map(item=>`<article class="list-item"><div><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subjectName||"")} • الصف ${item.gradeLevel||"—"} • ${new Date(item.archivedAt).toLocaleDateString("ar-IQ")}</small></div><div class="form-actions"><button class="btn small success" data-restore-book="${item.id}">استعادة</button><button class="btn small danger" data-purge-book="${item.id}">حذف نهائي</button></div></article>`).join("")}</section>`:emptyState("🗄️","الأرشيف فارغ","عند أرشفة كتاب من المكتبة سيظهر هنا.")}`;
   document.querySelectorAll("[data-restore-book]").forEach(button=>button.onclick=()=>{const id=button.dataset.restoreBook,item=byId(state.curriculumArchive,id);if(!item)return;const title=item.title;if(!commitAuditedMutation(()=>{const current=byId(state.curriculumArchive,id);if(!current)return false;delete current.archivedAt;state.curriculumDocuments.unshift(current);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==id);return true;},"استعادة كتاب من الأرشيف",title)){toast("تعذر حفظ استعادة الكتاب؛ بقي في الأرشيف");return;}renderCurriculumArchive();});
-  document.querySelectorAll("[data-purge-book]").forEach(button=>button.onclick=async()=>{const item=byId(state.curriculumArchive,button.dataset.purgeBook);if(!item||!confirm(`حذف «${item.title}» نهائياً مع ملفه المحفوظ؟ لا يمكن التراجع.`))return;state.curriculumDocuments.unshift(item);state.curriculumArchive=state.curriculumArchive.filter(row=>row.id!==item.id);await deleteCurriculumDocument(item.id,true);renderCurriculumArchive();});
+  document.querySelectorAll("[data-purge-book]").forEach(button=>button.onclick=async()=>{const item=byId(state.curriculumArchive,button.dataset.purgeBook);if(!item||!confirm(`حذف «${item.title}» نهائياً مع ملفه المحفوظ؟ لا يمكن التراجع.`))return;await deleteCurriculumDocument(item.id,true);renderCurriculumArchive();});
 }
 function renderCurriculumProgress(){
   const docs=state.curriculumDocuments||[],archive=state.curriculumArchive||[],progress=state.curriculumReadingProgress||{};
@@ -1894,17 +1894,22 @@ async function openStoredCurriculum(id) {
 }
 
 async function deleteCurriculumDocument(id,confirmed=false) {
-  const item=byId(state.curriculumDocuments,id);if(!item||(!confirmed&&!confirm(`حذف ${item.title} من قائمة التطبيق؟`)))return;
-  try{if(item.serverDocumentId&&backendIsConnected())await backendRequest(`/api/v1/curriculum/documents/${item.serverDocumentId}`,{method:"DELETE"});}catch(error){toast(`حُذف محلياً، وتعذر حذفه من الخادم: ${error.message}`);}
-  try{await removeCurriculumFile(id);}catch(error){toast("تعذر حذف ملف الكتاب وفهرسته محلياً: "+error.message);return;}
-  try{await window.MoalemCloud?.queueCurriculumFileDeletion(id);}catch(error){toast("حُذف الملف المحلي، لكن تعذر تجهيز حذف النسخة السحابية: "+error.message);return;}
-  state.curriculumAnnotations||={};delete state.curriculumAnnotations[id];
-  state.curriculumOcrPages||={};delete state.curriculumOcrPages[id];
-  state.curriculumReadingProgress||={};delete state.curriculumReadingProgress[id];
-  state.curriculumArchive=(state.curriculumArchive||[]).filter(value=>value.id!==id);
-  state.curriculumDocuments=state.curriculumDocuments.filter(value=>value.id!==id);logOperation("حذف كتاب منهجي",item.title);renderCurriculumDocuments();
+  const item=byId(state.curriculumDocuments,id)||byId(state.curriculumArchive,id);if(!item||(!confirmed&&!confirm(`حذف ${item.title} من قائمة التطبيق؟`)))return false;
+  const snapshot=structuredClone(item);
+  const removed=commitAuditedMutation(()=>{state.curriculumDocuments=(state.curriculumDocuments||[]).filter(value=>value.id!==id);state.curriculumArchive=(state.curriculumArchive||[]).filter(value=>value.id!==id);state.curriculumAnnotations||={};delete state.curriculumAnnotations[id];state.curriculumOcrPages||={};delete state.curriculumOcrPages[id];state.curriculumReadingProgress||={};delete state.curriculumReadingProgress[id];return true;},"حذف كتاب منهجي",snapshot.title);
+  if(!removed){toast("تعذر حفظ حذف الكتاب؛ بقي في المكتبة دون تغيير");return false;}
+  let remoteDeleted=!snapshot.serverDocumentId;
+  try{if(snapshot.serverDocumentId&&backendIsConnected()){await backendRequest(`/api/v1/curriculum/documents/${snapshot.serverDocumentId}`,{method:"DELETE"});remoteDeleted=true;}}catch(error){console.warn("Remote curriculum deletion will be retried.",error);}
+  try{await removeCurriculumFile(id);}catch(error){
+    const restoreItem={...snapshot,status:remoteDeleted?"LOCAL_READY":snapshot.status,serverDocumentId:remoteDeleted?"":snapshot.serverDocumentId,error:"تعذر حذف الملف المحلي: "+error.message};
+    const restored=commitAuditedMutation(()=>{state.curriculumDocuments.unshift(restoreItem);return true;},"استعادة سجل كتاب بعد فشل حذف الملف",snapshot.title);
+    toast(restored?"تعذر حذف ملف الكتاب؛ أُعيد سجل الكتاب إلى المكتبة":"تعذر حذف الملف وإعادة سجل الكتاب؛ راجع النسخة الاحتياطية");if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();return false;
+  }
+  try{await window.MoalemCloud?.queueCurriculumFileDeletion(id);}catch(error){toast("حُذف الكتاب محلياً، لكن تعذر تجهيز حذف النسخة السحابية؛ تحقق من المزامنة.");console.warn("Curriculum cloud deletion queue failed.",error);}
+  if(!remoteDeleted)toast("حُذف الكتاب محلياً، وسيبقى حذف النسخة البعيدة بحاجة إلى إعادة المحاولة.");
+  if(currentRoute==="curriculumDocuments")renderCurriculumDocuments();if(currentRoute==="curriculumArchive")renderCurriculumArchive();
+  return true;
 }
-
 function formatServerPlanStatus(status) {
   return ({DRAFT:"مسودة",APPROVED:"مُقرّة",EXECUTED:"منفذة"})[status]||status||"مسودة";
 }
