@@ -233,7 +233,7 @@ try {
         lastRow: rows[rows.length - 1]?.innerText || "",
         hasExpectedData: document.body.innerText.includes(
           type === "attendance" ? "تلميذ اختبار 40" :
-          type === "grades" ? "سجل الدرجات" :
+          type === "grades" ? "تلميذ اختبار 40" :
           type === "behavior" ? "وصف سلوك 40" :
           type === "homework" ? "ملاحظة واجب 40" : "خطة اختبار القراءة"
         )
