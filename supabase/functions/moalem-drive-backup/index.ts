@@ -212,13 +212,17 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
 
     const { data: oldRows } = await admin.from("moalem_drive_backups")
       .select("id,drive_file_id").eq("user_id", userId)
-      .order("created_at", { ascending: false }).range(RETENTION_COUNT, RETENTION_COUNT + 49);
+      .order("created_at", { ascending: false }).range(RETENTION_COUNT, RETENTION_COUNT + 999);
     for (const old of oldRows || []) {
-      const deleted = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(old.drive_file_id), {
-        method: "DELETE", headers: { Authorization: "Bearer " + accessToken },
-      });
-      if (deleted.ok || deleted.status === 404) {
-        await admin.from("moalem_drive_backups").delete().eq("id", old.id).eq("user_id", userId);
+      try {
+        const deleted = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(old.drive_file_id), {
+          method: "DELETE", headers: { Authorization: "Bearer " + accessToken },
+        });
+        if (deleted.ok || deleted.status === 404) {
+          await admin.from("moalem_drive_backups").delete().eq("id", old.id).eq("user_id", userId);
+        }
+      } catch {
+        // A retention cleanup outage must not turn a successful backup upload into a reported failure.
       }
     }
     return { backup: record };
