@@ -13,7 +13,7 @@ function extract(source,marker){
   }throw new Error("Unclosed source: "+marker);
 }
 const sandbox={
-  state:{students:[],grades:[],behavior:[],parentContacts:[],interventionFeedback:[],plans:[],aiPlans:[],aiToolHistory:[],notifications:[],announcements:[],attendance:{},homework:{},curriculumReadingProgress:{},curriculumLetterProgress:{},curriculumAnnotations:{},curriculumOcrPages:{},trash:[]},
+  state:{students:[],grades:[],behavior:[],parentContacts:[],interventionFeedback:[],plans:[],aiPlans:[],aiToolHistory:[],notifications:[],announcements:[],attendance:{},homework:{},curriculumLetterProgress:{},dailySessions:{},trash:[]},
   structuredClone,console,
   guardianFromName:name=>String(name).split(/\\s+/).slice(0,2).join(" "),
   splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(c===delimiter&&!quoted){out.push(value);value="";}else value+=c;}out.push(value);return out;}
@@ -48,8 +48,7 @@ sandbox.state.announcements=[{id:"a1",studentId:sid}];
 sandbox.state.attendance={"2026-12-01|c1":{[sid]:{status:"حاضر"},other:{status:"غائب"}}};
 sandbox.state.homework={"2026-12-01|c1|علوم":{[sid]:{notebook:true}}};
 sandbox.state.curriculumLetterProgress={[sid]:{AR1_LETTER_A:true}};
-sandbox.state.curriculumReadingProgress={[sid]:{page:4}};
-sandbox.state.curriculumAnnotations={"book-1":{[sid]:[{note:"ملاحظة"}]}};
+sandbox.state.dailySessions={"2026-12-01|c1":{cursor:2,records:{[sid]:{assessment:8},other:{assessment:5}}}};
 const original=sandbox.captureStudentLinkedRecords(sandbox.state,sid);
 sandbox.removeStudentLinkedRecords(sandbox.state,sid);
 assert.equal(sandbox.state.grades.some(x=>x.studentId===sid),false);
@@ -64,8 +63,7 @@ assert.equal(sandbox.state.announcements[0].id,"a1");
 assert.equal(sandbox.state.attendance["2026-12-01|c1"][sid].status,"حاضر");
 assert.equal(sandbox.state.homework["2026-12-01|c1|علوم"][sid].notebook,true);
 assert.equal(sandbox.state.curriculumLetterProgress[sid].AR1_LETTER_A,true);
-assert.equal(sandbox.state.curriculumReadingProgress[sid].page,4);
-assert.equal(sandbox.state.curriculumAnnotations["book-1"][sid][0].note,"ملاحظة");
+assert.equal(sandbox.state.dailySessions["2026-12-01|c1"].records[sid].assessment,8);
 
 sandbox.state.students=[];
 sandbox.state.students.push({id:"old",classId:"c1",fullName:"محمد علي حسن",phone:"07701234567"});
