@@ -407,6 +407,7 @@ assert.equal(activityHarness.state.notifications.length,300,"Notifications must 
 assert.equal(activityHarness.state.notifications[0].read,false,"New notifications must be unread");
 assert.ok(activityHarness.badgeRefreshes>=2,"Notification changes and rollbacks must refresh the unread badge");
 const activitySection=applicationJS.slice(applicationJS.indexOf("function renderOperations()"),applicationJS.indexOf("\nfunction openSettings()",applicationJS.indexOf("function renderOperations()")));
+for(const contract of ["operations-search","operations-filter","visible.map(op=>","commitAuditedMutation","عرض "+ ""])if(!activitySection.includes(contract))throw new Error("سجل العمليات يجب أن يدعم البحث والتصفية والمسح الذري: "+contract);
 if(!activitySection.includes("مسح سجل العمليات")||!activitySection.includes("state.operations=previous"))throw new Error("Clearing the activity log must preserve an audit record and roll back on write failure");
 const alertSection=applicationJS.slice(applicationJS.indexOf("function openAlerts()"),applicationJS.indexOf("\nfunction openModal(",applicationJS.indexOf("function openAlerts()")));
 for(const contract of ["notification.read=previous","refreshBadge()","تعذر حفظ حالة التنبيه","commitAuditedMutation"])if(!alertSection.includes(contract))throw new Error("Alert persistence safety contract missing: "+contract);
