@@ -3633,7 +3633,14 @@ function renderDataSafety() {
       </div>
       <p class="hint">حالة التعثر مؤقتة داخل الجلسة؛ إذا تعذر التخزين المحلي بالكامل فقد لا يمكن حفظ سجل الخطأ بعد إغلاق التطبيق.</p>
     </section>
+    <section class="card safety-panel"><h2>النسخ الاحتياطي التلقائي إلى Google Drive</h2><p class="hint">تُرفع نسخة مشفّرة بكلمة حماية تختارها، ولا يحصل التطبيق إلا على صلاحية إدارة الملفات التي ينشئها بنفسه.</p><div id="drive-backup-status" class="backup-status-value">لم يتم التحقق من الاتصال بعد.</div><div class="form-actions"><button id="drive-connect" class="btn primary">ربط Google Drive</button><button id="drive-backup-now" class="btn secondary" disabled>إنشاء نسخة الآن</button><button id="drive-refresh" class="btn secondary">تحديث النسخ</button><button id="drive-disconnect" class="btn danger" hidden>فصل Google Drive</button></div><div id="drive-backup-list" class="list"></div><p class="hint">يعمل النسخ التلقائي بعد نجاح المزامنة السحابية وعند فتح التطبيق، مرة كل 24 ساعة. تُحتفظ بآخر 10 نسخ. احتفظ بكلمة الحماية لاستعادة النسخ على جهاز جديد.</p></section>
     <section class="card safety-panel"><h2>تصدير النسخ الاحتياطية واستعادتها</h2><p class="hint">النسخة المشفّرة تحمي بيانات المدرسة بكلمة مرور، وملف JSON غير مشفّر ويحتوي بيانات التلاميذ؛ لا تشاركه إلا عبر قناة موثوقة.</p><div class="field"><label>تكرار نسخ الأمان المحلية</label><select id="backup-frequency"><option selected>أسبوعي</option><option>يومي</option><option>معطل</option></select></div><div class="form-actions"><button id="export-backup" class="btn primary">تنزيل نسخة مشفّرة</button><button id="export-plain-backup" class="btn secondary">تصدير JSON غير مشفّر</button><label class="btn secondary">استعادة نسخة<input id="import-backup" type="file" accept="application/json" class="hidden"></label><button id="share-email" class="btn secondary">فتح البريد لإرفاق النسخة</button></div><p class="hint">زر البريد يفتح رسالة جديدة ولا يرفق الملف تلقائياً. النسخ التلقائي إلى Google Drive غير مفعّل؛ المزامنة بين الأجهزة تتم عبر Supabase.</p></section>`;
+  bindDriveBackupEvents();
+  el("drive-connect").onclick=connectGoogleDrive;
+  el("drive-backup-now").onclick=()=>createDriveBackupNow(true);
+  el("drive-refresh").onclick=refreshDriveBackupPanel;
+  el("drive-disconnect").onclick=disconnectGoogleDrive;
+  refreshDriveBackupPanel();
   el("manual-snapshot").onclick=()=>{if(!safetySnapshot("نقطة استعادة يدوية")){toast("تعذر إنشاء نقطة الأمان؛ تحقق من مساحة التخزين");return;}logOperation("إنشاء نقطة استعادة داخلية",todayISO());renderDataSafety();};
   el("export-backup").onclick=exportBackup;
   el("export-plain-backup").onclick=exportPlainBackup;
@@ -3916,6 +3923,14 @@ async function backupKey(password,salt) {
   return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
 
+async function createEncryptedBackupEnvelope(source,password) {
+  if(!globalThis.crypto?.subtle)throw new Error("crypto-unavailable");
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(source)));
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
+  return JSON.stringify({format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)});
+}
+
 function requestSecret(title,{confirmEntry=false,minLength=1}={}) {
   return new Promise(resolve=>{
     openModal(title,`<form id="secret-form"><div class="field"><label>كلمة الحماية</label><input name="secret" type="password" minlength="${minLength}" required autocomplete="new-password"></div>${confirmEntry?`<div class="field"><label>تأكيد كلمة الحماية</label><input name="confirm" type="password" minlength="${minLength}" required autocomplete="new-password"></div>`:""}<p id="secret-error" class="error-text"></p><button class="btn primary" type="submit">متابعة</button></form>`,root=>{
@@ -4013,12 +4028,9 @@ async function exportBackup(sourceState = state) {
     if(!globalThis.crypto?.subtle){toast("التشفير غير مدعوم في هذا الجهاز");return false;}
     const password=await requestSecret("حماية النسخة الاحتياطية",{confirmEntry:true,minLength:8});if(password===null)return false;
     if(!exportContextIsCurrent())throw new Error("account-changed");
-    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
-    const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(exportState)));
-    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
+    const content=await createEncryptedBackupEnvelope(exportState,password);
     if(!exportContextIsCurrent())throw new Error("account-changed");
-    const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
-    const content=JSON.stringify(envelope),filename="moalem-backup-"+todayISO()+".encrypted.json";
+    const filename="moalem-backup-"+todayISO()+".encrypted.json";
     if(window.Android?.saveTextFile){const saved=await saveNativeTextFile(filename,content);if(!saved){toast("أُلغي حفظ النسخة");return false;}}
     else{const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     if(!exportContextIsCurrent())throw new Error("account-changed");
@@ -4143,6 +4155,180 @@ async function importBackup(event) {
     const messages={"cancelled":"أُلغيت الاستعادة","account-changed":"تغير الحساب أثناء الاستعادة؛ أُلغيت العملية ولم تُكتب بيانات النسخة في حساب آخر.","account-mismatch":"هذه النسخة تخص حساباً آخر؛ رُفضت الاستعادة لحماية بيانات الحساب الحالي.","invalid-owner":"معرّف مالك النسخة غير صالح.","file-too-large":"حجم ملف النسخة يتجاوز الحد المسموح","unsupported-version":"إصدار النسخة غير مدعوم","unsupported-encryption":"صيغة التشفير غير مدعومة","crypto-unavailable":"التشفير غير مدعوم في هذا الجهاز","recovery-write-failed":"تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الأصلية محفوظة ولم تُعتمد الاستعادة"};
     toast(messages[error.message]||"تعذرت الاستعادة: الملف تالف أو كلمة الحماية غير صحيحة أو بنية البيانات غير صالحة");
   } finally {if(event.target)event.target.value="";}
+}
+
+let driveBackupBusy = false;
+let driveBackupEventsBound = false;
+let driveBackupLastAttemptAt = 0;
+
+async function getDriveBackupPassword(promptIfMissing=false) {
+  let saved="";
+  try { saved=String(window.Android?.readSecret?.("moalem_drive_backup_password")||""); } catch (_) {}
+  if(saved.length>=8)return saved;
+  if(!promptIfMissing)return "";
+  if(!window.Android||typeof window.Android.saveSecret!=="function") {
+    throw new Error("يلزم استخدام نسخة Android لحفظ كلمة حماية النسخ تلقائياً بأمان.");
+  }
+  const password=await requestSecret("كلمة حماية نسخ Google Drive",{confirmEntry:true,minLength:8});
+  if(password===null)return "";
+  if(!window.Android.saveSecret("moalem_drive_backup_password",password)) {
+    throw new Error("تعذر حفظ كلمة الحماية داخل Android Keystore.");
+  }
+  return password;
+}
+
+function renderDriveBackupStatus(status,message="") {
+  const target=el("drive-backup-status");
+  if(!target)return;
+  if(message){target.textContent=message;return;}
+  if(!status?.connected){target.textContent="Google Drive غير مربوط بهذا الحساب.";return;}
+  const latest=status.backups?.[0];
+  const latestLabel=latest?.created_at?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(latest.created_at)):"لا توجد نسخة محفوظة بعد";
+  target.textContent="الحالة: متصل • آخر نسخة: "+latestLabel+" • النسخ المحتفظ بها: "+String(status.backups?.length||0);
+}
+
+async function refreshDriveBackupPanel() {
+  if(!window.MoalemCloud?.getDriveBackupStatus)return;
+  renderDriveBackupStatus(null,"جارٍ التحقق من Google Drive...");
+  try {
+    const status=await window.MoalemCloud.getDriveBackupStatus();
+    renderDriveBackupStatus(status);
+    const list=el("drive-backup-list");
+    if(list)list.innerHTML=(status.backups||[]).map(item=>`<article class="list-item"><div><strong>${escapeHTML(item.file_name||"نسخة Google Drive")}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(item.created_at))} • ${Math.max(1,Math.ceil(Number(item.size_bytes||0)/1024))} كيلوبايت</small></div><button class="btn small secondary" data-drive-restore="${escapeHTML(item.id)}">استعادة</button></article>`).join("")||emptyState("☁️","لا توجد نسخ على Drive","ستظهر النسخ المشفّرة هنا بعد إنشاء أول نسخة.");
+    list?.querySelectorAll("[data-drive-restore]").forEach(button=>button.addEventListener("click",()=>restoreDriveBackup(button.dataset.driveRestore)));
+    const connected=!!status.connected;
+    if(el("drive-connect"))el("drive-connect").hidden=connected;
+    if(el("drive-disconnect"))el("drive-disconnect").hidden=!connected;
+    if(el("drive-backup-now"))el("drive-backup-now").disabled=!connected;
+  } catch(error) {
+    renderDriveBackupStatus(null,error.message||"تعذر قراءة حالة Google Drive.");
+  }
+}
+
+async function connectGoogleDrive() {
+  if(!window.Android||typeof window.Android.authorizeGoogleDrive!=="function") {
+    toast("تفويض Google Drive متاح في تطبيق Android فقط.");
+    return false;
+  }
+  try {
+    const session=await window.MoalemCloud.getSession();
+    if(!session?.user)throw new Error("سجّل الدخول إلى حساب التطبيق أولاً.");
+    window.Android.authorizeGoogleDrive();
+    renderDriveBackupStatus(null,"بانتظار موافقتك على صلاحية Google Drive المحدودة...");
+    return true;
+  } catch(error) {
+    toast(error.message||"تعذر بدء ربط Google Drive.");
+    return false;
+  }
+}
+
+async function configureDriveBackupPassword() {
+  try {
+    const password=await getDriveBackupPassword(true);
+    if(!password){toast("لم تُحفظ كلمة حماية النسخ.");return false;}
+    toast("حُفظت كلمة حماية النسخ على الجهاز. احتفظ بها لاستعادة النسخ على جهاز آخر.");
+    await createDriveBackupNow(false);
+    return true;
+  } catch(error) {
+    toast(error.message||"تعذر إعداد حماية نسخ Google Drive.");
+    return false;
+  }
+}
+
+async function createDriveBackupNow(interactive=true) {
+  if(driveBackupBusy)return false;
+  driveBackupBusy=true;
+  try {
+    const status=await window.MoalemCloud.getDriveBackupStatus();
+    if(!status.connected)throw new Error("اربط Google Drive أولاً.");
+    const password=await getDriveBackupPassword(interactive);
+    if(!password){if(interactive)toast("لم تبدأ عملية النسخ.");return false;}
+    const backupContext={accountId:activeAccountId,dbKey:activeDbKey};
+    const envelope=await createEncryptedBackupEnvelope(state,password);
+    if(activeAccountId!==backupContext.accountId||activeDbKey!==backupContext.dbKey)throw new Error("تغير الحساب أثناء تجهيز النسخة؛ أُلغيت العملية.");
+    await window.MoalemCloud.uploadDriveBackup(envelope);
+    driveBackupLastAttemptAt=Date.now();
+    await refreshDriveBackupPanel();
+    if(interactive)toast("تم رفع نسخة مشفّرة إلى Google Drive.");
+    return true;
+  } catch(error) {
+    if(interactive)toast(error.message||"تعذر إنشاء نسخة Google Drive.");
+    else renderDriveBackupStatus(null,error.message||"تعذر تنفيذ النسخ التلقائي.");
+    return false;
+  } finally {driveBackupBusy=false;}
+}
+
+async function maybeAutoDriveBackup() {
+  if(driveBackupBusy||navigator.onLine===false||Date.now()-driveBackupLastAttemptAt<60000)return;
+  try {
+    const status=await window.MoalemCloud.getDriveBackupStatus();
+    if(!status.connected)return;
+    const latest=Date.parse(status.backups?.[0]?.created_at||"")||0;
+    if(latest&&Date.now()-latest<24*60*60*1000)return;
+    const password=await getDriveBackupPassword(false);
+    if(!password)return;
+    driveBackupBusy=true;
+    const accountId=activeAccountId,dbKey=activeDbKey;
+    const envelope=await createEncryptedBackupEnvelope(state,password);
+    if(activeAccountId!==accountId||activeDbKey!==dbKey)return;
+    await window.MoalemCloud.uploadDriveBackup(envelope);
+    driveBackupLastAttemptAt=Date.now();
+    await refreshDriveBackupPanel();
+  } catch(error) {
+    renderDriveBackupStatus(null,error.message||"تعذر النسخ التلقائي إلى Google Drive.");
+  } finally {driveBackupBusy=false;}
+}
+
+async function restoreDriveBackup(backupId) {
+  const restoreAccountId=activeAccountId,restoreDbKey=activeDbKey;
+  try {
+    const result=await window.MoalemCloud.downloadDriveBackup(backupId);
+    if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب أثناء تنزيل النسخة؛ أُلغيت الاستعادة.");
+    const parsed=JSON.parse(String(result.encryptedEnvelope||""));
+    if(parsed?.format!=="moalem-encrypted-v1"||parsed.algorithm!=="AES-256-GCM"||parsed.kdf!=="PBKDF2-SHA256"||parsed.iterations!==210000)throw new Error("صيغة النسخة المشفّرة غير مدعومة.");
+    const salt=base64ToBytes(parsed.salt),iv=base64ToBytes(parsed.iv),cipher=base64ToBytes(parsed.data);
+    if(salt.length!==16||iv.length!==12||cipher.length<16)throw new Error("ملف النسخة غير صالح.");
+    let password=await getDriveBackupPassword(false);
+    if(!password)password=await requestSecret("كلمة حماية نسخة Google Drive",{minLength:1});
+    if(!password)return false;
+    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);
+    if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب أثناء فك التشفير؛ أُلغيت الاستعادة.");
+    const payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain));
+    const imported=extractBackupState(payload);
+    const currentOwnerId=activeAccountId?String(activeAccountId):null;
+    if(Object.prototype.hasOwnProperty.call(payload,"ownerId")&&payload.ownerId!==null&&payload.ownerId!==currentOwnerId)throw new Error("هذه النسخة تخص حساباً آخر؛ رُفضت الاستعادة.");
+    if(!confirm("تم التحقق من سلامة النسخة وفك تشفيرها. ستُستبدل البيانات الحالية بعد إنشاء نسخة أمان محلية. هل تتابع؟"))return false;
+    if(!await exportBackup(state)){toast("أُلغيت الاستعادة لأن نسخة الأمان الحالية لم تُنشأ.");return false;}
+    if(activeAccountId!==restoreAccountId||activeDbKey!==restoreDbKey)throw new Error("تغير الحساب قبل اعتماد الاستعادة.");
+    if(!commitImportedBackup(imported,result.fileName||"Google Drive",false,{accountId:restoreAccountId,dbKey:restoreDbKey}))throw new Error("تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الحالية دون اعتماد التغيير.");
+    toast("تمت استعادة النسخة من Google Drive بعد التحقق منها.");
+    navigate("home");
+    return true;
+  } catch(error) {
+    toast(error.message||"تعذرت استعادة نسخة Google Drive؛ تحقق من كلمة الحماية وسلامة الملف.");
+    return false;
+  }
+}
+
+async function disconnectGoogleDrive() {
+  if(!confirm("سيُفصل التطبيق عن Google Drive. ستبقى ملفات النسخ الموجودة في Drive ولن تُحذف. هل تتابع؟"))return;
+  try {
+    await window.MoalemCloud.disconnectDriveBackup();
+    await refreshDriveBackupPanel();
+    toast("تم فصل Google Drive. بقيت النسخ الموجودة في حسابك.");
+  } catch(error) {toast(error.message||"تعذر فصل Google Drive.");}
+}
+
+function bindDriveBackupEvents() {
+  if(driveBackupEventsBound)return;
+  driveBackupEventsBound=true;
+  window.addEventListener("moalem-drive-status",event=>{
+    if(event.detail?.connected)configureDriveBackupPassword();
+    else refreshDriveBackupPanel();
+  });
+  window.addEventListener("moalem-drive-error",event=>toast(event.detail?.message||"تعذر ربط Google Drive."));
+  window.addEventListener("moalem-cloud-sync-success",()=>maybeAutoDriveBackup());
+  window.addEventListener("online",()=>maybeAutoDriveBackup());
 }
 
 function renderAnnouncements() {
