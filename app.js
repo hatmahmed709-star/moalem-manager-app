@@ -3770,6 +3770,24 @@ function mergeRestoredState(imported,current=state) {
   return {...structuredClone(DEFAULT_STATE),...next,settings};
 }
 
+function commitImportedBackup(imported,fileName,recoveryMode=false) {
+  const previousState=state;
+  try {
+    const next=mergeRestoredState(imported,previousState);
+    next.operations=Array.isArray(next.operations)?next.operations:[];
+    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نسخة احتياطية",details:String(fileName||"ملف نسخة احتياطية")});
+    next.operations=next.operations.slice(0,1500);
+    state=next;
+    if(!persist({allowRecovery:recoveryMode})){state=previousState;return false;}
+    syncNativeBellSchedule();
+    return true;
+  } catch(error) {
+    state=previousState;
+    console.error("Imported backup commit failed",error);
+    return false;
+  }
+}
+
 async function importBackup(event) {
   const file=event.target.files?.[0];if(!file)return;
   try {
@@ -3790,13 +3808,8 @@ async function importBackup(event) {
       : "تم فحص النسخة. ستُستبدل البيانات الحالية بعد إنشاء نسخة أمان مشفّرة. هل تتابع؟";
     if(!confirm(confirmation))throw new Error("cancelled");
     if(!recoveryMode && !await exportBackup()){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");return;}
-    const previousState = state;
-    state=mergeRestoredState(imported,state);
-    if(!persist({allowRecovery:recoveryMode})) {
-      state = previousState;
-      throw new Error("recovery-write-failed");
-    }
-    syncNativeBellSchedule();logOperation("استعادة نسخة احتياطية",file.name);toast("تمت استعادة النسخة بعد التحقق منها");navigate("home");
+    if(!commitImportedBackup(imported,file.name,recoveryMode))throw new Error("recovery-write-failed");
+    toast("تمت استعادة النسخة بعد التحقق منها");navigate("home");
   } catch(error) {
     const messages={"cancelled":"أُلغيت الاستعادة","file-too-large":"حجم ملف النسخة يتجاوز الحد المسموح","unsupported-version":"إصدار النسخة غير مدعوم","unsupported-encryption":"صيغة التشفير غير مدعومة","crypto-unavailable":"التشفير غير مدعوم في هذا الجهاز","recovery-write-failed":"تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الأصلية محفوظة ولم تُعتمد الاستعادة"};
     toast(messages[error.message]||"تعذرت الاستعادة: الملف تالف أو كلمة الحماية غير صحيحة أو بنية البيانات غير صالحة");
