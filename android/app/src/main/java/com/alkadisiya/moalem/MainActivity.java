@@ -161,7 +161,8 @@ public class MainActivity extends FragmentActivity {
 
     @Override
     protected void onPause() {
-        if (hasResumedOnce && !isChangingConfigurations()) appWentToBackground = true;
+        // BiometricPrompt may temporarily pause the host Activity; do not queue a second prompt.
+        if (hasResumedOnce && !isChangingConfigurations() && !biometricPromptActive) appWentToBackground = true;
         super.onPause();
     }
 
