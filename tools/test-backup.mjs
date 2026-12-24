@@ -127,6 +127,48 @@ assert.equal(storageSandbox.persist({allowRecovery:true}),false,"Storage quota f
 assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"Failed recovery write must retain recovery mode");
 failWrites=false;
 
+// A successful localStorage write is the restore commit point. Failures in
+// rendering, badge refresh, or cloud notification must not report rollback.
+const durableValues=new Map();
+const durableSandbox={
+  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,activeDbKey:"restore-transaction",
+  state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before",fullName:"قبل"}],security:{pin:"legacy"}},
+  window:{MoalemCloud:{markPending(){throw new Error("cloud-refresh-failed");}}},
+  localStorage:{setItem(key,value){durableValues.set(key,String(value));},getItem(key){return durableValues.get(key)||null;}},
+  applySettings(){throw new Error("ui-refresh-failed");},
+  refreshBadge(){throw new Error("badge-refresh-failed");},
+  console:{error(){},warn(){}},Object,Array,Error,JSON
+};
+vm.createContext(durableSandbox);
+vm.runInContext(extractConstObject(app,"DEFAULT_STATE"),durableSandbox);
+vm.runInContext(extractDeclaration(app,"function persist"),durableSandbox);
+vm.runInContext(extractDeclaration(app,"function mergeRestoredState"),durableSandbox);
+vm.runInContext(extractDeclaration(app,"function commitImportedBackup"),durableSandbox);
+const importedForDurableCommit={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"after",fullName:"بعد"}]};
+assert.equal(durableSandbox.commitImportedBackup(importedForDurableCommit,"durable.json"),true,"Post-write UI/cloud errors must not convert a committed restore into failure");
+assert.equal(durableSandbox.state.students[0].id,"after","In-memory state must retain the committed restore");
+assert.equal(JSON.parse(durableValues.get("restore-transaction")).students[0].id,"after","Local storage must contain the same committed restore");
+assert.equal(durableSandbox.state.operations[0].action,"استعادة نسخة احتياطية","Audit entry must be committed with restored data");
+
+// If the actual storage write fails, the old in-memory state and stored bytes
+// must remain unchanged and no native notification refresh may run.
+const failedValues=new Map([["restore-transaction",JSON.stringify({sentinel:"original"})]]);
+const failedSandbox={
+  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,activeDbKey:"restore-transaction",
+  state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before-fail"}],operations:[]},
+  window:{},localStorage:{setItem(){throw new Error("quota-exceeded");},getItem:key=>failedValues.get(key)},
+  applySettings(){},refreshBadge(){},toast(){},console:{error(){},warn(){}},
+  Object,Array,Error,JSON,uid:p=>p+"_failed",mergeRestoredState:sandbox.mergeRestoredState,
+  syncNativeBellSchedule(){throw new Error("must-not-run");}
+};
+vm.createContext(failedSandbox);
+vm.runInContext(extractDeclaration(app,"function persist"),failedSandbox);
+vm.runInContext(extractDeclaration(app,"function commitImportedBackup"),failedSandbox);
+const failedBefore=failedSandbox.state;
+assert.equal(failedSandbox.commitImportedBackup(importedForDurableCommit,"failed.json"),false,"A real storage write failure must reject restore");
+assert.equal(failedSandbox.state,failedBefore,"A failed storage write must preserve the previous in-memory state");
+assert.equal(failedValues.get("restore-transaction"),JSON.stringify({sentinel:"original"}),"A failed storage write must preserve the previous stored bytes");
+
 const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
 const validRaw=JSON.stringify(validWithLegacySecret);
 storageValues.set("moalem_manager_v1",validRaw);
