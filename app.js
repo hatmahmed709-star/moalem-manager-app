@@ -2406,12 +2406,12 @@ function renderStudentRecordsManagement() {
   const sort=routeContext.sort||"alpha";
   const visibleClassIds=new Set(classes.map(cls=>cls.id));
   const allPupils=(state.students||[]).filter(student=>visibleClassIds.has(student.classId));
-  const normalizedQuery=query.toLocaleLowerCase("ar");
+  const normalizedQuery=normalizeStudentName(query),phoneQuery=normalizeIraqiPhone(query);
   let pupils=allPupils.filter(student=>{
     if(selectedClass!=="all"&&student.classId!==selectedClass)return false;
     if(!normalizedQuery)return true;
-    return [student.fullName,student.guardianName,student.phone,student.studentNumber]
-      .some(value=>String(value||"").toLocaleLowerCase("ar").includes(normalizedQuery));
+    return [student.fullName,student.guardianName,student.studentNumber]
+      .some(value=>normalizeStudentName(value).includes(normalizedQuery))||String(student.phone||"").includes(query)||(phoneQuery&&normalizeIraqiPhone(student.phone).includes(phoneQuery));
   });
   pupils.sort((a,b)=>{
     if(sort==="modified")return String(b.updatedAt||"").localeCompare(String(a.updatedAt||""));
@@ -2420,7 +2420,7 @@ function renderStudentRecordsManagement() {
   });
   const hiddenClassIds=new Set(hiddenClasses().map(cls=>cls.id));
   const hiddenPupilCount=(state.students||[]).filter(student=>hiddenClassIds.has(student.classId)).length;
-  const incompleteCount=allPupils.filter(student=>!String(student.guardianName||"").trim()||!String(student.phone||"").trim()).length;
+  const incompleteCount=allPupils.filter(student=>!String(student.guardianName||"").trim()||!isValidIraqiMobile(student.phone)).length;
   const selectedClassLabel=selectedClass==="all"?"جميع الصفوف":classLabel(byId(state.classes,selectedClass));
   const firstVisibleClass=classes[0]?.id||"";
   el("main-content").innerHTML=`${renderHeader("إدارة سجلات التلاميذ","مراجعة الملفات والبحث في سجلات التلاميذ النشطة") }
@@ -2447,7 +2447,7 @@ function renderStudentRecordsManagement() {
     <div class="student-records-list-heading"><h3>${escapeHTML(selectedClassLabel)}</h3><span>${pupils.length} تلميذ</span></div>
     ${pupils.length?`<section class="student-records-list">${pupils.map(student=>{
       const cls=byId(state.classes,student.classId);
-      const missing=!String(student.guardianName||"").trim()||!String(student.phone||"").trim();
+      const missing=!String(student.guardianName||"").trim()||!isValidIraqiMobile(student.phone);
       return `<article class="student-record-item">
         <div class="student-record-avatar">${escapeHTML(String(student.fullName||"ت").trim().charAt(0)||"ت")}</div>
         <div class="student-record-copy"><strong>${escapeHTML(student.fullName||"اسم غير محدد")}</strong><small>${escapeHTML(classLabel(cls))} • ولي الأمر: ${escapeHTML(student.guardianName||"غير مسجل")}</small><small>${escapeHTML(student.phone||"لا يوجد رقم هاتف")}</small></div>
