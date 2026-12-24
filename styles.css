@@ -1308,6 +1308,13 @@ tr:last-child td { border-bottom: 0; }
 .safety-count { display:grid; place-items:center; min-width:38px; min-height:34px; padding:4px 9px; border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border)); border-radius:11px; color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--surface)); font-size:.72rem; font-weight:900; font-variant-numeric:tabular-nums; }
 .safety-snapshot-list { margin-top:2px; }
 .safety-note { margin:0; padding:9px 11px; border-right:3px solid var(--accent); border-radius:8px; color:var(--muted); background:var(--surface-2); font-size:.64rem; line-height:1.8; }
+
+.backup-status-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.backup-status-item { display:grid; align-content:start; gap:7px; min-width:0; padding:11px; border:1px solid var(--border); border-radius:11px; background:var(--surface-2); }
+.backup-status-label { color:var(--muted); font-size:.66rem; line-height:1.6; }
+.backup-status-value { color:var(--text); font-size:.76rem; line-height:1.7; overflow-wrap:anywhere; }
+@media(max-width:420px) { .backup-status-grid { grid-template-columns:1fr; } }
+
 @media(max-width:360px) { .safety-panel-heading { align-items:flex-start; } }
 
 
