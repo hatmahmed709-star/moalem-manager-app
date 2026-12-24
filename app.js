@@ -387,6 +387,10 @@ function applySettings() {
   document.documentElement.style.setProperty("--teal", teal);
   document.documentElement.style.setProperty("--on-primary", themeContrastColor(primary));
   document.documentElement.style.setProperty("--on-accent", themeContrastColor(accent));
+  document.documentElement.style.setProperty("--danger", `color-mix(in srgb, ${primary} 18%, #b8324a)`);
+  document.documentElement.style.setProperty("--warning", `color-mix(in srgb, ${accent} 68%, #c26a13)`);
+  document.documentElement.style.setProperty("--success", `color-mix(in srgb, ${teal} 72%, #21865e)`);
+  document.documentElement.style.setProperty("--on-danger", "#ffffff");
   document.documentElement.style.setProperty("--font", arabicFontFamily(state.settings.appFontFamily || "almarai"));
   document.documentElement.style.setProperty("--plan-font", planFontValue(state.settings.planFont));
   const shell = document.querySelector(".app-shell");
@@ -4364,9 +4368,15 @@ function openThemeSettings() {
     form.onchange=e=>{
       if(["darkMode","themeKey"].includes(e.target.name)){
         const fd=new FormData(form);
+        const previousDarkMode=state.settings.darkMode,previousThemeKey=state.settings.themeKey;
         state.settings.darkMode=fd.get("darkMode")==="on";
         state.settings.themeKey=String(fd.get("themeKey")||"default");
-        persist();
+        if(!persist()){
+          state.settings.darkMode=previousDarkMode;state.settings.themeKey=previousThemeKey;
+          applySettings();toast("تعذر حفظ تغيير المظهر؛ أُعيدت الإعدادات السابقة.");
+          return;
+        }
+        applySettings();
       }
       if(e.target.name==="appFontFamily"){
         root.querySelector("#font-preview")?.style.setProperty("font-family",arabicFontFamily(e.target.value));
@@ -4376,14 +4386,19 @@ function openThemeSettings() {
       e.preventDefault();
       const fd=new FormData(form);
       const chosenFont=String(fd.get("appFontFamily")||"almarai");
+      const previousSettings={...state.settings};
       Object.assign(state.settings,{
         darkMode:fd.get("darkMode")==="on",
         themeKey:String(fd.get("themeKey")||"default"),
         backgroundEnabled:fd.get("backgroundEnabled")==="on",
         appFontFamily:ARABIC_FONT_CATALOG.some(font=>font.key===chosenFont)?chosenFont:"almarai"
       });
+      if(!persist()){
+        state.settings=previousSettings;applySettings();
+        toast("تعذر حفظ المظهر والخط؛ أُعيدت الإعدادات السابقة.");
+        return;
+      }
       logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");
-      persist();
       applySettings();
       closeModal();
       navigate(currentRoute,routeContext);
