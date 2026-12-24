@@ -249,7 +249,7 @@ const corruptStorageRestoreCheck=await vm.runInContext(`(async()=>{
   persist=()=>false;
   const failedEvent={target:{files:[file],value:"selected"}};
   await importBackup(failedEvent);
-  const writeFailurePreservedState=state===beforeFailedRestore&&window.__moalemStorageRecoveryRequired===true&&failedEvent.target.value===""&&failureMessage.includes("تعذرت الاستعادة");
+  const writeFailurePreservedState=state===beforeFailedRestore&&window.__moalemStorageRecoveryRequired===true&&failedEvent.target.value===""&&failureMessage.includes("تعذرت كتابة النسخة المستعادة");
   state=originalState;window.__moalemStorageRecoveryRequired=false;
   if(!writeFailurePreservedState)throw new Error("فشل كتابة الاستعادة يجب أن يعيد حالة الذاكرة ويبقي وضع الاسترداد فعالاً");
   return {restored:true,safetyExportSkipped:true,explicitRecoveryWrite:true,originalDataDisclosure:true,writeFailureRollback:true};
