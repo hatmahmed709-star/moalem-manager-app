@@ -2557,23 +2557,31 @@ function findStudentDuplicate(candidate,excludeId=""){
   return (state.students||[]).find(item=>item.id!==excludeId&&item.classId===candidate.classId&&((name&&normalizeStudentName(item.fullName)===name)||(phone&&normalizeIraqiPhone(item.phone)===phone)))||null;
 }
 const STUDENT_LINKED_ARRAYS=["grades","behavior","parentContacts","interventionFeedback","plans","aiPlans","aiToolHistory","notifications","announcements"];
-const STUDENT_LINKED_MAPS=["attendance","homework","curriculumReadingProgress","curriculumLetterProgress","curriculumAnnotations","curriculumOcrPages"];
+const STUDENT_LINKED_MAPS=["attendance","homework","curriculumLetterProgress","dailySessions"];
 function captureStudentLinkedRecords(source,studentId){
   const records={arrays:{},maps:{}};
   for(const key of STUDENT_LINKED_ARRAYS){const rows=Array.isArray(source[key])?source[key].filter(item=>item?.studentId===studentId):[];if(rows.length)records.arrays[key]=structuredClone(rows);}
   for(const key of STUDENT_LINKED_MAPS){const collection=source[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;
+    if(key==="dailySessions"){const nested={};for(const [recordKey,value] of Object.entries(collection))if(value?.records&&Object.prototype.hasOwnProperty.call(value.records,studentId))nested[recordKey]={records:{[studentId]:structuredClone(value.records[studentId])}};if(Object.keys(nested).length)records.maps[key]=nested;continue;}
     if(Object.prototype.hasOwnProperty.call(collection,studentId))records.maps[key]={[studentId]:structuredClone(collection[studentId])};
     else{const nested={};for(const [recordKey,value] of Object.entries(collection))if(value&&typeof value==="object"&&Object.prototype.hasOwnProperty.call(value,studentId))nested[recordKey]=structuredClone(value[studentId]);if(Object.keys(nested).length)records.maps[key]=nested;}
   }return records;
 }
 function removeStudentLinkedRecords(target,studentId){
   for(const key of STUDENT_LINKED_ARRAYS)if(Array.isArray(target[key]))target[key]=target[key].filter(item=>item?.studentId!==studentId);
-  for(const key of STUDENT_LINKED_MAPS){const collection=target[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;delete collection[studentId];for(const value of Object.values(collection))if(value&&typeof value==="object")delete value[studentId];}
+  for(const key of STUDENT_LINKED_MAPS){const collection=target[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;
+    if(key==="dailySessions"){for(const value of Object.values(collection))if(value?.records)delete value.records[studentId];continue;}
+    delete collection[studentId];for(const value of Object.values(collection))if(value&&typeof value==="object")delete value[studentId];
+  }
 }
 function restoreStudentLinkedRecords(target,item){
   const studentId=item.student.id,records=item.linkedRecords||{arrays:{},maps:{}};
   for(const [key,rows] of Object.entries(records.arrays||{})){if(!Array.isArray(target[key]))target[key]=[];const existing=new Set(target[key].map(row=>row?.id).filter(Boolean));target[key].push(...rows.filter(row=>!row?.id||!existing.has(row.id)));}
-  for(const [key,entries] of Object.entries(records.maps||{})){target[key]||={};for(const [recordKey,value] of Object.entries(entries||{})){if(recordKey===studentId)target[key][studentId]=structuredClone(value);else{target[key][recordKey]||={};target[key][recordKey][studentId]=structuredClone(value);}}}
+  for(const [key,entries] of Object.entries(records.maps||{})){target[key]||={};for(const [recordKey,value] of Object.entries(entries||{})){
+    if(key==="dailySessions"){target[key][recordKey]||={};target[key][recordKey].records||={};target[key][recordKey].records[studentId]=structuredClone(value.records[studentId]);}
+    else if(recordKey===studentId)target[key][studentId]=structuredClone(value);
+    else{target[key][recordKey]||={};target[key][recordKey][studentId]=structuredClone(value);}
+  }}
   if(item.grades)target.grades.push(...item.grades);if(item.behavior)target.behavior.push(...item.behavior);if(item.parentContacts)target.parentContacts.push(...item.parentContacts);
   for(const [key,value] of Object.entries(item.attendance||{})){target.attendance[key]||={};target.attendance[key][studentId]=value;}
   for(const [key,value] of Object.entries(item.homework||{})){target.homework[key]||={};target.homework[key][studentId]=value;}
