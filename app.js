@@ -3665,7 +3665,7 @@ function bytesToBase64(bytes) {
   let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);
 }
 
-function base64ToBytes(value) {const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;}
+function base64ToBytes(value) {if(typeof value!=="string"||!value||value.length%4!==0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw new Error("invalid-base64");const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);if(bytesToBase64(bytes)!==value)throw new Error("invalid-base64");return bytes;}
 
 async function backupKey(password,salt) {
   const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
@@ -3745,20 +3745,26 @@ async function exportPlainBackup() {
 
 function createEncryptedBackupPayload(source = state, exportedAt = new Date().toISOString()) {
   const plain = createPlainBackupPayload(source, exportedAt);
-  return { ...plain.state, exportedAt: plain.exportedAt };
+  return {format:"moalem-encrypted-payload",schemaVersion:1,appVersion:plain.appVersion,exportedAt:plain.exportedAt,state:plain.state};
 }
 
 async function exportBackup() {
-  if(!crypto?.subtle){toast("التشفير غير مدعوم في هذا الجهاز");return false;}
-  const password=await requestSecret("حماية النسخة الاحتياطية",{confirmEntry:true,minLength:8});if(password===null)return false;
-  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
-  const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(state)));
-  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
-  const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
-  const content=JSON.stringify(envelope),filename=`moalem-backup-${todayISO()}.encrypted.json`;
-  if(window.Android?.saveTextFile){const saved=await saveNativeTextFile(filename,content);if(!saved){toast("أُلغي حفظ النسخة");return false;}}
-  else{const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
-  logOperation("تصدير نسخة احتياطية مشفّرة",todayISO());return true;
+  try {
+    if(!globalThis.crypto?.subtle){toast("التشفير غير مدعوم في هذا الجهاز");return false;}
+    const password=await requestSecret("حماية النسخة الاحتياطية",{confirmEntry:true,minLength:8});if(password===null)return false;
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const plaintext=new TextEncoder().encode(JSON.stringify(createEncryptedBackupPayload(state)));
+    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
+    const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
+    const content=JSON.stringify(envelope),filename="moalem-backup-"+todayISO()+".encrypted.json";
+    if(window.Android?.saveTextFile){const saved=await saveNativeTextFile(filename,content);if(!saved){toast("أُلغي حفظ النسخة");return false;}}
+    else{const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    logOperation("تصدير نسخة احتياطية مشفّرة",todayISO());toast("تم تجهيز النسخة الاحتياطية المشفّرة");return true;
+  } catch(error) {
+    console.error("Encrypted backup export failed",error);
+    toast("تعذر تصدير النسخة المشفّرة؛ لم يُعتمد التصدير.");
+    return false;
+  }
 }
 
 window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};
@@ -3783,11 +3789,12 @@ function validateBackupState(candidate) {
 
 function extractBackupState(parsed) {
   if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw new Error("invalid-file");
-  if(parsed.format==="moalem-json-backup") {
+  if(parsed.format==="moalem-json-backup"||parsed.format==="moalem-encrypted-payload") {
     if(parsed.schemaVersion!==1||!parsed.state)throw new Error("unsupported-version");
     return validateBackupState(parsed.state);
   }
   if(parsed.format==="moalem-encrypted-v1")throw new Error("encrypted-envelope-not-opened");
+  // Legacy encrypted files stored the validated application state directly.
   return validateBackupState(parsed);
 }
 
@@ -3824,12 +3831,13 @@ async function importBackup(event) {
     const parsed=JSON.parse(await file.text());let imported;
     if(parsed?.format==="moalem-encrypted-v1") {
       if(parsed.algorithm!=="AES-256-GCM"||parsed.kdf!=="PBKDF2-SHA256"||parsed.iterations!==210000)throw new Error("unsupported-encryption");
+      if(typeof parsed.salt!=="string"||typeof parsed.iv!=="string"||typeof parsed.data!=="string")throw new Error("invalid-envelope");
       const salt=base64ToBytes(parsed.salt),iv=base64ToBytes(parsed.iv),cipher=base64ToBytes(parsed.data);
       if(salt.length!==16||iv.length!==12||cipher.length<16)throw new Error("invalid-envelope");
-      if(!crypto?.subtle)throw new Error("crypto-unavailable");
+      if(!globalThis.crypto?.subtle)throw new Error("crypto-unavailable");
       const password=await requestSecret("فتح النسخة الاحتياطية",{minLength:1});if(password===null)throw new Error("cancelled");
       const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);
-      imported=validateBackupState(JSON.parse(new TextDecoder().decode(plain)));
+      imported=extractBackupState(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(plain)));
     } else imported=extractBackupState(parsed);
     const recoveryMode = !!window.__moalemStorageRecoveryRequired && (!window.__moalemStorageRecoveryKey || window.__moalemStorageRecoveryKey === activeDbKey);
     const confirmation = recoveryMode
