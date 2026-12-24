@@ -4124,21 +4124,24 @@ function announcementMessage({template,date,subject,details,student,cls,scope}) 
 }
 
 function renderOperations() {
-  el("main-content").innerHTML=`${renderHeader("سجل العمليات", "كل إضافة وتعديل وحذف داخل البرنامج")}
-    <div class="toolbar no-print"><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button><button id="clear-ops" class="btn danger">مسح السجل</button></div>
-    <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل العمليات • ${state.settings.academicYear}</p></div>
-    ${state.operations.length?`<div class="list">${state.operations.map(op=>`<article class="list-item"><div><strong>${escapeHTML(op.action)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(op.at))}</small><div class="hint">${escapeHTML(op.details)}</div></div></article>`).join("")}</div>`:emptyState("🧾","السجل فارغ","ستظهر العمليات هنا تلقائياً.")}`;
+  el("main-content").innerHTML=renderHeader("سجل العمليات","كل إضافة وتعديل وحذف داخل البرنامج")+
+    '<div class="toolbar no-print"><input id="operations-search" type="search" placeholder="ابحث في نوع العملية أو تفاصيلها..." aria-label="البحث في سجل العمليات"><select id="operations-filter" aria-label="تصفية سجل العمليات"><option value="">كل العمليات</option><option value="إضافة">إضافة</option><option value="تعديل">تعديل</option><option value="حذف">حذف</option><option value="استعادة">استعادة</option><option value="حضور">حضور</option><option value="درجة">درجات</option><option value="مزامنة">مزامنة</option><option value="نسخة">نسخ احتياطي</option></select><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button><button id="clear-ops" class="btn danger">مسح السجل</button></div><div class="hint no-print" id="operations-count"></div><div class="print-header"><h2>'+escapeHTML(state.settings.schoolName)+'</h2><p>سجل العمليات • '+escapeHTML(state.settings.academicYear)+'</p></div><div id="operations-list"></div>';
+  const search=el("operations-search"),filter=el("operations-filter"),list=el("operations-list"),count=el("operations-count");
+  const renderRows=()=>{
+    const query=String(search.value||"").trim().toLocaleLowerCase("ar"),category=String(filter.value||"");
+    const all=Array.isArray(state.operations)?state.operations:[];
+    const visible=all.filter(op=>{const haystack=(String(op.action||"")+" "+String(op.details||"")).toLocaleLowerCase("ar");return (!query||haystack.includes(query))&&(!category||String(op.action||"").includes(category));});
+    count.textContent="عرض "+visible.length+" من "+all.length+" عملية";
+    list.innerHTML=visible.length?'<div class="list">'+visible.map(op=>'<article class="list-item"><div><strong>'+escapeHTML(op.action||"")+"</strong><small>"+new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(op.at))+"</small><div class=\"hint\">"+escapeHTML(op.details||"")+"</div></div></article>").join("")+"</div>":emptyState("🔎","لا توجد نتائج","جرّب تغيير كلمة البحث أو نوع العملية.");
+  };
+  search.oninput=renderRows;filter.onchange=renderRows;renderRows();
   el("clear-ops").onclick=()=>{
     if(!confirm("مسح سجل العمليات بالكامل؟"))return;
-    const previous=state.operations;
-    const removedCount=Array.isArray(previous)?previous.length:0;
-    state.operations=[{id:uid("op"),at:new Date().toISOString(),action:"مسح سجل العمليات",details:`تم مسح ${removedCount} عملية مع الاحتفاظ بهذا الأثر الرقابي.`}];
-    if(!persist()){state.operations=previous;toast("تعذر حفظ عملية المسح؛ بقي السجل السابق كما هو.");return;}
-    toast("تم مسح السجل مع الاحتفاظ بأثر عملية المسح");
-    renderOperations();
+    const removedCount=state.operations.length;
+    if(!commitAuditedMutation(()=>{state.operations=[];return true;},"مسح سجل العمليات","تم مسح "+removedCount+" عملية مع الاحتفاظ بهذا الأثر الرقابي.")){toast("تعذر حفظ عملية المسح؛ بقي السجل السابق كما هو.");return;}
+    toast("تم مسح السجل مع الاحتفاظ بأثر عملية المسح");renderOperations();
   };
 }
-
 function openSettings() {
   const groups = [
     {title:"الإدارة المدرسية",eyebrow:"إدارة العمل اليومي",items:[
