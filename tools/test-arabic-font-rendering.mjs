@@ -564,7 +564,7 @@ try {
         throw new Error("تقرير الجدول المدرسي غير مكتمل: " + JSON.stringify(groupReportResults.schedule));
       }
     } else {
-      const expectedRows = reportType === "attendance" || reportType === "grades" ? 40 :
+      const expectedRows = reportType === "grades" ? 80 : reportType === "attendance" ? 40 :
         reportType === "behavior" || reportType === "homework" ? 40 : 1;
       if (groupReportResults[reportType].rows !== expectedRows || !groupReportResults[reportType].hasExpectedData) {
         throw new Error("تقرير " + reportType + " فقد سجلات أو لم يطابق بياناته: " + JSON.stringify(groupReportResults[reportType]));
