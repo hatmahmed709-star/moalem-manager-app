@@ -2674,7 +2674,7 @@ function renderClasses() {
     <div class="bottom-add-student no-print"><button class="btn primary block" data-add-student>＋ إضافة تلميذ جديد إلى ${escapeHTML(classLabel(cls))}</button></div>`;
   el("back-classes").onclick=()=>navigate("classes");
   el("allow-subject-change").onchange=event=>{el("class-primary-subject").disabled=!event.target.checked;el("save-class-subject").disabled=!event.target.checked;};
-  el("save-class-subject").onclick=()=>{const next=el("class-primary-subject").value;if(next===defaultSubject){toast("المادة مثبتة بالفعل");return;}cls.primarySubject=next;logOperation("تغيير المادة المثبتة للصف",`${classLabel(cls)}: ${next}`);toast(`تم تثبيت ${next} للصف`);renderClasses();};
+  el("save-class-subject").onclick=()=>{const next=el("class-primary-subject").value;if(next===defaultSubject){toast("المادة مثبتة بالفعل");return;}if(!commitAuditedMutation(()=>{const current=byId(state.classes,selectedClass);if(!current)return false;current.primarySubject=next;return true;},"تغيير المادة المثبتة للصف",`${classLabel(cls)}: ${next}`)){toast("تعذر حفظ المادة المثبتة؛ بقي الاختيار السابق");return;}toast(`تم تثبيت ${next} للصف`);renderClasses();};
   document.querySelectorAll("[data-class-section]").forEach(b=>b.onclick=()=>navigate(b.dataset.classSection,{classId:selectedClass,subject:defaultSubject,assessment:"يومي"}));
   el("sort-filter").onchange = e => {routeContext.sort=e.target.value; renderClasses();};
   el("student-search").oninput = e => {routeContext.query=e.target.value; renderClasses();};
