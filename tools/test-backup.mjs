@@ -598,11 +598,13 @@ const importFlowHarness={
   exportBackup:async()=>false,commitCount:0,navigations:0,
   persist:()=>true,uid:p=>p+"_flow",syncNativeBellSchedule(){throw new Error("native refresh unavailable");},
   toast(message){importFlowHarness.lastToast=message;},navigate(){importFlowHarness.navigations++;},
-  console:{error(){},warn(){}},Object,Array,Error,JSON,TextDecoder,
+  console:{error(){},warn(){}},Object,Array,Error,JSON,TextDecoder,TextEncoder,atob,btoa,
   requestSecret:async()=>null,crypto:webcrypto
 };
 vm.createContext(importFlowHarness);
 vm.runInContext(extractConstObject(app,"DEFAULT_STATE"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"function base64ToBytes"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"async function backupKey"),importFlowHarness);
 vm.runInContext(extractDeclaration(app,"function validateBackupState"),importFlowHarness);
 vm.runInContext(extractDeclaration(app,"function extractBackupState"),importFlowHarness);
 vm.runInContext(extractDeclaration(app,"function mergeRestoredState"),importFlowHarness);
