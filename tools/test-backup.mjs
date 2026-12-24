@@ -2,6 +2,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { webcrypto } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
@@ -39,9 +40,9 @@ function extractConstObject(source,name){
 }
 const declarations=[
   extractConstObject(app,"DEFAULT_STATE"),
-  ...["createPlainBackupPayload","createEncryptedBackupPayload","validateBackupState","extractBackupState","mergeRestoredState"].map(name=>extractDeclaration(app,"function "+name))
+  ...["bytesToBase64","base64ToBytes","backupKey","createPlainBackupPayload","createEncryptedBackupPayload","validateBackupState","extractBackupState","mergeRestoredState"].map(name=>extractDeclaration(app,"function "+name))
 ];
-const sandbox={structuredClone,DEFAULT_STATE:undefined,state:{settings:{telegramBotToken:"KEEP-ME",geminiApiKey:"KEEP-API"},security:{pin:"never-export"}},Object,Array,Error};
+const sandbox={structuredClone,crypto:webcrypto,TextEncoder,TextDecoder,btoa,atob,DEFAULT_STATE:undefined,state:{settings:{telegramBotToken:"KEEP-ME",geminiApiKey:"KEEP-API"},security:{pin:"never-export"}},Object,Array,Error};
 vm.createContext(sandbox);
 vm.runInContext(declarations[0],sandbox);
 vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",sandbox);
@@ -57,6 +58,15 @@ for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRo
 assert.equal(sample.settings.telegramBotToken,"secret-token","Export must not mutate live state");
 
 const encryptedState=sandbox.createEncryptedBackupPayload(sample);
+const salt=webcrypto.getRandomValues(new Uint8Array(16)),iv=webcrypto.getRandomValues(new Uint8Array(12));
+const key=await sandbox.backupKey("correct horse battery staple",salt);
+const encryptedBytes=new Uint8Array(await webcrypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(encryptedState))));
+const decrypted=await webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("correct horse battery staple",salt),encryptedBytes);
+assert.deepEqual(JSON.parse(new TextDecoder().decode(decrypted)).students.map(x=>x.id),["s1"],"Encrypted backup must round-trip");
+await assert.rejects(()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("wrong password",salt),encryptedBytes),"Wrong password must fail authentication");
+const tampered=new Uint8Array(encryptedBytes);tampered[tampered.length-1]^=1;
+await assert.rejects(()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("correct horse battery staple",salt),tampered),"Tampered ciphertext must fail authentication");
+assert.equal(sandbox.base64ToBytes(sandbox.bytesToBase64(salt)).length,16,"Base64 salt encoding must round-trip");
 assert.equal(encryptedState.students[0].id,"s1");
 assert.equal(Object.hasOwn(encryptedState,"security"),false);
 assert.equal(Object.hasOwn(encryptedState.settings,"telegramBotToken"),false);
@@ -95,4 +105,4 @@ assert.ok(app.includes('parsed.iterations!==210000'),"Encrypted backup KDF polic
 assert.ok(app.includes('name:"AES-GCM"'),"AES-GCM encryption/decryption missing");
 assert.ok(app.includes('PBKDF2-SHA256'),"PBKDF2 envelope marker missing");
 
-console.log("Backup regression tests passed: plain export sanitization, encrypted payload sanitization, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, and Android bridge contracts.");
+console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, and Android bridge contracts.");
