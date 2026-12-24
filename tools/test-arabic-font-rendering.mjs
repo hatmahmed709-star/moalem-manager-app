@@ -271,14 +271,27 @@ try {
         const content = unifiedGroupPrint(type, cls, "اللغة العربية", "2026-12");
         await exportUnifiedReport("xlsx", type, content, title);
         await exportUnifiedReport("docx", type, content, title);
+        await exportUnifiedReport("png", type, content, title);
+        await exportUnifiedReport("jpeg", type, content, title);
       }
-      return captured;
+      const imageDecodes = [];
+      for (const artifact of captured.filter(item => item.mimeType.startsWith("image/"))) {
+        const binary = atob(artifact.base64);
+        const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: artifact.mimeType }));
+        imageDecodes.push({ filename: artifact.filename, width: bitmap.width, height: bitmap.height });
+        bitmap.close();
+      }
+      return { captured, imageDecodes };
     } finally {
       delete window.Android;
       delete window.__documentSaveResult;
     }
   });
-  if (completeReportExports.length !== 12) throw new Error("لم تُنشأ ملفات Excel وWord لكل أنواع التقارير الستة");
+  if (completeReportExports.captured.length !== 24) throw new Error("لم تُنشأ ملفات Excel وWord وصور PNG وJPEG لكل أنواع التقارير الستة");
+  if (completeReportExports.imageDecodes.length !== 12 || completeReportExports.imageDecodes.some(image => image.width !== 1600 || image.height < 300)) {
+    throw new Error("تعذر فك إحدى صور التقارير أو كانت أبعادها غير صالحة");
+  }
   const exportMarkers = {
     students: ["هاتف ولي الأمر", "مهنة الأب", "حالة اليتم"],
     attendance: ["تفاصيل السجلات", "حضر مبكراً"],
@@ -287,10 +300,16 @@ try {
     homework: ["الدفتر مطلوب؟", "إكمال النشاط"],
     plans: ["الوسائل التعليمية", "نشاط ١"]
   };
-  for (const artifact of completeReportExports) {
+  for (const artifact of completeReportExports.captured) {
     const kind = Object.keys(exportMarkers).find(key => artifact.filename.includes(key));
     if (!kind) throw new Error("اسم تقرير غير متوقع في تصدير البيانات الكاملة: " + artifact.filename);
     const bytes = Buffer.from(artifact.base64, "base64");
+    if (artifact.mimeType === "image/png" || artifact.mimeType === "image/jpeg") {
+      const validPng = artifact.mimeType === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]));
+      const validJpeg = artifact.mimeType === "image/jpeg" && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF && bytes[bytes.length - 2] === 0xFF && bytes[bytes.length - 1] === 0xD9;
+      if ((!validPng && !validJpeg) || bytes.length < 1000) throw new Error("صورة التقرير ليست ملف PNG/JPEG صالحاً: " + artifact.filename);
+      continue;
+    }
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4B || bytes.length < 500) {
       throw new Error("ملف تقرير جماعي ليس حزمة OOXML صالحة: " + artifact.filename);
     }
