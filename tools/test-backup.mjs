@@ -235,4 +235,22 @@ assert.equal(rolloverHarness.state.students[0].classId,"c2");
 assert.equal(rolloverHarness.state.schedule.mon,undefined,"Schedule must clear when keepSchedule is false");
 assert.equal(rolloverHarness.state.operations[0].action,"ترحيل السنة الدراسية");
 
-console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, Android bridge contracts, atomic snapshot restore rollback, and academic-year rollover abort/rollback/commit.");
+
+const importedCommitHarness={
+  state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before-import",fullName:"قبل الاستيراد"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"preserve-token"}},
+  mergeRestoredState:sandbox.mergeRestoredState,structuredClone,uid:p=>p+"_import_test",
+  persist:()=>false,syncNativeBellSchedule(){},console
+};
+vm.createContext(importedCommitHarness);
+vm.runInContext(extractDeclaration(app,"function commitImportedBackup"),importedCommitHarness);
+const preImportState=importedCommitHarness.state;
+assert.equal(importedCommitHarness.commitImportedBackup({...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"after-import",fullName:"بعد الاستيراد"}]},"backup.json"),false,"Imported backup commit must fail when persistence fails");
+assert.equal(importedCommitHarness.state,preImportState,"Failed imported backup commit must restore the previous in-memory state");
+importedCommitHarness.persist=()=>true;
+assert.equal(importedCommitHarness.commitImportedBackup({...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"after-import",fullName:"بعد الاستيراد"}]},"backup.json"),true,"Imported backup commit must succeed after persistence");
+assert.equal(importedCommitHarness.state.students[0].id,"after-import");
+assert.equal(importedCommitHarness.state.settings.telegramBotToken,"preserve-token","Import must retain current account secrets");
+assert.equal(importedCommitHarness.state.operations[0].action,"استعادة نسخة احتياطية","Audit event must be committed in the same state write");
+assert.equal(importedCommitHarness.state.operations[0].details,"backup.json");
+
+console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, Android bridge contracts, atomic snapshot restore rollback, imported backup commit/rollback with atomic audit logging, and academic-year rollover abort/rollback/commit.");
