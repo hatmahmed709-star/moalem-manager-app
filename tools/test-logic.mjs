@@ -344,7 +344,13 @@ const activityHarness={
   refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},badgeRefreshes:0,Date
 };
 vm.createContext(activityHarness);
+vm.runInContext(extractActivityFunction(applicationJS,"function sanitizeAuditText("),activityHarness);
 vm.runInContext(extractActivityFunction(applicationJS,"function logOperation("),activityHarness);
+assert.equal(activityHarness.sanitizeAuditText("ربط https://school.example/api?access_token=SECRET"),"ربط [رابط محجوب]","Audit details must not retain URLs or embedded credentials");
+assert.equal(activityHarness.sanitizeAuditText("Bearer abc.def.ghi"),"Bearer [محجوب]","Audit details must redact bearer tokens");
+assert.equal(activityHarness.sanitizeAuditText("password=hunter2"),"password=[محجوب]","Audit details must redact password-like values");
+assert.equal(activityHarness.sanitizeAuditText("اتصل user@example.com أو 07701234567"),"اتصل [بريد محجوب] أو [رقم هاتف محجوب]","Audit details must redact email addresses and Iraqi phone numbers");
+assert.equal(activityHarness.sanitizeAuditText("x".repeat(300)).length,240,"Audit details must have a bounded length");
 vm.runInContext(extractActivityFunction(applicationJS,"function notify("),activityHarness);
 assert.equal(activityHarness.logOperation("اختبار","تفاصيل"),true,"A persisted activity entry should report success");
 assert.equal(activityHarness.state.operations.length,1500,"The activity log must remain capped at 1500 entries");
