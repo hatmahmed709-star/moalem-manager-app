@@ -262,7 +262,7 @@ assert.ok(app.includes("snapshotIndex.corruptCount"),"Safety UI must disclose is
 const accountStore=new Map();
 const accountHarness={
   DB_KEY:"moalem_manager_v1",SAFETY_KEY:"moalem_manager_safety_v2",LEGACY_OWNER_KEY:"moalem_manager_legacy_owner_v1",
-  activeDbKey:"moalem_manager_v1",activeSafetyKey:"moalem_manager_safety_v2",activeAccountId:null,
+  activeDbKey:"moalem_manager_v1",activeSafetyKey:"moalem_manager_safety_v2",activeAccountId:null,lastPersistedState:structuredClone(sandbox.__DEFAULT_STATE),lastPersistedStateKey:"moalem_manager_v1",
   state:structuredClone(sandbox.__DEFAULT_STATE),accountHadLocalData:false,
   localStorage:{getItem:key=>accountStore.has(key)?accountStore.get(key):null,setItem:(key,value)=>accountStore.set(key,String(value))},
   window:{MoalemCloud:{setActiveUserId(id){accountHarness.cloudAccountId=String(id);}}},
@@ -326,7 +326,7 @@ const signedOutStore=new Map([
 const signedOutHarness={
   DB_KEY:"moalem_manager_v1",SAFETY_KEY:"moalem_manager_safety_v2",
   activeAccountId:"account-A",accountEntryPromise:Promise.resolve(),activeDbKey:"moalem_manager_v1_user_account-A",activeSafetyKey:"moalem_manager_safety_v2_user_account-A",
-  state:structuredClone(accountAState),accountHadLocalData:true,automaticSnapshotLastError:"previous error",
+  state:structuredClone(accountAState),lastPersistedState:structuredClone(accountAState),lastPersistedStateKey:"moalem_manager_v1_user_account-A",accountHadLocalData:true,automaticSnapshotLastError:"previous error",structuredClone,
   DEFAULT_STATE:structuredClone(sandbox.__DEFAULT_STATE),
   localStorage:{getItem:key=>signedOutStore.has(key)?signedOutStore.get(key):null,setItem:(key,value)=>signedOutStore.set(key,String(value))},
   loadState(key){const raw=signedOutStore.get(key);return raw?JSON.parse(raw):structuredClone(signedOutHarness.DEFAULT_STATE);},
