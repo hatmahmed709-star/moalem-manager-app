@@ -172,7 +172,9 @@
       if (navigator.onLine !== false && expiresAt > 0 && expiresAt <= nowSeconds + 90) {
         const refreshed = await auth.refreshSession(session);
         if (refreshed.data && refreshed.data.session) return refreshed.data.session;
-        if (refreshed.error && !isRetryableAuthError(refreshed.error)) throw refreshed.error;
+        // Keep the current identity available for local/offline use if the
+        // refresh endpoint is temporarily unreachable; the next sync retries.
+        if (refreshed.error && isRetryableAuthError(refreshed.error)) return session;
         if (refreshed.error) throw refreshed.error;
       }
       return session;
