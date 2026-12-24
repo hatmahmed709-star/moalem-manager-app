@@ -72,7 +72,7 @@ assert.equal(rows.length,3);
 assert.equal(rows[0].duplicate,true,"Import must detect a duplicate already stored");
 assert.equal(rows[1].valid,true);
 assert.equal(rows[2].duplicate,true,"Import must detect duplicates within the same batch");
-rows=sandbox.parseStudentImport("اسم غير ثلاثي,123\nاسم ثلاثي صحيح,07812345678,ولي الأمر,2021-02-29","c1");
+rows=sandbox.parseStudentImport("اسم غير,123\nاسم ثلاثي صحيح,07812345678,ولي الأمر,2021-02-29","c1");
 assert.equal(rows[0].valid,false);
 assert.match(rows[0].errors.join(" "),/ثلاثي/);
 assert.equal(rows[1].valid,false);
