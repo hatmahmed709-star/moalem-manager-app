@@ -439,6 +439,7 @@ function createAccountSwitchSandbox(){
     get statusEvents(){return statusEvents;}
   };
   vm.createContext(sandbox);
+  vm.runInContext("var syncTimer = 42;",sandbox);
   vm.runInContext(accountSwitchFn,sandbox);
   return sandbox;
 }
