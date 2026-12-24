@@ -1,0 +1,24 @@
+name: Auth regression tests (no APK build)
+
+on:
+  push:
+    branches:
+      - work/feature-completion-no-apk-20261221
+
+jobs:
+  auth-regression:
+    name: Google auth and account sync tests (no APK build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install JavaScript dependencies
+        run: npm ci
+      - name: Run application regression suite
+        run: npm test
