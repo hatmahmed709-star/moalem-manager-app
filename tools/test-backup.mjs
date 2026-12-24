@@ -47,6 +47,47 @@ vm.createContext(sandbox);
 vm.runInContext(declarations[0],sandbox);
 vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",sandbox);
 vm.runInContext(declarations.slice(1).join("\n"),sandbox);
+const storageValues=new Map([["moalem_manager_v1","{broken-json-preserve-me"]]);
+let failWrites=false;
+const storageSandbox={
+  structuredClone,
+  DEFAULT_STATE:sandbox.__DEFAULT_STATE,
+  activeDbKey:"moalem_manager_v1",
+  activeSafetyKey:"moalem_manager_safety_v2",
+  state:null,
+  window:{},
+  localStorage:{
+    getItem:key=>storageValues.has(key)?storageValues.get(key):null,
+    setItem:(key,value)=>{if(failWrites)throw new Error("quota-exceeded");storageValues.set(key,String(value));}
+  },
+  console:{error(){}},
+  Object,Array,Error,JSON,
+  applySettings(){},refreshBadge(){},toast(message){storageSandbox.lastToast=message;}
+};
+storageSandbox.window=storageSandbox.window;
+vm.createContext(storageSandbox);
+vm.runInContext(extractConstObject(app,"DEFAULT_STATE"),storageSandbox);
+vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",storageSandbox);
+vm.runInContext(extractDeclaration(app,"function loadState"),storageSandbox);
+vm.runInContext(extractDeclaration(app,"function persist"),storageSandbox);
+const originalCorrupt=storageValues.get("moalem_manager_v1");
+storageSandbox.state=storageSandbox.loadState();
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"Malformed stored JSON must enter recovery mode");
+assert.equal(storageValues.get("moalem_manager_v1"),originalCorrupt,"Malformed source bytes must remain untouched");
+assert.equal(storageSandbox.persist(),false,"Ordinary writes must be blocked during recovery");
+assert.equal(storageValues.get("moalem_manager_v1"),originalCorrupt,"Blocked writes must not overwrite malformed source");
+assert.match(storageSandbox.lastToast,/استعد نسخة احتياطية/,"Blocked writes must explain the recovery requirement");
+storageSandbox.state={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"restored-1",fullName:"تلميذ مستعاد"}]};
+assert.equal(storageSandbox.persist({allowRecovery:true}),true,"Explicit verified recovery must permit the replacement write");
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,false,"Successful recovery write must clear the recovery flag");
+assert.equal(JSON.parse(storageValues.get("moalem_manager_v1")).students[0].id,"restored-1","Recovery must persist restored state");
+storageSandbox.window.__moalemStorageRecoveryRequired=true;
+storageSandbox.state={...storageSandbox.state,students:[{id:"not-written"}]};
+failWrites=true;
+assert.equal(storageSandbox.persist({allowRecovery:true}),false,"Storage quota failure must reject recovery persistence");
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"Failed recovery write must retain recovery mode");
+failWrites=false;
+
 
 const sample={...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"secret-token",geminiApiKey:"secret-key"},students:[{id:"s1",fullName:"تلميذ تجريبي"}],classes:[{id:"c1",grade:"الأول"}],grades:[{id:"g1",studentId:"s1",score:8}],security:{pin:"123456"}};
 const plain=sandbox.createPlainBackupPayload(sample,"2026-12-24T00:00:00.000Z");
@@ -103,6 +144,10 @@ for(const fragment of [
 assert.ok(app.includes('file.size>50*1024*1024'),"Import size guard missing");
 assert.ok(app.includes('parsed.iterations!==210000'),"Encrypted backup KDF policy guard missing");
 assert.ok(app.includes('name:"AES-GCM"'),"AES-GCM encryption/decryption missing");
+assert.ok(app.includes("window.__moalemStorageRecoveryRequired"),"Corrupted-storage recovery guard missing");
+assert.ok(app.includes("persist({allowRecovery:recoveryMode})"),"Verified recovery write path missing");
+assert.ok(app.includes("if(!recoveryMode && !await exportBackup())"),"Normal restore must require a successful safety export");
+assert.ok(app.includes("تعذر قراءة التخزين الحالي"),"Recovery confirmation must disclose preserved corrupt data");
 assert.ok(app.includes('PBKDF2-SHA256'),"PBKDF2 envelope marker missing");
 
 console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, and Android bridge contracts.");
