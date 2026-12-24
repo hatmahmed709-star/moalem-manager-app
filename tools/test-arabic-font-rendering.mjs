@@ -256,6 +256,51 @@ try {
     }
   }
 
+  const completeReportExports = await reportAppPage.evaluate(async () => {
+    const captured = [];
+    window.Android = {
+      saveDocumentFile: (filename, mimeType, base64) => {
+        captured.push({ filename, mimeType, base64 });
+        Promise.resolve().then(() => window.__documentSaveResult(true));
+      }
+    };
+    const cls = byId(state.classes, "print-class");
+    try {
+      for (const type of ["students", "attendance", "grades", "behavior", "homework", "plans"]) {
+        const title = "تدقيق اكتمال " + type;
+        const content = unifiedGroupPrint(type, cls, "اللغة العربية", "2026-12");
+        await exportUnifiedReport("xlsx", type, content, title);
+        await exportUnifiedReport("docx", type, content, title);
+      }
+      return captured;
+    } finally {
+      delete window.Android;
+      delete window.__documentSaveResult;
+    }
+  });
+  if (completeReportExports.length !== 12) throw new Error("لم تُنشأ ملفات Excel وWord لكل أنواع التقارير الستة");
+  const exportMarkers = {
+    students: ["هاتف ولي الأمر", "مهنة الأب", "حالة اليتم"],
+    attendance: ["تفاصيل السجلات", "حضر مبكراً"],
+    grades: ["سجل التقييمات التفصيلي", "تحقق تفصيلي"],
+    behavior: ["متابعة ولي الأمر", "ملاحظة سلوك كاملة"],
+    homework: ["الدفتر مطلوب؟", "إكمال النشاط"],
+    plans: ["الوسائل التعليمية", "نشاط ١"]
+  };
+  for (const artifact of completeReportExports) {
+    const kind = Object.keys(exportMarkers).find(key => artifact.filename.includes(key));
+    if (!kind) throw new Error("اسم تقرير غير متوقع في تصدير البيانات الكاملة: " + artifact.filename);
+    const bytes = Buffer.from(artifact.base64, "base64");
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4B || bytes.length < 500) {
+      throw new Error("ملف تقرير جماعي ليس حزمة OOXML صالحة: " + artifact.filename);
+    }
+    for (const marker of exportMarkers[kind]) {
+      if (!bytes.includes(Buffer.from(marker, "utf8"))) {
+        throw new Error("فقد ملف " + artifact.filename + " الحقل " + marker);
+      }
+    }
+  }
+
   const nativePrintPreviewState = await reportAppPage.evaluate(async () => {
     let printCalls = 0;
     const originalOpen = window.open;
