@@ -691,9 +691,10 @@ const dailySaveIntegration=vm.runInContext(`(()=>{
   saveDailyInspection({session:one,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});
   const oneRecord=state.dailySessions["2026-12-14|c1"].records[student.id];
   if(oneRecord.availableDailyScore!==7||oneRecord.dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
-  return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:oneRecord.dailyTotal};
+  const failSession={date:"2026-12-15",classId:"c1",notebookRequired:false,activityRequired:false,behaviorEnabled:true,records:{}};state.dailySessions["2026-12-15|c1"]=failSession;const beforeFailedDaily=state;persist=()=>false;const failedDailySave=saveDailyInspection({session:failSession,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"غائب",score:null,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});const failedWriteRolledBack=failedDailySave===false&&state===beforeFailedDaily&&!state.attendance["2026-12-15|c1"];
+  return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:oneRecord.dailyTotal,failedWriteRolledBack};
 })()`,context);
-if(dailySaveIntegration.bothHomeworkTotal!==9||dailySaveIntegration.attendance!==1||dailySaveIntegration.behaviorPoints!==0||dailySaveIntegration.oneHomeworkTotal!==7)throw new Error("اختبار تكامل حفظ التفقد");
+if(dailySaveIntegration.bothHomeworkTotal!==9||dailySaveIntegration.attendance!==1||dailySaveIntegration.behaviorPoints!==0||dailySaveIntegration.oneHomeworkTotal!==7||!dailySaveIntegration.failedWriteRolledBack)throw new Error("اختبار تكامل حفظ التفقد والتراجع عند فشل التخزين");
 
 context.salt=webcrypto.getRandomValues(new Uint8Array(16));context.iv=webcrypto.getRandomValues(new Uint8Array(12));
 const key=await vm.runInContext(`backupKey("strong-pass",salt)`,context);
