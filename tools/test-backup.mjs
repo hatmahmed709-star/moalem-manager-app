@@ -181,7 +181,7 @@ const snapshotSandbox={
 vm.createContext(snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function safetySnapshot"),snapshotSandbox);
-assert.deepEqual(snapshotSandbox.readSafetySnapshotIndex().snapshots,[],"Missing safety index should be treated as empty");
+assert.equal(snapshotSandbox.readSafetySnapshotIndex().snapshots.length,0,"Missing safety index should be treated as empty");
 const goodPoint={id:"good-1",at:"2026-12-20T10:00:00.000Z",reason:"سليمة",data:structuredClone(sandbox.__DEFAULT_STATE)};
 const secondGoodPoint={id:"good-2",at:"2026-12-19T10:00:00.000Z",reason:"سليمة ثانية",data:structuredClone(sandbox.__DEFAULT_STATE)};
 snapshotValues.set("safety-index",JSON.stringify([goodPoint,null,{id:"bad-shape",at:"not-a-date",data:{}},secondGoodPoint]));
