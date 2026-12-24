@@ -653,6 +653,13 @@ if(/#[0-9a-f]{3,8}|rgba?\(/i.test(printSettingsCss))throw new Error("تنسيق 
 
 
 // The nine-section settings hub must adapt to every selected palette without fixed component colors.
+const subjectStyleStart=stylesheetCSS.indexOf(".subject-admin-hero");
+const subjectStyleEnd=stylesheetCSS.indexOf("\\n/* Unified student records management",subjectStyleStart);
+const subjectManagementStyles=stylesheetCSS.slice(subjectStyleStart,subjectStyleEnd);
+if(subjectStyleStart<0||subjectStyleEnd<0)throw new Error("تنسيق إدارة المواد غير مكتمل");
+for(const token of ["var(--primary)","var(--primary-2)","var(--accent)","var(--surface)","var(--surface-2)","var(--text)","var(--muted)","var(--border)","var(--on-primary)"])if(!subjectManagementStyles.includes(token))throw new Error("ألوان إدارة المواد لا تتبع الثيم: "+token);
+if(/color:white|rgba\\(255,255,255/i.test(subjectManagementStyles))throw new Error("رأس إدارة المواد يستخدم لوناً أبيض ثابتاً بدلاً من لون النص المتباين للثيم");
+
 const settingsStyleStart=stylesheetCSS.indexOf("/* Premium settings hub");
 const settingsStyleEnd=stylesheetCSS.indexOf("\n/* ",settingsStyleStart+10);
 const settingsStyle=stylesheetCSS.slice(settingsStyleStart,settingsStyleEnd>settingsStyleStart?settingsStyleEnd:stylesheetCSS.length);
