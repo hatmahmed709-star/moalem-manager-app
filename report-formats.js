@@ -153,7 +153,7 @@
       return '<w:tr>' + cells + '</w:tr>';
     }).join("");
     return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:bidiVisual/><w:tblLayout w:type="autofit"/>' +
-      '<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:left w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:right w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/></w:tblBorders>'</w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
+      '<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:left w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:right w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/></w:tblBorders></w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
   }
 
   function buildDocx(documentData) {
