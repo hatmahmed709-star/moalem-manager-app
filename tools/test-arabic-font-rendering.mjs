@@ -171,7 +171,131 @@ try {
       subject: "اللغة العربية", title: "خطة اختبار القراءة",
       objective: "تمييز الحروف", notes: "خطة تجريبية"
     }];
+    persist();
+    renderUnifiedPrintStudio();
   });
+
+  await reportAppPage.locator("#print-admin").fill("إدارة الطباعة المحفوظة");
+  await reportAppPage.locator("#print-school").fill("مدرسة اختبار الحفظ");
+  await reportAppPage.locator("#print-teacher").fill("معلم اختبار الحفظ");
+  await reportAppPage.locator("#print-year").fill("٢٠٢٦–٢٠٢٧");
+  await reportAppPage.locator("#print-paper-mode").selectOption("landscape");
+  await reportAppPage.locator("#print-margin-mode").selectOption("narrow");
+  await reportAppPage.locator("#print-font-size").fill("16");
+  await reportAppPage.locator("#print-header-enabled").check();
+  await reportAppPage.locator("#print-footer-enabled").uncheck();
+  await reportAppPage.locator("#print-page-numbers").check();
+  await reportAppPage.locator("#print-show-subject").uncheck();
+  await reportAppPage.locator("#print-label-class").fill("الصف المحفوظ");
+  await reportAppPage.locator("#print-position-class").selectOption("center");
+  await reportAppPage.locator("#save-print-header").click();
+  const savedPrintSettings = await reportAppPage.evaluate(() => ({
+    paper: state.settings.printPaperMode,
+    margin: state.settings.printMarginMode,
+    fontSize: state.settings.printFontSize,
+    header: state.settings.printHeaderEnabled,
+    footer: state.settings.printFooterEnabled,
+    pageNumbers: state.settings.printPageNumbers,
+    school: state.settings.schoolName,
+    teacher: state.settings.teacherName,
+    classField: state.settings.printHeaderFields.class,
+    subjectEnabled: state.settings.printHeaderFields.subject.enabled,
+    stored: JSON.parse(localStorage.getItem("moalem_manager_v1")).settings.printPaperMode
+  }));
+  if (savedPrintSettings.paper !== "landscape" || savedPrintSettings.margin !== "narrow" ||
+      savedPrintSettings.fontSize !== 16 || !savedPrintSettings.header || savedPrintSettings.footer ||
+      !savedPrintSettings.pageNumbers || savedPrintSettings.school !== "مدرسة اختبار الحفظ" ||
+      savedPrintSettings.teacher !== "معلم اختبار الحفظ" ||
+      savedPrintSettings.classField.position !== "center" ||
+      savedPrintSettings.classField.label !== "الصف المحفوظ" || savedPrintSettings.subjectEnabled) {
+    throw new Error("حفظ إعدادات الطباعة من واجهة المستخدم لم يكتمل: " + JSON.stringify(savedPrintSettings));
+  }
+  await reportAppPage.reload({ waitUntil: "networkidle" });
+  await reportAppPage.waitForFunction(() => typeof state === "object" && typeof renderUnifiedPrintStudio === "function");
+  const restoredPrintSettings = await reportAppPage.evaluate(() => ({
+    paper: state.settings.printPaperMode,
+    margin: state.settings.printMarginMode,
+    fontSize: state.settings.printFontSize,
+    header: state.settings.printHeaderEnabled,
+    footer: state.settings.printFooterEnabled,
+    pageNumbers: state.settings.printPageNumbers,
+    school: state.settings.schoolName,
+    teacher: state.settings.teacherName,
+    classField: state.settings.printHeaderFields.class,
+    subjectEnabled: state.settings.printHeaderFields.subject.enabled,
+    pupilCount: state.students.length
+  }));
+  if (JSON.stringify(restoredPrintSettings) !== JSON.stringify({
+    paper: savedPrintSettings.paper, margin: savedPrintSettings.margin, fontSize: savedPrintSettings.fontSize,
+    header: savedPrintSettings.header, footer: savedPrintSettings.footer, pageNumbers: savedPrintSettings.pageNumbers,
+    school: savedPrintSettings.school, teacher: savedPrintSettings.teacher, classField: savedPrintSettings.classField,
+    subjectEnabled: savedPrintSettings.subjectEnabled, pupilCount: 40
+  })) {
+    throw new Error("لم تُستعد إعدادات الطباعة كاملة بعد إعادة تحميل التطبيق: " + JSON.stringify(restoredPrintSettings));
+  }
+  await reportAppPage.evaluate(() => renderUnifiedPrintStudio());
+  const restoredFormValues = await reportAppPage.evaluate(() => ({
+    paper: document.getElementById("print-paper-mode").value,
+    margin: document.getElementById("print-margin-mode").value,
+    fontSize: document.getElementById("print-font-size").value,
+    school: document.getElementById("print-school").value,
+    classLabel: document.getElementById("print-label-class").value,
+    classPosition: document.getElementById("print-position-class").value,
+    subjectChecked: document.getElementById("print-show-subject").checked
+  }));
+  if (restoredFormValues.paper !== "landscape" || restoredFormValues.margin !== "narrow" ||
+      restoredFormValues.fontSize !== "16" || restoredFormValues.school !== "مدرسة اختبار الحفظ" ||
+      restoredFormValues.classLabel !== "الصف المحفوظ" || restoredFormValues.classPosition !== "center" ||
+      restoredFormValues.subjectChecked) {
+    throw new Error("واجهة إعدادات الطباعة لم تعرض القيم المستعادة: " + JSON.stringify(restoredFormValues));
+  }
+
+  const printLayoutMatrix = [];
+  for (const config of [
+    {paper:"landscape", margin:"narrow", fontSize:16, expectedWidth:842, expectedHeight:595},
+    {paper:"portrait", margin:"normal", fontSize:10, expectedWidth:595, expectedHeight:842},
+    {paper:"auto", margin:"auto", fontSize:14, expectedWidth:842, expectedHeight:595},
+    {paper:"portrait", margin:"narrow", fontSize:18, expectedWidth:595, expectedHeight:842}
+  ]) {
+    await reportAppPage.evaluate(config => {
+      state.settings.printPaperMode = config.paper;
+      state.settings.printMarginMode = config.margin;
+      state.settings.printFontSize = config.fontSize;
+      state.settings.printHeaderEnabled = true;
+      state.settings.printFooterEnabled = true;
+      state.settings.printPageNumbers = true;
+    }, config);
+    const popupPromise = reportAppPage.waitForEvent("popup");
+    await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
+    const popup = await popupPromise;
+    await popup.waitForLoadState("load");
+    await popup.evaluate(() => document.fonts.ready);
+    const metrics = await popup.evaluate(() => {
+      const pageRule = [...document.styleSheets].flatMap(sheet => {
+        try { return [...sheet.cssRules].map(rule => rule.cssText); } catch { return []; }
+      }).find(rule => rule.startsWith("@page")) || "";
+      return {fontSize: parseFloat(getComputedStyle(document.body).fontSize),
+        pageRule, bodyWidth: document.body.scrollWidth, bodyClientWidth: document.body.clientWidth};
+    });
+    const pdfBytes = await popup.pdf({printBackground:true, preferCSSPageSize:true});
+    const pdfDoc = await getDocument({data:new Uint8Array(pdfBytes)}).promise;
+    const viewport = (await pdfDoc.getPage(1)).getViewport({scale:1});
+    const dimensionsMatch = Math.abs(viewport.width-config.expectedWidth)<3 &&
+      Math.abs(viewport.height-config.expectedHeight)<3;
+    const expectedMargin = config.margin === "narrow" ? "6mm" : config.margin === "normal" ? "14mm" :
+      (config.paper === "portrait" ? "14mm" : "6mm");
+    if (Math.abs(metrics.fontSize-config.fontSize*4/3)>1 ||
+        !metrics.pageRule.includes(config.paper === "auto" ? "landscape" : config.paper) ||
+        !metrics.pageRule.includes(expectedMargin) || !dimensionsMatch ||
+        metrics.bodyWidth > metrics.bodyClientWidth + 1) {
+      throw new Error("إعداد ورق/خط/هوامش غير مطبق كما ينبغي: " + JSON.stringify({config,metrics,viewport:{width:viewport.width,height:viewport.height}}));
+    }
+    printLayoutMatrix.push({config, fontSizeCss:metrics.fontSize, pageRule:metrics.pageRule,
+      pageWidth:Math.round(viewport.width), pageHeight:Math.round(viewport.height), pages:pdfDoc.numPages});
+    if (config.paper === "landscape") fs.writeFileSync("artifacts/print-layout-landscape.pdf", pdfBytes);
+    if (config.paper === "portrait") fs.writeFileSync("artifacts/print-layout-portrait.pdf", pdfBytes);
+    await popup.close();
+  }
 
   const groupPopupPromise = reportAppPage.waitForEvent("popup");
   await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
@@ -394,6 +518,10 @@ try {
     actualIndividualPrint: individualPrintState,
     groupReports: groupReportResults,
     groupListPdfPages: groupPdfDocument.numPages,
+    savedPrintSettings,
+    restoredPrintSettings,
+    restoredFormValues,
+    printLayoutMatrix,
     customHeaderFieldConfiguration: customFieldsState,
     globalHeaderFooterVisibility: globalVisibilityState,
     overflowFailures: failed.length,
