@@ -93,6 +93,7 @@ const storageSandbox={
   DEFAULT_STATE:sandbox.__DEFAULT_STATE,
   activeDbKey:"moalem_manager_v1",
   activeSafetyKey:"moalem_manager_safety_v2",
+  lastPersistedState:{},lastPersistedStateKey:"moalem_manager_v1",
   state:null,
   window:{},
   localStorage:{
@@ -110,7 +111,7 @@ vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",storageSandbox);
 vm.runInContext(extractDeclaration(app,"function loadState"),storageSandbox);
 vm.runInContext(extractDeclaration(app,"function persist"),storageSandbox);
 const originalCorrupt=storageValues.get("moalem_manager_v1");
-storageSandbox.state=storageSandbox.loadState();
+storageSandbox.state=storageSandbox.loadState();storageSandbox.lastPersistedState=structuredClone(storageSandbox.state);
 assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"Malformed stored JSON must enter recovery mode");
 assert.equal(storageValues.get("moalem_manager_v1"),originalCorrupt,"Malformed source bytes must remain untouched");
 assert.equal(storageSandbox.persist(),false,"Ordinary writes must be blocked during recovery");
@@ -131,7 +132,7 @@ failWrites=false;
 // rendering, badge refresh, or cloud notification must not report rollback.
 const durableValues=new Map();
 const durableSandbox={
-  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,activeDbKey:"restore-transaction",
+  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,activeDbKey:"restore-transaction",lastPersistedState:{},lastPersistedStateKey:"restore-transaction",
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before",fullName:"قبل"}],security:{pin:"legacy"}},
   window:{MoalemCloud:{markPending(){throw new Error("cloud-refresh-failed");}}},
   localStorage:{setItem(key,value){durableValues.set(key,String(value));},getItem(key){return durableValues.get(key)||null;}},
@@ -155,7 +156,7 @@ assert.equal(durableSandbox.state.operations[0].action,"استعادة نسخة 
 // must remain unchanged and no native notification refresh may run.
 const failedValues=new Map([["restore-transaction",JSON.stringify({sentinel:"original"})]]);
 const failedSandbox={
-  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,activeDbKey:"restore-transaction",
+  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,activeDbKey:"restore-transaction",lastPersistedState:{},lastPersistedStateKey:"restore-transaction",
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before-fail"}],operations:[]},
   window:{},localStorage:{setItem(){throw new Error("quota-exceeded");},getItem:key=>failedValues.get(key)},
   applySettings(){},refreshBadge(){},toast(){},console:{error(){},warn(){}},
