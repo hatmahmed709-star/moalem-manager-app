@@ -3911,7 +3911,10 @@ async function importBackup(event) {
     const currentOwnerId=activeAccountId?String(activeAccountId):null;
     if(Object.prototype.hasOwnProperty.call(backupEnvelope,"ownerId")) {
       if(backupEnvelope.ownerId!==null && typeof backupEnvelope.ownerId!=="string")throw new Error("invalid-owner");
-      if(backupEnvelope.ownerId!==currentOwnerId)throw new Error("account-mismatch");
+      if(backupEnvelope.ownerId!==null && backupEnvelope.ownerId!==currentOwnerId)throw new Error("account-mismatch");
+      if(backupEnvelope.ownerId===null && currentOwnerId!==null && !confirm("هذه النسخة أُنشئت دون ربط بحساب. لا يوجد معرّف يثبت مالكها. هل تؤكد أنك تريد استعادتها إلى الحساب الحالي؟")) {
+        throw new Error("cancelled");
+      }
     } else if(!confirm("هذه نسخة قديمة لا تحتوي على معرّف الحساب الذي صدرت منه. لا يمكن التحقق من مالكها. هل تؤكد أنك اخترت الملف الصحيح وتريد استعادته إلى الحساب الحالي؟")) {
       throw new Error("cancelled");
     }
