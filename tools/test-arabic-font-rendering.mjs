@@ -138,6 +138,39 @@ try {
       category: "المشاركة", severity: "منخفض", description: "شارك في الدرس",
       action: "تعزيز", parentFollowup: "إبلاغ ولي الأمر", points: 0, resolved: true
     }];
+    for (let index = 2; index <= 40; index++) {
+      const id = "print-student-" + String(index).padStart(2, "0");
+      const name = "تلميذ اختبار " + String(index).padStart(2, "0");
+      state.students.push({
+        id, classId: "print-class", fullName: name,
+        birthDate: "2020-02-01", guardianName: "ولي أمر " + index,
+        phone: "07700000" + String(index).padStart(3, "0"),
+        fatherJob: "موظف", notes: "ملاحظة تلميذ " + index
+      });
+      state.attendance["2026-12-24|print-class"][id] = {
+        status: index % 2 ? "حاضر" : "غائب", note: "تفصيل حضور " + index
+      };
+      state.grades.push({
+        studentId: id, date: "2026-12-24", subject: "اللغة العربية",
+        assessment: "يومي", score: index % 10, maxScore: 9, skill: "مهارة اختبار " + index
+      });
+      state.homework["2026-12-24|print-class|اللغة العربية"][id] = {
+        notebookRequired: true, notebook: index % 2 === 0,
+        activityRequired: true, workbook: index % 3 === 0,
+        status: "متابعة", note: "ملاحظة واجب " + index
+      };
+      state.behavior.push({
+        studentId: id, date: "2026-12-24", kind: "إيجابي",
+        category: "المشاركة", severity: "منخفض",
+        description: "وصف سلوك " + index, action: "تعزيز",
+        parentFollowup: "متابعة " + index, points: 0, resolved: true
+      });
+    }
+    state.plans = [{
+      id: "print-plan-1", classId: "print-class", date: "2026-12-24",
+      subject: "اللغة العربية", title: "خطة اختبار القراءة",
+      objective: "تمييز الحروف", notes: "خطة تجريبية"
+    }];
   });
 
   const groupPopupPromise = reportAppPage.waitForEvent("popup");
@@ -158,10 +191,68 @@ try {
   }));
   if (!groupPrintState.fontFamily.includes("Moalem-Amiri") || !groupPrintState.fontLoaded || !groupPrintState.schoolHidden ||
       !groupPrintState.administrationRight || !groupPrintState.titleCentered || !groupPrintState.classLeft || !groupPrintState.teacherInFooter ||
-      !groupPrintState.pageNumbersDisabled || groupPrintState.pupilRows !== 1) {
+      !groupPrintState.pageNumbersDisabled || groupPrintState.pupilRows !== 40) {
     throw new Error("إعدادات التقرير الجماعي لم تنعكس في مستند الطباعة الفعلي: " + JSON.stringify(groupPrintState));
   }
+  const groupPdf = await groupPopup.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+  fs.writeFileSync("artifacts/actual-student-list-40-pupils.pdf", groupPdf);
+  const groupPdfDocument = await getDocument({ data: new Uint8Array(groupPdf) }).promise;
+  if (groupPdfDocument.numPages < 2) throw new Error("قائمة 40 تلميذاً لم تنقسم إلى صفحات متعددة");
+  let groupPdfText = "";
+  for (let pageNumber = 1; pageNumber <= groupPdfDocument.numPages; pageNumber++) {
+    const pdfPage = await groupPdfDocument.getPage(pageNumber);
+    const textContent = await pdfPage.getTextContent();
+    groupPdfText += textContent.items.map(item => item.str).join(" ");
+  }
+  if (!groupPdfText.includes("تلميذ اختبار 40") || !groupPdfText.includes("أحمد محمد علي")) {
+    throw new Error("فقدت بيانات من بداية/نهاية قائمة التلاميذ متعددة الصفحات");
+  }
   await groupPopup.close();
+
+  const groupReportTypes = ["attendance", "grades", "behavior", "homework", "plans", "schedule"];
+  const groupReportResults = {};
+  for (const reportType of groupReportTypes) {
+    const popupPromise = reportAppPage.waitForEvent("popup");
+    await reportAppPage.evaluate(type => openUnifiedPrint(type, "print-class", "", "اللغة العربية", "2026-12", "الأول"), reportType);
+    const popup = await popupPromise;
+    await popup.waitForLoadState("load");
+    groupReportResults[reportType] = await popup.evaluate(type => {
+      if (type === "schedule") {
+        const table = document.querySelector(".full-schedule-table");
+        return {
+          tablePresent: !!table,
+          rows: table?.querySelectorAll("tbody tr").length || 0,
+          hasSunday: document.body.innerText.includes("الأحد"),
+          hasThursday: document.body.innerText.includes("الخميس")
+        };
+      }
+      const rows = [...document.querySelectorAll(".unified-print-table tbody tr")];
+      return {
+        rows: rows.length,
+        firstRow: rows[0]?.innerText || "",
+        lastRow: rows[rows.length - 1]?.innerText || "",
+        hasExpectedData: document.body.innerText.includes(
+          type === "attendance" ? "سجل الحضور" :
+          type === "grades" ? "سجل الدرجات" :
+          type === "behavior" ? "وصف سلوك 40" :
+          type === "homework" ? "ملاحظة واجب 40" : "خطة اختبار القراءة"
+        )
+      };
+    }, reportType);
+    if (reportType === "schedule") {
+      if (!groupReportResults.schedule.tablePresent || groupReportResults.schedule.rows < 5 ||
+          !groupReportResults.schedule.hasSunday || !groupReportResults.schedule.hasThursday) {
+        throw new Error("تقرير الجدول المدرسي غير مكتمل: " + JSON.stringify(groupReportResults.schedule));
+      }
+    } else {
+      const expectedRows = reportType === "attendance" || reportType === "grades" ? 40 :
+        reportType === "behavior" || reportType === "homework" ? 40 : 1;
+      if (groupReportResults[reportType].rows !== expectedRows || !groupReportResults[reportType].hasExpectedData) {
+        throw new Error("تقرير " + reportType + " فقد سجلات أو لم يطابق بياناته: " + JSON.stringify(groupReportResults[reportType]));
+      }
+    }
+    await popup.close();
+  }
 
   await reportAppPage.evaluate(() => { state.settings.printPageNumbers = true; });
   const individualPopupPromise = reportAppPage.waitForEvent("popup");
@@ -259,6 +350,8 @@ try {
     printDocumentFontsLoaded: printFontResults.filter(result => result.loaded).length,
     actualGroupPrint: groupPrintState,
     actualIndividualPrint: individualPrintState,
+    groupReports: groupReportResults,
+    groupListPdfPages: groupPdfDocument.numPages,
     globalHeaderFooterVisibility: globalVisibilityState,
     overflowFailures: failed.length,
     printToolbarHidden: printState.toolbarDisplay === "none",
