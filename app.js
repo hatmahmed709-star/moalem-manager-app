@@ -243,9 +243,14 @@ function persist(options = {}) {
     return false;
   }
   if (options.allowRecovery) { window.__moalemStorageRecoveryRequired = false; window.__moalemStorageRecoveryKey = null; }
-  applySettings();
-  refreshBadge();
-  if (!options.skipCloud) window.MoalemCloud?.markPending();
+  // localStorage.setItem is the durable commit point. UI/cloud refresh failures
+  // must never make callers roll memory back after the new state was committed.
+  try { applySettings(); } catch (error) { console.warn("Saved state, but settings refresh failed.", error); }
+  try { refreshBadge(); } catch (error) { console.warn("Saved state, but badge refresh failed.", error); }
+  if (!options.skipCloud) {
+    try { window.MoalemCloud?.markPending(); }
+    catch (error) { console.warn("Saved state, but cloud sync notification failed.", error); }
+  }
   return true;
 }
 
