@@ -201,6 +201,59 @@ assert.equal(snapshotValues.get("safety-index"),wholeIndexCorrupt,"Unreadable sn
 assert.ok(app.includes("snapshotIndex.unreadable"),"Safety UI must disclose an unreadable snapshot index");
 assert.ok(app.includes("snapshotIndex.corruptCount"),"Safety UI must disclose isolated corrupt snapshot entries");
 
+// Account-scoped local storage and safety snapshots must never cross accounts.
+const accountStore=new Map();
+const accountHarness={
+  DB_KEY:"moalem_manager_v1",SAFETY_KEY:"moalem_manager_safety_v2",LEGACY_OWNER_KEY:"moalem_manager_legacy_owner_v1",
+  activeDbKey:"moalem_manager_v1",activeSafetyKey:"moalem_manager_safety_v2",activeAccountId:null,
+  state:structuredClone(sandbox.__DEFAULT_STATE),accountHadLocalData:false,
+  localStorage:{getItem:key=>accountStore.has(key)?accountStore.get(key):null,setItem:(key,value)=>accountStore.set(key,String(value))},
+  window:{MoalemCloud:{setActiveUserId(id){accountHarness.cloudAccountId=String(id);}}},
+  loadState(key){const raw=accountStore.get(key);return raw?JSON.parse(raw):structuredClone(sandbox.__DEFAULT_STATE);},
+  hasMeaningfulLocalData:()=>true,applySettings(){},structuredClone,uid:p=>p+"_account_test",
+  console:{error(){},warn(){}},Object,Array,Date,JSON,Error
+};
+const accountAState={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"account-A-student",fullName:"تلميذ الحساب A"}]};
+const accountBState={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"account-B-student",fullName:"تلميذ الحساب B"}]};
+accountStore.set("moalem_manager_v1_user_account-A",JSON.stringify(accountAState));
+accountStore.set("moalem_manager_v1_user_account-B",JSON.stringify(accountBState));
+const accountASnapshot={id:"A-snapshot",at:"2026-12-20T10:00:00.000Z",reason:"A",data:structuredClone(accountAState)};
+const accountBSnapshot={id:"B-snapshot",at:"2026-12-20T11:00:00.000Z",reason:"B",data:structuredClone(accountBState)};
+accountStore.set("moalem_manager_safety_v2_user_account-A",JSON.stringify([accountASnapshot]));
+accountStore.set("moalem_manager_safety_v2_user_account-B",JSON.stringify([accountBSnapshot]));
+vm.createContext(accountHarness);
+vm.runInContext(extractDeclaration(app,"function activateAccount"),accountHarness);
+vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),accountHarness);
+vm.runInContext(extractDeclaration(app,"function safetySnapshot"),accountHarness);
+accountHarness.activateAccount({id:"account-A"});
+assert.equal(accountHarness.activeDbKey,"moalem_manager_v1_user_account-A");
+assert.equal(accountHarness.activeSafetyKey,"moalem_manager_safety_v2_user_account-A");
+assert.equal(accountHarness.state.students[0].id,"account-A-student");
+assert.equal(accountHarness.readSafetySnapshotIndex().snapshots[0].id,"A-snapshot");
+assert.equal(accountHarness.safetySnapshot("نسخة للحساب A"),true);
+const accountASnapshotsAfterWrite=JSON.parse(accountStore.get("moalem_manager_safety_v2_user_account-A"));
+assert.equal(accountASnapshotsAfterWrite[0].reason,"نسخة للحساب A");
+assert.equal(JSON.parse(accountStore.get("moalem_manager_safety_v2_user_account-B"))[0].id,"B-snapshot","Writing account A safety point must not modify account B");
+accountHarness.activateAccount({id:"account-B"});
+assert.equal(accountHarness.activeDbKey,"moalem_manager_v1_user_account-B");
+assert.equal(accountHarness.activeSafetyKey,"moalem_manager_safety_v2_user_account-B");
+assert.equal(accountHarness.state.students[0].id,"account-B-student");
+assert.equal(accountHarness.readSafetySnapshotIndex().snapshots[0].id,"B-snapshot","Account B must see only its own safety snapshots");
+assert.equal(accountHarness.safetySnapshot("نسخة للحساب B"),true);
+assert.equal(JSON.parse(accountStore.get("moalem_manager_safety_v2_user_account-A"))[0].reason,"نسخة للحساب A","Writing account B safety point must not modify account A");
+accountHarness.activateAccount({id:"account-A"});
+assert.equal(accountHarness.state.students[0].id,"account-A-student","Switching back must restore account A local state");
+assert.equal(accountHarness.readSafetySnapshotIndex().snapshots[0].reason,"نسخة للحساب A","Switching back must restore account A safety index");
+// A second device starts with no local safety index even when the same cloud account signs in.
+const secondDeviceStore=new Map([["moalem_manager_v1_user_account-A",JSON.stringify(accountAState)]]);
+const secondDeviceHarness={...accountHarness,activeDbKey:"moalem_manager_v1",activeSafetyKey:"moalem_manager_safety_v2",activeAccountId:null,localStorage:{getItem:key=>secondDeviceStore.has(key)?secondDeviceStore.get(key):null,setItem:(key,value)=>secondDeviceStore.set(key,String(value))},window:{MoalemCloud:{setActiveUserId(){}}},loadState(key){const raw=secondDeviceStore.get(key);return raw?JSON.parse(raw):structuredClone(sandbox.__DEFAULT_STATE);},hasMeaningfulLocalData:()=>true};
+vm.createContext(secondDeviceHarness);
+vm.runInContext(extractDeclaration(app,"function activateAccount"),secondDeviceHarness);
+vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),secondDeviceHarness);
+secondDeviceHarness.activateAccount({id:"account-A"});
+assert.equal(secondDeviceHarness.state.students[0].id,"account-A-student","Cloud-synced account data can be loaded independently on another device");
+assert.equal(secondDeviceHarness.readSafetySnapshotIndex().snapshots.length,0,"Local safety snapshots from another device must not be presented as available here");
+
 const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
 const validRaw=JSON.stringify(validWithLegacySecret);
 storageValues.set("moalem_manager_v1",validRaw);
