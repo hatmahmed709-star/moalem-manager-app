@@ -7,6 +7,11 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const root = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "assets/fonts/arabic-fonts.json"), "utf8"));
+const appSource = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const printFontHelperStart = appSource.indexOf("function buildUnifiedPrintFontCss(");
+const printFontHelperEnd = appSource.indexOf("\\n\\nfunction planFontValue", printFontHelperStart);
+if (printFontHelperStart < 0 || printFontHelperEnd < 0) throw new Error("تعذر استخراج مولّد خط الطباعة الفعلي");
+const printFontHelperSource = appSource.slice(printFontHelperStart, printFontHelperEnd);
 const sample = "مَدْرَسَةُ الْقَادِسِيَّةِ الابتدائية للبنين — أَ إِ أُ، بَ بِ بُ، ١٢٣٤٥٦٧٨٩٠";
 const server = spawn(process.execPath, ["tools/serve.mjs"], { cwd: root, stdio: "ignore" });
 let browser;
@@ -83,6 +88,41 @@ try {
   const failed = fontResults.filter(result => !result.loaded || !Number.isFinite(result.width) || result.width <= 0 || result.height <= 0 || result.overflow);
   if (failed.length) throw new Error("فشل تحميل/قياس أو ظهر قص في الخطوط: " + JSON.stringify(failed));
 
+  const printFontPage = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  await printFontPage.goto(baseURL, { waitUntil: "networkidle" });
+  await printFontPage.evaluate(() => {
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => node.remove());
+    document.body.innerHTML = '<main id="print-font-test" dir="rtl"></main>';
+  });
+  await printFontPage.addScriptTag({ content: 'window.ARABIC_FONT_CATALOG = ' + JSON.stringify(loadedManifest.fonts) + ';\\n' + printFontHelperSource });
+  const printFontResults = await printFontPage.evaluate(async ({ fonts, sampleText }) => {
+    const results = [];
+    const host = document.getElementById("print-font-test");
+    for (const font of fonts) {
+      const style = document.createElement("style");
+      style.textContent = buildUnifiedPrintFontCss(font.key, location.href);
+      document.head.append(style);
+      const sampleNode = document.createElement("p");
+      sampleNode.style.cssText = 'font-family:"' + font.family + '";font-size:18px;direction:rtl;max-width:600px;overflow-wrap:anywhere';
+      sampleNode.textContent = sampleText;
+      host.append(sampleNode);
+      const loaded = await document.fonts.load('18px "' + font.family + '"', sampleText);
+      results.push({
+        key: font.key,
+        loaded: loaded.length > 0 && document.fonts.check('18px "' + font.family + '"', sampleText),
+        sourcePresent: style.textContent.includes(font.file) || style.textContent.includes(encodeURIComponent(font.file)),
+        width: sampleNode.getBoundingClientRect().width,
+        height: sampleNode.getBoundingClientRect().height
+      });
+      style.remove();
+      sampleNode.remove();
+    }
+    return results;
+  }, { fonts: loadedManifest.fonts, sampleText: sample });
+  const printFontFailures = printFontResults.filter(result => !result.loaded || !result.sourcePresent || result.width <= 0 || result.height <= 0);
+  if (printFontFailures.length) throw new Error("فشل تحميل الخط المختار في مستند الطباعة المنفصل: " + JSON.stringify(printFontFailures));
+  await printFontPage.close();
+
   await page.screenshot({ path: "artifacts/arabic-fonts-rendering.png", fullPage: true });
   await page.emulateMedia({ media: "print" });
   const printState = await page.evaluate(() => ({
@@ -104,6 +144,8 @@ try {
     browser: "Chromium headless",
     fontsTested: fontResults.length,
     fontsLoaded: fontResults.filter(result => result.loaded).length,
+    printDocumentFontsTested: printFontResults.length,
+    printDocumentFontsLoaded: printFontResults.filter(result => result.loaded).length,
     overflowFailures: failed.length,
     printToolbarHidden: printState.toolbarDisplay === "none",
     printHeaderVisible: printState.headerDisplay !== "none",
