@@ -517,7 +517,7 @@ assert.equal(ownerMismatchEvent.target.value,"","File input must reset after own
 // account only after an explicit ownership warning, unlike foreign account IDs.
 importFlowHarness.confirmations=[];
 importFlowHarness.confirm=message=>{importFlowHarness.confirmations.push(message);return true;};
-const offlinePayload={...flowPayload,ownerId:null,students:[{id:"offline-unbound",fullName:"نسخة محلية"}]};
+const offlinePayload={...flowPayload,ownerId:null,state:{...flowPayload.state,students:[{id:"offline-unbound",fullName:"نسخة محلية"}]}};
 const offlineEvent={target:{files:[{size:10,name:"offline.json",text:async()=>JSON.stringify(offlinePayload)}],value:"selected"}};
 const beforeOfflineRestore=importFlowHarness.state;
 await importFlowHarness.importBackup(offlineEvent);
@@ -540,7 +540,7 @@ assert.equal(declinedOfflineEvent.target.value,"","Declined offline backup input
 // Legacy schema-v1 files without ownerId remain importable after a clear warning.
 importFlowHarness.confirmations=[];
 importFlowHarness.confirm=message=>{importFlowHarness.confirmations.push(message);return true;};
-const legacyPayload={...flowPayload,students:[{id:"legacy-unbound",fullName:"نسخة قديمة"}]};
+const legacyPayload={...flowPayload,state:{...flowPayload.state,students:[{id:"legacy-unbound",fullName:"نسخة قديمة"}]}};
 delete legacyPayload.ownerId;
 const legacyEvent={target:{files:[{size:10,name:"legacy-v1.json",text:async()=>JSON.stringify(legacyPayload)}],value:"selected"}};
 await importFlowHarness.importBackup(legacyEvent);
