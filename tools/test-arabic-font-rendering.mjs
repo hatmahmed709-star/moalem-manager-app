@@ -495,6 +495,8 @@ try {
   await reportAppPage.evaluate(() => openUnifiedPrint("students","print-class","","اللغة العربية","2026-12","الأول"));
   const stressGroupPopup = await stressGroupPopupPromise;
   await stressGroupPopup.waitForLoadState("load");
+  await stressGroupPopup.evaluate(async () => { await document.fonts.ready; });
+  await stressGroupPopup.waitForFunction(() => document.querySelectorAll(".unified-print-table tbody tr").length === 120);
   const stressGroupRows = await stressGroupPopup.evaluate(() => ({
     rows: document.querySelectorAll(".unified-print-table tbody tr").length,
     first: document.querySelector(".unified-print-table tbody tr")?.innerText || "",
