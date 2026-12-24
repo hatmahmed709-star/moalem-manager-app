@@ -14,6 +14,7 @@ const androidAssetVerifier=fs.readFileSync(path.join(root,"tools/verify-android-
 const apkAssetVerifier=fs.readFileSync(path.join(root,"tools/verify-apk-assets.sh"),"utf8");
 const applicationJS=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const reportExportJS=fs.readFileSync(path.join(root,"report-export.js"),"utf8");
+const reportFormatsJS=fs.readFileSync(path.join(root,"report-formats.js"),"utf8");
 const stylesheetCSS=fs.readFileSync(path.join(root,"styles.css"),"utf8");
 const subjectManagementJS=fs.readFileSync(path.join(root,"subject-management.js"),"utf8");
 const smartToolsJS=fs.readFileSync(path.join(root,"smart-tools.js"),"utf8");
@@ -646,4 +647,12 @@ if (!indexHTML.includes('src="report-export.js"') || !serviceWorkerJS.includes('
 }
 for (const token of ["saveBlob", "blob.arrayBuffer()", "saveDocumentFile(safeName, mimeType", "URL.createObjectURL(blob)", "application/pdf", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]) {
   if (!reportExportJS.includes(token)) throw new Error("وحدة حفظ التقارير تفتقد دعماً أساسياً: " + token);
+}
+
+// XLSX generator is bundled for offline use and produces a standards-based OOXML workbook.
+if (!indexHTML.includes('src="report-formats.js"') || !serviceWorkerJS.includes('"./report-formats.js"') || !assetSyncScript.includes('cp "$project_dir/report-formats.js" "$asset_dir/report-formats.js"')) {
+  throw new Error("مولّد Excel غير مربوط في الويب أو التخزين دون اتصال أو أصول Android");
+}
+for (const token of ["function buildXlsx(", "function zipStored(", "[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "inlineStr", "xml:space=\"preserve\""]) {
+  if (!reportFormatsJS.includes(token)) throw new Error("مولّد Excel لا ينشئ بنية OOXML المطلوبة: " + token);
 }
