@@ -515,6 +515,31 @@ assert.equal(rolloverHarness.rollAcademicYear("2028–2029",true),true,"Post-com
 assert.equal(persistedAcademicYear,"2028–2029","The durable store must contain the new academic year after rollover");
 assert.equal(rolloverHarness.state.settings.academicYear,"2028–2029","In-memory state must remain aligned with durable state after post-commit failures");
 
+const scheduleHarness={Date,Intl};
+vm.createContext(scheduleHarness);
+vm.runInContext(extractDeclaration(app,"function getAutomaticSnapshotNextLabel"),scheduleHarness);
+const dayMs=86400000,now=Date.parse("2026-12-25T12:00:00.000Z");
+assert.equal(scheduleHarness.getAutomaticSnapshotNextLabel("معطل",now,now),"النسخ التلقائي معطل","Disabled backup must never show a next run");
+assert.equal(scheduleHarness.getAutomaticSnapshotNextLabel("يومي",0,now),"بانتظار أول نسخة تلقائية","A missing successful timestamp must not invent a next run");
+assert.match(scheduleHarness.getAutomaticSnapshotNextLabel("يومي",now-2*dayMs,now),/مستحقة الآن/,"An overdue daily snapshot must be shown as due, not as a past appointment");
+assert.match(scheduleHarness.getAutomaticSnapshotNextLabel("أسبوعي",now-2*dayMs,now),/2026/,"A future weekly run must display its actual calculated date");
+
+const frequencyHarness={
+  state:{settings:{backupFrequency:"أسبوعي"}},
+  logOperation(action,details){this.lastLog={action,details};return this.persistResult;},
+  persistResult:true
+};
+vm.createContext(frequencyHarness);
+vm.runInContext(extractDeclaration(app,"function updateBackupFrequency"),frequencyHarness);
+assert.equal(frequencyHarness.updateBackupFrequency("يومي"),true,"A valid frequency change must commit after audit persistence");
+assert.equal(frequencyHarness.state.settings.backupFrequency,"يومي","A committed frequency must update the saved setting");
+assert.deepEqual(frequencyHarness.lastLog,{action:"تغيير تكرار النسخ الداخلية",details:"يومي"},"A frequency change must be audited");
+frequencyHarness.persistResult=false;
+assert.equal(frequencyHarness.updateBackupFrequency("معطل"),false,"A frequency change must fail when its audit/persistence step fails");
+assert.equal(frequencyHarness.state.settings.backupFrequency,"يومي","A failed frequency change must restore the previous setting");
+assert.equal(frequencyHarness.updateBackupFrequency("غير صالح"),false,"Unknown frequency values must be rejected");
+assert.equal(frequencyHarness.state.settings.backupFrequency,"يومي","An invalid frequency must not mutate settings");
+
 const autoSnapshotHarness={
   state:{settings:{backupFrequency:"يومي",lastAutoSnapshotAt:""}},
   automaticSnapshotLastError:"",
