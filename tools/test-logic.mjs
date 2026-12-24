@@ -570,6 +570,13 @@ const printStart=applicationJS.indexOf("function openUnifiedPrint(");
 const printEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printStart);
 if(printStart<0||printEnd<0)throw new Error("تعذر العثور على وحدة إنشاء مستند الطباعة");
 const printComposer=applicationJS.slice(printStart,printEnd);
+const printFontHelperStart=applicationJS.indexOf("function buildUnifiedPrintFontCss(");
+const printFontHelperEnd=applicationJS.indexOf("function planFontValue(",printFontHelperStart);
+if(printFontHelperStart<0||printFontHelperEnd<0)throw new Error("مولّد خط الطباعة المنفصل غير موجود");
+const printFontHelper=applicationJS.slice(printFontHelperStart,printFontHelperEnd);
+for(const token of ["ARABIC_FONT_CATALOG.find(item => item.key === fontKey)","new URL(\"assets/fonts/\" + font.file, baseUrl).href","@font-face","font-display:block"])if(!printFontHelper.includes(token))throw new Error("مولّد الخط لا يربط الخط المحلي بمستند الطباعة: "+token);
+for(const token of ["const printFont=ARABIC_FONT_CATALOG.find","buildUnifiedPrintFontCss(printFont.key,location.href)","'+fontSize+'pt '+printFont.family+'","JSON.stringify(printFont.family)"])if(!printComposer.includes(token))throw new Error("التقرير الموحد لا يستخدم خط الواجهة المختار: "+token);
+
 for(const token of ['<table class="unified-print-layout"><thead><tr><td>', "<tfoot><tr><td>'+footer+'</td></tr></tfoot>", '.unified-print-layout>thead{display:table-header-group}', '.unified-print-layout>tfoot{display:table-footer-group}', '.unified-print-table thead{display:table-header-group}', '.unified-print-table tr{break-inside:avoid;page-break-inside:avoid}', '.unified-individual section{margin-bottom:2.5mm;break-inside:auto;page-break-inside:auto}', 'break-after:avoid;page-break-after:avoid'])if(!printComposer.includes(token))throw new Error("إعداد تقسيم صفحات الطباعة يفتقد: "+token);
 if(printComposer.includes('.unified-print-footer{position:fixed'))throw new Error("التذييل الثابت قد يتداخل مع محتوى الصفحات بدلاً من تكراره ضمن مجموعة تذييل الطباعة");
 if(printComposer.includes('.unified-individual section{margin-bottom:2.5mm;break-inside:avoid'))throw new Error("منع تقسيم أقسام الملف الفردي قد يسبب تجاوز صفحة كاملة عند كثرة السجلات");
