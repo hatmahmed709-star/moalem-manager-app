@@ -1213,8 +1213,8 @@ function openAIProviderSettings() {
     form.querySelectorAll('[name="aiMode"]').forEach(input=>input.onchange=()=>settings.classList.toggle("hidden",form.querySelector('[name="aiMode"]:checked').value!=="gemini"));
     root.querySelector("#open-ai-studio").onclick=()=>openExternal("https://aistudio.google.com/api-keys");
     root.querySelector("#test-gemini").onclick=async event=>{const fd=new FormData(form),typed=String(fd.get("geminiKey")||"").trim(),key=typed&&!typed.startsWith("••")?typed:readGeminiKey();if(!key){toast("ألصق مفتاح Gemini أولاً");return;}event.target.disabled=true;event.target.textContent="جارٍ الفحص...";try{await requestGeminiJSON({prompt:'أعد كائن JSON فقط بالشكل {"ok":true,"message":"جاهز"}',apiKey:key,model:String(fd.get("geminiModel"))});toast("اتصال Gemini يعمل بنجاح");event.target.textContent="✓ Gemini جاهز";}catch(error){toast(error.message);event.target.disabled=false;event.target.textContent="فحص Gemini";}};
-    root.querySelector("#remove-gemini")?.addEventListener("click",()=>{clearGeminiKey();state.settings.aiMode="offline";persist();closeModal();toast("حُذف مفتاح Gemini وبقي المساعد المحلي فعالاً");navigate(currentRoute,routeContext);});
-    form.onsubmit=event=>{event.preventDefault();const fd=new FormData(form),mode=String(fd.get("aiMode")),typed=String(fd.get("geminiKey")||"").trim(),remember=fd.get("rememberKey")==="on";if(mode==="gemini"&&typed&&!typed.startsWith("••"))saveGeminiKey(typed,remember);if(mode==="gemini"&&!readGeminiKey()){toast("أدخل مفتاح Gemini أو اختر المساعد المحلي");return;}state.settings.aiMode=mode;state.settings.geminiModel=String(fd.get("geminiModel")||model);state.settings.geminiRememberKey=remember;logOperation("تغيير محرك المساعد الذكي",mode==="gemini"?state.settings.geminiModel:"المساعد المحلي");closeModal();navigate(currentRoute,routeContext);};
+    root.querySelector("#remove-gemini")?.addEventListener("click",()=>{if(!commitAuditedMutation(()=>{state.settings.aiMode="offline";return true;},"حذف مفتاح Gemini","العودة إلى المساعد المحلي")){toast("تعذر حفظ تغيير إعداد المساعد؛ لم يُحذف المفتاح");return;}clearGeminiKey();closeModal();toast("حُذف مفتاح Gemini وبقي المساعد المحلي فعالاً");navigate(currentRoute,routeContext);});
+    form.onsubmit=event=>{event.preventDefault();const fd=new FormData(form),mode=String(fd.get("aiMode")),typed=String(fd.get("geminiKey")||"").trim(),remember=fd.get("rememberKey")==="on",candidateKey=typed&&!typed.startsWith("••")?typed:readGeminiKey();if(mode==="gemini"&&!candidateKey){toast("أدخل مفتاح Gemini أو اختر المساعد المحلي");return;}const chosenModel=String(fd.get("geminiModel")||model);if(!commitAuditedMutation(()=>{state.settings.aiMode=mode;state.settings.geminiModel=chosenModel;state.settings.geminiRememberKey=remember;return true;},"تغيير محرك المساعد الذكي",mode==="gemini"?chosenModel:"المساعد المحلي")){toast("تعذر حفظ إعداد المساعد؛ أُعيدت الإعدادات السابقة");return;}if(mode==="gemini"&&typed&&!typed.startsWith("••"))saveGeminiKey(typed,remember);closeModal();navigate(currentRoute,routeContext);};
   });
 }
 
@@ -4484,19 +4484,15 @@ function openThemeSettings() {
       e.preventDefault();
       const fd=new FormData(form);
       const chosenFont=String(fd.get("appFontFamily")||"almarai");
-      const previousSettings={...state.settings};
-      Object.assign(state.settings,{
+      const nextSettings={
         darkMode:fd.get("darkMode")==="on",
         themeKey:String(fd.get("themeKey")||"default"),
         backgroundEnabled:fd.get("backgroundEnabled")==="on",
         appFontFamily:ARABIC_FONT_CATALOG.some(font=>font.key===chosenFont)?chosenFont:"almarai"
-      });
-      if(!persist()){
-        state.settings=previousSettings;applySettings();
-        toast("تعذر حفظ المظهر والخط؛ أُعيدت الإعدادات السابقة.");
-        return;
+      };
+      if(!commitAuditedMutation(()=>{Object.assign(state.settings,nextSettings);return true;},"تغيير مظهر التطبيق",THEMES.find(t=>t.key===nextSettings.themeKey)?.name||"")){
+        applySettings();toast("تعذر حفظ المظهر والخط؛ أُعيدت الإعدادات السابقة.");return;
       }
-      logOperation("تغيير مظهر التطبيق",THEMES.find(t=>t.key===state.settings.themeKey)?.name||"");
       applySettings();
       closeModal();
       navigate(currentRoute,routeContext);
