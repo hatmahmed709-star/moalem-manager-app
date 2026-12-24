@@ -597,7 +597,7 @@ const importFlowHarness={
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"flow-before",fullName:"قبل"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings}},
   window:{},activeAccountId:null,activeDbKey:"active-db",confirm:()=>true,
   exportBackup:async()=>false,commitCount:0,navigations:0,
-  persist:()=>true,uid:p=>p+"_flow",syncNativeBellSchedule(){throw new Error("native refresh unavailable");},
+  persist:()=>true,uid:p=>p+"_flow",sanitizeAuditText:value=>String(value||"").slice(0,240),syncNativeBellSchedule(){throw new Error("native refresh unavailable");},
   toast(message){importFlowHarness.lastToast=message;},navigate(){importFlowHarness.navigations++;},
   console:{error(){},warn(){}},Object,Array,Error,JSON,TextDecoder,TextEncoder,atob,btoa,
   requestSecret:async()=>null,crypto:webcrypto
