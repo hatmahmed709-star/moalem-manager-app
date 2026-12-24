@@ -58,8 +58,9 @@ function ensureSubjectRegistry(){
   const addLegacy=(name,grades=[])=>{
     name=normalizeSubjectName(name);if(!name)return;
     const gradeNumbers=grades.map(Number);
-    const preferred=gradeNumbers.length===1&&gradeNumbers[0]===1&&["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"].includes(name)?state.subjects.find(row=>row.active!==false&&(row.gradeIds||[]).includes(1)&&subjectNameMatches(row,name)):gradeNumbers.length===1&&gradeNumbers[0]===4&&name==="العلوم"?state.subjects.find(row=>row.active!==false&&(row.gradeIds||[]).includes(4)&&subjectNameMatches(row,"علوم الرابع الابتدائي")):null;
-    let item=preferred||subjectByName(name);
+    const preferred=gradeNumbers.length===1&&gradeNumbers[0]===1&&["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"].includes(name)?state.subjects.find(row=>row.active!==false&&(row.gradeIds||[]).includes(1)&&subjectNameMatches(row,name)):gradeNumbers.length===1&&gradeNumbers[0]===4&&name==="العلوم"?state.subjects.find(row=>row.active!==false&&(row.gradeIds||[]).includes(4)&&subjectNameMatches(row,"علوم الرابع الابتدائي")):gradeNumbers.length===1&&gradeNumbers[0]===3&&name==="العلوم"?state.subjects.find(row=>(row.gradeIds||[]).includes(3)&&subjectNameMatches(row,"العلوم")):null;
+    const legacyScienceThird=gradeNumbers.length===1&&gradeNumbers[0]===3&&name==="العلوم";
+    let item=preferred||(legacyScienceThird?null:subjectByName(name));
     if(!item){item={id:uid("subject"),name,gradeIds:[],icon:"📚",active:false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};state.subjects.push(item);changed=true;}
     const discoveredGrades=state.teacherSubjectProfileVersion===1&&item.active!==false?[]:grades.map(Number).filter(n=>n>=1&&n<=6);
     const next=[...new Set([...(item.gradeIds||[]),...discoveredGrades])].sort((a,b)=>a-b);
