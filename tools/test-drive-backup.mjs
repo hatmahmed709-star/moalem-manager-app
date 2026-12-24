@@ -18,7 +18,7 @@ for (const table of ["moalem_drive_connections", "moalem_drive_backups"]) {
   assert.match(migration, new RegExp("revoke all on table public\\." + table + " from anon, authenticated"));
   assert.match(migration, new RegExp("grant all on table public\\." + table + " to service_role"));
 }
-assert.match(migration, /references auth\\.users\\(id\\) on delete cascade/);
+assert.match(migration, /references auth\.users\(id\) on delete cascade/);
 assert.match(migration, /encrypted_sha256 text not null check/);
 
 // Edge Function: user JWT is verified, refresh tokens are encrypted, and Drive scope is narrow.
