@@ -94,7 +94,7 @@ try {
     document.querySelectorAll('link[rel="stylesheet"], style').forEach(node => node.remove());
     document.body.innerHTML = '<main id="print-font-test" dir="rtl"></main>';
   });
-  await printFontPage.addScriptTag({ content: 'window.ARABIC_FONT_CATALOG = ' + JSON.stringify(loadedManifest.fonts) + ';\\n' + printFontHelperSource });
+  await printFontPage.addScriptTag({ content: 'window.ARABIC_FONT_CATALOG = ' + JSON.stringify(loadedManifest.fonts) + ';\n' + printFontHelperSource });
   const printFontResults = await printFontPage.evaluate(async ({ fonts, sampleText }) => {
     const results = [];
     const host = document.getElementById("print-font-test");
