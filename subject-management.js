@@ -16,7 +16,7 @@ function subjectKeyFor(id,grade){
 }
 function subjectMetaFromKey(key){
   const legacy=CURRICULUM_SUBJECTS.find(item=>item.key===key);
-  if(legacy){const registered=subjectByName(legacy.subject);return {...legacy,subject:registered?.name||legacy.subject,subjectId:registered?.id||"",active:registered?.active===true&&(registered?.gradeIds||[]).includes(Number(legacy.grade))};}
+  if(legacy){const registered=(state.subjects||[]).find(item=>(item.gradeIds||[]).includes(Number(legacy.grade))&&subjectNameMatches(item,legacy.subject));const fallback=registered||subjectByName(legacy.subject);return {...legacy,subject:fallback?.name||legacy.subject,subjectId:fallback?.id||"",active:fallback?.active===true&&(fallback?.gradeIds||[]).includes(Number(legacy.grade))};}
   const match=String(key||"").match(/^SUBJECT_(.+)_GRADE_(\d+)$/);if(!match)return null;
   const subject=subjectById(match[1]),grade=Number(match[2]);if(!subject)return null;
   return {key,subject:subject.name,subjectId:subject.id,grade,gradeName:GRADES[grade-1]||"غير محدد",icon:subject.icon||"📚",active:subject.active!==false};
@@ -36,16 +36,30 @@ function ensureSubjectRegistry(){
     if(!state.subjects.length)state.subjects=DEFAULT_SUBJECT_DEFINITIONS.map(item=>({id:item.id,name:item.name,gradeIds:[...item.gradeIds],icon:item.icon,active:item.active!==false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
     state.subjectsInitialized=true;changed=true;
   }
-  if(state.userManagedSubjectsVersion!==1){
-    for(const id of ["subject_arabic_reading_g1","subject_science"]){
-      const seeded=subjectById(id);
-      if(seeded&&seeded.active!==false){seeded.active=false;seeded.updatedAt=new Date().toISOString();changed=true;}
+  if(state.userManagedSubjectsVersion!==2){
+    const now=new Date().toISOString();
+    const ensureCanonical=(id,name,gradeIds,icon,aliases)=>{
+      let item=subjectById(id);
+      if(!item)item=state.subjects.find(row=>subjectNameMatches(row,name)||aliases.some(alias=>subjectNameMatches(row,alias)));
+      if(!item){item={id,name,gradeIds:[...gradeIds],icon,active:true,aliases:[...aliases],createdAt:now,updatedAt:now};state.subjects.push(item);}
+      else{item.aliases=[...new Set([...(item.aliases||[]),...(item.name!==name?[item.name]:[]),...aliases].filter(Boolean))];item.id=id;item.name=name;item.gradeIds=[...gradeIds];item.icon=icon;item.active=true;item.updatedAt=now;}
+      changed=true;return item;
+    };
+    ensureCanonical("subject_arabic_reading_g1","اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)",[1],"📖",["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"]);
+    ensureCanonical("subject_science_g4","علوم الرابع الابتدائي",[4],"🧪",["العلوم للصف الرابع","العلوم"]);
+    for(const item of state.subjects){
+      if(["الرياضيات","التربية الإسلامية"].includes(normalizeSubjectName(item.name))||(["العلوم"].includes(normalizeSubjectName(item.name))&&item.id!=="subject_science_g4")){
+        if(item.active!==false){item.active=false;item.updatedAt=now;changed=true;}
+        if(normalizeSubjectName(item.name)==="العلوم"&&(item.gradeIds||[]).includes(4)){item.gradeIds=item.gradeIds.filter(grade=>grade!==4);changed=true;}
+      }
     }
-    state.userManagedSubjectsVersion=1;changed=true;
+    state.userManagedSubjectsVersion=2;changed=true;
   }
   const addLegacy=(name,grades=[])=>{
     name=normalizeSubjectName(name);if(!name)return;
-    let item=subjectByName(name);
+    const gradeNumbers=grades.map(Number);
+    const preferred=gradeNumbers.length===1&&gradeNumbers[0]===1&&["اللغة العربية (القراءة الجديدة)","اللغة العربية للصف الأول"].includes(name)?subjectById("subject_arabic_reading_g1"):gradeNumbers.length===1&&gradeNumbers[0]===4&&name==="العلوم"?subjectById("subject_science_g4"):null;
+    let item=preferred||subjectByName(name);
     if(!item){item={id:uid("subject"),name,gradeIds:[],icon:"📚",active:false,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};state.subjects.push(item);changed=true;}
     const discoveredGrades=state.teacherSubjectProfileVersion===1&&item.active!==false?[]:grades.map(Number).filter(n=>n>=1&&n<=6);
     const next=[...new Set([...(item.gradeIds||[]),...discoveredGrades])].sort((a,b)=>a-b);
