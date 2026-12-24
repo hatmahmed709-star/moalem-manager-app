@@ -54,7 +54,7 @@ const dailyExam={...exam,kind:"ورقة عمل"};
 const daily=prepare({assessment:dailyExam,pupils:[pupils[0]],grades:[],scoreValues:{p1:"5"},formValues:{p1:"A"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});
 if(daily.grades[0].assessment!=="يومي")throw new Error("ورقة العمل يجب أن تندرج تحت التقييم اليومي كما في سجل الدرجات");
 const transactionStart=js.indexOf("function commitAssessmentGradesTransaction(");
-const transactionEnd=js.indexOf("\\n  function prepareAssessmentGradeCommit(",transactionStart);
+const transactionEnd=js.indexOf("\n  function prepareAssessmentGradeCommit(",transactionStart);
 if(transactionStart<0||transactionEnd<=transactionStart)throw new Error("معاملة حفظ درجات الاختبار غير قابلة للاختبار");
 const transactionSandbox={};
 vm.runInNewContext(`${js.slice(transactionStart,transactionEnd)};globalThis.commitAssessmentGradesTransaction=commitAssessmentGradesTransaction;`,transactionSandbox);
