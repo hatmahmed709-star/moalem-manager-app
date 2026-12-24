@@ -257,11 +257,17 @@ function persist(options = {}) {
 function readSafetySnapshotIndex() {
   try {
     const raw=localStorage.getItem(activeSafetyKey);
-    if(raw===null||raw==="")return {snapshots:[],corruptCount:0,unreadable:false};
-    const parsed=JSON.parse(raw);
-    if(!Array.isArray(parsed))return {snapshots:[],corruptCount:1,unreadable:true};
-    const snapshots=parsed.filter(item=>item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data));
-    return {snapshots,corruptCount:parsed.length-snapshots.length,unreadable:false,rawEntries:parsed};
+    const parsed=raw===null||raw===""?[]:JSON.parse(raw);
+    if(!Array.isArray(parsed))return {snapshots:[],corruptCount:1,unreadable:true,rawEntries:[]};
+    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data));
+    const snapshots=parsed.filter(isValid);
+    const quarantinedRaw=localStorage.getItem(activeSafetyKey+"_corrupt");
+    let quarantined=[];
+    if(quarantinedRaw!==null&&quarantinedRaw!==""){
+      quarantined=JSON.parse(quarantinedRaw);
+      if(!Array.isArray(quarantined))return {snapshots,corruptCount:parsed.length-snapshots.length,unreadable:true,rawEntries:parsed};
+    }
+    return {snapshots,corruptCount:parsed.length-snapshots.length+quarantined.length,unreadable:false,rawEntries:parsed,quarantinedCount:quarantined.length};
   } catch(error) {
     console.error("Safety snapshot index is unreadable",error);
     return {snapshots:[],corruptCount:0,unreadable:true};
@@ -286,14 +292,28 @@ function safetySnapshot(reason = "حفظ تلقائي") {
     if(!snapshotDbKey||!snapshotSafetyKey)throw new Error("missing-snapshot-storage-context");
     const index=readSafetySnapshotIndex();
     if(index.unreadable)throw new Error("unreadable-snapshot-index-preserved");
-    const previous=index.rawEntries||[];
+    const rawEntries=index.rawEntries||[];
+    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data));
+    const malformed=rawEntries.filter(item=>!isValid(item));
+    const quarantineKey=snapshotSafetyKey+"_corrupt";
+    let quarantine=[];
+    const oldQuarantine=localStorage.getItem(quarantineKey);
+    if(oldQuarantine!==null&&oldQuarantine!==""){
+      quarantine=JSON.parse(oldQuarantine);
+      if(!Array.isArray(quarantine))throw new Error("unreadable-snapshot-quarantine-preserved");
+    }
+    // Preserve malformed raw entries separately before rotating the valid five-point index.
+    const seenCorrupt=new Set(quarantine.map(item=>stableStateStringify(item)));
+    for(const item of malformed){const fingerprint=stableStateStringify(item);if(!seenCorrupt.has(fingerprint)){quarantine.push(item);seenCorrupt.add(fingerprint);}}
     const copy=structuredClone(snapshotState);
     delete copy.security;
     const snapshot={id:uid("safe"),schemaVersion:1,ownerId:snapshotAccountId,at:new Date().toISOString(),reason,data:copy};
     snapshot.checksum=safetySnapshotChecksum(snapshot.data);
     if(activeDbKey!==snapshotDbKey||activeSafetyKey!==snapshotSafetyKey||String(activeAccountId??"")!==String(snapshotAccountId??"")||state!==snapshotState)throw new Error("snapshot-account-context-changed");
-    previous.unshift(snapshot);
-    localStorage.setItem(snapshotSafetyKey,JSON.stringify(previous.slice(0,5)));
+    if(quarantine.length!==0)localStorage.setItem(quarantineKey,JSON.stringify(quarantine));
+    const validPrevious=rawEntries.filter(isValid);
+    const nextValid=[snapshot,...validPrevious].slice(0,5);
+    localStorage.setItem(snapshotSafetyKey,JSON.stringify(nextValid));
     return true;
   } catch(error) {
     console.error("Safety snapshot failed",error);
