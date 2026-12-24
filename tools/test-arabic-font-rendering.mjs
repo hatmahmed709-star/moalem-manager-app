@@ -436,7 +436,6 @@ try {
   });
   const savedPrintSettings = await reportAppPage.evaluate(() => ({
     colorMode: state.settings.printColorMode,
-    colorMode: state.settings.printColorMode,
     paper: state.settings.printPaperMode,
     margin: state.settings.printMarginMode,
     fontSize: state.settings.printFontSize,
@@ -462,6 +461,7 @@ try {
   await reportAppPage.reload({ waitUntil: "networkidle" });
   await reportAppPage.waitForFunction(() => typeof state === "object" && typeof renderUnifiedPrintStudio === "function");
   const restoredPrintSettings = await reportAppPage.evaluate(() => ({
+    colorMode: state.settings.printColorMode,
     paper: state.settings.printPaperMode,
     margin: state.settings.printMarginMode,
     fontSize: state.settings.printFontSize,
