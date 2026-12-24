@@ -1,0 +1,147 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const cloudSource=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
+const appSource=fs.readFileSync(path.join(root,"app.js"),"utf8");
+
+function extractFunction(source,marker){
+  const start=source.indexOf(marker);
+  assert.notEqual(start,-1,"Missing function: "+marker);
+  const open=source.indexOf("{",start);
+  let depth=0,quote="",escaped=false;
+  for(let i=open;i<source.length;i++){
+    const c=source[i];
+    if(quote){
+      if(escaped)escaped=false;
+      else if(c==="\\\\")escaped=true;
+      else if(c===quote)quote="";
+      continue;
+    }
+    if(c==="'"||c==='"'||c==="\\x60"){quote=c;continue;}
+    if(c==="{")depth++;
+    if(c==="}"&&--depth===0)return source.slice(start,i+1);
+  }
+  throw new Error("Unclosed function: "+marker);
+}
+
+function createGoogleSandbox(){
+  const listeners=new Map(),timers=new Map();
+  let timerId=0,androidCalls=0;
+  const window={
+    Android:{signInWithGoogle(){androidCalls++;}},
+    addEventListener(type,callback){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(callback);},
+    removeEventListener(type,callback){listeners.get(type)?.delete(callback);},
+    emit(type,detail){for(const callback of [...(listeners.get(type)||[])])callback({detail});},
+    listenerCount(){return [...listeners.values()].reduce((sum,set)=>sum+set.size,0);}
+  };
+  const sandbox={
+    window,
+    nativeGoogleSignInPromise:null,
+    setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
+    clearTimeout(id){timers.delete(id);},
+    get androidCalls(){return androidCalls;},
+    timers
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function signInWithGoogle()"),sandbox);
+  return sandbox;
+}
+
+const google=createGoogleSandbox();
+const first=google.signInWithGoogle();
+const duplicate=google.signInWithGoogle();
+assert.strictEqual(first,duplicate,"Concurrent Google taps must share one in-flight request");
+assert.equal(google.androidCalls,1,"Only one native Credential Manager request may start");
+assert.equal(google.listenerCount(),2,"Success and error listeners must be registered before opening Google");
+google.window.emit("moalem-native-google-signed-in",{user:{id:"google-user-1"}});
+const signedInUser=await first;
+assert.equal(signedInUser.id,"google-user-1","Successful Google result must resolve the pending sign-in");
+assert.equal(google.listenerCount(),0,"Successful sign-in must remove temporary event listeners");
+assert.equal(google.nativeGoogleSignInPromise,null,"Successful sign-in must release the in-flight guard");
+assert.equal(google.timers.size,0,"Successful sign-in must clear its timeout");
+
+const failed=google.signInWithGoogle();
+google.window.emit("moalem-auth-error",{message:"اختيار الحساب أُلغي"});
+await assert.rejects(failed,/اختيار الحساب أُلغي/,"Native cancellation/error must reject the pending sign-in");
+assert.equal(google.listenerCount(),0,"Failed sign-in must remove temporary event listeners");
+assert.equal(google.nativeGoogleSignInPromise,null,"Failed sign-in must release the in-flight guard");
+
+const timed=google.signInWithGoogle();
+const timeout=[...google.timers.values()][0];
+assert.equal(timeout.delay,120000,"Native sign-in must have a bounded timeout");
+timeout.callback();
+await assert.rejects(timed,/انتهت مهلة تسجيل الدخول/,"A missing native callback must not leave the button locked forever");
+assert.equal(google.listenerCount(),0,"Timeout must remove temporary event listeners");
+
+google.window.Android.signInWithGoogle=()=>{throw new Error("bridge failure");};
+const bridgeFailure=google.signInWithGoogle();
+await assert.rejects(bridgeFailure,/bridge failure/,"Synchronous Android bridge errors must reject");
+assert.equal(google.listenerCount(),0,"Bridge failure must remove temporary event listeners");
+
+const webSandbox={
+  nativeGoogleSignInPromise:null,
+  REDIRECT_URL:"com.alkadisiya.moalem://auth/callback",
+  window:{location:{href:""}},
+  getClient(){return {auth:{signInWithOAuth:async()=>({data:{url:"https://accounts.google.test/authorize"},error:null})}};}
+};
+vm.createContext(webSandbox);
+vm.runInContext(extractFunction(cloudSource,"function signInWithGoogle()"),webSandbox);
+await webSandbox.signInWithGoogle();
+assert.equal(webSandbox.window.location.href,"https://accounts.google.test/authorize","Browser OAuth fallback must still redirect");
+
+function deferred(){
+  let resolve;
+  const promise=new Promise(done=>{resolve=done;});
+  return {promise,resolve};
+}
+
+function createAccountSandbox(syncPromise){
+  const sandbox={
+    activeAccountId:null,
+    appStarted:false,
+    accountEntryPromise:null,
+    accountHadLocalData:false,
+    startCount:0,
+    loadingCount:0,
+    activateAccount(user){sandbox.activeAccountId=String(user.id);sandbox.accountHadLocalData=!!user.hasLocal;},
+    startApp(){sandbox.startCount++;sandbox.appStarted=true;},
+    renderAuthScreen(mode){if(mode==="loading")sandbox.loadingCount++;},
+    window:{MoalemCloud:{syncNow(){sandbox.syncCount++;return syncPromise;}}},
+    syncCount:0
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(appSource,"function enterAccount(user)"),sandbox);
+  return sandbox;
+}
+
+const cachedSync=Promise.resolve({state:"synced"});
+const cachedAccount=createAccountSandbox(cachedSync);
+const cachedEntry=cachedAccount.enterAccount({id:"account-A",hasLocal:true});
+assert.equal(cachedAccount.startCount,1,"A returning account must display its local data immediately");
+assert.equal(cachedAccount.loadingCount,0,"A returning account must not wait behind the loading screen");
+await Promise.resolve();
+assert.equal(cachedAccount.syncCount,1,"Cloud reconciliation must still start in the background");
+await cachedEntry;
+
+const initialSync=deferred();
+const freshAccount=createAccountSandbox(initialSync.promise);
+const freshEntry=freshAccount.enterAccount({id:"account-B",hasLocal:false});
+assert.equal(freshAccount.loadingCount,1,"A fresh account must show the restoration screen");
+assert.equal(freshAccount.startCount,0,"A fresh account must not show empty data before its first cloud read");
+initialSync.resolve({state:"synced"});
+await freshEntry;
+assert.equal(freshAccount.startCount,1,"A fresh account must open after its first sync completes");
+
+const switchedSync=deferred();
+const switchedAccount=createAccountSandbox(switchedSync.promise);
+const switchedEntry=switchedAccount.enterAccount({id:"account-C",hasLocal:false});
+switchedAccount.activeAccountId="account-D";
+switchedSync.resolve({state:"synced"});
+await switchedEntry;
+assert.equal(switchedAccount.startCount,0,"A delayed response for a previous account must not open that account's data");
+
+console.log("Auth-flow tests passed: native Google single-flight, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account entry, fresh-account restoration, and account-switch race protection.");
