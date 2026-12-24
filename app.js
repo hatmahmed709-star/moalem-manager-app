@@ -3429,7 +3429,7 @@ function renderDataSafety() {
   el("export-backup").onclick=exportBackup;
   el("export-plain-backup").onclick=exportPlainBackup;
   el("backup-frequency").value=state.settings.backupFrequency||"أسبوعي";
-  el("backup-frequency").onchange=e=>{state.settings.backupFrequency=e.target.value;state.settings.lastAutoSnapshotAt="";logOperation("تغيير تكرار النسخ الداخلية",e.target.value);};
+  el("backup-frequency").onchange=e=>{state.settings.backupFrequency=e.target.value;state.settings.lastAutoSnapshotAt="";logOperation("تغيير تكرار النسخ الداخلية",e.target.value);renderDataSafety();};
   el("import-backup").onchange=importBackup;
   el("share-email").onclick=()=>{const subject=encodeURIComponent("نسخة احتياطية - "+state.settings.schoolName),body=encodeURIComponent("أرفق ملف النسخة الاحتياطية الذي تم تنزيله من تطبيق مساعد المعلم.");location.href="mailto:?subject="+subject+"&body="+body;};
   document.querySelectorAll("[data-restore-snapshot]").forEach(b=>b.onclick=()=>{const snapshot=snapshots.find(x=>x.id===b.dataset.restoreSnapshot);if(!snapshot||!confirm("استعادة نقطة الأمان؟ ستُحفظ نسخة من البيانات الحالية أولاً، مع إبقاء إعدادات الجهاز وأسرار الحساب الحالي."))return;if(!restoreSafetySnapshot(snapshot))return;navigate("home");});
