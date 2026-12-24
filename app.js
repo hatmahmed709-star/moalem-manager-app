@@ -171,16 +171,18 @@ function loadState(storageKey = activeDbKey) {
     raw = localStorage.getItem(storageKey);
   } catch (error) {
     window.__moalemStorageRecoveryRequired = true;
+    window.__moalemStorageRecoveryKey = storageKey;
     console.error("School storage could not be read; original data was not modified.", error);
     return structuredClone(DEFAULT_STATE);
   }
-  if (raw === null) return structuredClone(DEFAULT_STATE);
+  if (raw === null) { window.__moalemStorageRecoveryRequired = false; window.__moalemStorageRecoveryKey = null; return structuredClone(DEFAULT_STATE); }
   let parsed;
   try {
     parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid-stored-state");
   } catch (error) {
     window.__moalemStorageRecoveryRequired = true;
+    window.__moalemStorageRecoveryKey = storageKey;
     console.error("Stored school data is malformed; original data was preserved for recovery.", error);
     return structuredClone(DEFAULT_STATE);
   }
@@ -201,6 +203,7 @@ function loadState(storageKey = activeDbKey) {
     if (snapshotsChanged) localStorage.setItem(activeSafetyKey, JSON.stringify(snapshots));
   } catch { /* تجاهل النسخ القديمة التالفة دون المساس ببيانات المدرسة */ }
   window.__moalemStorageRecoveryRequired = false;
+  window.__moalemStorageRecoveryKey = null;
   return {
     ...structuredClone(DEFAULT_STATE),
     ...parsed,
@@ -223,7 +226,8 @@ window.setArabicLetterLessonSession = (studentId, sessionKey, completed) => {
 };
 
 function persist(options = {}) {
-  if (window.__moalemStorageRecoveryRequired && !options.allowRecovery) {
+  const recoveryRequiredForActiveStore = window.__moalemStorageRecoveryRequired && (!window.__moalemStorageRecoveryKey || window.__moalemStorageRecoveryKey === activeDbKey);
+  if (recoveryRequiredForActiveStore && !options.allowRecovery) {
     toast("حُفظت البيانات الأصلية التالفة دون تعديل. استعد نسخة احتياطية سليمة قبل متابعة الحفظ.");
     return false;
   }
@@ -236,7 +240,7 @@ function persist(options = {}) {
     toast("تعذر حفظ البيانات في التخزين المحلي؛ لم تُعتمد العملية.");
     return false;
   }
-  if (options.allowRecovery) window.__moalemStorageRecoveryRequired = false;
+  if (options.allowRecovery) { window.__moalemStorageRecoveryRequired = false; window.__moalemStorageRecoveryKey = null; }
   applySettings();
   refreshBadge();
   if (!options.skipCloud) window.MoalemCloud?.markPending();
@@ -3581,7 +3585,7 @@ async function importBackup(event) {
       const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv},await backupKey(password,salt),cipher);
       imported=validateBackupState(JSON.parse(new TextDecoder().decode(plain)));
     } else imported=extractBackupState(parsed);
-    const recoveryMode = !!window.__moalemStorageRecoveryRequired;
+    const recoveryMode = !!window.__moalemStorageRecoveryRequired && (!window.__moalemStorageRecoveryKey || window.__moalemStorageRecoveryKey === activeDbKey);
     const confirmation = recoveryMode
       ? "تعذر قراءة التخزين الحالي. ستبقى البيانات الأصلية التالفة محفوظة دون تعديل، وسيُستبدل محتواها بنسخة الاستعادة التي تم التحقق منها. هل تتابع؟"
       : "تم فحص النسخة. ستُستبدل البيانات الحالية بعد إنشاء نسخة أمان مشفّرة. هل تتابع؟";
