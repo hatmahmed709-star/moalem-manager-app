@@ -17,3 +17,27 @@
 عند تصدير النسخة الاحتياطية يفتح Android نافذة «حفظ باسم» الأصلية. اختر مجلد التنزيلات أو Google Drive ثم احتفظ بكلمة حماية النسخة منفصلة.
 
 ملاحظة: Google Drive التلقائي والتشفير الخارجي للنسخ الاحتياطية يحتاجان إعداد OAuth ومفاتيح إصدار خاصة. يجب اختبار التنبيهات على الهاتف الحقيقي قبل الإصدار الإنتاجي.
+
+## النسخ الاحتياطي المشفّر إلى Google Drive
+
+بدأ دعم Google Drive باستخدام تفويض Google Identity Services المنفصل عن تسجيل الدخول، وبصلاحية واحدة محدودة:
+`https://www.googleapis.com/auth/drive.file`.
+ينشئ التطبيق ملفات النسخ بنفسه في Drive؛ لا يطلب صلاحية قراءة جميع ملفات المستخدم أو إدارتها.
+
+قبل تفعيل الخدمة:
+
+1. في Google Cloud Console، فعّل **Google Drive API** للمشروع المرتبط بمعرّف OAuth المستخدم في التطبيق.
+2. أضف النطاق `https://www.googleapis.com/auth/drive.file` إلى OAuth consent screen، وأضف حسابك ضمن Test users إذا كان التطبيق في وضع الاختبار.
+3. استخدم Web application OAuth Client ID نفسه الذي يطابق `GOOGLE_WEB_CLIENT_ID` في `MainActivity.java). احتفظ بـClient Secret في الخادم فقط.
+4. في Supabase Dashboard للمشروع `moalem-manager-new` افتح **Edge Functions → Secrets** وأضف:
+   - `GOOGLE_CLIENT_ID`: معرّف Web OAuth Client.
+   - `GOOGLE_CLIENT_SECRET`: السر الخاص بمعرّف Web OAuth Client.
+   - `GOOGLE_TOKEN_ENCRYPTION_KEY`: مفتاح عشوائي Base64 بطول 32 بايت؛ يمكن توليده محلياً بالأمر `openssl rand -base64 32`.
+5. لا تضع Client Secret أو مفتاح التشفير داخل التطبيق أو GitHub أو محادثة. لا حاجة إلى إضافة مفاتيح Supabase العامة أو service-role يدوياً إذا كانت متغيرات Edge Functions الافتراضية متاحة في المشروع.
+
+تُخزّن رموز refresh مشفّرة بـAES-GCM في جدول لا تسمح سياسات RLS بالوصول إليه من أدوار التطبيق؛ تتعامل معها Edge Function الموثوقة فقط. أما ملف النسخة نفسه فيُشفّر على الجهاز باستخدام AES-256-GCM وPBKDF2-SHA256 قبل رفعه. تُخزّن كلمة حماية النسخ محلياً عبر Android Keystore، ويجب على المستخدم الاحتفاظ بها لاستعادة النسخة على جهاز آخر.
+
+يحتفظ النظام بآخر 10 نسخ، ويتحقق من SHA-256 قبل تنزيل النسخة للاستعادة. النسخ التلقائي الحالي يُنفّذ عند نجاح المزامنة السحابية ووجود التطبيق في حالة تشغيل، وبحد أقصى نسخة كل 24 ساعة؛ لا يعني ذلك أن مهمة رفع مستقلة تعمل بعد إغلاق التطبيق أو إيقافه قسرياً.
+
+لا تُعد الخدمة جاهزة للاستخدام حتى تكتمل إعدادات Google Cloud وSupabase Secrets ونشر Edge Function واختبار الربط والرفع والاستعادة على حساب Google فعلي.
+
