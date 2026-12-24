@@ -3262,6 +3262,54 @@ function unifiedGroupPrint(type,cls,subject,month){
  if(type==='schedule')return fullSchedulePrintMarkup();
  return '';
 }
+function exportUnifiedReport(format,type,content,title){
+ try{
+  if(!window.MoalemReportExport||!window.MoalemReportFormats)throw new Error("وحدة تصدير الملفات غير جاهزة");
+  const parsed=new DOMParser().parseFromString('<!doctype html><html lang="ar" dir="rtl"><body>'+String(content||'')+'</body></html>',"text/html");
+  const tables=[...parsed.querySelectorAll("table")];
+  const sections=tables.map((table,index)=>{
+   const heading=table.closest("section")?.querySelector("h2,h3,h4")?.textContent?.trim()||table.previousElementSibling?.textContent?.trim()||("قسم "+(index+1));
+   const rows=[...table.querySelectorAll("tr")].map(row=>[...row.children].map(cell=>(cell.textContent||"").replace(/\\s+/g," ").trim()));
+   return {title:heading,rows};
+  }).filter(section=>section.rows.length);
+  if(!sections.length){
+   const textContent=(parsed.body.textContent||"").replace(/\\s+/g," ").trim();
+   sections.push({title:title||"محتوى التقرير",rows:[["المحتوى"],[textContent]]});
+  }
+  const metadata=[
+   ["المدرسة",state.settings.schoolName||"مدرسة القادسية الابتدائية للبنين"],
+   ["المعلم",state.settings.teacherName||""],
+   ["العام الدراسي",state.settings.academicYear||""],
+   ["عنوان التقرير",title||"تقرير مدرسي"],
+   ["تاريخ التصدير",todayISO()]
+  ];
+  const filenameBase=String(title||"تقرير مدرسي").replace(/[\\\\/:*?"<>|]/g,"-").slice(0,70);
+  const filename=filenameBase+"-"+todayISO();
+  let blob,extension;
+  if(format==="xlsx"){
+   const sheets=[{name:"معلومات التقرير",rows:metadata},...sections.slice(0,19).map(section=>({name:section.title,rows:section.rows}))];
+   blob=window.MoalemReportFormats.buildXlsx(sheets);extension="xlsx";
+  }else if(format==="docx"){
+   blob=window.MoalemReportFormats.buildDocx({
+    title:title||"تقرير مدرسي",
+    schoolName:metadata[0][1],
+    teacherName:metadata[1][1],
+    academicYear:metadata[2][1],
+    sections
+   });extension="docx";
+  }else throw new Error("صيغة التصدير غير مدعومة");
+  return window.MoalemReportExport.saveBlob(blob,filename+"."+extension).then(saved=>{
+   if(saved){logOperation("تصدير تقرير "+extension.toUpperCase(),title||type);toast("تم حفظ ملف "+extension.toUpperCase());}
+   else toast("أُلغي حفظ ملف التقرير");
+   return saved;
+  });
+ }catch(error){
+  console.error("Report export failed",error);
+  toast(error.message||"تعذر تصدير التقرير");
+  return Promise.resolve(false);
+ }
+}
+
 function openUnifiedPrint(type,classId,studentId,subject,month,term){
  const cls=byId(state.classes,classId),student=byId(state.students,studentId),titles={students:'قائمة التلاميذ',attendance:'سجل الحضور والغياب',grades:'سجل الدرجات',behavior:'سجل السلوك',homework:'سجل الواجبات والأنشطة',plans:'الخطط الدراسية',schedule:'الجدول المدرسي',individual:'الملف المدرسي الشامل للتلميذ'};
  if(type==='individual'&&!student){toast('اختر التلميذ أولاً');return;}
@@ -3304,7 +3352,9 @@ function openUnifiedPrint(type,classId,studentId,subject,month,term){
  const pageNumberRule=showPageNumbers?'@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font:9pt Tahoma,Arial}':'';
  // Native table header/footer groups repeat on printed pages; long individual sections remain fragmentable.
  const css='<style>'+printFontCss+'@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+printMargin+';'+pageNumberRule+'}*{box-sizing:border-box}body{direction:rtl;margin:0;font:'+fontSize+'pt/1.35 '+JSON.stringify(printFont.family)+',Tahoma,Arial,sans-serif;color:#111}.unified-print-header{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:4mm;align-items:center;border-bottom:2px solid #222;padding-bottom:3mm;margin-bottom:4mm}.unified-print-header section{display:flex;flex-direction:column;gap:1mm;font-size:10pt}.unified-print-header .center{text-align:center}.print-field-administration,.print-field-school{font-weight:800}.print-field-reportTitle{font-size:16pt;font-weight:900;text-align:center}.print-field-reportSubtitle{font-size:14pt;font-weight:800;text-align:center}.unified-print-header h1{font-size:16pt;margin:0}.unified-print-header h2{font-size:14pt;margin:0}.unified-print-header .left{text-align:left}.unified-print-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2mm;border-top:1px solid #555;margin:0;padding-top:2mm;font-size:10pt}.unified-print-table{width:100%;border-collapse:collapse;font-size:'+fontSize+'pt}.unified-print-table th,.unified-print-table td{border:1px solid #555;padding:1.5mm;text-align:center;overflow-wrap:anywhere}.unified-print-table th{background:#eee}.unified-print-table thead{display:table-header-group}.unified-print-table tfoot{display:table-footer-group}.unified-print-table tr{break-inside:avoid;page-break-inside:avoid}.individual-name{text-align:center;font-size:15pt;margin:0 0 3mm}.unified-individual section{margin-bottom:2.5mm;break-inside:auto;page-break-inside:auto}.unified-individual h3{font-size:10.5pt;margin:0 0 1mm;border-bottom:1px solid #777;break-after:avoid;page-break-after:avoid}.individual-data-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm 3mm;font-size:'+fontSize+'pt}.individual-data-grid>div{border-bottom:1px dotted #aaa;padding:.7mm}.unified-individual .unified-print-table{font-size:'+fontSize+'pt}.unified-individual .unified-print-table th,.unified-individual .unified-print-table td{padding:.8mm}@media screen{body{padding:8mm}.unified-print-layout{width:100%;border-collapse:collapse;table-layout:fixed}.unified-print-layout td{padding:0;border:0;vertical-align:top}}@media print{.unified-print-layout{width:100%;border-collapse:collapse;table-layout:fixed}.unified-print-layout>thead{display:table-header-group}.unified-print-layout>tbody{display:table-row-group}.unified-print-layout>tfoot{display:table-footer-group}.unified-print-layout>tbody>tr{break-inside:auto;page-break-inside:auto}.unified-print-layout td{padding:0;border:0;vertical-align:top}.unified-individual{padding-bottom:0}.unified-individual section{break-inside:auto;page-break-inside:auto}}</style>';
- w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHTML(title)+'</title>'+css+'<style>@media screen{.print-preview-toolbar{position:sticky;top:0;z-index:10;display:flex;justify-content:center;gap:10px;padding:12px;background:#14243A;color:#fff;margin:-8mm -8mm 8mm}.print-preview-toolbar button{border:1px solid #C5A46D;border-radius:8px;padding:9px 18px;font:700 14px Tahoma,Arial;cursor:pointer}.print-preview-toolbar .primary{background:#C5A46D;color:#14243A}.print-preview-toolbar .secondary{background:transparent;color:#fff}}@media print{.print-preview-toolbar{display:none!important}}</style></head><body><nav class="print-preview-toolbar no-print" aria-label="أدوات معاينة التقرير"><button class="primary" type="button" id="confirm-print">طباعة التقرير</button><button class="secondary" type="button" id="close-preview">إغلاق المعاينة</button></nav><table class="unified-print-layout"><thead><tr><td>'+header+'</td></tr></thead><tbody><tr><td><main>'+content+'</main></td></tr></tbody><tfoot><tr><td>'+footer+'</td></tr></tfoot></table><script>document.getElementById("confirm-print").addEventListener("click",async()=>{await document.fonts.load("'+fontSize+'pt '+printFont.family+'");await document.fonts.ready;window.print();});document.getElementById("close-preview").addEventListener("click",()=>window.close());<\/script></body></html>');w.document.close();
+ w.document.open();w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHTML(title)+'</title>'+css+'<style>@media screen{.print-preview-toolbar{position:sticky;top:0;z-index:10;display:flex;justify-content:center;gap:10px;padding:12px;background:#14243A;color:#fff;margin:-8mm -8mm 8mm}.print-preview-toolbar button{border:1px solid #C5A46D;border-radius:8px;padding:9px 18px;font:700 14px Tahoma,Arial;cursor:pointer}.print-preview-toolbar .primary{background:#C5A46D;color:#14243A}.print-preview-toolbar .secondary{background:transparent;color:#fff}}@media print{.print-preview-toolbar{display:none!important}}</style></head><body><nav class="print-preview-toolbar no-print" aria-label="أدوات معاينة التقرير"><button class="primary" type="button" id="confirm-print">طباعة / حفظ PDF</button><button class="secondary" type="button" id="export-xlsx">تصدير Excel</button><button class="secondary" type="button" id="export-docx">تصدير Word</button><button class="secondary" type="button" id="close-preview">إغلاق المعاينة</button></nav><table class="unified-print-layout"><thead><tr><td>'+header+'</td></tr></thead><tbody><tr><td><main>'+content+'</main></td></tr></tbody><tfoot><tr><td>'+footer+'</td></tr></tfoot></table><script>document.getElementById("confirm-print").addEventListener("click",async()=>{await document.fonts.load("'+fontSize+'pt '+printFont.family+'");await document.fonts.ready;window.print();});document.getElementById("close-preview").addEventListener("click",()=>window.close());<\/script></body></html>');w.document.close();
+  w.document.getElementById('export-xlsx').onclick=()=>exportUnifiedReport('xlsx',type,content,title);
+  w.document.getElementById('export-docx').onclick=()=>exportUnifiedReport('docx',type,content,title);
 }
 function renderUnifiedPrintStudio(){
  const classes=visibleClasses(),defaultClass=routeContext.classId||classes[0]?.id||'',pupils=state.students.filter(s=>(!defaultClass||s.classId===defaultClass)&&isClassVisible(byId(state.classes,s.classId))).sort((a,b)=>a.fullName.localeCompare(b.fullName,'ar'));
