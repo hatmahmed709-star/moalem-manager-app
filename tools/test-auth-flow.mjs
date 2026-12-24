@@ -163,7 +163,7 @@ assert(cloudSource.includes("if (activeUserId !== userId) return { total: docs.l
 assert(cloudSource.includes("if (activeUserId === userId) {\n      window.MoalemApp?.markCloudInitialized?.();\n      emitStatus("),"A stale account sync must not update the active account's visible sync status");
 assert(cloudSource.includes("if (activeUserId === userId) {\n      emitStatus({\n        state: \"يوجد تعارض يحتاج مراجعة\""),"A stale account conflict must remain stored under its owner without appearing in another account's UI");
 assert(cloudSource.includes("if (!session || !session.user || activeUserId !== session.user.id) return;"),"Conflict status lookup must ignore a session that no longer owns the active account");
-assert(cloudSource.includes("let requestUserId = null;")&&cloudSource.includes("if (!requestUserId || activeUserId === requestUserId) {\\n        emitStatus({"),"A delayed sync error from a previous account must not overwrite the active account's status");
+assert(cloudSource.includes("let requestUserId = null;")&&cloudSource.includes("if (!requestUserId || activeUserId === requestUserId) {\n        emitStatus({"),"A delayed sync error from a previous account must not overwrite the active account's status");
 function createSyncStatusSandbox(activeUserId){
   const values=new Map(),events=[];
   const sandbox={
