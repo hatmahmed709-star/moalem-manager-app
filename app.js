@@ -362,11 +362,12 @@ function sanitizeAuditText(value) {
 }
 
 function logOperation(action, details = "") {
-  const previous=state.operations;
-  const next=Array.isArray(previous)?previous.slice():[];
+  let rollbackState;
+  try{const durable=localStorage.getItem(activeDbKey);rollbackState=durable?JSON.parse(durable):structuredClone(state);}catch(error){rollbackState=structuredClone(state);}
+  const next=Array.isArray(state.operations)?state.operations.slice():[];
   next.unshift({id:uid("op"),at:new Date().toISOString(),action:sanitizeAuditText(action),details:sanitizeAuditText(details)});
   state.operations=next.slice(0,1500);
-  if(!persist()){state.operations=previous;return false;}
+  if(!persist()){state=rollbackState;return false;}
   return true;
 }
 
