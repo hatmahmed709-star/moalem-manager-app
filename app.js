@@ -2859,15 +2859,24 @@ function saveAttendanceRow(key, studentId) {
   return true;
 }
 
-function generateAbsenceAlerts(showToast) {
-  const threshold=Number(state.settings.absenceAlertDays)||3;
+function appendAbsenceAlertsToState(targetState,now=new Date().toISOString()) {
+  const threshold=Number(targetState.settings?.absenceAlertDays)||3;
+  targetState.notifications=Array.isArray(targetState.notifications)?targetState.notifications:[];
   let added=0;
-  for(const student of state.students){
-    const records=Object.entries(state.attendance).filter(([key,val])=>val[student.id]).map(([key,val])=>({date:key.split("|")[0],status:val[student.id].status})).sort((a,b)=>b.date.localeCompare(a.date));
-    let consecutive=0; for(const r of records){if(r.status==="غائب")consecutive++;else break;}
-    if(consecutive>=threshold){const marker=`absence:${student.id}:${records[0]?.date}`;if(!state.notifications.some(n=>n.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,category:"attendance",at:new Date().toISOString(),title:"غياب متكرر",message:`التلميذ ${student.fullName} غائب ${consecutive} أيام متتالية.`,kind:"danger",read:false});added++;}}
+  for(const student of targetState.students||[]){
+    const records=Object.entries(targetState.attendance||{}).filter(([key,val])=>val?.[student.id]).map(([key,val])=>({date:key.split("|")[0],status:val[student.id].status})).sort((a,b)=>b.date.localeCompare(a.date));
+    let consecutive=0;for(const record of records){if(record.status==="غائب")consecutive++;else break;}
+    if(consecutive>=threshold){const marker=`absence:${student.id}:${records[0]?.date}`;if(!targetState.notifications.some(item=>item.marker===marker)){targetState.notifications.unshift({id:uid("nt"),marker,studentId:student.id,category:"attendance",at:now,title:"غياب متكرر",message:`التلميذ ${student.fullName} غائب ${consecutive} أيام متتالية.`,kind:"danger",read:false});added++;}}
   }
-  persist(); if(showToast&&added)toast(`تم إنشاء ${added} تنبيه غياب متكرر`);
+  targetState.notifications=targetState.notifications.slice(0,300);
+  return added;
+}
+
+function generateAbsenceAlerts(showToast) {
+  let added=0;
+  const saved=commitAuditedMutation(()=>{added=appendAbsenceAlertsToState(state);return added>0;},"إنشاء تنبيهات الغياب", "عدد التنبيهات الجديدة: "+added);
+  if(saved){refreshBadge();if(showToast&&added)toast(`تم إنشاء ${added} تنبيه غياب متكرر`);}
+  return saved?added:0;
 }
 
 function dailySessionKey(date,classId){return `${date}|${classId}`;}
