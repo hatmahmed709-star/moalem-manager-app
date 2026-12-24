@@ -925,12 +925,13 @@ tr:last-child td { border-bottom: 0; }
 }
 
 @media print {
-  body { background:white; color:black; }
+  * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+  body { background:var(--surface); color:var(--text); }
   .app-header, .bottom-nav, .no-print, .modal-backdrop { display:none !important; }
   .app-shell, .main-content { width:100%; max-width:none; padding:0; box-shadow:none; }
   .app-shell::before { display:none; }
-  .card, .table-wrap { box-shadow:none; border-color:#777; break-inside:avoid; }
-  th, td { color:black; border-color:#aaa; }
+  .card, .table-wrap { box-shadow:none; border-color:var(--border); break-inside:avoid; }
+  th, td { color:var(--text); border-color:var(--border); }
   .print-header { display:block !important; text-align:center; margin-bottom:16px; }
   body.printing-modal .app-shell { display:none !important; }
   body.printing-modal .modal-backdrop { display:block !important; position:static; background:white; padding:0; }
@@ -945,20 +946,20 @@ tr:last-child td { border-bottom: 0; }
   .parent-visits > div { min-height:58px; }
   body.printing-full-schedule .main-content > *:not(.full-schedule-print) { display:none !important; }
   body.printing-full-schedule .full-schedule-print { display:block !important; }
-  .full-schedule-print { direction:rtl; color:#000; page:schedule; font-family:var(--font); }
+  .full-schedule-print { direction:rtl; color:var(--text); page:schedule; font-family:var(--font); }
   .full-schedule-print header { text-align:center; margin:0 0 4px; line-height:1.25; }
   .full-schedule-print header h1 { margin:0; font-size:13px; }
   .full-schedule-print header h2 { margin:2px 0; font-size:12px; }
   .full-schedule-print header p { margin:0; font-size:8px; }
   .full-schedule-table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:6.7px; line-height:1.15; }
-  .full-schedule-table th,.full-schedule-table td { height:14px; padding:1px 2px; border:1px solid #444; text-align:center; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
-  .full-schedule-table thead th { background:#e8edf3; font-weight:900; }
-  .full-schedule-table .lesson-column { width:42px; background:#f1f3f5; }
+  .full-schedule-table th,.full-schedule-table td { height:14px; padding:1px 2px; border:1px solid var(--border); text-align:center; vertical-align:middle; white-space:normal; overflow-wrap:anywhere; }
+  .full-schedule-table thead th { background:var(--primary); color:var(--on-primary); font-weight:900; }
+  .full-schedule-table .lesson-column { width:42px; background:var(--surface-2); }
   .full-schedule-table .lesson-column strong,.full-schedule-table .lesson-column small { display:block; }
   .full-schedule-table .lesson-column small { margin-top:1px; font-size:5.4px; font-weight:400; }
   .full-schedule-table .print-subject { font-weight:800; }
   .full-schedule-table .print-teacher { font-size:6.1px; }
-  .full-schedule-table .print-day-title th { height:15px; background:#d9dee5; font-size:8px; }
+  .full-schedule-table .print-day-title th { height:15px; background:var(--accent); color:var(--on-accent); font-size:8px; }
   .full-schedule-print footer { margin-top:3px; text-align:center; font-size:6px; }
   .five-e-stage,.five-e-title,.kwl-grid article,.five-e-ideas article { break-inside:avoid; box-shadow:none; }
 }
