@@ -445,7 +445,7 @@ const restoreHarness={
   stableStateStringify:sandbox.stableStateStringify
 };
 vm.createContext(restoreHarness);
-for(const marker of ["function stableStateStringify","function safetySnapshotChecksum","function readSafetySnapshotIndex","function restoreSafetySnapshot"])vm.runInContext(extractDeclaration(app,marker),restoreHarness);
+for(const marker of ["function stableStateStringify","function safetySnapshotChecksum","function safetySnapshotEntryIsValid","function readSafetySnapshotIndex","function restoreSafetySnapshot"])vm.runInContext(extractDeclaration(app,marker),restoreHarness);
 const oldRestoreState=restoreHarness.state;
 const snapshotData={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"restored",fullName:"المستعاد"}]};
 const snapshot={id:"snapshot-A",schemaVersion:1,ownerId:"account-A",reason:"اختبار",at:"2026-12-24T10:00:00.000Z",data:snapshotData};
