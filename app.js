@@ -3485,16 +3485,31 @@ function createPlainBackupPayload(source = state, exportedAt = new Date().toISOS
   };
 }
 
+function saveNativeTextFile(filename, content) {
+  if (nativeSaveResolver) {
+    toast("توجد عملية حفظ نسخة احتياطية قيد التنفيذ؛ انتظر اكتمالها.");
+    return Promise.resolve(false);
+  }
+  return new Promise(resolve => {
+    const finish = success => resolve(!!success);
+    nativeSaveResolver = finish;
+    try {
+      window.Android.saveTextFile(filename, content);
+    } catch (error) {
+      if (nativeSaveResolver === finish) nativeSaveResolver = null;
+      finish(false);
+      console.error("Native backup save request failed", error);
+    }
+  });
+}
+
 async function exportPlainBackup() {
   try {
     const payload = createPlainBackupPayload(state);
     const content = JSON.stringify(payload, null, 2);
     const filename = `moalem-backup-${todayISO()}.json`;
     if (window.Android?.saveTextFile) {
-      const saved = await new Promise(resolve => {
-        nativeSaveResolver = resolve;
-        window.Android.saveTextFile(filename, content);
-      });
+      const saved = await saveNativeTextFile(filename, content);
       if (!saved) { toast("أُلغي حفظ ملف JSON"); return false; }
     } else {
       const blob = new Blob([content], {type:"application/json;charset=utf-8"});
@@ -3528,7 +3543,7 @@ async function exportBackup() {
   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await backupKey(password,salt),plaintext));
   const envelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:bytesToBase64(salt),iv:bytesToBase64(iv),data:bytesToBase64(cipher)};
   const content=JSON.stringify(envelope),filename=`moalem-backup-${todayISO()}.encrypted.json`;
-  if(window.Android?.saveTextFile){const saved=await new Promise(resolve=>{nativeSaveResolver=resolve;window.Android.saveTextFile(filename,content);});if(!saved){toast("أُلغي حفظ النسخة");return false;}}
+  if(window.Android?.saveTextFile){const saved=await saveNativeTextFile(filename,content);if(!saved){toast("أُلغي حفظ النسخة");return false;}}
   else{const blob=new Blob([content],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);}
   logOperation("تصدير نسخة احتياطية مشفّرة",todayISO());return true;
 }
