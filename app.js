@@ -1218,7 +1218,7 @@ async function renderPdfReader() {
   el("pdf-page-assistant").onclick=async()=>{
     try{
       const page=await pdfReaderSession.pdf.getPage(pdfReaderSession.page),content=await page.getTextContent();
-      const sourceText=content.items.map(part=>part.str||"").join(" ").replace(/\\s+/g," ").trim();
+      const sourceText=content.items.map(part=>part.str||"").join(" ").replace(/\s+/g," ").trim();
       const imageReady=state.settings.aiMode==="gemini"&&geminiIsReady();
       if(!sourceText&&!imageReady){toast("هذه صفحة مصورة؛ شغّل OCR أولاً أو فعّل Gemini لتحليل الصورة مباشرة.");return;}
       const subjectEnum=item.subjectEnum||curriculumSubjectOptions()[0]?.key||"";
@@ -1248,7 +1248,7 @@ async function renderPdfReader() {
         if(!textValue){
           const page=await pdfReaderSession.pdf.getPage(pageNo);
           const content=await page.getTextContent();
-          textValue=content.items.map(part=>part.str||"").join(" ").replace(/\\s+/g," ").trim();
+          textValue=content.items.map(part=>part.str||"").join(" ").replace(/\s+/g," ").trim();
           await putCurriculumPageText(id,pageNo,textValue);
         }
         if(textValue.toLocaleLowerCase("ar").includes(needle))matches.push({page:pageNo,text:textValue});
@@ -3269,11 +3269,11 @@ async function exportUnifiedReport(format,type,content,title){
   const tables=[...parsed.querySelectorAll("table")];
   const sections=tables.map((table,index)=>{
    const heading=table.closest("section")?.querySelector("h2,h3,h4")?.textContent?.trim()||table.previousElementSibling?.textContent?.trim()||("قسم "+(index+1));
-   const rows=[...table.querySelectorAll("tr")].map(row=>[...row.children].map(cell=>(cell.textContent||"").replace(/\\s+/g," ").trim()));
+   const rows=[...table.querySelectorAll("tr")].map(row=>[...row.children].map(cell=>(cell.textContent||"").replace(/\s+/g," ").trim()));
    return {title:heading,rows};
   }).filter(section=>section.rows.length);
   if(!sections.length){
-   const textContent=(parsed.body.textContent||"").replace(/\\s+/g," ").trim();
+   const textContent=(parsed.body.textContent||"").replace(/\s+/g," ").trim();
    sections.push({title:title||"محتوى التقرير",rows:[["المحتوى"],[textContent]]});
   }
   const metadata=[
