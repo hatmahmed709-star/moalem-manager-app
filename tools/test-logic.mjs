@@ -163,8 +163,8 @@ const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
   state.grades.push({studentId:"profile-test",classId:"profile-class",subject:"اللغة العربية (القراءة الجديدة)",subjectId:arabic.id,score:8});
   ensureSubjectRegistry();
   const active=(state.subjects||[]).filter(item=>item.active!==false);
-  if(active.length!==0)throw new Error("يجب إيقاف المواد الافتراضية القديمة وبدء سجل المواد فارغاً");
-  if(arabic.active!==false||science.active!==false||subjectReferenceCount(arabic)<1)throw new Error("يجب أرشفة المواد الافتراضية مع حفظ سجلاتها المرتبطة");
+  if(active.length!==2||!active.some(item=>item.name==="اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)")||!active.some(item=>item.name==="علوم الرابع الابتدائي"))throw new Error("يجب تفعيل مادتي القراءة الجديدة للأول والعلوم للرابع فقط من المواد الافتراضية");
+  if(arabic.active!==true||science.active!==false||subjectReferenceCount(arabic)<1)throw new Error("يجب إبقاء القراءة الجديدة نشطة وأرشفة سجل العلوم القديم مع حفظ سجلاته المرتبطة");
   const legacy={id:"legacy_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]};
   state.subjects.push(legacy);
   state.grades.push({studentId:"profile-test-2",classId:"profile-class",subject:"الرياضيات",subjectId:"legacy_math",score:8});
@@ -173,7 +173,7 @@ const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
   state.grades=state.grades.filter(row=>!String(row.studentId).startsWith("profile-test"));
   return {activeSubjects:active.length,archivedDefaultsPreserved:true};
 })()`,context);
-if(teacherSubjectProfileCheck.activeSubjects!==0||!teacherSubjectProfileCheck.archivedDefaultsPreserved)throw new Error("يجب أن يبدأ سجل المواد فارغاً مع الحفاظ على السجلات التاريخية");
+if(teacherSubjectProfileCheck.activeSubjects!==2||!teacherSubjectProfileCheck.archivedDefaultsPreserved)throw new Error("يجب تهيئة مادتي المعلم المعتمدتين مع الحفاظ على السجلات التاريخية");
 
 const plainBackupCheck=vm.runInContext(`(()=> {
   const sample={version:10,settings:{schoolName:"مدرسة اختبار",telegramBotToken:"secret-token",geminiApiKey:"secret-api",backendPassword:"secret-password",serviceRoleKey:"service-role",themeKey:"default"},students:[{id:"s1",fullName:"تلميذ اختبار"}],subjects:[{id:"sub1",name:"الرياضيات"}],curriculumArchive:[{id:"archive-1",title:"كتاب محفوظ"}],security:{privateKey:"must-not-export"}};
