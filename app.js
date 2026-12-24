@@ -358,6 +358,8 @@ function sanitizeAuditText(value) {
   text=text.replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\s*[:=]\s*[^\s,;]+/gi,"$1=[محجوب]");
   text=text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[بريد محجوب]");
   text=text.replace(/(?:\+?964|0)?7[0-9٠-٩]{9,10}/g,"[رقم هاتف محجوب]");
+  const knownPupils=[...(state.students||[]),...(state.trash||[]).map(item=>item?.student).filter(Boolean)];
+  for(const pupil of knownPupils){for(const privateName of [pupil?.fullName,pupil?.guardianName]){const name=String(privateName||"").trim();if(name.length>=4)text=text.split(name).join("[اسم محجوب]");}}
   return text.slice(0,240);
 }
 
@@ -4155,7 +4157,7 @@ function renderOperations() {
     const all=Array.isArray(state.operations)?state.operations:[];
     const visible=all.filter(op=>{const haystack=(String(op.action||"")+" "+String(op.details||"")).toLocaleLowerCase("ar");return (!query||haystack.includes(query))&&(!category||String(op.action||"").includes(category));});
     count.textContent="عرض "+visible.length+" من "+all.length+" عملية";
-    list.innerHTML=visible.length?'<div class="list">'+visible.map(op=>'<article class="list-item"><div><strong>'+escapeHTML(op.action||"")+"</strong><small>"+new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(op.at))+"</small><div class=\"hint\">"+escapeHTML(op.details||"")+"</div></div></article>").join("")+"</div>":emptyState("🔎","لا توجد نتائج","جرّب تغيير كلمة البحث أو نوع العملية.");
+    list.innerHTML=visible.length?'<div class="list">'+visible.map(op=>'<article class="list-item"><div><strong>'+escapeHTML(op.action||"")+"</strong><small>"+new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(op.at))+"</small><div class=\"hint\">"+escapeHTML(sanitizeAuditText(op.details||""))+"</div></div></article>").join("")+"</div>":emptyState("🔎","لا توجد نتائج","جرّب تغيير كلمة البحث أو نوع العملية.");
   };
   search.oninput=renderRows;filter.onchange=renderRows;renderRows();
   el("clear-ops").onclick=()=>{
