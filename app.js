@@ -174,36 +174,38 @@ function loadState(storageKey = activeDbKey) {
     console.error("School storage could not be read; original data was not modified.", error);
     return structuredClone(DEFAULT_STATE);
   }
-  if (raw === null || raw === "") return structuredClone(DEFAULT_STATE);
+  if (raw === null) return structuredClone(DEFAULT_STATE);
+  let parsed;
   try {
-    const parsed = JSON.parse(raw);
+    parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid-stored-state");
-    if (Object.prototype.hasOwnProperty.call(parsed, "security")) {
-      delete parsed.security;
-      localStorage.setItem(storageKey, JSON.stringify(parsed));
-    }
-    try {
-      const snapshots = JSON.parse(localStorage.getItem(activeSafetyKey) || "[]");
-      let snapshotsChanged = false;
-      for (const snapshot of snapshots) {
-        if (snapshot?.data && Object.prototype.hasOwnProperty.call(snapshot.data, "security")) {
-          delete snapshot.data.security;
-          snapshotsChanged = true;
-        }
-      }
-      if (snapshotsChanged) localStorage.setItem(activeSafetyKey, JSON.stringify(snapshots));
-    } catch { /* تجاهل النسخ القديمة التالفة دون المساس ببيانات المدرسة */ }
-    window.__moalemStorageRecoveryRequired = false;
-    return {
-      ...structuredClone(DEFAULT_STATE),
-      ...parsed,
-      settings: {...DEFAULT_STATE.settings, ...(parsed.settings || {})}
-    };
   } catch (error) {
     window.__moalemStorageRecoveryRequired = true;
     console.error("Stored school data is malformed; original data was preserved for recovery.", error);
     return structuredClone(DEFAULT_STATE);
   }
+  if (Object.prototype.hasOwnProperty.call(parsed, "security")) {
+    delete parsed.security;
+    try { localStorage.setItem(storageKey, JSON.stringify(parsed)); }
+    catch (error) { console.warn("Could not sanitize legacy security data in storage.", error); }
+  }
+  try {
+    const snapshots = JSON.parse(localStorage.getItem(activeSafetyKey) || "[]");
+    let snapshotsChanged = false;
+    for (const snapshot of snapshots) {
+      if (snapshot?.data && Object.prototype.hasOwnProperty.call(snapshot.data, "security")) {
+        delete snapshot.data.security;
+        snapshotsChanged = true;
+      }
+    }
+    if (snapshotsChanged) localStorage.setItem(activeSafetyKey, JSON.stringify(snapshots));
+  } catch { /* تجاهل النسخ القديمة التالفة دون المساس ببيانات المدرسة */ }
+  window.__moalemStorageRecoveryRequired = false;
+  return {
+    ...structuredClone(DEFAULT_STATE),
+    ...parsed,
+    settings: {...DEFAULT_STATE.settings, ...(parsed.settings || {})}
+  };
 }
 
 window.getArabicLetterLessonStudents = () => state.students
