@@ -211,7 +211,7 @@ try {
       state.homework["2026-12-24|print-class|اللغة العربية"][id] = {
         notebookRequired: true, notebook: index % 2 === 0,
         activityRequired: true, workbook: index % 3 === 0,
-        status: "متابعة", note: "ملاحظة واجب " + index
+        status: "متابعة", note: "ملاحظة واجب " + index, source: "دفتر المتابعة", updatedAt: "2026-12-24"
       };
       state.behavior.push({
         studentId: id, date: "2026-12-24", kind: "إيجابي",
@@ -245,7 +245,7 @@ try {
     attendance: ["تفاصيل السجلات", "حضر مبكراً", "2026-12-24"],
     grades: ["سجل التقييمات التفصيلي", "قراءة الحروف", "تحقق تفصيلي", "الحضور: 1"],
     behavior: ["متابعة ولي الأمر", "ملاحظة سلوك كاملة", "الشدة", "حالة المعالجة"],
-    homework: ["الدفتر مطلوب؟", "حالة النشاط", "المصدر", "إكمال النشاط"],
+    homework: ["متابعة الدفتر", "متابعة النشاط", "المصدر: دفتر المتابعة", "الحالة: منجز"],
     plans: ["الأهداف", "التمهيد", "الوسائل التعليمية", "المرحلة الخامسة", "نشاط ١"]
   };
   for (const [kind, markers] of Object.entries(requiredReportMarkers)) {
