@@ -302,6 +302,7 @@ const sample={...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox._
 const plain=sandbox.createPlainBackupPayload(sample,"2026-12-24T00:00:00.000Z");
 assert.equal(plain.format,"moalem-json-backup");
 assert.equal(plain.schemaVersion,1);
+assert.equal(plain.ownerId,null,"An offline backup must explicitly identify that it has no signed-in owner");
 assert.equal(plain.state.students.length,1);
 assert.equal(Object.hasOwn(plain.state,"security"),false);
 for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])assert.equal(Object.hasOwn(plain.state.settings,key),false,"Sensitive setting leaked: "+key);
@@ -321,6 +322,7 @@ await assert.rejects(async()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await
 assert.equal(sandbox.base64ToBytes(sandbox.bytesToBase64(salt)).length,16,"Base64 salt encoding must round-trip");
 assert.equal(encryptedState.format,"moalem-encrypted-payload");
 assert.equal(encryptedState.schemaVersion,1);
+assert.equal(encryptedState.ownerId,null,"Encrypted backups must preserve the account ownership metadata");
 assert.equal(encryptedState.state.students[0].id,"s1");
 assert.equal(Object.hasOwn(encryptedState.state,"security"),false);
 assert.equal(Object.hasOwn(encryptedState.state.settings,"telegramBotToken"),false);
@@ -496,6 +498,23 @@ await importFlowHarness.importBackup(exportRaceEvent);
 assert.equal(importFlowHarness.state,beforeExportRace,"Account switch during safety export must abort before imported data is committed");
 assert.match(importFlowHarness.lastToast,/تغير الحساب/,"Account switch during safety export must be reported");
 assert.equal(exportRaceEvent.target.value,"","File input must reset after export-race cancellation");
+
+// A backup explicitly owned by account B must never replace account A data.
+importFlowHarness.activeAccountId="account-A";
+importFlowHarness.activeDbKey="db-account-A";
+importFlowHarness.exportCalls=0;
+importFlowHarness.exportBackup=async()=>{importFlowHarness.exportCalls++;return true;};
+const beforeOwnerMismatch=importFlowHarness.state;
+const foreignPayload={...flowPayload,ownerId:"account-B"};
+const ownerMismatchEvent={target:{files:[{size:10,name:"account-b.json",text:async()=>JSON.stringify(foreignPayload)}],value:"selected"}};
+await importFlowHarness.importBackup(ownerMismatchEvent);
+assert.equal(importFlowHarness.state,beforeOwnerMismatch,"A backup owned by account B must not replace account A state");
+assert.equal(importFlowHarness.exportCalls,0,"Owner mismatch must be rejected before making a safety export");
+assert.match(importFlowHarness.lastToast,/تخص حساباً آخر/,"Owner mismatch must explain the rejection");
+assert.equal(ownerMismatchEvent.target.value,"","File input must reset after owner-mismatch rejection");
+assert.ok(app.includes("ownerId: (typeof activeAccountId !== \"undefined\" && activeAccountId) ? String(activeAccountId) : null"),"New backup exports must include their owner account ID");
+assert.ok(app.includes("if(backupEnvelope.ownerId!==currentOwnerId)throw new Error(\"account-mismatch\")"),"Import must reject backups belonging to a different account");
+assert.ok(app.includes("هذه نسخة قديمة لا تحتوي على معرّف الحساب"),"Legacy unbound backups must require explicit user confirmation");
 assert.ok(app.includes("const importAccountId=activeAccountId,importDbKey=activeDbKey"),"Import must capture its initiating account and storage key");
 assert.ok(app.includes("if(!importContextIsCurrent())throw new Error(\"account-changed\")"),"Import must revalidate its account context after asynchronous work");
 assert.ok(app.includes("async function exportBackup(sourceState = state)"),"Safety export must accept the captured pre-restore state");
