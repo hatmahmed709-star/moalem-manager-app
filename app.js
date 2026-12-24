@@ -2844,18 +2844,19 @@ function renderAttendance() {
   el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
   el("attendance-date").onchange=e=>{routeContext.date=e.target.value;renderAttendance();};
   el("start-daily-check")?.addEventListener("click",()=>navigate("dailyCheckin",{classId,date,index:Number(session?.cursor||0)}));
-  el("all-present").onclick=()=>{pupils.forEach(s=>state.attendance[key][s.id]={status:"حاضر",note:"",updatedAt:new Date().toISOString()});logOperation("حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`);renderAttendance();};
+  el("all-present").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{state.attendance[key]||={};pupils.forEach(student=>state.attendance[key][student.id]={status:"حاضر",note:"",updatedAt:now});return true;},"حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`)){toast("تعذر حفظ حضور الكل؛ لم تتغير السجلات");return;}renderAttendance();};
   document.querySelectorAll(".attendance-status").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   document.querySelectorAll(".attendance-note").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
-  el("save-attendance").onclick=()=>{document.querySelectorAll(".attendance-status").forEach(x=>saveAttendanceRow(key,x.dataset.student,false));generateAbsenceAlerts(true);logOperation("حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date}`);toast("تم حفظ سجل الحضور");renderAttendance();};
+  el("save-attendance").onclick=()=>{const rows=[...document.querySelectorAll(".attendance-status")].map(input=>({studentId:input.dataset.student,status:input.value,note:document.querySelector(`.attendance-note[data-student="${input.dataset.student}"]`)?.value||""})),now=new Date().toISOString();if(!commitAuditedMutation(()=>{state.attendance[key]||={};rows.forEach(row=>{state.attendance[key][row.studentId]={status:row.status,note:row.note,updatedAt:now};});appendAbsenceAlertsToState(state,now);return true;},"حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date} • ${rows.length} تلميذاً`)){toast("تعذر حفظ الحضور؛ بقيت السجلات السابقة كما هي");return;}toast("تم حفظ سجل الحضور");renderAttendance();};
   el("print-attendance").onclick=()=>window.print();
 }
 
-function saveAttendanceRow(key, studentId, shouldLog=true) {
+function saveAttendanceRow(key, studentId) {
   const status=document.querySelector(`.attendance-status[data-student="${studentId}"]`)?.value||"غير مسجل";
   const note=document.querySelector(`.attendance-note[data-student="${studentId}"]`)?.value||"";
-  state.attendance[key][studentId]={status,note,updatedAt:new Date().toISOString()};
-  if(shouldLog)logOperation("تعديل حضور تلميذ",`${byId(state.students,studentId)?.fullName||""}: ${status}`);else persist();
+  const now=new Date().toISOString();
+  if(!commitAuditedMutation(()=>{state.attendance[key]||={};state.attendance[key][studentId]={status,note,updatedAt:now};return true;},"تعديل حضور تلميذ",`تحديث حالة حضور • ${key.split("|")[0]}`)){toast("تعذر حفظ تعديل الحضور؛ أُعيدت الحالة السابقة");renderAttendance();return false;}
+  return true;
 }
 
 function generateAbsenceAlerts(showToast) {
