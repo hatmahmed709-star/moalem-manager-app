@@ -1214,11 +1214,11 @@ tr:last-child td { border-bottom: 0; }
 }
 
 /* Premium subject administration screen. Every color follows the active theme tokens. */
-.subject-admin-hero { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:19px; margin:0 0 13px; border:1px solid color-mix(in srgb,var(--accent) 48%,transparent); border-radius:18px; color:white; background:linear-gradient(125deg,var(--primary),var(--primary-2) 65%,color-mix(in srgb,var(--primary-2) 72%,var(--surface))); }
-.subject-admin-kicker { color:color-mix(in srgb,var(--accent) 72%,white); font-size:.62rem; font-weight:800; }
-.subject-admin-hero h2 { margin:6px 0 5px; color:white; font-size:1.08rem; }
-.subject-admin-hero p { margin:0; max-width:440px; color:rgba(255,255,255,.82); font-size:.67rem; line-height:1.7; }
-.subject-admin-emblem { display:grid; place-items:center; flex:0 0 56px; width:56px; height:56px; border:1px solid var(--accent); border-radius:17px 17px 17px 6px; color:color-mix(in srgb,var(--accent) 72%,white); background:rgba(255,255,255,.07); font-size:1.55rem; }
+.subject-admin-hero { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:19px; margin:0 0 13px; border:1px solid color-mix(in srgb,var(--accent) 48%,transparent); border-radius:18px; color:var(--on-primary); background:linear-gradient(125deg,var(--primary),var(--primary-2) 65%,color-mix(in srgb,var(--primary-2) 72%,var(--surface))); }
+.subject-admin-kicker { color:color-mix(in srgb,var(--accent) 72%,var(--on-primary)); font-size:.62rem; font-weight:800; }
+.subject-admin-hero h2 { margin:6px 0 5px; color:var(--on-primary); font-size:1.08rem; }
+.subject-admin-hero p { margin:0; max-width:440px; color:color-mix(in srgb,var(--on-primary) 82%,transparent); font-size:.67rem; line-height:1.7; }
+.subject-admin-emblem { display:grid; place-items:center; flex:0 0 56px; width:56px; height:56px; border:1px solid var(--accent); border-radius:17px 17px 17px 6px; color:color-mix(in srgb,var(--accent) 72%,var(--on-primary)); background:color-mix(in srgb,var(--on-primary) 7%,transparent); font-size:1.55rem; }
 .subject-admin-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:13px; }
 .subject-admin-stats article { display:grid; gap:4px; padding:12px 9px; border:1px solid var(--border); border-radius:12px; background:var(--surface); text-align:center; }
 .subject-admin-stats strong { color:var(--accent); font-size:1.15rem; }
