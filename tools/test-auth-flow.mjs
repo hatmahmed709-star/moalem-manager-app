@@ -216,7 +216,7 @@ assert.equal(invalidRefreshSandbox.refreshCalls,1,"An invalid refresh token must
 function createRetrySandbox(online=true){
   const timers=new Map();let timerId=0;
   const sandbox={
-    activeUserId:"user-A",navigator:{onLine:online},syncRetryTimer:null,syncRetryAttempt:0,
+    activeUserId:"user-A",navigator:{onLine:online},syncRetryTimer:null,syncRetryAttempt:0,syncing:false,syncRequested:false,
     syncCalls:0,timers,
     setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
     clearTimeout(id){timers.delete(id);},
@@ -225,6 +225,7 @@ function createRetrySandbox(online=true){
   vm.createContext(sandbox);
   vm.runInContext(extractFunction(cloudSource,"function clearSyncRetry("),sandbox);
   vm.runInContext(extractFunction(cloudSource,"function scheduleSyncRetry("),sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function setActiveUserId("),sandbox);
   return sandbox;
 }
 const retrySandbox=createRetrySandbox();
@@ -238,6 +239,11 @@ assert.equal([...retrySandbox.timers.values()][0].delay,15000,"Repeated network 
 const staleRetry=[...retrySandbox.timers.entries()][0];
 retrySandbox.timers.delete(staleRetry[0]);retrySandbox.activeUserId="user-B";staleRetry[1].callback();
 assert.equal(retrySandbox.syncCalls,1,"A delayed retry must never sync after the active account changes");
+retrySandbox.scheduleSyncRetry("user-B");
+assert.equal(retrySandbox.timers.size,1,"The new account must be able to schedule its own retry after switching");
+retrySandbox.setActiveUserId(null);
+assert.equal(retrySandbox.timers.size,0,"Signing out must cancel the previous account's pending retry timer");
+assert.equal(retrySandbox.syncRetryAttempt,0,"Signing out must reset retry backoff for the next account");
 const offlineRetrySandbox=createRetrySandbox(false);
 offlineRetrySandbox.scheduleSyncRetry("user-A");
 assert.equal(offlineRetrySandbox.timers.size,0,"Offline state must not create a network retry timer");
