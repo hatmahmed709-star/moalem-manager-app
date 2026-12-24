@@ -317,4 +317,39 @@ assert.equal(importedCommitHarness.state.settings.telegramBotToken,"preserve-tok
 assert.equal(importedCommitHarness.state.operations[0].action,"استعادة نسخة احتياطية","Audit event must be committed in the same state write");
 assert.equal(importedCommitHarness.state.operations[0].details,"backup.json");
 
+// Exercise the real import orchestration: a failed pre-restore safety export
+// must stop before commit; a confirmed export permits the validated restore.
+const importFlowHarness={
+  structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,
+  state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"flow-before",fullName:"قبل"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings}},
+  window:{},activeDbKey:"active-db",confirm:()=>true,
+  exportBackup:async()=>false,commitCount:0,navigations:0,
+  persist:()=>true,uid:p=>p+"_flow",syncNativeBellSchedule(){throw new Error("native refresh unavailable");},
+  toast(message){importFlowHarness.lastToast=message;},navigate(){importFlowHarness.navigations++;},
+  console:{error(){},warn(){}},Object,Array,Error,JSON,TextDecoder,
+  requestSecret:async()=>null,crypto:webcrypto
+};
+vm.createContext(importFlowHarness);
+vm.runInContext(extractConstObject(app,"DEFAULT_STATE"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"function validateBackupState"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"function extractBackupState"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"function mergeRestoredState"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"function commitImportedBackup"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"async function importBackup"),importFlowHarness);
+const flowPayload={format:"moalem-json-backup",schemaVersion:1,state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"flow-after",fullName:"بعد"}]}};
+const makeImportEvent=()=>({target:{files:[{size:JSON.stringify(flowPayload).length,name:"flow.json",text:async()=>JSON.stringify(flowPayload)}],value:"selected"}});
+const beforeBlockedImport=importFlowHarness.state;
+const blockedEvent=makeImportEvent();
+await importFlowHarness.importBackup(blockedEvent);
+assert.equal(importFlowHarness.state,beforeBlockedImport,"Restore must not commit if pre-restore safety export fails");
+assert.equal(importFlowHarness.navigations,0,"Failed safety export must not navigate away");
+assert.equal(blockedEvent.target.value,"","Import file input must reset after a blocked attempt");
+importFlowHarness.exportBackup=async()=>true;
+const successfulEvent=makeImportEvent();
+await importFlowHarness.importBackup(successfulEvent);
+assert.equal(importFlowHarness.state.students[0].id,"flow-after","Successful safety export must allow validated restore commit");
+assert.equal(importFlowHarness.state.operations[0].action,"استعادة نسخة احتياطية","Import flow must write its audit event atomically");
+assert.equal(importFlowHarness.navigations,1,"Successful restore must navigate to the home screen");
+assert.equal(successfulEvent.target.value,"","Import file input must reset after success");
+
 console.log("Backup regression tests passed: plain export sanitization, AES-GCM round-trip, wrong-password and tamper rejection, base64 encoding, malformed/unsupported schemas, duplicate IDs, collection types, legacy import, secret preservation, Android bridge contracts, atomic snapshot restore rollback, imported backup commit/rollback with atomic audit logging, and academic-year rollover abort/rollback/commit.");
