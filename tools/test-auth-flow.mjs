@@ -198,6 +198,10 @@ const refreshSandbox=createSessionSandbox({session:expiringSession,refreshResult
 assert.equal((await refreshSandbox.currentSession()).access_token,"fresh-access","A near-expiry session must be refreshed before cloud requests");
 assert.equal(refreshSandbox.refreshCalls,1,"Near-expiry session must perform exactly one refresh");
 assert.equal(refreshSandbox.refreshedInput.access_token,"valid","The refresh request must use the current session");
+const transientRefreshError=Object.assign(new Error("Failed to fetch"),{name:"AuthRetryableFetchError"});
+const transientRefreshSandbox=createSessionSandbox({session:expiringSession,refreshResult:{data:{session:null},error:transientRefreshError}});
+assert.equal((await transientRefreshSandbox.currentSession()).access_token,"valid","A temporary refresh network failure must preserve the cached identity for local use");
+assert.equal(transientRefreshSandbox.refreshCalls,1,"A temporary refresh failure must not enter an immediate retry loop");
 const offlineSandbox=createSessionSandbox({session:expiringSession,online:false});
 assert.equal((await offlineSandbox.currentSession()).access_token,"valid","Offline mode must keep the cached session without trying to refresh");
 assert.equal(offlineSandbox.refreshCalls,0,"Offline mode must not attempt token refresh");
