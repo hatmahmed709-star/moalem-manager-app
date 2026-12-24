@@ -24,6 +24,12 @@ vm.createContext(context);
 vm.runInContext(source,context,{filename:"subject-management.js"});
 
 assert.equal(context.subjectReferenceCount(subject),1,"يجب احتساب سجلات أرشيف المنهج ضمن الارتباطات التي تمنع الحذف");
+context.state.curriculumArchive=[{subjectEnum:"SCIENCE_GRADE_4",gradeLevel:4}];
+context.CURRICULUM_SUBJECTS=[{key:"SCIENCE_GRADE_4",subject:"العلوم",grade:4,gradeName:"الرابع",icon:"🧪"},{key:"SCIENCE_GRADE_3",subject:"العلوم",grade:3,gradeName:"الثالث",icon:"🔬"}];
+assert.equal(context.subjectReferenceCount(subject),1,"يجب احتساب ارتباط أرشيف الكتاب عبر مفتاح المنهج القديم حتى عند غياب الاسم والمعرف");
+context.state.curriculumArchive=[{subjectEnum:"SCIENCE_GRADE_3",gradeLevel:3}];
+assert.equal(context.subjectReferenceCount(subject),0,"يجب عدم احتساب كتاب العلوم للصف الثالث ارتباطاً بمادة الصف الرابع");
+context.state.curriculumArchive=[];
 
 context.state.curriculumArchive=[];
 context.state.classes=[{subjectAssignments:[{subjectId:"subject-1",subject:"العلوم"}],subjectQuotas:{}}];
