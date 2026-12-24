@@ -163,5 +163,38 @@ assert(cloudSource.includes("if (activeUserId !== userId) return { total: docs.l
 assert(cloudSource.includes("if (activeUserId === userId) {\n      window.MoalemApp?.markCloudInitialized?.();\n      emitStatus("),"A stale account sync must not update the active account's visible sync status");
 assert(cloudSource.includes("if (activeUserId === userId) {\n      emitStatus({\n        state: \"يوجد تعارض يحتاج مراجعة\""),"A stale account conflict must remain stored under its owner without appearing in another account's UI");
 assert(cloudSource.includes("if (!session || !session.user || activeUserId !== session.user.id) return;"),"Conflict status lookup must ignore a session that no longer owns the active account");
+function createSyncStatusSandbox(activeUserId){
+  const values=new Map(),events=[];
+  const sandbox={
+    activeUserId,
+    marked:0,
+    events,
+    userKey(prefix,userId){return prefix+String(userId);},
+    getMeta(){return {initialized:false,revision:0,lastSuccessAt:""};},
+    localStorage:{
+      getItem(key){return values.has(key)?values.get(key):null;},
+      setItem(key,value){values.set(key,String(value));},
+      removeItem(key){values.delete(key);}
+    },
+    window:{MoalemApp:{markCloudInitialized(){sandbox.marked++;}}},
+    emitStatus(patch){events.push(patch);}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function setMeta("),sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function storeConflict("),sandbox);
+  return sandbox;
+}
+const staleStatus=createSyncStatusSandbox("account-B");
+staleStatus.setMeta("account-A",{initialized:true,revision:2},0);
+assert.equal(staleStatus.events.length,0,"Account A completion must not emit a status into account B's UI");
+assert.equal(staleStatus.marked,0,"Account A completion must not mark account B's local data as cloud-initialized");
+const staleConflict=staleStatus.storeConflict("account-A",{students:[{id:"A"}]},{revision:3,server_payload:{students:[]}});
+assert.equal(staleStatus.events.length,0,"Account A conflict must not appear in account B's UI");
+assert(staleStatus.localStorage.getItem("moalem_sync_conflict_v1_account-A"),"Account A conflict must remain preserved under its own storage key");
+assert.equal(staleStatus.localStorage.getItem("moalem_sync_conflict_v1_account-B"),null,"Account A conflict must not be copied into account B's key");
+const activeStatus=createSyncStatusSandbox("account-A");
+activeStatus.setMeta("account-A",{initialized:true,revision:2},0);
+assert.equal(activeStatus.events.length,1,"The active account must still receive its own sync status");
+assert.equal(activeStatus.marked,1,"The active account must still be marked cloud-initialized after successful sync");
 
 console.log("Auth-flow tests passed: native Google single-flight, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account entry, fresh-account restoration, account-switch race protection, and per-account curriculum file isolation.");
