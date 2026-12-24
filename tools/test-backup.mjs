@@ -47,21 +47,23 @@ vm.createContext(sandbox);
 vm.runInContext(declarations[0],sandbox);
 vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",sandbox);
 vm.runInContext(declarations.slice(1).join("\n"),sandbox);
+
+const saveSandbox={nativeSaveResolver:null,window:{Android:{saveTextFile(filename,content){saveSandbox.nativeCalls.push({filename,content});}}},nativeCalls:[],toast(message){saveSandbox.lastToast=message;},console};
+vm.createContext(saveSandbox);
+vm.runInContext(extractDeclaration(app,"function saveNativeTextFile"),saveSandbox);
+vm.runInContext("window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};",saveSandbox);
+const firstSave=vm.runInContext('saveNativeTextFile("first.json","first-content")',saveSandbox);
+const secondSave=await vm.runInContext('saveNativeTextFile("second.json","second-content")',saveSandbox);
+assert.equal(secondSave,false,"A concurrent backup save must be rejected");
+assert.equal(saveSandbox.nativeCalls.length,1,"Only one native save request may be in flight");
+assert.equal(saveSandbox.nativeCalls[0].filename,"first.json","The first save request must remain intact");
+assert.equal(typeof saveSandbox.nativeSaveResolver,"function","Rejecting a duplicate must not clear the first resolver");
+vm.runInContext('window.__backupSaveResult(true)',saveSandbox);
+assert.equal(await firstSave,true,"The first native save must resolve from its own callback");
+assert.equal(saveSandbox.nativeSaveResolver,null,"The completed save resolver must be cleared");
+
 const storageValues=new Map([["moalem_manager_v1","{broken-json-preserve-me"]]);
 let failWrites=false;
-const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
-const validRaw=JSON.stringify(validWithLegacySecret);
-storageValues.set("moalem_manager_v1",validRaw);
-failWrites=true;
-const validDespiteSanitizationFailure=storageSandbox.loadState();
-assert.equal(validDespiteSanitizationFailure.students[0].id,"valid-stored","Valid stored data must load even if legacy sanitization cannot write");
-assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,false,"A failed legacy cleanup write must not falsely trigger corruption recovery");
-assert.equal(storageValues.get("moalem_manager_v1"),validRaw,"Failed legacy cleanup must leave the original valid data untouched");
-failWrites=false;
-storageValues.set("moalem_manager_v1","");
-const emptyRawState=storageSandbox.loadState();
-assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"An existing empty storage value must be treated as malformed, not as a fresh install");
-assert.equal(storageValues.get("moalem_manager_v1"),"","Empty malformed storage must remain untouched");
 const storageSandbox={
   structuredClone,
   DEFAULT_STATE:sandbox.__DEFAULT_STATE,
@@ -101,6 +103,19 @@ assert.equal(storageSandbox.persist({allowRecovery:true}),false,"Storage quota f
 assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"Failed recovery write must retain recovery mode");
 failWrites=false;
 
+const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
+const validRaw=JSON.stringify(validWithLegacySecret);
+storageValues.set("moalem_manager_v1",validRaw);
+failWrites=true;
+const validDespiteSanitizationFailure=storageSandbox.loadState();
+assert.equal(validDespiteSanitizationFailure.students[0].id,"valid-stored","Valid stored data must load even if legacy sanitization cannot write");
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,false,"A failed legacy cleanup write must not falsely trigger corruption recovery");
+assert.equal(storageValues.get("moalem_manager_v1"),validRaw,"Failed legacy cleanup must leave the original valid data untouched");
+failWrites=false;
+storageValues.set("moalem_manager_v1","");
+const emptyRawState=storageSandbox.loadState();
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"An existing empty storage value must be treated as malformed, not as a fresh install");
+assert.equal(storageValues.get("moalem_manager_v1"),"","Empty malformed storage must remain untouched");
 
 const sample={...structuredClone(sandbox.__DEFAULT_STATE),settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"secret-token",geminiApiKey:"secret-key"},students:[{id:"s1",fullName:"تلميذ تجريبي"}],classes:[{id:"c1",grade:"الأول"}],grades:[{id:"g1",studentId:"s1",score:8}],security:{pin:"123456"}};
 const plain=sandbox.createPlainBackupPayload(sample,"2026-12-24T00:00:00.000Z");
