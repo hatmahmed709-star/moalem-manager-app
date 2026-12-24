@@ -163,5 +163,116 @@
     return zipStored(entries, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
   }
 
-  root.MoalemReportFormats = Object.freeze({ buildXlsx, buildDocx, worksheetXml, zipStored });
+
+  async function renderReportImage(data, options = {}) {
+    if (!data || !Array.isArray(data.sections) || !data.sections.length) throw new TypeError("بيانات التقرير المصور غير مكتملة");
+    const mimeType = options.mimeType === "image/jpeg" ? "image/jpeg" : "image/png";
+    const fontFamily = String(options.fontFamily || "Arial").replace(/["<>]/g, "");
+    const scale = Math.max(1, Math.min(2, Number(options.scale) || 1.5));
+    const width = 1600, padding = 56, innerWidth = width - padding * 2;
+    const canvas = root.document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("تعذر تهيئة لوحة رسم الصورة");
+    if (root.document.fonts && fontFamily !== "Arial") {
+      await root.document.fonts.load('24px "' + fontFamily + '"');
+      await root.document.fonts.ready;
+    }
+    const font = '24px "' + fontFamily + '", Arial, sans-serif';
+    const lineHeight = 34, cellPadding = 12;
+    const wrap = (value, maxWidth) => {
+      const words = String(value ?? "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+      if (!words.length) return [""];
+      const lines = [];
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? line + " " + word : word;
+        if (context.measureText(candidate).width <= maxWidth || !line) {
+          if (context.measureText(candidate).width <= maxWidth) line = candidate;
+          else {
+            let part = "";
+            for (const character of word) {
+              if (part && context.measureText(part + character).width > maxWidth) { lines.push(part); part = character; }
+              else part += character;
+            }
+            line = part;
+          }
+        } else { lines.push(line); line = word; }
+      }
+      if (line) lines.push(line);
+      return lines;
+    };
+    context.font = font;
+    const items = [];
+    const addText = (kind, text, size, bold = false, gap = 10) => {
+      context.font = (bold ? "700 " : "") + size + 'px "' + fontFamily + '", Arial, sans-serif';
+      const lines = wrap(text, innerWidth);
+      items.push({ kind, text, lines, size, bold, height: lines.length * (size + 10) + gap });
+    };
+    addText("school", data.schoolName || "مدرسة القادسية الابتدائية للبنين", 34, true, 12);
+    addText("title", data.title || "تقرير مدرسي", 32, true, 16);
+    addText("meta", "المعلم: " + (data.teacherName || "—") + " • العام الدراسي: " + (data.academicYear || "—"), 22, false, 8);
+    addText("meta", "تاريخ التصدير: " + (data.exportedAt || ""), 20, false, 18);
+    for (const section of data.sections) {
+      addText("section", section.title || "بيانات التقرير", 28, true, 10);
+      const rows = Array.isArray(section.rows) ? section.rows : [];
+      const columnCount = Math.max(1, ...rows.map(row => Array.isArray(row) ? row.length : 1));
+      const columnWidth = innerWidth / columnCount;
+      for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        const row = Array.isArray(rows[rowIndex]) ? rows[rowIndex] : [rows[rowIndex]];
+        const cells = Array.from({ length: columnCount }, (_, index) => {
+          context.font = (rowIndex === 0 ? "700 " : "") + font;
+          return wrap(row[index] ?? "", Math.max(30, columnWidth - cellPadding * 2));
+        });
+        const maxLines = Math.max(1, ...cells.map(lines => lines.length));
+        items.push({ kind: rowIndex === 0 ? "table-header" : "table-row", cells, columnCount, columnWidth, height: maxLines * lineHeight + cellPadding * 2 });
+      }
+      items.push({ kind: "gap", height: 24 });
+    }
+    const totalHeight = items.reduce((sum, item) => sum + item.height, 2 * padding);
+    if (totalHeight > 30000) throw new RangeError("التقرير أطول من الحد الآمن لصورة واحدة؛ قلّل نطاق السجلات");
+    canvas.width = Math.ceil(width * scale);
+    canvas.height = Math.ceil(totalHeight * scale);
+    context.setTransform(scale, 0, 0, scale, 0, 0);
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, totalHeight);
+    context.direction = "rtl";
+    context.textAlign = "right";
+    let y = padding;
+    for (const item of items) {
+      if (item.kind === "gap") { y += item.height; continue; }
+      if (item.kind === "table-header") {
+        context.fillStyle = "#e8edf2";
+        context.fillRect(padding, y, innerWidth, item.height);
+      } else if (item.kind === "table-row") {
+        context.fillStyle = "#ffffff";
+        context.fillRect(padding, y, innerWidth, item.height);
+      }
+      if (item.kind === "table-header" || item.kind === "table-row") {
+        const columnWidth = item.columnWidth;
+        for (let col = 0; col < item.columnCount; col++) {
+          const right = width - padding - col * columnWidth - cellPadding;
+          context.font = (item.kind === "table-header" ? "700 " : "") + font;
+          context.fillStyle = "#111111";
+          item.cells[col].forEach((line, lineIndex) => context.fillText(line, right, y + cellPadding + 25 + lineIndex * lineHeight, columnWidth - cellPadding * 2));
+          context.strokeStyle = "#777777";
+          context.lineWidth = 1;
+          context.strokeRect(width - padding - (col + 1) * columnWidth, y, columnWidth, item.height);
+        }
+      } else {
+        context.font = (item.bold ? "700 " : "") + item.size + 'px "' + fontFamily + '", Arial, sans-serif';
+        context.fillStyle = "#111111";
+        item.lines.forEach((line, lineIndex) => context.fillText(line, width - padding, y + item.size + lineIndex * (item.size + 10), innerWidth));
+      }
+      y += item.height;
+    }
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        canvas.width = 0; canvas.height = 0;
+        if (!blob || blob.size === 0) reject(new Error("تعذر إنشاء صورة التقرير"));
+        else resolve(blob);
+      }, mimeType, 0.92);
+    });
+  }
+
+  root.MoalemReportFormats = Object.freeze({ buildXlsx, buildDocx, renderReportImage, worksheetXml, zipStored });
 })(window);
