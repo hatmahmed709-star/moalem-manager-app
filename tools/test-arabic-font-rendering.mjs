@@ -433,7 +433,110 @@ try {
   if (Object.entries(individualPrintState).some(([, value]) => value !== true)) {
     throw new Error("الملف الفردي لا يتضمن كل السجلات التجريبية: " + JSON.stringify(individualPrintState));
   }
+  const individualPdf = await individualPopup.pdf({format:"A4", printBackground:true, preferCSSPageSize:true});
+  fs.writeFileSync("artifacts/individual-baseline.pdf", individualPdf);
+  const individualPdfDoc = await getDocument({data:new Uint8Array(individualPdf)}).promise;
+  if (individualPdfDoc.numPages < 1) throw new Error("لم يُنتج الملف الفردي PDF صالحاً");
   await individualPopup.close();
+
+  // High-density group report: 120 distinct pupils, including stable ASCII sentinels for PDF text extraction.
+  await reportAppPage.evaluate(() => {
+    for (let index = 41; index <= 120; index++) {
+      const id = "stress-student-" + String(index).padStart(3,"0");
+      state.students.push({
+        id, classId:"print-class", fullName:"StressPupil-" + String(index).padStart(3,"0"),
+        birthDate:"2020-02-01", guardianName:"StressGuardian-" + index,
+        phone:"07700000000", fatherJob:"موظف", notes:"Stress note " + index
+      });
+    }
+    state.settings.printHeaderEnabled = false;
+    state.settings.printFooterEnabled = false;
+    state.settings.printPageNumbers = true;
+    state.settings.printPaperMode = "portrait";
+    state.settings.printMarginMode = "narrow";
+    state.settings.printFontSize = 14;
+  });
+  const stressGroupPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("students","print-class","","اللغة العربية","2026-12","الأول"));
+  const stressGroupPopup = await stressGroupPopupPromise;
+  await stressGroupPopup.waitForLoadState("load");
+  const stressGroupRows = await stressGroupPopup.evaluate(() => ({
+    rows: document.querySelectorAll(".unified-print-table tbody tr").length,
+    first: document.querySelector(".unified-print-table tbody tr")?.innerText || "",
+    last: [...document.querySelectorAll(".unified-print-table tbody tr")].at(-1)?.innerText || "",
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+  }));
+  if (stressGroupRows.rows !== 120 || !stressGroupRows.first.includes("أحمد محمد علي") ||
+      !stressGroupRows.last.includes("StressPupil-120") || stressGroupRows.overflow) {
+    throw new Error("اختبار القائمة الكثيفة لم يحافظ على 120 تلميذاً أو حدث تجاوز عرض: " + JSON.stringify(stressGroupRows));
+  }
+  const stressGroupPdf = await stressGroupPopup.pdf({format:"A4", printBackground:true, preferCSSPageSize:true});
+  fs.writeFileSync("artifacts/group-list-120-pupils.pdf", stressGroupPdf);
+  const stressGroupDoc = await getDocument({data:new Uint8Array(stressGroupPdf)}).promise;
+  let stressPdfText = "";
+  for (let pageNo=1; pageNo<=stressGroupDoc.numPages; pageNo++) {
+    const pageText = await (await stressGroupDoc.getPage(pageNo)).getTextContent();
+    stressPdfText += pageText.items.map(item=>item.str).join(" ");
+  }
+  if (stressGroupDoc.numPages < 3 || !stressPdfText.includes("StressPupil-120") ||
+      !stressPdfText.includes("StressPupil-041")) {
+    throw new Error("PDF قائمة 120 تلميذاً فقد بيانات الأطراف أو لم ينقسم لصفحات: " +
+      JSON.stringify({pages:stressGroupDoc.numPages, firstFound:stressPdfText.includes("StressPupil-041"),
+        lastFound:stressPdfText.includes("StressPupil-120"), textLength:stressPdfText.length}));
+  }
+  await stressGroupPopup.close();
+
+  // Long individual history: 70 dated grade and behavior records must remain in the report.
+  await reportAppPage.evaluate(() => {
+    for (let index=1; index<=70; index++) {
+      const day=String(((index-1)%28)+1).padStart(2,"0");
+      const date="2026-12-" + day;
+      state.grades.push({
+        studentId:"print-student", date, subject:"اللغة العربية",
+        assessment:"تاريخي " + index, score:index%10, maxScore:9,
+        skill:"HistoricalGrade-" + String(index).padStart(2,"0")
+      });
+      state.behavior.push({
+        studentId:"print-student", date, kind:"إيجابي", category:"المشاركة",
+        severity:"منخفض", description:"HistoricalBehavior-" + String(index).padStart(2,"0"),
+        action:"تعزيز", parentFollowup:"متابعة", points:0, resolved:true
+      });
+    }
+    state.settings.printPaperMode="portrait";
+    state.settings.printMarginMode="narrow";
+    state.settings.printFontSize=14;
+  });
+  const longIndividualPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("individual","print-class","print-student","اللغة العربية","2026-12","الأول"));
+  const longIndividualPopup = await longIndividualPopupPromise;
+  await longIndividualPopup.waitForLoadState("load");
+  const longIndividualState = await longIndividualPopup.evaluate(() => {
+    const text=document.body.innerText;
+    return {
+      gradeRows: [...document.querySelectorAll(".unified-individual .unified-print-table")][0]?.querySelectorAll("tbody tr").length || 0,
+      behaviorRows: [...document.querySelectorAll(".unified-individual .unified-print-table")][2]?.querySelectorAll("tbody tr").length || 0,
+      hasFirstGrade:text.includes("HistoricalGrade-01"),
+      hasLastGrade:text.includes("HistoricalGrade-70"),
+      hasFirstBehavior:text.includes("HistoricalBehavior-01"),
+      hasLastBehavior:text.includes("HistoricalBehavior-70")
+    };
+  });
+  if (longIndividualState.gradeRows < 70 || longIndividualState.behaviorRows < 70 ||
+      !longIndividualState.hasFirstGrade || !longIndividualState.hasLastGrade ||
+      !longIndividualState.hasFirstBehavior || !longIndividualState.hasLastBehavior) {
+    throw new Error("الملف الفردي الطويل فقد سجلات تاريخية: " + JSON.stringify(longIndividualState));
+  }
+  const longIndividualPdf = await longIndividualPopup.pdf({format:"A4", printBackground:true, preferCSSPageSize:true});
+  fs.writeFileSync("artifacts/individual-long-history.pdf", longIndividualPdf);
+  const longIndividualDoc = await getDocument({data:new Uint8Array(longIndividualPdf)}).promise;
+  if (longIndividualDoc.numPages < 3) throw new Error("الملف الفردي ذو السجلات التاريخية لم يمتد إلى صفحات كافية");
+  await longIndividualPopup.close();
+
+  const printStressResults = {
+    group120: { ...stressGroupRows, pages:stressGroupDoc.numPages,
+      firstAndLastSentinelsFound:stressPdfText.includes("StressPupil-041") && stressPdfText.includes("StressPupil-120") },
+    individualHistory: { ...longIndividualState, pages:longIndividualDoc.numPages }
+  };
 
   await reportAppPage.evaluate(() => {
     const keys = ["administration","school","schoolGender","reportTitle","reportSubtitle","academicYear","term","class","subject","lesson","date","time","teacher","printDate"];
@@ -546,6 +649,7 @@ try {
     actualGroupPrint: groupPrintState,
     actualIndividualPrint: individualPrintState,
     groupReports: groupReportResults,
+    printStressResults,
     groupListPdfPages: groupPdfDocument.numPages,
     savedPrintSettings,
     restoredPrintSettings,
