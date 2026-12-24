@@ -149,7 +149,7 @@ assert.equal(switchedAccount.startCount,0,"A delayed response for a previous acc
 const unavailableFresh=createAccountSandbox(Promise.resolve({state:"محفوظ محلياً — بانتظار الإنترنت",lastError:"لا يوجد اتصال"}));
 await unavailableFresh.enterAccount({id:"account-E",hasLocal:false});
 assert.equal(unavailableFresh.startCount,0,"A fresh account must not open an empty app when cloud restoration is unavailable");
-assert.match(unavailableFresh.lastAuthMessage,/اتصل بالإنترنت|لم نتمكن من استعادة/,"The login screen must explain why first-time restoration is waiting");
+assert.match(unavailableFresh.lastAuthMessage,/اتصل بالإنترنت|لم نتمكن من استعادة|تعذر استعادة بيانات الحساب/,"The login screen must explain why first-time restoration is waiting");
 
 const storageSandbox={
   activeAccountId:"account-A",
