@@ -79,7 +79,7 @@ let scienceCalls=0,readingCalls=0;
 const activeArabic="SUBJECT_subject_arabic_reading_g1_GRADE_1",activeScience="SUBJECT_subject_science_g4_GRADE_4";
 const generatorSandbox={
  subjectMeta:key=>key===activeArabic?({active:true,subjectId:"subject_arabic_reading_g1",grade:1,subject:"اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)"}):key===activeScience?({active:true,subjectId:"subject_science_g4",grade:4,subject:"علوم الرابع الابتدائي"}):({active:false,subjectId:"subject_math",grade:1,subject:"الرياضيات"}),
- curriculumSubjectOptions:()=>[{key:activeArabic},{key:activeScience}],
+ curriculumSubjectOptions:()=>[{key:activeArabic,subjectId:"subject_arabic_reading_g1",grade:1},{key:activeScience,subjectId:"subject_science_g4",grade:4}],
  TOPICS:{[activeArabic]:readingTopics,[activeScience]:["دورة حياة النبات","دورة حياة الحيوان"]},
  rand:()=>()=>0.5,uid:()=> "question-id",
  readingQuestion:(topic,i)=>{readingCalls++;return {text:"سؤال قراءة",answer:"وفق الكتاب",topicIndex:i};},
