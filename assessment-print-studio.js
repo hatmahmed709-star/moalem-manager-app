@@ -144,8 +144,9 @@
       if(!Number.isFinite(rawScore)||rawScore<0||rawScore>maxScore||Math.round(rawScore*2)!==rawScore*2)throw new RangeError("درجة غير صالحة للتلميذ "+String(pupil.fullName||pupil.id));
       const selectedForm=String(formValues?.[pupil.id]||"A");
       if(!validForms.has(selectedForm))throw new Error("نموذج غير صالح للتلميذ "+String(pupil.fullName||pupil.id));
-      const key=makeKey(pupil.id,subject,"أسبوعي",date);
-      const record={id:"",key,studentId:pupil.id,classId:assessment.classId,subject,assessment:"أسبوعي",type:assessment.kind,date,score:Math.round((rawScore/maxScore)*10*100)/100,rawScore,maxScore:10,rawMaxScore:maxScore,assessmentId:assessment.id,assessmentForm:selectedForm,topic:assessment.topic,source:"استوديو الاختبارات"};
+      const assessmentType=({"اختبار أسبوعي":"أسبوعي","اختبار شهري":"شهري","اختبار يومي":"يومي","ورقة عمل":"يومي","مراجعة":"يومي","علاجي":"يومي","إثرائي":"يومي"})[assessment.kind]||"يومي";
+      const key=makeKey(pupil.id,subject,assessmentType,date);
+      const record={id:"",key,studentId:pupil.id,classId:assessment.classId,subject,assessment:assessmentType,type:assessment.kind,date,score:Math.round((rawScore/maxScore)*10*100)/100,rawScore,maxScore:10,rawMaxScore:maxScore,assessmentId:assessment.id,assessmentForm:selectedForm,topic:assessment.topic,source:"استوديو الاختبارات"};
       const existing=nextGrades.findIndex(item=>item.assessmentId===assessment.id&&item.studentId===pupil.id);
       record.id=existing>=0?nextGrades[existing].id:makeId();
       if(existing>=0)nextGrades[existing]=record;else nextGrades.push(record);
