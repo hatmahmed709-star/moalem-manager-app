@@ -10,8 +10,9 @@ const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
 const android=fs.readFileSync(path.join(root,"android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java"),"utf8");
 
 function extractDeclaration(source, marker) {
-  const start=source.indexOf(marker);
+  let start=source.indexOf(marker);
   assert.notEqual(start,-1,"Missing declaration: "+marker);
+  if (source.slice(Math.max(0,start-6),start)==="async ") start-=6;
   const open=source.indexOf("{",start);
   let depth=0,inString="",escaped=false;
   for(let i=open;i<source.length;i++){
