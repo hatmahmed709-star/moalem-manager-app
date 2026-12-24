@@ -278,6 +278,36 @@ if(!corruptStorageRestoreCheck.restored||!corruptStorageRestoreCheck.safetyExpor
 
 if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applicationJS.includes("if(!safetySnapshot(\"نسخة تلقائية قبل استعادة نقطة أمان\"))")||!applicationJS.includes("validateBackupState(candidate)"))throw new Error("استعادة النسخة الداخلية يجب أن تتحقق من البيانات وتحفظ الحالة الحالية أولاً");
 
+// Activity log and notification mutations must roll back if local persistence fails.
+const activityHarness={
+  state:{operations:Array.from({length:1500},(_,i)=>({id:"op-"+i})),notifications:Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}))},
+  persistResult:true,persist(){return activityHarness.persistResult;},uid:prefix=>prefix+"_new",
+  refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},badgeRefreshes:0,Date
+};
+vm.createContext(activityHarness);
+vm.runInContext(extractDeclaration(applicationJS,"function logOperation("),activityHarness);
+vm.runInContext(extractDeclaration(applicationJS,"function notify("),activityHarness);
+assert.equal(activityHarness.logOperation("اختبار","تفاصيل"),true,"A persisted activity entry should report success");
+assert.equal(activityHarness.state.operations.length,1500,"The activity log must remain capped at 1500 entries");
+assert.equal(activityHarness.state.operations[0].action,"اختبار","The newest activity entry must be first");
+const stableOperations=activityHarness.state.operations;
+activityHarness.persistResult=false;
+assert.equal(activityHarness.logOperation("فشل","لا يحفظ"),false,"An activity entry must report a failed persistence attempt");
+assert.equal(activityHarness.state.operations,stableOperations,"A failed activity write must restore the prior log array");
+activityHarness.persistResult=true;
+assert.equal(activityHarness.notify("تنبيه اختبار","رسالة اختبار"),true,"A persisted notification should report success");
+assert.equal(activityHarness.state.notifications.length,300,"Notifications must remain capped at 300 entries");
+assert.equal(activityHarness.state.notifications[0].read,false,"New notifications must be unread");
+const stableNotifications=activityHarness.state.notifications;
+activityHarness.persistResult=false;
+assert.equal(activityHarness.notify("تنبيه فاشل","لا يحفظ"),false,"A notification must report a failed persistence attempt");
+assert.equal(activityHarness.state.notifications,stableNotifications,"A failed notification write must restore the prior notification list");
+assert.ok(activityHarness.badgeRefreshes>=2,"Notification changes and rollbacks must refresh the unread badge");
+const activitySection=applicationJS.slice(applicationJS.indexOf("function renderOperations()"),applicationJS.indexOf("\nfunction openSettings()",applicationJS.indexOf("function renderOperations()")));
+if(!activitySection.includes("مسح سجل العمليات")||!activitySection.includes("state.operations=previous"))throw new Error("Clearing the activity log must preserve an audit record and roll back on write failure");
+const alertSection=applicationJS.slice(applicationJS.indexOf("function openAlerts()"),applicationJS.indexOf("\nfunction openModal(",applicationJS.indexOf("function openAlerts()")));
+for(const contract of ["notification.read=previous","state.notifications=previous","refreshBadge()","تعذر حفظ حالة التنبيه"])if(!alertSection.includes(contract))throw new Error("Alert persistence safety contract missing: "+contract);
+
 const automaticBackupFunction=applicationJS.slice(applicationJS.indexOf("function ensureAutomaticSafetySnapshot()"),applicationJS.indexOf("\nfunction logOperation(",applicationJS.indexOf("function ensureAutomaticSafetySnapshot()")));
 if(!automaticBackupFunction.includes("if(!persist())")||!automaticBackupFunction.includes("state.settings.lastAutoSnapshotAt=previousTimestamp")||!automaticBackupFunction.includes("return true;"))throw new Error("النسخ التلقائي يجب ألا يحدّث موعده عند فشل حفظ الحالة");
 const automaticBackupHarness={state:{settings:{backupFrequency:"يومي",lastAutoSnapshotAt:""}},automaticSnapshotLastError:"",safetySnapshot:()=>true,persist:()=>false,Date,console};
