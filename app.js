@@ -2418,6 +2418,7 @@ function renderStudentRecordsManagement() {
     if(sort==="created")return String(b.createdAt||"").localeCompare(String(a.createdAt||""));
     return String(a.fullName||"").localeCompare(String(b.fullName||""),"ar");
   });
+  const pageSize=60,pageCount=Math.max(1,Math.ceil(pupils.length/pageSize)),page=Math.min(pageCount,Math.max(1,Number(routeContext.page)||1)),pagePupils=pupils.slice((page-1)*pageSize,page*pageSize);
   const hiddenClassIds=new Set(hiddenClasses().map(cls=>cls.id));
   const hiddenPupilCount=(state.students||[]).filter(student=>hiddenClassIds.has(student.classId)).length;
   const incompleteCount=allPupils.filter(student=>!String(student.guardianName||"").trim()||!isValidIraqiMobile(student.phone)).length;
@@ -2444,8 +2445,8 @@ function renderStudentRecordsManagement() {
       <div class="field"><label for="student-record-class">تصفية حسب الصف</label><select id="student-record-class"><option value="all" ${selectedClass==="all"?"selected":""}>جميع الصفوف</option>${classes.map(cls=>`<option value="${cls.id}" ${selectedClass===cls.id?"selected":""}>${escapeHTML(classLabel(cls))}</option>`).join("")}</select></div>
       <div class="field"><label for="student-record-sort">ترتيب السجلات</label><select id="student-record-sort"><option value="alpha" ${sort==="alpha"?"selected":""}>أبجدياً</option><option value="modified" ${sort==="modified"?"selected":""}>آخر تعديل</option><option value="created" ${sort==="created"?"selected":""}>تاريخ الإضافة</option></select></div>
     </div>
-    <div class="student-records-list-heading"><h3>${escapeHTML(selectedClassLabel)}</h3><span>${pupils.length} تلميذ</span></div>
-    ${pupils.length?`<section class="student-records-list">${pupils.map(student=>{
+    <div class="student-records-list-heading"><h3>${escapeHTML(selectedClassLabel)}</h3><span>${pupils.length} تلميذ • الصفحة ${page} من ${pageCount}</span></div>
+    ${pupils.length?`<section class="student-records-list">${pagePupils.map(student=>{
       const cls=byId(state.classes,student.classId);
       const missing=!String(student.guardianName||"").trim()||!isValidIraqiMobile(student.phone);
       return `<article class="student-record-item">
@@ -2454,15 +2455,17 @@ function renderStudentRecordsManagement() {
         <span class="student-record-status ${missing?"needs-review":"complete"}">${missing?"يحتاج استكمالاً":"مكتمل"}</span>
         <div class="student-record-actions"><button class="btn small secondary" data-record-profile="${student.id}">الملف</button><button class="btn small primary" data-record-edit="${student.id}">تعديل البيانات</button></div>
       </article>`;
-    }).join("")}</section>`:emptyState("👦🏻",query?"لا توجد نتائج مطابقة":"لا توجد سجلات تلاميذ","أضف تلميذاً إلى أحد الصفوف الظاهرة أو غيّر خيارات البحث والتصفية.")}`;
+    }).join("")}</section>${pageCount>1?`<div class="toolbar" style="justify-content:center;align-items:center;margin-top:12px"><button id="student-record-prev" class="btn secondary" ${page<=1?"disabled":""}>السابق</button><span class="hint">عرض ${(page-1)*pageSize+1}–${Math.min(page*pageSize,pupils.length)} من ${pupils.length}</span><button id="student-record-next" class="btn secondary" ${page>=pageCount?"disabled":""}>التالي</button></div>`:""}`:emptyState("👦🏻",query?"لا توجد نتائج مطابقة":"لا توجد سجلات تلاميذ","أضف تلميذاً إلى أحد الصفوف الظاهرة أو غيّر خيارات البحث والتصفية.")}`;
   el("student-record-add").onclick=()=>openStudentForm(null,selectedClass==="all"?firstVisibleClass:selectedClass);
   el("student-record-classes").onclick=()=>navigate("classes");
   el("student-record-import").onclick=()=>navigate("importStudents",{classId:firstVisibleClass});
-  el("student-record-query").onkeydown=event=>{if(event.key==="Enter"){routeContext.query=event.currentTarget.value;renderStudentRecordsManagement();}};
-  el("student-record-class").onchange=event=>{routeContext.classId=event.target.value;renderStudentRecordsManagement();};
-  el("student-record-sort").onchange=event=>{routeContext.sort=event.target.value;renderStudentRecordsManagement();};
+  el("student-record-query").onkeydown=event=>{if(event.key==="Enter"){routeContext.query=event.currentTarget.value;routeContext.page=1;renderStudentRecordsManagement();}};
+  el("student-record-class").onchange=event=>{routeContext.classId=event.target.value;routeContext.page=1;renderStudentRecordsManagement();};
+  el("student-record-sort").onchange=event=>{routeContext.sort=event.target.value;routeContext.page=1;renderStudentRecordsManagement();};
   document.querySelectorAll("[data-record-profile]").forEach(button=>button.onclick=()=>navigate("studentProfile",{studentId:button.dataset.recordProfile}));
   document.querySelectorAll("[data-record-edit]").forEach(button=>button.onclick=()=>openStudentForm(byId(state.students,button.dataset.recordEdit),byId(state.students,button.dataset.recordEdit)?.classId||firstVisibleClass));
+  el("student-record-prev")?.addEventListener("click",()=>{routeContext.page=page-1;renderStudentRecordsManagement();});
+  el("student-record-next")?.addEventListener("click",()=>{routeContext.page=page+1;renderStudentRecordsManagement();});
 }
 
 function renderClasses() {
