@@ -698,6 +698,75 @@ assert.equal(importFlowHarness.state.students[0].id,"legacy-unbound","Legacy sch
 assert.ok(importFlowHarness.confirmations.some(message=>message.includes("نسخة قديمة")),"Legacy backup without ownerId must display the legacy ownership warning");
 assert.equal(legacyEvent.target.value,"","Legacy backup input must reset after restore");
 
+const resetImportHarness=()=>{
+  importFlowHarness.activeAccountId="account-A";
+  importFlowHarness.activeDbKey="db-account-A";
+  importFlowHarness.confirm=()=>true;
+  importFlowHarness.exportBackup=async()=>true;
+  importFlowHarness.requestSecret=async()=>"correct horse battery staple";
+  importFlowHarness.persist=()=>true;
+};
+const importStateSnapshot=()=>structuredClone(importFlowHarness.state);
+const runRejectedImport=async(file,expectedMessage)=>{
+  resetImportHarness();
+  const before=importStateSnapshot();
+  const event={target:{files:[file],value:"selected"}};
+  await importFlowHarness.importBackup(event);
+  assert.deepEqual(importFlowHarness.state,before,"A rejected or unreadable backup must preserve every current data field");
+  assert.equal(event.target.value,"","Rejected import must reset the file input");
+  if(expectedMessage)assert.match(importFlowHarness.lastToast,expectedMessage,"Rejected import must provide a useful error message");
+};
+const jsonFile=(payload,name="invalid.json")=>({size:typeof payload==="string"?payload.length:JSON.stringify(payload).length,name,text:async()=>typeof payload==="string"?payload:JSON.stringify(payload)});
+await runRejectedImport({size:50*1024*1024+1,name:"too-large.json",text:async()=>"{}"},/يتجاوز الحد المسموح/);
+await runRejectedImport(jsonFile("{broken-json"),/تعذرت الاستعادة/);
+await runRejectedImport(jsonFile({format:"moalem-json-backup",schemaVersion:99,state:flowPayload.state}),/إصدار النسخة غير مدعوم/);
+await runRejectedImport(jsonFile({format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:"!",iv:"!",data:"!"}),/تعذرت الاستعادة/);
+await runRejectedImport({size:20,name:"unreadable.json",text:async()=>{throw new Error("read-failed");}},/تعذرت الاستعادة/);
+
+// A valid AES-GCM envelope opened with the wrong password must never reach
+// confirmation, safety export, or the commit boundary.
+resetImportHarness();
+const salt=new Uint8Array(16).fill(7),iv=new Uint8Array(12).fill(9);
+const encryptionKey=await sandbox.backupKey("correct horse battery staple",salt);
+const cipher=new Uint8Array(await webcrypto.subtle.encrypt({name:"AES-GCM",iv},encryptionKey,new TextEncoder().encode(JSON.stringify(flowPayload))));
+const encryptedEnvelope={format:"moalem-encrypted-v1",algorithm:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:210000,salt:sandbox.bytesToBase64(salt),iv:sandbox.bytesToBase64(iv),data:sandbox.bytesToBase64(cipher)};
+const beforeWrongPassword=importStateSnapshot();
+let wrongPasswordConfirmations=0,wrongPasswordExports=0;
+importFlowHarness.confirm=()=>{wrongPasswordConfirmations++;return true;};
+importFlowHarness.exportBackup=async()=>{wrongPasswordExports++;return true;};
+importFlowHarness.requestSecret=async()=>"incorrect password";
+const wrongPasswordEvent={target:{files:[{size:JSON.stringify(encryptedEnvelope).length,name:"encrypted.json",text:async()=>JSON.stringify(encryptedEnvelope)}],value:"selected"}};
+await importFlowHarness.importBackup(wrongPasswordEvent);
+assert.deepEqual(importFlowHarness.state,beforeWrongPassword,"Wrong encrypted-backup password must leave current state unchanged");
+assert.equal(wrongPasswordConfirmations,0,"Wrong password must fail before restore confirmation");
+assert.equal(wrongPasswordExports,0,"Wrong password must fail before creating a safety export");
+assert.equal(wrongPasswordEvent.target.value,"","Wrong-password import must reset the file input");
+assert.match(importFlowHarness.lastToast,/تعذرت الاستعادة/,"Wrong password must produce a restore failure message");
+
+// If persistence fails after validation and the safety export, commit must
+// roll back the in-memory state and must not navigate to the restored app.
+resetImportHarness();
+const beforeFailedRestoreWrite=importStateSnapshot();
+importFlowHarness.persist=()=>false;
+const failedWriteEvent={target:{files:[{size:JSON.stringify(flowPayload).length,name:"write-failure.json",text:async()=>JSON.stringify(flowPayload)}],value:"selected"}};
+await importFlowHarness.importBackup(failedWriteEvent);
+assert.deepEqual(importFlowHarness.state,beforeFailedRestoreWrite,"A failed restore storage write must roll back the complete in-memory state");
+assert.equal(importFlowHarness.navigations,1,"A failed restore write must not navigate; only the earlier successful import may have navigated");
+assert.equal(failedWriteEvent.target.value,"","Failed restore write must reset the file input");
+assert.match(importFlowHarness.lastToast,/تعذرت كتابة النسخة المستعادة/,"A failed restore write must explain that the original data was retained");
+
+// Account changes while the password prompt is open must be caught before
+// decrypting or committing the backup into a different account.
+resetImportHarness();
+const beforePasswordRace=importStateSnapshot();
+importFlowHarness.requestSecret=async()=>{importFlowHarness.activeAccountId="account-B";importFlowHarness.activeDbKey="db-account-B";return "correct horse battery staple";};
+const passwordRaceEvent={target:{files:[{size:JSON.stringify(encryptedEnvelope).length,name:"password-race.json",text:async()=>JSON.stringify(encryptedEnvelope)}],value:"selected"}};
+await importFlowHarness.importBackup(passwordRaceEvent);
+assert.deepEqual(importFlowHarness.state,beforePasswordRace,"Account switch during password entry must not mutate the destination account");
+assert.match(importFlowHarness.lastToast,/تغير الحساب/,"Account switch during password entry must be reported");
+assert.equal(passwordRaceEvent.target.value,"","Password-race import must reset the file input");
+
+
 assert.ok(app.includes("ownerId: (typeof activeAccountId !== \"undefined\" && activeAccountId) ? String(activeAccountId) : null"),"New backup exports must include their owner account ID");
 assert.ok(app.includes("if(backupEnvelope.ownerId!==null && backupEnvelope.ownerId!==currentOwnerId)throw new Error(\"account-mismatch\")"),"Import must reject backups belonging to a different account");
 assert.ok(app.includes("هذه نسخة قديمة لا تحتوي على معرّف الحساب"),"Legacy unbound backups must require explicit user confirmation");
