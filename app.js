@@ -2551,7 +2551,7 @@ function normalizeIraqiPhone(value) {
   return digits;
 }
 function isValidIraqiMobile(value){return /^07[3-9][0-9]{8}$/.test(normalizeIraqiPhone(value));}
-function isValidStudentBirthDate(value){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return false;const date=new Date(String(value)+"T00:00:00");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
+function isValidStudentBirthDate(value){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return false;const date=new Date(String(value)+"T00:00:00Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
 function findStudentDuplicate(candidate,excludeId=""){
   const name=normalizeStudentName(candidate.fullName),phone=normalizeIraqiPhone(candidate.phone);
   return (state.students||[]).find(item=>item.id!==excludeId&&item.classId===candidate.classId&&((name&&normalizeStudentName(item.fullName)===name)||(phone&&normalizeIraqiPhone(item.phone)===phone)))||null;
@@ -2965,7 +2965,7 @@ function renderImportStudents() {
   const process=text=>{routeContext.importRows=parseStudentImport(text,classId);renderImportStudents();};
   el("parse-import").onclick=()=>process(el("import-text").value);el("import-file").onchange=e=>{const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>process(String(reader.result||""));reader.readAsText(file,"UTF-8");};
   el("native-spreadsheet").onclick=()=>window.Android.pickStudentSpreadsheet();
-  el("confirm-import")?.addEventListener("click",()=>{if(rows.some(r=>!r.valid||r.duplicate)){toast("الاستيراد متوقف: عالج جميع الأخطاء والتكرارات أولاً");return;}if(!rows.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString(),next=structuredClone(state);for(const row of rows)next.students.push({...row,id:uid("student"),classId,orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",createdAt:now,updatedAt:now});if(!commitStudentState(next,`استيراد تلاميذ: ${rows.length} إلى ${classLabel(cls)}`)){toast("تعذر حفظ الاستيراد؛ لم تتم إضافة أي تلميذ");return;}toast(`تمت إضافة ${rows.length} تلميذاً`);navigate("classes",{classId});});
+  el("confirm-import")?.addEventListener("click",()=>{if(rows.some(r=>!r.valid||r.duplicate)){toast("الاستيراد متوقف: عالج جميع الأخطاء والتكرارات أولاً");return;}if(!rows.length){toast("لا توجد أسماء صالحة للإضافة");return;}const now=new Date().toISOString(),next=structuredClone(state);for(const row of rows)next.students.push({id:uid("student"),classId,fullName:row.fullName,phone:row.phone,guardianName:row.guardianName,birthDate:row.birthDate,notes:row.notes,studentNumber:"",orphan:"غير محدد",fatherJob:"",fatherIlliterate:false,repeated:false,livesWithParents:"نعم",createdAt:now,updatedAt:now});if(!commitStudentState(next,`استيراد تلاميذ: ${rows.length} إلى ${classLabel(cls)}`)){toast("تعذر حفظ الاستيراد؛ لم تتم إضافة أي تلميذ");return;}toast(`تمت إضافة ${rows.length} تلميذاً`);navigate("classes",{classId});});
 }
 
 window.__spreadsheetImportResult=(encoded,error)=>{if(error){toast(error);return;}try{routeContext.importRows=parseStudentImport(new TextDecoder().decode(base64ToBytes(encoded)),routeContext.classId);renderImportStudents();}catch{toast("تعذر تحليل الملف");}};
