@@ -340,7 +340,7 @@ if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applica
 const extractActivityFunction=(source,marker)=>{const start=source.indexOf(marker);const end=source.indexOf("\n}\n",start);if(start<0||end<0)throw new Error("Activity function missing: "+marker);return source.slice(start,end+2);};
 const activityHarness={
   state:{operations:Array.from({length:1500},(_,i)=>({id:"op-"+i})),notifications:Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}))},
-  persistResult:true,persist(){return activityHarness.persistResult;},uid:prefix=>prefix+"_new",
+  persistResult:true,persist(){if(!activityHarness.persistResult)return false;activityHarness.durableActivityState=JSON.stringify(activityHarness.state);return true;},localStorage:{getItem:()=>activityHarness.durableActivityState||null},activeDbKey:"activity-test",durableActivityState:"",uid:prefix=>prefix+"_new",
   refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},badgeRefreshes:0,Date
 };
 vm.createContext(activityHarness);
@@ -372,6 +372,7 @@ assert.equal(activityHarness.sanitizeAuditText("اتصل user@example.com أو 0
 assert.equal(activityHarness.sanitizeAuditText("x".repeat(300)).length,240,"Audit details must have a bounded length");
 activityHarness.state.operations=Array.from({length:1500},(_,i)=>({id:"op-"+i}));
 activityHarness.state.notifications=Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}));
+activityHarness.durableActivityState=JSON.stringify(activityHarness.state);
 vm.runInContext(extractActivityFunction(applicationJS,"function notify("),activityHarness);
 assert.equal(activityHarness.logOperation("اختبار","تفاصيل"),true,"A persisted activity entry should report success");
 assert.equal(activityHarness.state.operations.length,1500,"The activity log must remain capped at 1500 entries");
@@ -379,7 +380,7 @@ assert.equal(activityHarness.state.operations[0].action,"اختبار","The newe
 const stableOperations=activityHarness.state.operations;
 activityHarness.persistResult=false;
 assert.equal(activityHarness.logOperation("فشل","لا يحفظ"),false,"An activity entry must report a failed persistence attempt");
-assert.equal(activityHarness.state.operations,stableOperations,"A failed activity write must restore the prior log array");
+assert.equal(JSON.stringify(activityHarness.state.operations),JSON.stringify(stableOperations),"A failed activity write must restore the prior durable log contents");
 activityHarness.persistResult=true;
 activityHarness.state={operations:[],notifications:[]};
 activityHarness.persistResult=true;
