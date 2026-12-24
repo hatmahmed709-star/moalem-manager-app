@@ -587,6 +587,53 @@ try {
       !longIndividualState.hasFirstBehavior || !longIndividualState.hasLastBehavior) {
     throw new Error("الملف الفردي الطويل فقد سجلات تاريخية: " + JSON.stringify(longIndividualState));
   }
+  const individualExportIntegration = await reportAppPage.evaluate(async () => {
+    const captured = [];
+    const student = state.students.find(item => item.id === "print-student");
+    const content = unifiedIndividualPrint(student);
+    window.Android = {
+      saveDocumentFile: (filename, mimeType, base64) => {
+        captured.push({ filename, type: mimeType, base64 });
+        Promise.resolve().then(() => window.__documentSaveResult(true));
+      }
+    };
+    try {
+      for (const format of ["xlsx", "docx", "png", "jpeg"]) {
+        await exportUnifiedReport(format, "individual", content, "الملف الفردي الطويل");
+      }
+      return captured;
+    } finally {
+      delete window.Android;
+      delete window.__documentSaveResult;
+    }
+  });
+  if (individualExportIntegration.length !== 4) throw new Error("لم تُنشأ كل صيغ التصدير للملف الفردي الطويل");
+  const individualExportTypes = [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/png",
+    "image/jpeg"
+  ];
+  for (let index = 0; index < individualExportIntegration.length; index++) {
+    const artifact = individualExportIntegration[index];
+    const bytes = Buffer.from(artifact.base64, "base64");
+    if (artifact.type !== individualExportTypes[index] || bytes.length < 500) throw new Error("صيغة أو حجم تصدير الملف الفردي غير صحيح: " + artifact.filename);
+    if (index < 2) {
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4B ||
+          !bytes.includes(Buffer.from("HistoricalGrade-70")) ||
+          !bytes.includes(Buffer.from("HistoricalBehavior-70"))) {
+        throw new Error("فقد ملف التصدير الفردي آخر سجل درجات أو سلوك: " + artifact.filename);
+      }
+    } else if (index === 2) {
+      if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
+          bytes.readUInt32BE(16) < 1600 || bytes.readUInt32BE(20) < 3000 || bytes.readUInt32BE(20) > 32767) {
+        throw new Error("صورة PNG للملف الفردي الطويل لا تحتوي أبعاداً مناسبة");
+      }
+    } else if (bytes[0] !== 0xFF || bytes[1] !== 0xD8 || bytes[2] !== 0xFF) {
+      throw new Error("صورة JPEG للملف الفردي غير صالحة");
+    }
+  }
+
   const longIndividualPdf = await longIndividualPopup.pdf({format:"A4", printBackground:true, preferCSSPageSize:true});
   fs.writeFileSync("artifacts/individual-long-history.pdf", longIndividualPdf);
   const longIndividualDoc = await getDocument({data:new Uint8Array(longIndividualPdf)}).promise;
