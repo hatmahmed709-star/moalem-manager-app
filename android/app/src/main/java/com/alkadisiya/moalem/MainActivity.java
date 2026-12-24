@@ -92,6 +92,7 @@ public class MainActivity extends FragmentActivity {
     private String pendingDocumentMimeType;
     private volatile String pendingOAuthCallback;
     private static final String GOOGLE_DIAGNOSTICS_PREFS = "moalem_google_auth_diagnostics";
+    private volatile long googleAuthStartedAtMs = 0L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -248,6 +249,8 @@ public class MainActivity extends FragmentActivity {
         try {
             StringBuilder entry = new StringBuilder();
             entry.append(new java.util.Date()).append(" | ").append(stage);
+            long elapsedMs = googleAuthStartedAtMs > 0L ? System.currentTimeMillis() - googleAuthStartedAtMs : -1L;
+            if (elapsedMs >= 0L) entry.append(" | elapsed=").append(elapsedMs).append("ms");
             if (detail != null && !detail.trim().isEmpty()) entry.append(" | ").append(detail);
             if (error != null) {
                 entry.append(" | ").append(error.getClass().getName());
@@ -269,6 +272,7 @@ public class MainActivity extends FragmentActivity {
 
     private void beginNativeGoogleSignIn() {
         try {
+            googleAuthStartedAtMs = System.currentTimeMillis();
             recordGoogleAuthDiagnostic("START", "Google sign-in requested", null);
             Log.i(GOOGLE_AUTH_TAG, "Google sign-in requested");
             CredentialManager manager = CredentialManager.create(getApplicationContext());
