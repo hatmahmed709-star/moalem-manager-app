@@ -569,7 +569,7 @@ assert.equal(disabledSnapshotCalls,0,"Disabled automatic snapshots must skip sna
 const importedCommitHarness={
   activeAccountId:"account-A",activeDbKey:"db-account-A",
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before-import",fullName:"قبل الاستيراد"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"preserve-token"}},
-  mergeRestoredState:sandbox.mergeRestoredState,structuredClone,uid:p=>p+"_import_test",
+  mergeRestoredState:sandbox.mergeRestoredState,structuredClone,uid:p=>p+"_import_test",sanitizeAuditText:value=>String(value||"").slice(0,240),
   persist:()=>false,syncNativeBellSchedule(){},toast(){},console
 };
 vm.createContext(importedCommitHarness);
