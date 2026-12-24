@@ -76,11 +76,11 @@ vm.createContext(migrationContext);
 vm.runInContext(source,migrationContext,{filename:"subject-management-migration.js"});
 migrationContext.ensureSubjectRegistry();
 const activeNames=migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort();
-assert.deepEqual(activeNames,["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort(),"يجب أن يقتصر سجل المواد الافتراضي النشط على مادتي المعلم المعتمدتين");
+assert.equal(JSON.stringify(activeNames),JSON.stringify(["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort()),"يجب أن يقتصر سجل المواد الافتراضي النشط على مادتي المعلم المعتمدتين");
 assert.equal(migrationContext.state.subjects.find(item=>item.id==="subject_arabic_reading_g1").active,true,"يجب استعادة مادة القراءة الجديدة دون تغيير معرفها");
 assert.equal(migrationContext.state.subjects.find(item=>item.id==="subject_arabic_reading_g1").aliases.includes("اللغة العربية (القراءة الجديدة)"),true,"يجب حفظ الاسم التاريخي كاسم بديل");
 assert.equal(migrationContext.state.subjects.find(item=>item.id==="subject_science").active,false,"يجب أرشفة سجل العلوم القديم");
-assert.deepEqual(migrationContext.state.subjects.find(item=>item.id==="subject_science").gradeIds,[3],"يجب فصل الصف الرابع عن سجل العلوم التاريخي دون حذف ارتباط الصف الثالث");
+assert.equal(JSON.stringify(migrationContext.state.subjects.find(item=>item.id==="subject_science").gradeIds),JSON.stringify([3]),"يجب فصل الصف الرابع عن سجل العلوم التاريخي دون حذف ارتباط الصف الثالث");
 assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_4").subject,"علوم الرابع الابتدائي","يجب ربط مفتاح كتاب العلوم الرابع بالمادة الجديدة الصحيحة");
 assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_4").active,true,"يجب تفعيل مرجع العلوم للصف الرابع");
 assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_3").active,false,"يجب إبقاء مرجع العلوم الثالث التاريخي غير نشط");
@@ -101,7 +101,7 @@ migrationContext.state={
   aiPlans:[],plans:[],questionBank:[],assessments:[],educationalAids:[],announcements:[]
 };
 migrationContext.ensureSubjectRegistry();
-assert.deepEqual(migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort(),["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort(),"يجب إعداد المادتين المعتمدتين تلقائياً للحساب الجديد");
+assert.equal(JSON.stringify(migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort()),JSON.stringify(["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort()),"يجب إعداد المادتين المعتمدتين تلقائياً للحساب الجديد");
 
 
 console.log("نجحت اختبارات إدارة المواد: أرشيف المنهج، إسنادات الصفوف، تعارض توزيع الحصص، تعارض الواجبات، الأسماء المكررة، ومنع الحذف المرتبط.");
