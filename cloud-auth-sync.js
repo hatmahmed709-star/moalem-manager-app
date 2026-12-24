@@ -535,6 +535,7 @@
   async function syncNow() {
     if (syncing) return waitForCurrentSync();
     let session = null;
+    let requestUserId = null;
     try { session = await currentSession(); }
     catch (error) {
       emitStatus({ state: "تعذر التحقق من الحساب", pending: true, lastError: error.message || "تعذر قراءة جلسة الحساب." });
@@ -544,10 +545,8 @@
       emitStatus({ state: "بانتظار تسجيل الدخول", pending: false });
       return getStatus();
     }
-    if (!activeUserId || activeUserId !== session.user.id) {
-      emitStatus({ state: "جارٍ تهيئة بيانات الحساب", pending: false });
-      return getStatus();
-    }
+    requestUserId = String(session.user.id);
+    if (!activeUserId || activeUserId !== requestUserId) return getStatus();
     if (navigator.onLine === false) {
       emitStatus({ state: "محفوظ محلياً — بانتظار الإنترنت", pending: true });
       return getStatus();
@@ -659,11 +658,13 @@
       return getStatus();
     } catch (error) {
       const message = error && error.message ? error.message : "تعذر إكمال المزامنة.";
-      emitStatus({
-        state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تعذرت المزامنة",
-        pending: true,
-        lastError: message
-      });
+      if (!requestUserId || activeUserId === requestUserId) {
+        emitStatus({
+          state: navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "تعذرت المزامنة",
+          pending: true,
+          lastError: message
+        });
+      }
       return getStatus();
     } finally {
       syncing = false;
