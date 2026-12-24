@@ -15,6 +15,7 @@ cp "$project_dir/curriculum/arabic-grade-1-letter-lessons.json" "$asset_dir/curr
 cp "$project_dir/subject-management.js" "$asset_dir/subject-management.js"
 cp "$project_dir/cloud-auth-sync.js" "$asset_dir/cloud-auth-sync.js"
 cp "$project_dir/report-export.js" "$asset_dir/report-export.js"
+cp "$project_dir/report-formats.js" "$asset_dir/report-formats.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/dist/umd/supabase.js" "$asset_dir/vendor/supabase.js"
 cp "$project_dir/node_modules/@supabase/supabase-js/LICENSE" "$asset_dir/vendor/SUPABASE-LICENSE.txt"
 mkdir -p "$asset_dir/vendor/tesseract" "$asset_dir/vendor/tesseract-core" "$asset_dir/vendor/tessdata"
