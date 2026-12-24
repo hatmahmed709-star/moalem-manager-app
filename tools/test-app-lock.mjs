@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+const java = await readFile(new URL("../android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java", import.meta.url), "utf8");
+const manifest = await readFile(new URL("../android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+const methods = ["isAppLockEnabled","hasAppLockPin","setAppLockEnabled","saveAppLockPin","verifyAppLockPin","getAppLockPinLockoutSeconds"];
+for (const method of methods) {
+  assert.ok(app.includes('"'+method+'"'), "JS bridge guard requires "+method);
+  assert.match(java, new RegExp('public (?:boolean|int) '+method+'\\('), "Android bridge exposes "+method);
+}
+assert.match(java, /saved\.matches\("\[0-9\]\{6\}"\)/, "PIN presence validates decrypted six-digit content");
+assert.match(java, /biometricPinRecoveryUntilMs = System\.currentTimeMillis\(\) \+ 120_000L/, "recovery authorization expires after two minutes");
+assert.match(java, /isAppLockEnabled\(\) && !hasAppLockPin\(\).*biometricPinRecoveryUntilMs/, "damaged PIN reset requires recent biometric verification");
+assert.match(java, /MessageDigest\.isEqual/, "PIN comparison remains constant-time");
+assert.match(java, /app_lock_pin_lockout_until/, "PIN lockout persists in private preferences");
+assert.match(java, /AES\/GCM\/NoPadding/, "PIN secrets remain encrypted with AES-GCM");
+assert.match(manifest, /android:allowBackup="false"/, "Android automatic backup remains disabled");
+assert.match(app, /\.every\(method => typeof bridge\[method\] === "function"\)/, "JS verifies all required bridge methods");
+console.log("App-lock security contract tests passed.");
