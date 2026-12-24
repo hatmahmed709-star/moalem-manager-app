@@ -389,11 +389,19 @@ function commitAuditedMutation(mutator, action, details = "") {
 }
 
 function notify(title, message, kind = "info") {
-  const previous=state.notifications;
-  const next=Array.isArray(previous)?previous.slice():[];
-  next.unshift({id:uid("nt"),at:new Date().toISOString(),title:String(title||""),message:String(message||""),kind:String(kind||"info"),read:false});
-  state.notifications=next.slice(0,300);
-  if(!persist()){state.notifications=previous;refreshBadge();return false;}
+  const normalizedTitle=String(title||"").trim(),normalizedMessage=String(message||"").trim(),normalizedKind=String(kind||"info");
+  const previous=Array.isArray(state.notifications)?state.notifications:[];
+  const now=Date.now(),dedupeWindowMs=10*60*1000;
+  const duplicate=previous.find(item=>item.title===normalizedTitle&&item.message===normalizedMessage&&item.kind===normalizedKind&&now-(Date.parse(item.at)||0)>=0&&now-(Date.parse(item.at)||0)<dedupeWindowMs);
+  if(duplicate)return true;
+  const previousState=state;
+  try{
+    state=structuredClone(previousState);
+    const next=Array.isArray(state.notifications)?state.notifications.slice():[];
+    next.unshift({id:uid("nt"),at:new Date(now).toISOString(),title:normalizedTitle,message:normalizedMessage,kind:normalizedKind,read:false});
+    state.notifications=next.slice(0,300);
+    if(!persist())throw new Error("notification-persistence-failed");
+  }catch(error){state=previousState;refreshBadge();return false;}
   refreshBadge();
   return true;
 }
@@ -844,7 +852,15 @@ function ensureDailyAttendanceReminder() {
   if(!incomplete.length)return;
   const marker=`attendance:${date}`;
   if(!state.notifications.some(n=>n.marker===marker)){
-    state.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title:"تسجيل الحضور اليومي",message:`توجد ${incomplete.length} صفوف لم يكتمل تسجيل حضورها اليوم.`,kind:"warning",read:false});persist();
+    const previousState=state;
+    try{
+      state=structuredClone(previousState);
+      state.notifications=Array.isArray(state.notifications)?state.notifications:[];
+      state.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title:"تسجيل الحضور اليومي",message:`توجد ${incomplete.length} صفوف لم يكتمل تسجيل حضورها اليوم.`,kind:"warning",read:false});
+      state.notifications=state.notifications.slice(0,300);
+      if(!persist())throw new Error("attendance-reminder-persistence-failed");
+      refreshBadge();
+    }catch(error){state=previousState;refreshBadge();console.warn("Daily attendance reminder was not saved.",error);}
   }
 }
 
