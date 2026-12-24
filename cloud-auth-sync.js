@@ -230,11 +230,17 @@
   }
 
   function logNativeGoogleStage(detail) {
+    const message = String(detail || "");
     try {
       if (window.Android && typeof window.Android.logGoogleAuthDiagnostic === "function") {
-        window.Android.logGoogleAuthDiagnostic(String(detail || ""));
+        window.Android.logGoogleAuthDiagnostic(message);
       }
     } catch (_) {}
+    if (message.includes("Supabase ID-token exchange started")) {
+      window.dispatchEvent(new CustomEvent("moalem-google-auth-progress", {
+        detail: { message: "تم استلام الحساب، جارٍ تأكيده مع الخادم..." }
+      }));
+    }
   }
 
   async function handleNativeGoogleToken(idToken) {
