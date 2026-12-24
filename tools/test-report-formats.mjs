@@ -10,8 +10,8 @@ const rows = [["ت", "اسم التلميذ", "التقدير", "الملاحظ�
 for (let i = 1; i <= 40; i++) rows.push([i, "التلميذ " + i + " — أحمد محمد علي", i % 10, "متابعة القراءة والنشاط"]);
 const blob = buildXlsx([
   { name: "سجل التلاميذ", rows },
-  { name: "سجل الدرجات", rows.slice(0, 12) },
-  { name: "سجل التلاميذ", rows.slice(0, 3) }
+  { name: "سجل الدرجات", rows: rows.slice(0, 12) },
+  { name: "سجل التلاميذ", rows: rows.slice(0, 3) }
 ]);
 assert.equal(blob.type, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 const bytes = new Uint8Array(await blob.arrayBuffer());
