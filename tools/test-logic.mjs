@@ -304,12 +304,13 @@ const safetyRestoreCheck=vm.runInContext(`(()=>{
   localStorage={getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,value)};
   activeSafetyKey="safety-test";
   state={...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة الحالية",telegramBotToken:"current-secret"},students:[{id:"current-pupil",fullName:"التلميذ الحالي"}]};
-  const snapshot={id:"snapshot-valid",reason:"نسخة اختبار",data:{...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة المستعادة",telegramBotToken:"backup-secret"},students:[{id:"restored-pupil",fullName:"التلميذ المستعاد"}]}};
+  const snapshot={id:"snapshot-valid",schemaVersion:1,ownerId:null,reason:"نسخة اختبار",at:"2026-12-24T10:00:00.000Z",data:{...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"الحالة المستعادة",telegramBotToken:"backup-secret"},students:[{id:"restored-pupil",fullName:"التلميذ المستعاد"}]}};
+  memory.set("safety-test",JSON.stringify([snapshot]));
   let persisted=0,logged=0,synced=0;
   persist=()=>{persisted++;return true;};logOperation=()=>{logged++;};syncNativeBellSchedule=()=>{synced++;};toast=()=>{};
   const restored=restoreSafetySnapshot(snapshot);
   const saved=JSON.parse(memory.get("safety-test")||"[]");
-  const good=restored&&state.students[0]?.id==="restored-pupil"&&state.settings.schoolName==="الحالة المستعادة"&&state.settings.telegramBotToken==="current-secret"&&saved.length===1&&saved[0].data.students[0].id==="current-pupil"&&persisted===1&&logged===0&&synced===1;
+  const good=restored&&state.students[0]?.id==="restored-pupil"&&state.settings.schoolName==="الحالة المستعادة"&&state.settings.telegramBotToken==="current-secret"&&saved.length===2&&saved[0].data.students[0].id==="current-pupil"&&persisted===1&&logged===0&&synced===1;
   const stableState=state,stableWrites=persisted;
   const invalid=restoreSafetySnapshot({...snapshot,data:{...snapshot.data,students:{}}});
   const invalidRejected=!invalid&&state===stableState&&persisted===stableWrites;
