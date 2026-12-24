@@ -82,7 +82,7 @@ const generatorSandbox={
  curriculumSubjectOptions:()=>[{key:activeArabic,subjectId:"subject_arabic_reading_g1",grade:1},{key:activeScience,subjectId:"subject_science_g4",grade:4}],
  TOPICS:{[activeArabic]:readingTopics,[activeScience]:["دورة حياة النبات","دورة حياة الحيوان"]},
  rand:()=>()=>0.5,uid:()=> "question-id",
- readingQuestion:(topic,i)=>{readingCalls++;return {text:"سؤال قراءة",answer:"وفق الكتاب",topicIndex:i};},
+ readingQuestion:(topic,i)=>{readingCalls++;return {text:"سؤال قراءة",answer:"وفق الكتاب",topicIndex:i,requiresTeacherReview:true};},
  scienceQuestion:(topic,i)=>{scienceCalls++;return {text:"سؤال علوم",answer:"وفق الدرس",topicIndex:i};},
  genericSubjectQuestion:()=>({text:"عام",answer:"عام"})
 };
