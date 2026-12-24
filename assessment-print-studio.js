@@ -156,7 +156,7 @@
   }
   function generateQuestions(subject,topic,count,difficulty,seed){
     const meta=subjectMeta(subject);
-    if(!curriculumSubjectOptions().some(item=>item.key===subject)||meta.active===false)throw new Error("لا يمكن توليد أسئلة لمادة غير نشطة");
+    if(!curriculumSubjectOptions().some(item=>item.subjectId===meta.subjectId&&item.grade===meta.grade)||meta.active===false)throw new Error("لا يمكن توليد أسئلة لمادة غير نشطة");
     const allowedTopics=TOPICS[subject]||["المفهوم الرئيس","المعلومات والمفردات","الفهم والتفسير","التطبيق والمراجعة"];
     if(!allowedTopics.includes(topic))throw new Error("الموضوع لا ينتمي إلى المادة والصف المحددين");
     count=Number(count);
