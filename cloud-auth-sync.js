@@ -579,6 +579,11 @@
     if (resetAttempt) syncRetryAttempt = 0;
   }
 
+  function clearSyncDebounce() {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = null;
+  }
+
   function scheduleSyncRetry(userId) {
     if (!userId || activeUserId !== userId || navigator.onLine === false || syncRetryTimer) return;
     const delays = [5000, 15000, 30000, 60000];
@@ -747,8 +752,7 @@
     const nextUserId = userId ? String(userId) : null;
     if (activeUserId !== nextUserId) {
       clearSyncRetry(true);
-      if (syncTimer) clearTimeout(syncTimer);
-      syncTimer = null;
+      clearSyncDebounce();
       if (activeUserId && syncing) syncRequested = true;
       activeUserId = nextUserId;
       const meta = nextUserId ? getMeta(nextUserId) : null;
