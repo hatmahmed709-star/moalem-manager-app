@@ -21,7 +21,7 @@ const sandbox={
 vm.createContext(sandbox);
 for(const name of ["STUDENT_LINKED_ARRAYS","STUDENT_LINKED_MAPS"]){const declaration=app.match(new RegExp("const "+name+"=[^;]+;"));assert.ok(declaration,"Missing linked collection declaration: "+name);vm.runInContext(declaration[0].replace(/^const /,"var "),sandbox);}
 for(const marker of [
-  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function isAllowedStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
+  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function isAllowedStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function sanitizeAuditText(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
 ])vm.runInContext(extract(app,marker),sandbox);
 
 assert.equal(sandbox.normalizeStudentName("  أَكْرَمـ   حاتم  "),"اكرم حاتم");
