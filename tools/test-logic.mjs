@@ -392,6 +392,7 @@ firstRunAuditHarness.state.settings.schoolName="تغيير غير محفوظ";
 assert.equal(firstRunAuditHarness.logOperation("تعديل","اختبار"),false,"First-run failed audit writes must report failure");
 assert.equal(firstRunAuditHarness.state.settings.schoolName,"الافتراضية","When no durable local record exists, failed legacy writes must roll back to the initialized per-account state");
 activityHarness.persistResult=true;
+activityHarness.auditWriteFailurePending=false;
 activityHarness.state={operations:[],notifications:[]};
 activityHarness.persistResult=true;
 activityHarness.persistCalls=0;
