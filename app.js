@@ -1066,41 +1066,62 @@ function openCurriculumDatabase() {
   });
 }
 
-async function putCurriculumFile(id,file) {
-  const db=await openCurriculumDatabase();
-  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readwrite");tx.objectStore("pdfs").put(file,id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+function curriculumStorageKey(id, ownerId = activeAccountId) {
+  const owner = String(ownerId || "").trim();
+  return owner ? owner + "|" + String(id) : String(id);
 }
 
-async function getCurriculumFile(id) {
-  const db=await openCurriculumDatabase();
-  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readonly"),request=tx.objectStore("pdfs").get(id);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();});
+function canReadLegacyCurriculumFile(ownerId = activeAccountId) {
+  return !!ownerId && localStorage.getItem(LEGACY_OWNER_KEY) === String(ownerId);
 }
 
-async function removeCurriculumFile(id) {
+async function putCurriculumFile(id,file,ownerId=activeAccountId) {
+  const db=await openCurriculumDatabase(),key=curriculumStorageKey(id,ownerId);
+  return new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readwrite");tx.objectStore("pdfs").put(file,key);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
+}
+
+async function getCurriculumFile(id,ownerId=activeAccountId) {
+  const db=await openCurriculumDatabase(),key=curriculumStorageKey(id,ownerId);
+  const scoped=await new Promise((resolve,reject)=>{const tx=db.transaction("pdfs","readonly"),request=tx.objectStore("pdfs").get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();});
+  if(scoped||!canReadLegacyCurriculumFile(ownerId))return scoped;
+  const legacyDb=await openCurriculumDatabase();
+  const legacy=await new Promise((resolve,reject)=>{const tx=legacyDb.transaction("pdfs","readonly"),request=tx.objectStore("pdfs").get(String(id));request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>legacyDb.close();});
+  if(legacy)await putCurriculumFile(id,legacy,ownerId);
+  return legacy;
+}
+
+async function removeCurriculumFile(id,ownerId=activeAccountId) {
   const db=await openCurriculumDatabase();
+  const storageIds=[curriculumStorageKey(id,ownerId)];
+  if(canReadLegacyCurriculumFile(ownerId))storageIds.push(String(id));
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(["pdfs","pageText"],"readwrite");
-    tx.objectStore("pdfs").delete(id);
-    const pageText=tx.objectStore("pageText"),prefix=`${id}|`,range=IDBKeyRange.bound(prefix,prefix+"\uffff");
-    const cursor=pageText.openKeyCursor(range);
-    cursor.onsuccess=()=>{const current=cursor.result;if(!current)return;pageText.delete(current.primaryKey);current.continue();};
-    cursor.onerror=()=>{try{tx.abort();}catch{}};
+    const pageText=tx.objectStore("pageText");
+    storageIds.forEach(storageId=>{
+      tx.objectStore("pdfs").delete(storageId);
+      const prefix=`${storageId}|`,range=IDBKeyRange.bound(prefix,prefix+"\\uffff");
+      const cursor=pageText.openKeyCursor(range);
+      cursor.onsuccess=()=>{const current=cursor.result;if(!current)return;pageText.delete(current.primaryKey);current.continue();};
+      cursor.onerror=()=>{try{tx.abort();}catch{}};
+    });
     tx.oncomplete=()=>{db.close();resolve();};
     tx.onerror=()=>{db.close();reject(tx.error||new Error("تعذر حذف بيانات الكتاب المفهرسة"));};
     tx.onabort=()=>{db.close();reject(tx.error||new Error("أُلغيت عملية حذف بيانات الكتاب"));};
   });
 }
 
-async function putCurriculumPageText(documentId,page,value) {
-  const db=await openCurriculumDatabase(),key=`${documentId}|${page}`;
+async function putCurriculumPageText(documentId,page,value,ownerId=activeAccountId) {
+  const db=await openCurriculumDatabase(),key=curriculumStorageKey(documentId,ownerId)+`|${page}`;
   return new Promise((resolve,reject)=>{const tx=db.transaction("pageText","readwrite");tx.objectStore("pageText").put(value,key);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});
 }
 
-async function getCurriculumPageText(documentId,page) {
-  const db=await openCurriculumDatabase(),key=`${documentId}|${page}`;
-  return new Promise((resolve,reject)=>{const tx=db.transaction("pageText","readonly"),request=tx.objectStore("pageText").get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();});
+async function getCurriculumPageText(documentId,page,ownerId=activeAccountId) {
+  const db=await openCurriculumDatabase(),key=curriculumStorageKey(documentId,ownerId)+`|${page}`;
+  const scoped=await new Promise((resolve,reject)=>{const tx=db.transaction("pageText","readonly"),request=tx.objectStore("pageText").get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>db.close();});
+  if(scoped||!canReadLegacyCurriculumFile(ownerId))return scoped;
+  const legacyDb=await openCurriculumDatabase(),legacyKey=`${documentId}|${page}`;
+  return new Promise((resolve,reject)=>{const tx=legacyDb.transaction("pageText","readonly"),request=tx.objectStore("pageText").get(legacyKey);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.oncomplete=()=>legacyDb.close();});
 }
-
 function chunkEducationalText(value,maxLength=1800,overlap=180) {
   const text=String(value||"").replace(/\s+/g," ").trim();if(!text)return [];
   const chunks=[];let start=0;
