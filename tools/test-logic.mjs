@@ -486,7 +486,7 @@ const mathQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuesti
 if(mathQuestions.length!==4||mathQuestions.some(q=>q.grade!==1||q.type!=="جمع"))throw new Error("توليد أسئلة رياضيات الأول");
 const scienceQuestions=vm.runInContext('window.AssessmentPrintStudio.generateQuestions("SCIENCE_GRADE_3","دورة حياة النبات",3,"متوسط",123)',context);
 if(scienceQuestions.length!==3||scienceQuestions.some(q=>q.grade!==3))throw new Error("توليد أسئلة علوم الثالث");
-if(!assessmentPrintStudioJS.includes('escapeHTML(s.fullName)')||!assessmentPrintStudioJS.includes("prepareAssessmentGradeCommit")||!assessmentPrintStudioJS.includes("rawScore/maxScore")||!assessmentPrintStudioJS.includes("assessmentId:a.id")||!assessmentPrintStudioJS.includes("if(!persist()){state.grades=previousGrades"))throw new Error("ربط اسم التلميذ أو ترحيل درجة الاختبار ذرياً إلى سجل الدرجات من 10");
+if(!assessmentPrintStudioJS.includes('escapeHTML(s.fullName)')||!assessmentPrintStudioJS.includes("prepareAssessmentGradeCommit")||!assessmentPrintStudioJS.includes("rawScore/maxScore")||!assessmentPrintStudioJS.includes("assessmentId:assessment.id")||!assessmentPrintStudioJS.includes("if(!persist()){state.grades=previousGrades"))throw new Error("ربط اسم التلميذ أو ترحيل درجة الاختبار ذرياً إلى سجل الدرجات من 10");
 
 
 const result=vm.runInContext(`(()=>{
