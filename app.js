@@ -350,10 +350,21 @@ function ensureAutomaticSafetySnapshot() {
   return true;
 }
 
+function sanitizeAuditText(value) {
+  let text=String(value??"");
+  // Audit entries are metadata, never a place for credentials or contact details.
+  text=text.replace(/https?:\/\/[^\s"'<>]+/gi,"[رابط محجوب]");
+  text=text.replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi,"Bearer [محجوب]");
+  text=text.replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\s*[:=]\s*[^\s,;]+/gi,"$1=[محجوب]");
+  text=text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[بريد محجوب]");
+  text=text.replace(/(?:\+?964|0)?7[0-9٠-٩]{9,10}/g,"[رقم هاتف محجوب]");
+  return text.slice(0,240);
+}
+
 function logOperation(action, details = "") {
   const previous=state.operations;
   const next=Array.isArray(previous)?previous.slice():[];
-  next.unshift({id:uid("op"),at:new Date().toISOString(),action:String(action||""),details:String(details||"")});
+  next.unshift({id:uid("op"),at:new Date().toISOString(),action:sanitizeAuditText(action),details:sanitizeAuditText(details)});
   state.operations=next.slice(0,1500);
   if(!persist()){state.operations=previous;return false;}
   return true;
