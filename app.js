@@ -3662,7 +3662,7 @@ function restoreSafetySnapshot(snapshot) {
     if(!safetySnapshot("نسخة تلقائية قبل استعادة نقطة أمان")){toast("تعذّر حفظ الحالة الحالية؛ أُلغيت الاستعادة لحماية البيانات");return false;}
     const next=mergeRestoredState(validated,previousState);
     next.operations=Array.isArray(next.operations)?next.operations:[];
-    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نقطة أمان داخلية",details:String(stored.reason||"نسخة داخلية")});
+    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نقطة أمان داخلية",details:sanitizeAuditText(String(stored.reason||"نسخة داخلية"))});
     next.operations=next.operations.slice(0,1500);
     if(activeDbKey!==restoreDbKey||activeSafetyKey!==restoreSafetyKey||String(activeAccountId??"")!==String(restoreAccountId??""))throw new Error("snapshot-account-context-changed");
     state=next;
@@ -4073,7 +4073,7 @@ function commitImportedBackup(imported,fileName,recoveryMode=false,expectedConte
   try {
     const next=mergeRestoredState(imported,previousState);
     next.operations=Array.isArray(next.operations)?next.operations:[];
-    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نسخة احتياطية",details:String(fileName||"ملف نسخة احتياطية")});
+    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نسخة احتياطية",details:sanitizeAuditText(String(fileName||"ملف نسخة احتياطية"))});
     next.operations=next.operations.slice(0,1500);
     state=next;
     if(!persist({allowRecovery:recoveryMode})){state=previousState;return false;}
