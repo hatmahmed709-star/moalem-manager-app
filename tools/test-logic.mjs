@@ -615,3 +615,26 @@ const globalBindingEnd=applicationJS.indexOf("function navigate(",globalBindingS
 const globalBindings=applicationJS.slice(globalBindingStart,globalBindingEnd);
 if(!globalBindings.includes("window.addEventListener(\"focus\",ensureAutomaticSafetySnapshot)")||!globalBindings.includes("visibilitychange")||!globalBindings.includes("setInterval(ensureAutomaticSafetySnapshot,60*60*1000)")||!applicationJS.includes("ensureAutomaticSafetySnapshot();"))throw new Error("النسخ المحلي المجدول يجب أن يُراجع عند بدء التطبيق والعودة إليه وأثناء بقائه مفتوحاً");
 for(const [action,handler] of [["materials",'navigate("subjectsManagement")'],["students",'navigate("studentRecordsManagement")'],["account","openSyncSettings()"],["security","openAppLockSettings()"],["backup",'navigate("dataSafety")'],["printing",'navigate("reports")'],["activity","openActivitySettings()"],["appearance","openThemeSettings()"],["about","openAboutSettings()"]])if(!settingsSource.includes('action:"'+action+'"')||!settingsSource.includes('action==="'+action+'")'+handler))throw new Error("قسم الإعدادات لا يملك مساراً موثقاً: "+action);
+
+// Typed Android document-save bridge: preserve JSON backup behavior and support binary report artifacts.
+for (const token of [
+  "DOCUMENT_CREATE_REQUEST = 906",
+  "public void saveDocumentFile(String filename, String mimeType, String base64Content)",
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/png",
+  "image/jpeg",
+  "Base64.decode(base64Content, Base64.DEFAULT)",
+  "30 * 1024 * 1024",
+  "Intent.ACTION_CREATE_DOCUMENT",
+  "intent.setType(mimeType)",
+  "output.write(pendingDocumentBytes)",
+  "reportDocumentSave(saved)",
+  "window.__documentSaveResult&&window.__documentSaveResult("
+]) {
+  if (!androidMainActivity.includes(token)) throw new Error("جسر حفظ ملفات التقارير لا يدعم أو لا يتحقق من: " + token);
+}
+if (!androidMainActivity.includes('intent.setType("application/json")') || !androidMainActivity.includes("pendingFileContent.getBytes(StandardCharsets.UTF_8)") || !androidMainActivity.includes("reportBackupSave(saved)")) {
+  throw new Error("يجب الحفاظ على مسار النسخ الاحتياطي JSON دون تغيير عند إضافة حفظ الملفات الثنائية");
+}
