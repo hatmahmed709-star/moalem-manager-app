@@ -80,6 +80,20 @@ for (const token of [
   'driveBackupLastAttemptAt',
 ]) assert.ok(app.includes(token), "App backup/restore behavior missing: " + token);
 
+// Never replace a device-stored Drive password until ownership, confirmation,
+// safety export, and the durable restore commit have all succeeded.
+const driveRestoreStart = app.indexOf("async function restoreDriveBackup(backupId)");
+const ownerCheck = app.indexOf("const currentOwnerId=activeAccountId?String(activeAccountId):null;", driveRestoreStart);
+const restoreConfirmation = app.indexOf('if(!confirm("تم التحقق من سلامة النسخة وفك تشفيرها.', driveRestoreStart);
+const safetyExport = app.indexOf("if(!await exportBackup(state))", driveRestoreStart);
+const restoreCommit = app.indexOf("if(!commitImportedBackup(imported", driveRestoreStart);
+const passwordPersistence = app.indexOf("if(window.Android?.saveSecret)window.Android.saveSecret(driveBackupPasswordSecretName(),password);", driveRestoreStart);
+assert.ok(driveRestoreStart >= 0 && ownerCheck > driveRestoreStart, "Drive restore must validate backup ownership");
+assert.ok(restoreConfirmation > ownerCheck, "Drive restore must ask for explicit confirmation after ownership validation");
+assert.ok(safetyExport > restoreConfirmation, "Drive restore must create a safety export before commit");
+assert.ok(restoreCommit > safetyExport, "Drive restore must commit only after the safety export succeeds");
+assert.ok(passwordPersistence > restoreCommit, "The saved Drive password must not change before the durable restore commit");
+
 // Exercise the exact app encryption helper and verify the generated envelope decrypts correctly.
 const backupKeySource = app.match(/async function backupKey\(password,salt\) \{[\s\S]*?\n\}/)?.[0];
 const envelopeSource = app.match(/async function createEncryptedBackupEnvelope\(source,password\) \{[\s\S]*?\n\}/)?.[0];
