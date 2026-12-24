@@ -53,6 +53,18 @@ if(valid.saved!==1||valid.grades.length!==1||valid.grades[0].id!=="old"||valid.g
 const dailyExam={...exam,kind:"ورقة عمل"};
 const daily=prepare({assessment:dailyExam,pupils:[pupils[0]],grades:[],scoreValues:{p1:"5"},formValues:{p1:"A"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});
 if(daily.grades[0].assessment!=="يومي")throw new Error("ورقة العمل يجب أن تندرج تحت التقييم اليومي كما في سجل الدرجات");
+const transactionStart=js.indexOf("function commitAssessmentGradesTransaction(");
+const transactionEnd=js.indexOf("\\n  function prepareAssessmentGradeCommit(",transactionStart);
+if(transactionStart<0||transactionEnd<=transactionStart)throw new Error("معاملة حفظ درجات الاختبار غير قابلة للاختبار");
+const transactionSandbox={};
+vm.runInNewContext(`${js.slice(transactionStart,transactionEnd)};globalThis.commitAssessmentGradesTransaction=commitAssessmentGradesTransaction;`,transactionSandbox);
+const transactionState={grades:originalGrades,operations:[{id:"old-op"}]};
+const transactionExam={...exam,gradesStatus:"PENDING",status:"DRAFT"};
+const failedCommit=transactionSandbox.commitAssessmentGradesTransaction({targetState:transactionState,assessment:transactionExam,prepared:valid,persistState:()=>false,operationId:"new-op",at:"2026-12-25T00:00:00.000Z"});
+if(failedCommit!==false||transactionState.grades!==originalGrades||transactionState.operations[0].id!=="old-op"||transactionExam.gradesStatus!=="PENDING"||transactionExam.status!=="DRAFT")throw new Error("فشل التخزين يجب أن يعيد سجل الدرجات وحالة الاختبار وسجل العمليات بالكامل");
+const successfulCommit=transactionSandbox.commitAssessmentGradesTransaction({targetState:transactionState,assessment:transactionExam,prepared:valid,persistState:()=>true,operationId:"new-op",at:"2026-12-25T00:00:00.000Z"});
+if(successfulCommit!==true||transactionState.grades!==valid.grades||transactionState.operations[0].action!=="اعتماد درجات اختبار"||transactionExam.gradesStatus!=="APPROVED")throw new Error("نجاح التخزين يجب أن يعتمد الدرجات وسجل العملية وحالة الاختبار معاً");
+
 rejected=false;
 try{prepare({assessment:exam,pupils,grades:[],scoreValues:{p1:"2.25"},formValues:{p1:"A"},subject:"علوم الرابع الابتدائي",date:"2026-12-25",makeId,makeKey});}catch(error){rejected=/درجة غير صالحة/.test(error.message);}
 if(!rejected)throw new Error("يجب رفض الدرجات التي لا تطابق خطوة نصف درجة");
@@ -85,7 +97,7 @@ if(!rejected)throw new Error("يجب منع توليد الأسئلة لمادة
 rejected=false;
 try{generatorSandbox.generateQuestions(activeScience,"موضوع خارج المنهج",1,"متوسط",123);}catch(error){rejected=/لا ينتمي/.test(error.message);}
 if(!rejected)throw new Error("يجب منع اختيار موضوع خارج موضوعات المادة والصف");
-for(const token of ["if(!persist()){state.grades=previousGrades;state.operations=previousOperations;a.gradesStatus=previousGradesStatus;a.status=previousStatus;return;}","state.assessments=[item,...previousAssessments]","if(!persist()){state.assessments=previousAssessments;state.questionBank=previousBank;state.operations=previousOperations;return;}",'a.reviewStatus="APPROVED"'])if(!js.includes(token))throw new Error("حفظ الاختبارات والمراجعة والدرجات يجب أن يكون ذرياً مع التراجع عند فشل التخزين: "+token);
+for(const token of ["function commitAssessmentGradesTransaction(","commitAssessmentGradesTransaction({targetState:state,assessment:a,prepared,persistState:persist","state.assessments=[item,...previousAssessments]","if(!persist()){state.assessments=previousAssessments;state.questionBank=previousBank;state.operations=previousOperations;return;}",'a.reviewStatus="APPROVED"'])if(!js.includes(token))throw new Error("حفظ الاختبارات والمراجعة والدرجات يجب أن يكون ذرياً مع التراجع عند فشل التخزين: "+token);
 console.log("✓ assessment grade transaction and rollback behavior passed");
 console.log("✓ active curriculum question generation passed");
 
