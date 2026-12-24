@@ -370,6 +370,8 @@ assert.equal(activityHarness.sanitizeAuditText("Bearer abc.def.ghi"),"Bearer [م
 assert.equal(activityHarness.sanitizeAuditText("password=hunter2"),"password=[محجوب]","Audit details must redact password-like values");
 assert.equal(activityHarness.sanitizeAuditText("اتصل user@example.com أو 07701234567"),"اتصل [بريد محجوب] أو [رقم هاتف محجوب]","Audit details must redact email addresses and Iraqi phone numbers");
 assert.equal(activityHarness.sanitizeAuditText("x".repeat(300)).length,240,"Audit details must have a bounded length");
+activityHarness.state.operations=Array.from({length:1500},(_,i)=>({id:"op-"+i}));
+activityHarness.state.notifications=Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}));
 vm.runInContext(extractActivityFunction(applicationJS,"function notify("),activityHarness);
 assert.equal(activityHarness.logOperation("اختبار","تفاصيل"),true,"A persisted activity entry should report success");
 assert.equal(activityHarness.state.operations.length,1500,"The activity log must remain capped at 1500 entries");
