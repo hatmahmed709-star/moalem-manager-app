@@ -79,8 +79,12 @@ const timedSave=vm.runInContext('saveNativeTextFile("timeout.json","timeout-cont
 assert.equal(saveSandbox.timeoutDelay,60000,"Native save must have a bounded timeout");
 saveSandbox.timeoutCallback();
 assert.equal(await timedSave,false,"A native save without callback must fail after timeout");
-assert.equal(saveSandbox.nativeSaveResolver,null,"Timed-out save must release the in-flight lock");
-assert.match(saveSandbox.lastToast,/انتهت مهلة حفظ الملف/,"Timeout must explain that save completion was not confirmed");
+assert.equal(typeof saveSandbox.nativeSaveResolver,"function","Timed-out Android picker must retain its lock until its late callback arrives");
+assert.match(saveSandbox.lastToast,/تأخر رد نافذة الحفظ/,"Timeout must explain that native save completion is still pending");
+const afterTimeoutDuplicate=await vm.runInContext('saveNativeTextFile("after-timeout.json","must-not-overlap")',saveSandbox);
+assert.equal(afterTimeoutDuplicate,false,"A timed-out native picker must not permit a concurrent save");
+vm.runInContext("window.__backupSaveResult(false)",saveSandbox);
+assert.equal(saveSandbox.nativeSaveResolver,null,"A late Android callback must release the timed-out save lock");
 
 const storageValues=new Map([["moalem_manager_v1","{broken-json-preserve-me"]]);
 let failWrites=false;
