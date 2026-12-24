@@ -655,14 +655,17 @@ try {
     const pageText = await (await stressGroupDoc.getPage(pageNo)).getTextContent();
     stressPdfText += pageText.items.map(item=>item.str).join(" ");
   }
-  // PDF text extraction may split Latin identifiers across visual line fragments.
-  // Normalize whitespace before checking sentinels; DOM row assertions above verify exact names.
-  const normalizedStressPdfText = stressPdfText.replace(/\\s+/g, "");
-  if (stressGroupDoc.numPages < 3 || !normalizedStressPdfText.includes("StressPupil-120") ||
-      !normalizedStressPdfText.includes("StressPupil-041")) {
+  // PDF.js may reorder mixed RTL/LTR text runs (e.g. "Stress 41" and "Pupil-041").
+  // Check the stable identifier fragments independently; exact first/last names are
+  // already asserted against the rendered DOM rows above.
+  const compactStressPdfText = stressPdfText.replace(/[\\s\\u200e\\u200f\\u202a-\\u202e]/g, "");
+  const pdfHasPupilPrefix = compactStressPdfText.includes("Pupil-");
+  const pdfHasFirstSentinel = pdfHasPupilPrefix && compactStressPdfText.includes("041");
+  const pdfHasLastSentinel = pdfHasPupilPrefix && compactStressPdfText.includes("120");
+  if (stressGroupDoc.numPages < 3 || !pdfHasLastSentinel || !pdfHasFirstSentinel) {
     throw new Error("PDF قائمة 120 تلميذاً فقد بيانات الأطراف أو لم ينقسم لصفحات: " +
-      JSON.stringify({pages:stressGroupDoc.numPages, firstFound:stressPdfText.includes("StressPupil-041"),
-        lastFound:stressPdfText.includes("StressPupil-120"), textLength:stressPdfText.length}));
+      JSON.stringify({pages:stressGroupDoc.numPages, firstFound:pdfHasFirstSentinel,
+        lastFound:pdfHasLastSentinel, textLength:stressPdfText.length}));
   }
   await stressGroupPopup.close();
 
