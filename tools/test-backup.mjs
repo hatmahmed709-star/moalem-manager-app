@@ -415,6 +415,7 @@ assert.equal(rolloverHarness.state.operations[0].action,"ترحيل السنة �
 
 
 const importedCommitHarness={
+  activeAccountId:"account-A",activeDbKey:"db-account-A",
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before-import",fullName:"قبل الاستيراد"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"preserve-token"}},
   mergeRestoredState:sandbox.mergeRestoredState,structuredClone,uid:p=>p+"_import_test",
   persist:()=>false,syncNativeBellSchedule(){},console
@@ -430,6 +431,11 @@ assert.equal(importedCommitHarness.state.students[0].id,"after-import");
 assert.equal(importedCommitHarness.state.settings.telegramBotToken,"preserve-token","Import must retain current account secrets");
 assert.equal(importedCommitHarness.state.operations[0].action,"استعادة نسخة احتياطية","Audit event must be committed in the same state write");
 assert.equal(importedCommitHarness.state.operations[0].details,"backup.json");
+const beforeWrongOwnerCommit=importedCommitHarness.state;
+importedCommitHarness.activeAccountId="account-B";
+importedCommitHarness.activeDbKey="db-account-B";
+assert.equal(importedCommitHarness.commitImportedBackup({...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"wrong-owner"}]},"wrong-owner.json",false,{accountId:"account-A",dbKey:"db-account-A"}),false,"Commit boundary must reject a restore whose initiating account is no longer active");
+assert.equal(importedCommitHarness.state,beforeWrongOwnerCommit,"Rejected wrong-account commit must leave the new account state untouched");
 
 // Exercise the real import orchestration: a failed pre-restore safety export
 // must stop before commit; a confirmed export permits the validated restore.
