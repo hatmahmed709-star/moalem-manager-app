@@ -35,6 +35,27 @@ if(arabicFontsManifest.license!=="SIL Open Font License 1.1"||arabicFonts.length
 if(!arabicFontsManifest.commit||!arabicFontDownloader.includes(arabicFontsManifest.commit))throw new Error("مصدر الخطوط يجب أن يكون مثبتاً على نسخة محددة من Google Fonts");
 if(!applicationJS.includes("persist();\n      applySettings();\n      closeModal();"))throw new Error("يجب تطبيق الخط المختار فور حفظ إعدادات المظهر");
 if(!applicationJS.includes("ARABIC_FONT_CATALOG")||!applicationJS.includes("appFontFamily")||!applicationJS.includes("font-preview")||!applicationJS.includes("arabicFontFamily"))throw new Error("اختيار الخط العربي والمعاينة والحفظ غير مربوط بالكامل بالإعدادات");
+
+const themeApplySection=applicationJS.slice(applicationJS.indexOf("function applySettings()"),applicationJS.indexOf("\nfunction ",applicationJS.indexOf("function applySettings()")+12));
+for(const token of ['setProperty("--on-primary"','setProperty("--on-accent"','setProperty("--danger"','setProperty("--warning"','setProperty("--success"','setProperty("--on-danger"'])if(!themeApplySection.includes(token))throw new Error("ألوان الحالة والتباين يجب أن تتبع الثيم النشط: "+token);
+const themeSettingsSection=applicationJS.slice(applicationJS.indexOf("function openThemeSettings()"),applicationJS.indexOf("\nfunction openSocialSettings()",applicationJS.indexOf("function openThemeSettings()")));
+if(!themeSettingsSection.includes("applySettings();toast(\"تعذر حفظ تغيير المظهر")||!themeSettingsSection.includes("applySettings();\n      closeModal();"))throw new Error("تغيير الثيم يجب أن يطبق فوراً ويعيد الإعدادات عند فشل الحفظ");
+for(const [selector,tokens] of [
+  [".class-card {",["var(--accent)","var(--on-accent)","var(--surface)","var(--primary)"]],
+  [".class-number {",["var(--on-primary)","var(--primary)","var(--accent)"]],
+  [".hero {",["var(--on-primary)","var(--primary)","var(--primary-2)"]],
+  [".toast {",["var(--surface-strong)","var(--text)","var(--border)"]],
+  [".status-dot.green",["var(--success)"]],
+  [".status-dot.yellow",["var(--warning)"]],
+  [".status-dot.red",["var(--danger)"]]
+]){
+  const start=stylesheetCSS.indexOf(selector);
+  const end=stylesheetCSS.indexOf("}",start);
+  const block=stylesheetCSS.slice(start,end);
+  if(start<0||tokens.some(token=>!block.includes(token)))throw new Error("عنصر الواجهة لا يتبع متغيرات الثيم: "+selector);
+  if(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(block))throw new Error("عنصر الواجهة يحتوي لوناً ثابتاً: "+selector);
+}
+
 if((stylesheetCSS.match(/@font-face/g)||[]).length!==20)throw new Error("يجب تعريف 20 ملف خط محلياً في CSS");
 if(stylesheetCSS.includes('font-family:"Noto Naskh Arabic","Traditional Arabic",Tahoma,sans-serif;'))throw new Error("تقرير الطباعة يجب أن يستخدم الخط العربي المحلي المختار لا خطاً نظامياً غير مضمون");
 for(const font of arabicFonts){
