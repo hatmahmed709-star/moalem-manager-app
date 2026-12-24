@@ -409,7 +409,7 @@ assert.ok(activityHarness.badgeRefreshes>=2,"Notification changes and rollbacks 
 const activitySection=applicationJS.slice(applicationJS.indexOf("function renderOperations()"),applicationJS.indexOf("\nfunction openSettings()",applicationJS.indexOf("function renderOperations()")));
 if(!activitySection.includes("مسح سجل العمليات")||!activitySection.includes("state.operations=previous"))throw new Error("Clearing the activity log must preserve an audit record and roll back on write failure");
 const alertSection=applicationJS.slice(applicationJS.indexOf("function openAlerts()"),applicationJS.indexOf("\nfunction openModal(",applicationJS.indexOf("function openAlerts()")));
-for(const contract of ["notification.read=previous","state.notifications=previous","refreshBadge()","تعذر حفظ حالة التنبيه"])if(!alertSection.includes(contract))throw new Error("Alert persistence safety contract missing: "+contract);
+for(const contract of ["notification.read=previous","state=previousState","refreshBadge()","تعذر حفظ حالة التنبيه","commitAuditedMutation"])if(!alertSection.includes(contract))throw new Error("Alert persistence safety contract missing: "+contract);
 
 const attendanceReminderFunction=applicationJS.slice(applicationJS.indexOf("function ensureDailyAttendanceReminder()"),applicationJS.indexOf("\nfunction bindGlobalEvents()",applicationJS.indexOf("function ensureDailyAttendanceReminder()")));
 if(!attendanceReminderFunction.includes("if(!persist())throw new Error")||!attendanceReminderFunction.includes("state=previousState")||!attendanceReminderFunction.includes("state.notifications.slice(0,300)"))throw new Error("تذكير الحضور يجب أن يحفظ بشكل ذري مع حد الاحتفاظ والتراجع عند الفشل");
