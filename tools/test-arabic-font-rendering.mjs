@@ -48,23 +48,42 @@ try {
       state.settings.schoolName = "مدرسة اختبار التصدير";
       state.settings.teacherName = "أكرم حاتم الغزالي";
       state.settings.academicYear = "٢٠٢٦–٢٠٢٧";
-      const html = '<table><thead><tr><th>اسم التلميذ</th><th>التقدير</th></tr></thead><tbody><tr><td>تلميذ اختبار عربي</td><td>ممتاز</td></tr><tr><td>أحمد محمد علي</td><td>جيد جداً</td></tr></tbody></table>';
+      const rows = Array.from({ length: 120 }, (_, index) => '<tr><td>' + (index + 1) + '</td><td>StressPupil-' + String(index + 1).padStart(3, "0") + ' — تلميذ اختبار عربي</td><td>ممتاز</td></tr>').join("");
+      const html = '<table><thead><tr><th>ت</th><th>اسم التلميذ</th><th>التقدير</th></tr></thead><tbody>' + rows + '</tbody></table>';
       await exportUnifiedReport("xlsx", "students", html, "قائمة التلاميذ");
       await exportUnifiedReport("docx", "students", html, "قائمة التلاميذ");
+      await exportUnifiedReport("png", "students", html, "قائمة التلاميذ");
+      await exportUnifiedReport("jpeg", "students", html, "قائمة التلاميذ");
       return captured;
     } finally {
       delete window.Android;
       delete window.__documentSaveResult;
     }
   });
-  if (exportIntegration.length !== 2 || !exportIntegration[0].filename.endsWith(".xlsx") || !exportIntegration[1].filename.endsWith(".docx")) {
+  if (exportIntegration.length !== 4 || !exportIntegration[0].filename.endsWith(".xlsx") || !exportIntegration[1].filename.endsWith(".docx") || !exportIntegration[2].filename.endsWith(".png") || !exportIntegration[3].filename.endsWith(".jpg")) {
     throw new Error("لم ينشئ مركز التقرير ملفي Excel وWord من بيانات التقرير الفعلية");
   }
-  for (const artifact of exportIntegration) {
+  const exportTypes = [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/png",
+    "image/jpeg"
+  ];
+  for (let index = 0; index < exportIntegration.length; index++) {
+    const artifact = exportIntegration[index];
     const bytes = Buffer.from(artifact.base64, "base64");
-    if (bytes[0] !== 0x50 || bytes[1] !== 0x4B || bytes.length < 500) throw new Error("ملف التصدير ليس حزمة OOXML صالحة: " + artifact.filename);
-    if (!bytes.includes(Buffer.from("تلميذ اختبار عربي")) || !bytes.includes(Buffer.from("مدرسة اختبار التصدير")) || !bytes.includes(Buffer.from("أكرم حاتم الغزالي"))) {
-      throw new Error("فقد ملف التصدير محتوى عربياً أو بيانات المدرسة والمعلم: " + artifact.filename);
+    if (artifact.type !== exportTypes[index] || bytes.length < 500) throw new Error("نوع أو حجم ملف التصدير غير صحيح: " + artifact.filename);
+    if (index < 2) {
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4B) throw new Error("ملف التصدير ليس حزمة OOXML صالحة: " + artifact.filename);
+      if (!bytes.includes(Buffer.from("تلميذ اختبار عربي")) || !bytes.includes(Buffer.from("StressPupil-120")) || !bytes.includes(Buffer.from("مدرسة اختبار التصدير")) || !bytes.includes(Buffer.from("أكرم حاتم الغزالي"))) {
+        throw new Error("فقد ملف التصدير محتوى عربياً أو بيانات المدرسة والمعلم أو آخر سجل: " + artifact.filename);
+      }
+    } else if (index === 2) {
+      if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) throw new Error("ملف PNG لا يحمل ترويسة صورة صحيحة");
+      const width = bytes.readUInt32BE(16), height = bytes.readUInt32BE(20);
+      if (width < 1600 || height < 2000 || height > 32767) throw new Error("أبعاد صورة التقرير الطويل غير صالحة: " + width + "×" + height);
+    } else if (bytes[0] !== 0xFF || bytes[1] !== 0xD8 || bytes[2] !== 0xFF) {
+      throw new Error("ملف JPEG لا يحمل ترويسة صورة صحيحة");
     }
   }
 
