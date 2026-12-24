@@ -112,6 +112,8 @@ function subjectRowMatches(subject,row){
   if(!row)return false;
   if(row.subjectId===subject.id)return true;
   const meta=CURRICULUM_SUBJECTS.find(item=>item.key===(row.subjectEnum||row.subject));
+  const rowGrade=Number(row.gradeLevel)||Number(row.grade)||(typeof row.grade==="string"?GRADES.indexOf(row.grade)+1:0)||meta?.grade||0;
+  if(rowGrade&&!(subject.gradeIds||[]).includes(rowGrade))return false;
   if(meta)return (subject.gradeIds||[]).includes(Number(meta.grade))&&subjectNameMatches(subject,meta.subject);
   return subjectNameMatches(subject,row.subjectName||row.subject);
 }
