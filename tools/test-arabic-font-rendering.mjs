@@ -232,7 +232,7 @@ try {
         firstRow: rows[0]?.innerText || "",
         lastRow: rows[rows.length - 1]?.innerText || "",
         hasExpectedData: document.body.innerText.includes(
-          type === "attendance" ? "سجل الحضور" :
+          type === "attendance" ? "تلميذ اختبار 40" :
           type === "grades" ? "سجل الدرجات" :
           type === "behavior" ? "وصف سلوك 40" :
           type === "homework" ? "ملاحظة واجب 40" : "خطة اختبار القراءة"
