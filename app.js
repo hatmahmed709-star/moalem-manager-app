@@ -277,16 +277,23 @@ function safetySnapshotChecksum(data) {
 }
 
 function safetySnapshot(reason = "حفظ تلقائي") {
+  // Pin the account, storage keys and state before preparing the snapshot.
+  const snapshotAccountId=activeAccountId==null?null:String(activeAccountId);
+  const snapshotDbKey=activeDbKey;
+  const snapshotSafetyKey=activeSafetyKey;
+  const snapshotState=state;
   try {
+    if(!snapshotDbKey||!snapshotSafetyKey)throw new Error("missing-snapshot-storage-context");
     const index=readSafetySnapshotIndex();
     if(index.unreadable)throw new Error("unreadable-snapshot-index-preserved");
     const previous=index.rawEntries||[];
-    const copy=structuredClone(state);
+    const copy=structuredClone(snapshotState);
     delete copy.security;
-    const snapshot={id:uid("safe"),schemaVersion:1,ownerId:activeAccountId==null?null:String(activeAccountId),at:new Date().toISOString(),reason,data:copy};
+    const snapshot={id:uid("safe"),schemaVersion:1,ownerId:snapshotAccountId,at:new Date().toISOString(),reason,data:copy};
     snapshot.checksum=safetySnapshotChecksum(snapshot.data);
+    if(activeDbKey!==snapshotDbKey||activeSafetyKey!==snapshotSafetyKey||String(activeAccountId??"")!==String(snapshotAccountId??"")||state!==snapshotState)throw new Error("snapshot-account-context-changed");
     previous.unshift(snapshot);
-    localStorage.setItem(activeSafetyKey,JSON.stringify(previous.slice(0,5)));
+    localStorage.setItem(snapshotSafetyKey,JSON.stringify(previous.slice(0,5)));
     return true;
   } catch(error) {
     console.error("Safety snapshot failed",error);
@@ -402,6 +409,8 @@ function hasMeaningfulLocalData(value = state) {
 function activateAccount(user) {
   if (!user?.id) throw new Error("تعذر تحديد حساب المستخدم.");
   const userId=String(user.id);
+  // A previous account's transient backup error must not leak into this account's UI.
+  automaticSnapshotLastError = "";
   activeAccountId = userId;
   const userKey = DB_KEY + "_user_" + userId;
   if (!localStorage.getItem(userKey)) {
