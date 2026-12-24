@@ -737,6 +737,7 @@
 
   function setActiveUserId(userId) {
     const nextUserId = userId ? String(userId) : null;
+    if (activeUserId !== nextUserId) clearSyncRetry(true);
     if (activeUserId && activeUserId !== nextUserId && syncing) syncRequested = true;
     activeUserId = nextUserId;
   }
