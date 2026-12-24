@@ -193,10 +193,30 @@ assert.equal(partiallyDamaged.snapshots.length,2,"Valid snapshots must remain ac
 assert.equal(partiallyDamaged.corruptCount,2,"Malformed entries must be counted and isolated");
 assert.equal(snapshotSandbox.safetySnapshot("نقطة اختبار"),true,"A valid JSON index with isolated corrupt entries should still accept a new snapshot");
 const afterSnapshotWrite=JSON.parse(snapshotValues.get("safety-index"));
-assert.equal(afterSnapshotWrite.length,5,"Safety snapshot index must retain at most five entries");
-assert.equal(afterSnapshotWrite[2],null,"Malformed entries must not be silently discarded during rotation");
-
+assert.equal(afterSnapshotWrite.length,3,"Safety snapshot index must contain only valid points and the new point");
+assert.equal(afterSnapshotWrite[0].schemaVersion,1,"New safety points must carry a supported schema version");
 assert.equal(afterSnapshotWrite[1].id,"good-1","Newest valid previous point must survive rotation");
+assert.equal(afterSnapshotWrite[2].id,"good-2","Second newest valid previous point must survive rotation");
+const quarantinedEntries=JSON.parse(snapshotValues.get("safety-index_corrupt"));
+assert.equal(quarantinedEntries.length,2,"Malformed raw entries must be preserved in the quarantine store");
+assert.equal(quarantinedEntries[0],null,"Null malformed entries must remain recoverable in quarantine");
+assert.equal(snapshotSandbox.readSafetySnapshotIndex().corruptCount,2,"Quarantined entries must remain visible in the corruption count");
+
+// Keep the five newest valid points even when corrupt entries are mixed in.
+const sixValid=Array.from({length:6},(_,i)=>({id:"valid-"+i,at:new Date(Date.UTC(2026,11,20-i)).toISOString(),reason:"سليمة",data:structuredClone(sandbox.__DEFAULT_STATE)}));
+snapshotValues.set("safety-index",JSON.stringify([...sixValid,null,{id:"broken",at:"bad-date",data:{}}]));
+assert.equal(snapshotSandbox.safetySnapshot("تدوير مع نسخ تالفة"),true,"Rotation should succeed after safely quarantining malformed entries");
+const retainedFive=JSON.parse(snapshotValues.get("safety-index"));
+assert.equal(retainedFive.length,5,"Exactly five valid safety points should remain after rotation");
+assert.deepEqual(retainedFive.map(item=>item.id),["safe_"+retainedFive[0].id.split("_").slice(1).join("_"),"valid-0","valid-1","valid-2","valid-3"].map((id,i)=>i===0?retainedFive[0].id:id),"The newest five valid points must be retained in descending recency order");
+assert.equal(JSON.parse(snapshotValues.get("safety-index_corrupt")).length,4,"All newly encountered malformed entries must be preserved without duplicating previous quarantine records");
+
+// An unreadable quarantine must stop rotation before modifying the valid index.
+const beforeQuarantineFailure=snapshotValues.get("safety-index");
+snapshotValues.set("safety-index_corrupt","{bad-quarantine");
+assert.equal(snapshotSandbox.safetySnapshot("يجب عدم تجاوز الحجر التالف"),false,"An unreadable quarantine must block rotation");
+assert.equal(snapshotValues.get("safety-index"),beforeQuarantineFailure,"A failed quarantine read must leave the valid snapshot index unchanged");
+snapshotValues.delete("safety-index_corrupt");
 // If the active account context changes while a snapshot is being prepared,
 // the captured snapshot must not be written to either account's safety index.
 const snapshotIndexBeforeContextSwitch=snapshotValues.get("safety-index");
