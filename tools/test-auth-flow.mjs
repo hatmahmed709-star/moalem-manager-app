@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const cloudSource=fs.readFileSync(path.join(root,"cloud-auth-sync.js"),"utf8");
 const appSource=fs.readFileSync(path.join(root,"app.js"),"utf8");
+const nativeSource=fs.readFileSync(path.join(root,"android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java"),"utf8");
 
 function extractFunction(source,marker){
   const start=source.indexOf(marker);
@@ -107,9 +108,10 @@ function createAccountSandbox(syncPromise){
     accountHadLocalData:false,
     startCount:0,
     loadingCount:0,
+    lastAuthMessage:"",
     activateAccount(user){sandbox.activeAccountId=String(user.id);sandbox.accountHadLocalData=!!user.hasLocal;},
     startApp(){sandbox.startCount++;sandbox.appStarted=true;},
-    renderAuthScreen(mode){if(mode==="loading")sandbox.loadingCount++;},
+    renderAuthScreen(mode,message){if(mode==="loading")sandbox.loadingCount++;sandbox.lastAuthMessage=message||"";},
     window:{MoalemCloud:{syncNow(){sandbox.syncCount++;return syncPromise;}}},
     syncCount:0
   };
@@ -118,7 +120,7 @@ function createAccountSandbox(syncPromise){
   return sandbox;
 }
 
-const cachedSync=Promise.resolve({state:"synced"});
+const cachedSync=Promise.resolve({state:"تمت مزامنة البيانات"});
 const cachedAccount=createAccountSandbox(cachedSync);
 const cachedEntry=cachedAccount.enterAccount({id:"account-A",hasLocal:true});
 assert.equal(cachedAccount.startCount,1,"A returning account must display its local data immediately");
@@ -132,7 +134,7 @@ const freshAccount=createAccountSandbox(initialSync.promise);
 const freshEntry=freshAccount.enterAccount({id:"account-B",hasLocal:false});
 assert.equal(freshAccount.loadingCount,1,"A fresh account must show the restoration screen");
 assert.equal(freshAccount.startCount,0,"A fresh account must not show empty data before its first cloud read");
-initialSync.resolve({state:"synced"});
+initialSync.resolve({state:"تمت مزامنة البيانات"});
 await freshEntry;
 assert.equal(freshAccount.startCount,1,"A fresh account must open after its first sync completes");
 
@@ -140,9 +142,14 @@ const switchedSync=deferred();
 const switchedAccount=createAccountSandbox(switchedSync.promise);
 const switchedEntry=switchedAccount.enterAccount({id:"account-C",hasLocal:false});
 switchedAccount.activeAccountId="account-D";
-switchedSync.resolve({state:"synced"});
+switchedSync.resolve({state:"تمت مزامنة البيانات"});
 await switchedEntry;
 assert.equal(switchedAccount.startCount,0,"A delayed response for a previous account must not open that account's data");
+
+const unavailableFresh=createAccountSandbox(Promise.resolve({state:"محفوظ محلياً — بانتظار الإنترنت",lastError:"لا يوجد اتصال"}));
+await unavailableFresh.enterAccount({id:"account-E",hasLocal:false});
+assert.equal(unavailableFresh.startCount,0,"A fresh account must not open an empty app when cloud restoration is unavailable");
+assert.match(unavailableFresh.lastAuthMessage,/اتصل بالإنترنت|لم نتمكن من استعادة/,"The login screen must explain why first-time restoration is waiting");
 
 const storageSandbox={
   activeAccountId:"account-A",
@@ -164,6 +171,48 @@ assert(cloudSource.includes("if (activeUserId === userId) {\n      window.Moalem
 assert(cloudSource.includes("if (activeUserId === userId) {\n      emitStatus({\n        state: \"يوجد تعارض يحتاج مراجعة\""),"A stale account conflict must remain stored under its owner without appearing in another account's UI");
 assert(cloudSource.includes("if (!session || !session.user || activeUserId !== session.user.id) return;"),"Conflict status lookup must ignore a session that no longer owns the active account");
 assert(cloudSource.includes("let requestUserId = null;")&&cloudSource.includes("if (!requestUserId || activeUserId === requestUserId) {\n        emitStatus({"),"A delayed sync error from a previous account must not overwrite the active account's status");
+function createSessionSandbox({session,online=true,getError=null,refreshResult=null,cached=session}){
+  let refreshCalls=0;
+  const sandbox={
+    navigator:{onLine:online},
+    readCachedSession(){return cached;},
+    getClient(){return {auth:{
+      async getSession(){return {data:{session},error:getError};},
+      async refreshSession(input){refreshCalls++;sandbox.refreshedInput=input;return refreshResult;}
+    }};},
+    get refreshCalls(){return refreshCalls;}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function isRetryableAuthError("),sandbox);
+  vm.runInContext(extractFunction(cloudSource,"async function currentSession()"),sandbox);
+  return sandbox;
+}
+const nowSeconds=Math.floor(Date.now()/1000);
+const validSession={user:{id:"user-valid"},access_token:"valid",refresh_token:"refresh-valid",expires_at:nowSeconds+3600};
+const validSessionSandbox=createSessionSandbox({session:validSession});
+assert.equal((await validSessionSandbox.currentSession()).user.id,"user-valid","A valid session must be returned without a needless refresh");
+assert.equal(validSessionSandbox.refreshCalls,0,"A session with ample lifetime must not make a refresh network request");
+const expiringSession={...validSession,expires_at:nowSeconds+30};
+const refreshedSession={...validSession,access_token:"fresh-access",expires_at:nowSeconds+3600};
+const refreshSandbox=createSessionSandbox({session:expiringSession,refreshResult:{data:{session:refreshedSession},error:null}});
+assert.equal((await refreshSandbox.currentSession()).access_token,"fresh-access","A near-expiry session must be refreshed before cloud requests");
+assert.equal(refreshSandbox.refreshCalls,1,"Near-expiry session must perform exactly one refresh");
+assert.equal(refreshSandbox.refreshedInput.access_token,"valid","The refresh request must use the current session");
+const offlineSandbox=createSessionSandbox({session:expiringSession,online:false});
+assert.equal((await offlineSandbox.currentSession()).access_token,"valid","Offline mode must keep the cached session without trying to refresh");
+assert.equal(offlineSandbox.refreshCalls,0,"Offline mode must not attempt token refresh");
+const networkError=Object.assign(new Error("Failed to fetch"),{name:"AuthRetryableFetchError"});
+const cachedFallback=createSessionSandbox({session:null,getError:networkError,cached:validSession});
+assert.equal((await cachedFallback.currentSession()).user.id,"user-valid","A transient session network failure must preserve the cached identity");
+const invalidRefresh=Object.assign(new Error("Invalid Refresh Token"),{name:"AuthApiError"});
+const invalidRefreshSandbox=createSessionSandbox({session:expiringSession,refreshResult:{data:{session:null},error:invalidRefresh}});
+await assert.rejects(invalidRefreshSandbox.currentSession(),/Invalid Refresh Token/,"A rejected refresh token must surface an actionable authentication error");
+assert.equal(invalidRefreshSandbox.refreshCalls,1,"An invalid refresh token must not trigger an unbounded retry");
+assert(appSource.includes("await new Promise(resolve => {\\n        if (typeof requestAnimationFrame === \"function\")"),"Google login must allow the WebView to paint its progress message before opening the native chooser");
+assert(appSource.includes("moalem-google-auth-progress"),"The login screen must display native Google authentication progress stages");
+assert(nativeSource.includes("reportNativeGoogleProgress")&&nativeSource.includes("جارٍ البحث عن حساب Google محفوظ")&&nativeSource.includes("تم استلام الحساب، جارٍ تأكيده مع الخادم"),"Android must report Google chooser and token stages to the login screen");
+assert(appSource.includes("const freshUser = await cloud.refreshUser();")&&appSource.includes("renderAccount(cachedUser);"),"Account details must render from the cached session before refreshing the remote profile");
+
 function createSyncStatusSandbox(activeUserId){
   const values=new Map(),events=[];
   const sandbox={
@@ -202,4 +251,4 @@ activeStatus.setMeta("account-A",{initialized:true,revision:2},0);
 assert.equal(activeStatus.events.length,1,"The active account must still receive its own sync status");
 assert.equal(activeStatus.marked,1,"The active account must still be marked cloud-initialized after successful sync");
 
-console.log("Auth-flow tests passed: native Google single-flight, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account entry, fresh-account restoration, account-switch race protection, and per-account curriculum file isolation.");
+console.log("Auth-flow tests passed: native Google single-flight/progress, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account profile, proactive token refresh, offline session fallback, invalid refresh handling, safe fresh-account restoration, account-switch race protection, and per-account curriculum file isolation.");
