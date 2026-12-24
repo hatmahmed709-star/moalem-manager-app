@@ -196,7 +196,7 @@ const restoreHarness={
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"current",fullName:"الحالي"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"keep-secret"}},
   validateBackupState:sandbox.validateBackupState,mergeRestoredState:sandbox.mergeRestoredState,
   structuredClone,uid:p=>p+"_test",safetySnapshot:()=>true,
-  persist:()=>false,syncNativeBellSchedule(){},toast(message){this.lastToast=message;},console
+  persist:()=>false,syncNativeBellSchedule(){},toast:message=>{restoreHarness.lastToast=message;},console
 };
 vm.createContext(restoreHarness);
 vm.runInContext(extractDeclaration(app,"function restoreSafetySnapshot"),restoreHarness);
@@ -215,7 +215,7 @@ const rolloverHarness={
   structuredClone,GRADES:["الأول","الثاني","الثالث","الرابع","الخامس","السادس"],
   byId:(rows,id)=>rows.find(x=>x.id===id),uid:p=>p+"_test",
   confirm:()=>true,safetySnapshot:()=>false,persist:()=>true,
-  toast(message){this.lastToast=message;},console,syncNativeBellSchedule(){},renderSchoolYear(){}
+  toast:message=>{rolloverHarness.lastToast=message;},console,syncNativeBellSchedule(){},renderSchoolYear(){}
 };
 vm.createContext(rolloverHarness);
 vm.runInContext(extractDeclaration(app,"function rollAcademicYear"),rolloverHarness);
