@@ -17,6 +17,35 @@ const server = spawn(process.execPath, ["tools/serve.mjs"], { cwd: root, stdio: 
 let browser;
 const baseURL = "http://127.0.0.1:4173";
 
+function readStoredZipEntries(bytes) {
+  const entries = new Map();
+  let offset = 0;
+  while (offset + 4 <= bytes.length) {
+    const signature = bytes.readUInt32LE(offset);
+    if (signature === 0x02014B50 || signature === 0x06054B50) break;
+    if (signature !== 0x04034B50 || offset + 30 > bytes.length) {
+      throw new Error("بنية ZIP غير صالحة عند الإزاحة " + offset);
+    }
+    const method = bytes.readUInt16LE(offset + 8);
+    const compressedSize = bytes.readUInt32LE(offset + 18);
+    const uncompressedSize = bytes.readUInt32LE(offset + 22);
+    const nameLength = bytes.readUInt16LE(offset + 26);
+    const extraLength = bytes.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLength + extraLength;
+    const name = bytes.subarray(nameStart, nameStart + nameLength).toString("utf8");
+    const dataEnd = dataStart + compressedSize;
+    if (method !== 0 || compressedSize !== uncompressedSize || dataEnd > bytes.length || !name) {
+      throw new Error("مدخل OOXML غير مدعوم أو مبتور: " + name);
+    }
+    if (entries.has(name)) throw new Error("مدخل ZIP مكرر: " + name);
+    entries.set(name, bytes.subarray(dataStart, dataEnd).toString("utf8"));
+    offset = dataEnd;
+  }
+  if (!entries.size) throw new Error("حزمة OOXML لا تحتوي ملفات");
+  return entries;
+}
+
 try {
   let ready = false;
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -313,11 +342,25 @@ try {
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4B || bytes.length < 500) {
       throw new Error("ملف تقرير جماعي ليس حزمة OOXML صالحة: " + artifact.filename);
     }
+    const zipEntries = readStoredZipEntries(bytes);
+    const isWorkbook = artifact.filename.endsWith(".xlsx");
+    const requiredEntries = isWorkbook
+      ? ["[Content_Types].xml", "_rels/.rels", "xl/workbook.xml", "xl/_rels/workbook.xml.rels"]
+      : ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml"];
+    for (const entryName of requiredEntries) {
+      if (!zipEntries.has(entryName)) throw new Error("ملف " + artifact.filename + " يفتقد مدخل OOXML: " + entryName);
+    }
+    const contentEntries = [...zipEntries.entries()].filter(([name]) =>
+      isWorkbook ? /^xl\\/worksheets\\/sheet\\d+\\.xml$/.test(name) : name === "word/document.xml");
+    if (!contentEntries.length) throw new Error("ملف " + artifact.filename + " لا يحتوي بيانات التقرير الفعلية");
+    const xmlContent = contentEntries.map(([, xml]) => xml).join("\\n");
     for (const marker of exportMarkers[kind]) {
-      if (!bytes.includes(Buffer.from(marker, "utf8"))) {
-        throw new Error("فقد ملف " + artifact.filename + " الحقل " + marker);
+      if (!xmlContent.includes(marker)) {
+        throw new Error("فقد ملف " + artifact.filename + " الحقل " + marker + " داخل XML الفعلي");
       }
     }
+    if (isWorkbook && !/<row\\b/g.test(xmlContent)) throw new Error("مصنف Excel لا يحتوي صفوف بيانات: " + artifact.filename);
+    if (!isWorkbook && !/<w:body[ >]/.test(xmlContent)) throw new Error("مستند Word لا يحتوي متن التقرير: " + artifact.filename);
   }
 
   const nativePrintPreviewState = await reportAppPage.evaluate(async () => {
