@@ -2587,7 +2587,9 @@ function restoreStudentLinkedRecords(target,item){
   for(const [key,value] of Object.entries(item.homework||{})){target.homework[key]||={};target.homework[key][studentId]=value;}
 }
 function commitStudentState(nextState,reason){
-  const previous=state;state=nextState;if(!persist()){state=previous;return false;}if(reason)logOperation(reason);return true;
+  const previous=state;
+  if(reason){nextState.operations||=[];nextState.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"إدارة سجلات التلاميذ",details:reason});nextState.operations=nextState.operations.slice(0,1500);}
+  state=nextState;if(!persist()){state=previous;return false;}return true;
 }
 
 function openStudentForm(student, defaultClassId="") {
