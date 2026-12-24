@@ -3069,6 +3069,7 @@ function sendAbsenceNotice(student,date) {
 }
 
 function generateSmartAlerts(showToast=false,targetState=state,save=true) {
+  if(save&&targetState===state){let generated=0;const committed=commitAuditedMutation(()=>{generated=generateSmartAlerts(false,state,false);return generated>0;},"إنشاء التنبيهات الذكية","عدد التنبيهات الجديدة: "+generated);if(!committed)return 0;refreshBadge();if(showToast&&generated)toast("تم إنشاء "+generated+" تنبيهات ذكية");return generated;}
   targetState.notifications=Array.isArray(targetState.notifications)?targetState.notifications:[];let added=0;
   const add=(marker,title,message,category,studentId)=>{if(targetState.notifications.some(item=>item.marker===marker))return;targetState.notifications.unshift({id:uid("nt"),marker,at:new Date().toISOString(),title,message,category,studentId,kind:category==="improvement"?"info":"warning",read:false});added++;};
   for(const student of targetState.students||[]){
@@ -3082,7 +3083,6 @@ function generateSmartAlerts(showToast=false,targetState=state,save=true) {
     if(behavior.length>=behaviorCount)add("behavior:"+student.id+":"+behavior[0].date,"متابعة سلوكية",student.fullName+": تكررت ملاحظات السلوك "+behaviorCount+" مرات أو أكثر.","behavior",student.id);
   }
   targetState.notifications=targetState.notifications.slice(0,300);
-  if(save&&added){if(!persist())return 0;refreshBadge();}
   if(showToast&&added)toast("تم إنشاء "+added+" تنبيهات ذكية");return added;
 }
 function homeworkRates(studentId,classId,subject,date) {
