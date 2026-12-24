@@ -19,9 +19,10 @@ const sandbox={
   splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(c===delimiter&&!quoted){out.push(value);value="";}else value+=c;}out.push(value);return out;}
 };
 vm.createContext(sandbox);
+sandbox.sanitizeAuditText=value=>String(value||"").slice(0,240);
 for(const name of ["STUDENT_LINKED_ARRAYS","STUDENT_LINKED_MAPS"]){const declaration=app.match(new RegExp("const "+name+"=[^;]+;"));assert.ok(declaration,"Missing linked collection declaration: "+name);vm.runInContext(declaration[0].replace(/^const /,"var "),sandbox);}
 for(const marker of [
-  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function isAllowedStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function sanitizeAuditText(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
+  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function isAllowedStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
 ])vm.runInContext(extract(app,marker),sandbox);
 
 assert.equal(sandbox.normalizeStudentName("  أَكْرَمـ   حاتم  "),"اكرم حاتم");
