@@ -3204,8 +3204,12 @@ function renderGrades() {
   document.querySelectorAll(".grade-score").forEach(input=>input.oninput=()=>input.closest("tr").querySelector(".grade-words").textContent=input.value===""?"—":numberToArabicWords(input.value));
   document.querySelectorAll(".grade-part").forEach(input=>input.oninput=()=>{const row=input.closest("tr");const sum=[...row.querySelectorAll(".grade-part")].reduce((a,x)=>a+(Number(x.value)||0),0);row.querySelector(".grade-score").value=sum;row.querySelector(".grade-words").textContent=numberToArabicWords(sum);});
   el("save-grades").onclick=()=>{
-    document.querySelectorAll("[data-grade-row]").forEach(row=>{const studentId=row.dataset.gradeRow;const scoreEl=row.querySelector(".grade-score");if(scoreEl.value==="")return;const score=Number(scoreEl.value);if(score<0||score>10)return;const key=gradeKey(studentId,subject,assessment,date);const item={key,studentId,classId,subject,subjectId:subjectIdForName(subject),assessment,date,score,updatedAt:new Date().toISOString()};row.querySelectorAll(".grade-part").forEach(x=>item[x.dataset.part]=Number(x.value)||0);const ix=state.grades.findIndex(g=>g.key===key);if(ix>=0)state.grades[ix]=item;else state.grades.push(item);});
-    logOperation("حفظ سجل الدرجات",`${subject} – ${assessment} – ${classLabel(byId(state.classes,classId))}`);toast("تم حفظ الدرجات");renderGrades();
+    const rows=[...document.querySelectorAll("[data-grade-row]")].map(row=>{const studentId=row.dataset.gradeRow,scoreEl=row.querySelector(".grade-score");if(scoreEl.value==="")return {studentId,empty:true};const score=Number(scoreEl.value),parts=[...row.querySelectorAll(".grade-part")].map(input=>({key:input.dataset.part,value:input.value===""?null:Number(input.value)}));return {studentId,score,parts};});
+    const invalid=rows.find(row=>!row.empty&&(!Number.isFinite(row.score)||row.score<0||row.score>10||row.parts.some(part=>part.value!==null&&(!Number.isFinite(part.value)||part.value<0))));
+    if(invalid){toast("توجد درجة أو مكوّن خارج النطاق؛ لم تُحفظ أي درجة");return;}
+    const now=new Date().toISOString();
+    const saved=commitAuditedMutation(()=>{rows.forEach(row=>{const key=gradeKey(row.studentId,subject,assessment,date),ix=state.grades.findIndex(g=>g.key===key);if(row.empty){if(ix>=0)state.grades.splice(ix,1);return;}const item={key,studentId:row.studentId,classId,subject,subjectId:subjectIdForName(subject),assessment,date,score:row.score,updatedAt:now};row.parts.forEach(part=>{if(part.value!==null)item[part.key]=part.value;});if(ix>=0)state.grades[ix]=item;else state.grades.push(item);});return true;},"حفظ سجل الدرجات",`${subject} – ${assessment} – ${classLabel(byId(state.classes,classId))}`);
+    if(!saved){toast("تعذر حفظ الدرجات؛ أُعيدت السجلات السابقة");return;}toast("تم حفظ الدرجات");renderGrades();
   };
   el("print-grades").onclick=()=>window.print();
 }
