@@ -27,6 +27,20 @@ jobs:
       - name: Run full regression suite
         run: npm test
 
+  drive-edge-function-check:
+    name: Google Drive Edge Function type check (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the deployed Edge Function source
+        run: deno check supabase/functions/moalem-drive-backup/index.ts
+
   android-java-compile:
     name: Android Java compilation only (no APK build)
     runs-on: ubuntu-latest
