@@ -152,12 +152,33 @@
     } catch (_) { return null; }
   }
 
+  function isRetryableAuthError(error) {
+    return !!error && (
+      error.name === "AuthRetryableFetchError"
+      || error.name === "AbortError"
+      || /fetch|network|timeout|connection|abort|temporar|offline/i.test(error.message || "")
+    );
+  }
+
   async function currentSession() {
-    const { data, error } = await getClient().auth.getSession();
-    if (data && data.session) return data.session;
+    const auth = getClient().auth;
+    const { data, error } = await auth.getSession();
+    const session = data && data.session ? data.session : null;
+    if (session) {
+      const expiresAt = Number(session.expires_at || 0);
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      // Refresh shortly before expiry so the next database/storage request does
+      // not pay for a token refresh or fail with a stale bearer token.
+      if (navigator.onLine !== false && expiresAt > 0 && expiresAt <= nowSeconds + 90) {
+        const refreshed = await auth.refreshSession(session);
+        if (refreshed.data && refreshed.data.session) return refreshed.data.session;
+        if (refreshed.error && !isRetryableAuthError(refreshed.error)) throw refreshed.error;
+        if (refreshed.error) throw refreshed.error;
+      }
+      return session;
+    }
     const cached = readCachedSession();
-    const networkFailure = error && (error.name === "AuthRetryableFetchError" || error.name === "AbortError" || /fetch|network|timeout|connection|abort/i.test(error.message || ""));
-    if (cached && (navigator.onLine === false || networkFailure)) return cached;
+    if (cached && (navigator.onLine === false || isRetryableAuthError(error))) return cached;
     if (error) throw error;
     return null;
   }
