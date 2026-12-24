@@ -603,6 +603,7 @@ const importFlowHarness={
 };
 vm.createContext(importFlowHarness);
 vm.runInContext(extractConstObject(app,"DEFAULT_STATE"),importFlowHarness);
+vm.runInContext(extractDeclaration(app,"function bytesToBase64"),importFlowHarness);
 vm.runInContext(extractDeclaration(app,"function base64ToBytes"),importFlowHarness);
 vm.runInContext(extractDeclaration(app,"async function backupKey"),importFlowHarness);
 vm.runInContext(extractDeclaration(app,"function validateBackupState"),importFlowHarness);
