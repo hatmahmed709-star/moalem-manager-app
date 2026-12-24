@@ -40,6 +40,22 @@ const themeApplySection=applicationJS.slice(applicationJS.indexOf("function appl
 for(const token of ['setProperty("--on-primary"','setProperty("--on-accent"','setProperty("--danger"','setProperty("--warning"','setProperty("--success"','setProperty("--on-danger"'])if(!themeApplySection.includes(token))throw new Error("ألوان الحالة والتباين يجب أن تتبع الثيم النشط: "+token);
 const themeSettingsSection=applicationJS.slice(applicationJS.indexOf("function openThemeSettings()"),applicationJS.indexOf("\nfunction openSocialSettings()",applicationJS.indexOf("function openThemeSettings()")));
 if(!themeSettingsSection.includes("applySettings();toast(\"تعذر حفظ تغيير المظهر")||!themeSettingsSection.includes("applySettings();\n      closeModal();"))throw new Error("تغيير الثيم يجب أن يطبق فوراً ويعيد الإعدادات عند فشل الحفظ");
+
+for(const token of [
+  'color: var(--on-primary);',
+  'color:var(--on-primary);',
+  'background:linear-gradient(145deg,var(--primary)',
+  'color:var(--on-accent)',
+  'background:var(--surface-2)',
+  'background:linear-gradient(135deg,var(--accent)'
+])if(!stylesheetCSS.includes(token))throw new Error("شاشة الدخول يجب أن تستخدم ألوان الثيم النشط: "+token);
+for(const selector of [".app-header {",".bottom-nav {",".badge {",".toast {",".class-card {",".hero {"]){
+  const start=stylesheetCSS.indexOf(selector),end=stylesheetCSS.indexOf("}",start);
+  if(start<0||end<0)throw new Error("مكوّن رئيسي مفقود من نظام الثيم: "+selector);
+  const block=stylesheetCSS.slice(start,end);
+  if(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(block))throw new Error("مكوّن رئيسي ما زال يحتوي لوناً ثابتاً: "+selector);
+}
+
 for(const [selector,tokens] of [
   [".class-card {",["var(--accent)","var(--on-accent)","var(--surface)","var(--primary)"]],
   [".class-number {",["var(--on-primary)","var(--primary)","var(--accent)"]],
