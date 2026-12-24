@@ -226,8 +226,10 @@ accountStore.set("moalem_manager_safety_v2_user_account-A",JSON.stringify([accou
 accountStore.set("moalem_manager_safety_v2_user_account-B",JSON.stringify([accountBSnapshot]));
 vm.createContext(accountHarness);
 vm.runInContext(extractDeclaration(app,"function activateAccount"),accountHarness);
+vm.runInContext(extractDeclaration(app,"function stableStateStringify"),accountHarness);
+vm.runInContext(extractDeclaration(app,"function safetySnapshotChecksum"),accountHarness);
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),accountHarness);
-vm.runInContext(extractDeclaration(app,"function safetySnapshot"),accountHarness);
+vm.runInContext(extractDeclaration(app,"function safetySnapshot("),accountHarness);
 accountHarness.activateAccount({id:"account-A"});
 assert.equal(accountHarness.activeDbKey,"moalem_manager_v1_user_account-A");
 assert.equal(accountHarness.activeSafetyKey,"moalem_manager_safety_v2_user_account-A");
