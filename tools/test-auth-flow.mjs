@@ -416,6 +416,7 @@ assert.match(await offlineNavigation.text(),/cached shell/,"The navigation fallb
 
 
 
+assert.match(cloudSource,/function clearSyncDebounce\(\) \{\s*if \(syncTimer\) clearTimeout\(syncTimer\);\s*syncTimer = null;/,"The account lifecycle helper must cancel and clear the previous debounce timer");
 const accountSwitchFn=extractFunction(cloudSource,"function setActiveUserId(userId)");
 function createAccountSwitchSandbox(){
   const values=new Map([
