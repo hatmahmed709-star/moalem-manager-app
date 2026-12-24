@@ -80,20 +80,38 @@
     });
   }
 
+  function safeHexColor(value, fallback) {
+    const color=String(value||"").trim().replace(/^#/,"");
+    return /^[0-9a-f]{6}$/i.test(color)?color.toUpperCase():fallback;
+  }
+
+  function reportPalette(options={}) {
+    const source=options.palette||{};
+    return {
+      primary:safeHexColor(source.primary,"173B61"),
+      accent:safeHexColor(source.accent,"D6AD4B"),
+      surface:safeHexColor(source.surface,"FFFFFF"),
+      surface2:safeHexColor(source.surface2,"F1F4F8"),
+      text:safeHexColor(source.text,"172332"),
+      onPrimary:safeHexColor(source.onPrimary,"FFFFFF"),
+      border:safeHexColor(source.border,"C9D2DC")
+    };
+  }
+
   function worksheetXml(rows) {
     const content = (Array.isArray(rows) ? rows : []).map((row, rowIndex) => {
       const cells = (Array.isArray(row) ? row : [row]).map((value, columnIndex) => {
-        const ref = columnName(columnIndex) + (rowIndex + 1);
-        if (typeof value === "number" && Number.isFinite(value)) return '<c r="' + ref + '" t="n"><v>' + value + '</v></c>';
+        const ref = columnName(columnIndex) + (rowIndex + 1), style=rowIndex===0?' s="1"':"";
+        if (typeof value === "number" && Number.isFinite(value)) return '<c r="' + ref + '" t="n"' + style + '><v>' + value + '</v></c>';
         const text = xmlEscape(value);
-        return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + text + '</t></is></c>';
+        return '<c r="' + ref + '" t="inlineStr"' + style + '><is><t xml:space="preserve">' + text + '</t></is></c>';
       }).join("");
       return '<row r="' + (rowIndex + 1) + '">' + cells + '</row>';
     }).join("");
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + content + '</sheetData></worksheet>';
   }
 
-  function buildXlsx(sheets) {
+  function buildXlsx(sheets, options={}) {
     if (!Array.isArray(sheets) || !sheets.length) throw new TypeError("يجب توفير ورقة بيانات واحدة على الأقل");
     if (sheets.length > 20) throw new RangeError("عدد أوراق المصنف يتجاوز الحد المدعوم");
     const normalized = uniqueSheetNames(sheets);
@@ -105,20 +123,21 @@
       { name: "_rels/.rels", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
       { name: "xl/workbook.xml", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + workbookSheets + '</sheets></workbook>' },
       { name: "xl/_rels/workbook.xml.rels", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + workbookRels + '<Relationship Id="rId' + (normalized.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
-      { name: "xl/styles.xml", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Arial"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf xfId="0"/></cellXfs></styleSheet>' }
+      { name: "xl/styles.xml", content: (()=>{const p=reportPalette(options);return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Arial"/><color rgb="FF'+p.text+'"/></font><font><b/><sz val="11"/><name val="Arial"/><color rgb="FF'+p.onPrimary+'"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF'+p.primary+'"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF'+p.surface2+'"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF'+p.border+'"/></left><right style="thin"><color rgb="FF'+p.border+'"/></right><top style="thin"><color rgb="FF'+p.border+'"/></top><bottom style="thin"><color rgb="FF'+p.border+'"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="1" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs></styleSheet>'})() }
     ];
     normalized.forEach((sheet, index) => entries.push({ name: "xl/worksheets/sheet" + (index + 1) + ".xml", content: worksheetXml(sheet.rows) }));
     return zipStored(entries);
   }
 
 
-  function docxParagraph(text, bold = false, size = 22) {
+  function docxParagraph(text, bold = false, size = 22, color = "172332") {
+    const safeColor=safeHexColor(color,"172332");
     return '<w:p><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rtl/><w:lang w:val="ar-IQ"/>' +
-      (bold ? '<w:b/>' : '') + '<w:sz w:val="' + size + '"/></w:rPr><w:t xml:space="preserve">' +
+      (bold ? '<w:b/>' : '') + '<w:color w:val="' + safeColor + '"/><w:sz w:val="' + size + '"/></w:rPr><w:t xml:space="preserve">' +
       xmlEscape(text) + '</w:t></w:r></w:p>';
   }
 
-  function docxTable(rows) {
+  function docxTable(rows, palette) {
     const normalizedRows = Array.isArray(rows) ? rows : [];
     const columnCount = Math.max(1, ...normalizedRows.map(row => Array.isArray(row) ? row.length : 1));
     const grid = Array.from({ length: columnCount }, () => '<w:gridCol w:w="' + Math.floor(9000 / columnCount) + '"/>').join("");
@@ -127,13 +146,14 @@
       const cells = Array.from({ length: columnCount }, (_, columnIndex) => {
         const value = values[columnIndex] ?? "";
         const bold = rowIndex === 0;
-        return '<w:tc><w:tcPr><w:tcW w:w="' + Math.floor(9000 / columnCount) + '" w:type="dxa"/></w:tcPr>' +
-          docxParagraph(value, bold, 20) + '</w:tc>';
+        return '<w:tc><w:tcPr><w:tcW w:w="' + Math.floor(9000 / columnCount) + '" w:type="dxa"/>' +
+          (bold ? '<w:shd w:val="clear" w:color="auto" w:fill="' + palette.primary + '"/>' : '') + '</w:tcPr>' +
+          docxParagraph(value, bold, 20, bold?palette.onPrimary:palette.text) + '</w:tc>';
       }).join("");
       return '<w:tr>' + cells + '</w:tr>';
     }).join("");
     return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:bidiVisual/><w:tblLayout w:type="autofit"/>' +
-      '<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:left w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:right w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="AAAAAA"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="AAAAAA"/></w:tblBorders></w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
+      '<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:left w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:right w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="' + palette.border + '"/></w:tblBorders>'</w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
   }
 
   function buildDocx(documentData) {
@@ -141,15 +161,15 @@
       throw new TypeError("يجب توفير أقسام مستند Word");
     }
     if (documentData.sections.length > 30) throw new RangeError("عدد أقسام مستند Word يتجاوز الحد المدعوم");
-    const title = String(documentData.title || "تقرير مدرسي");
+    const title = String(documentData.title || "تقرير مدرسي"),palette=reportPalette(documentData);
     const parts = [
-      docxParagraph(documentData.schoolName || "مدرسة القادسية الابتدائية للبنين", true, 30),
-      docxParagraph(title, true, 28),
-      docxParagraph("معلم المادة: " + (documentData.teacherName || "—") + " • العام الدراسي: " + (documentData.academicYear || "—"), false, 20)
+      docxParagraph(documentData.schoolName || "مدرسة القادسية الابتدائية للبنين", true, 30,palette.primary),
+      docxParagraph(title, true, 28,palette.accent),
+      docxParagraph("معلم المادة: " + (documentData.teacherName || "—") + " • العام الدراسي: " + (documentData.academicYear || "—"), false, 20,palette.text)
     ];
     documentData.sections.forEach(section => {
-      parts.push(docxParagraph(section.title || "بيانات التقرير", true, 24));
-      if (Array.isArray(section.rows) && section.rows.length) parts.push(docxTable(section.rows));
+      parts.push(docxParagraph(section.title || "بيانات التقرير", true, 24,palette.primary));
+      if (Array.isArray(section.rows) && section.rows.length) parts.push(docxTable(section.rows,palette));
       else parts.push(docxParagraph("لا توجد سجلات في هذا القسم.", false, 20));
     });
     const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -168,7 +188,7 @@
     if (!data || !Array.isArray(data.sections) || !data.sections.length) throw new TypeError("بيانات التقرير المصور غير مكتملة");
     const mimeType = options.mimeType === "image/jpeg" ? "image/jpeg" : "image/png";
     const fontFamily = String(options.fontFamily || "Arial").replace(/["<>]/g, "");
-    const scale = Math.max(1, Math.min(2, Number(options.scale) || 1.5));
+    const palette=reportPalette(options),scale = Math.max(1, Math.min(2, Number(options.scale) || 1.5));
     const width = 1600, padding = 56, innerWidth = width - padding * 2;
     const canvas = root.document.createElement("canvas");
     const context = canvas.getContext("2d");
@@ -236,7 +256,7 @@
     canvas.width = Math.ceil(width * scale);
     canvas.height = Math.ceil(totalHeight * scale);
     context.setTransform(scale, 0, 0, scale, 0, 0);
-    context.fillStyle = "#ffffff";
+    context.fillStyle = "#"+palette.surface;
     context.fillRect(0, 0, width, totalHeight);
     context.direction = "rtl";
     context.textAlign = "right";
@@ -244,10 +264,10 @@
     for (const item of items) {
       if (item.kind === "gap") { y += item.height; continue; }
       if (item.kind === "table-header") {
-        context.fillStyle = "#e8edf2";
+        context.fillStyle = "#"+palette.primary;
         context.fillRect(padding, y, innerWidth, item.height);
       } else if (item.kind === "table-row") {
-        context.fillStyle = "#ffffff";
+        context.fillStyle = "#"+palette.surface2;
         context.fillRect(padding, y, innerWidth, item.height);
       }
       if (item.kind === "table-header" || item.kind === "table-row") {
@@ -255,15 +275,15 @@
         for (let col = 0; col < item.columnCount; col++) {
           const right = width - padding - col * columnWidth - cellPadding;
           context.font = (item.kind === "table-header" ? "700 " : "") + font;
-          context.fillStyle = "#111111";
+          context.fillStyle = item.kind === "table-header" ? "#"+palette.onPrimary : "#"+palette.text;
           item.cells[col].forEach((line, lineIndex) => context.fillText(line, right, y + cellPadding + 25 + lineIndex * lineHeight, columnWidth - cellPadding * 2));
-          context.strokeStyle = "#777777";
+          context.strokeStyle = "#"+palette.border;
           context.lineWidth = 1;
           context.strokeRect(width - padding - (col + 1) * columnWidth, y, columnWidth, item.height);
         }
       } else {
         context.font = (item.bold ? "700 " : "") + item.size + 'px "' + fontFamily + '", Arial, sans-serif';
-        context.fillStyle = "#111111";
+        context.fillStyle = item.kind === "school" || item.kind === "section" ? "#"+palette.primary : item.kind === "title" ? "#"+palette.accent : "#"+palette.text;
         item.lines.forEach((line, lineIndex) => context.fillText(line, width - padding, y + item.size + lineIndex * (item.size + 10), innerWidth));
       }
       y += item.height;
