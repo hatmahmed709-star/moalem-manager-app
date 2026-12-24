@@ -9,7 +9,7 @@ const root = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "assets/fonts/arabic-fonts.json"), "utf8"));
 const appSource = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const printFontHelperStart = appSource.indexOf("function buildUnifiedPrintFontCss(");
-const printFontHelperEnd = appSource.indexOf("\\n\\nfunction planFontValue", printFontHelperStart);
+const printFontHelperEnd = appSource.indexOf("\n\nfunction planFontValue", printFontHelperStart);
 if (printFontHelperStart < 0 || printFontHelperEnd < 0) throw new Error("تعذر استخراج مولّد خط الطباعة الفعلي");
 const printFontHelperSource = appSource.slice(printFontHelperStart, printFontHelperEnd);
 const sample = "مَدْرَسَةُ الْقَادِسِيَّةِ الابتدائية للبنين — أَ إِ أُ، بَ بِ بُ، ١٢٣٤٥٦٧٨٩٠";
