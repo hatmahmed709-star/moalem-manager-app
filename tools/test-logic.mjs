@@ -765,6 +765,7 @@ for(const token of ["buildXlsx(sheets,{palette})","sections,palette","scale:1.0,
 for(const token of ["function reportPalette(options={})","w:shd w:val=\"clear\"","<fonts count=\"2\">","<fills count=\"3\">","options.palette","palette.primary","palette.surface2","palette.onPrimary"])if(!reportFormatsJS.includes(token))throw new Error("تنسيق Word/Excel/الصورة لا يدعم لوحة الألوان: "+token);
 if(stylesheetCSS.includes("body { background:white; color:black; }")||stylesheetCSS.includes("th, td { color:black; border-color:#aaa; }"))throw new Error("أنماط الطباعة العامة ما زالت تفرض الأبيض والأسود");
 if(!stylesheetCSS.includes("-webkit-print-color-adjust:exact !important")||!stylesheetCSS.includes("background:var(--primary); color:var(--on-primary)"))throw new Error("أنماط الطباعة العامة لا تحافظ على ألوان الثيم عند الطباعة");
+if(!applicationJS.includes('window.print=()=>')||!applicationJS.includes('classList.toggle("print-color-mono"')||!applicationJS.includes("window.Android.printPage()")||!stylesheetCSS.includes("body.print-color-mono { --primary:#333333"))throw new Error("اختيار الأبيض والأسود يجب أن يعمل في جميع مسارات الطباعة، بما فيها Android");
 
 const printComposerStart=applicationJS.indexOf("function openUnifiedPrint(");
 const printComposerEnd=applicationJS.indexOf("function renderUnifiedPrintStudio()",printComposerStart);
