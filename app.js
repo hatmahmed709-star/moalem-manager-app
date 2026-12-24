@@ -4201,7 +4201,7 @@ async function refreshDriveBackupPanel() {
     const status=await window.MoalemCloud.getDriveBackupStatus();
     renderDriveBackupStatus(status);
     const list=el("drive-backup-list");
-    if(list)list.innerHTML=(status.backups||[]).map(item=>`<article class="list-item"><div><strong>${escapeHTML(item.file_name||"نسخة Google Drive")}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(item.created_at))} • ${Math.max(1,Math.ceil(Number(item.size_bytes||0)/1024))} كيلوبايت</small></div><button class="btn small secondary" data-drive-restore="${escapeHTML(item.id)}">استعادة</button></article>`).join("")||emptyState("☁️","لا توجد نسخ على Drive","ستظهر النسخ المشفّرة هنا بعد إنشاء أول نسخة.");
+    if(list)list.innerHTML=(status.backups||[]).map(item=>`<article class="list-item"><div><strong>${escapeHTML(item.file_name||"نسخة Google Drive")}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(item.created_at))} • ${Math.max(1,Math.ceil(Number(item.size_bytes||0)/1024))} كيلوبايت</small></div><button class="btn small secondary" data-drive-restore="${escapeHTML(item.id)}" ${status.connected?"":"disabled"}>استعادة</button></article>`).join("")||emptyState("☁️","لا توجد نسخ على Drive","ستظهر النسخ المشفّرة هنا بعد إنشاء أول نسخة.");
     list?.querySelectorAll("[data-drive-restore]").forEach(button=>button.addEventListener("click",()=>restoreDriveBackup(button.dataset.driveRestore)));
     const connected=!!status.connected;
     if(el("drive-connect"))el("drive-connect").hidden=connected;
