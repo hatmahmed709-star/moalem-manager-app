@@ -528,7 +528,11 @@
     const path = session.user.id + "/" + encodeURIComponent(id) + ".pdf";
     const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
     if (error) throw error;
-    await window.MoalemApp.putCurriculumFile(id, data);
+    const latestSession = await currentSession();
+    if (activeUserId !== session.user.id || !latestSession?.user || String(latestSession.user.id) !== String(session.user.id)) {
+      throw new Error("تغير الحساب أثناء تنزيل الكتاب؛ لم تُحفظ النسخة على الجهاز.");
+    }
+    await window.MoalemApp.putCurriculumFile(id, data, session.user.id);
     const markerKey = userKey(FILE_MARKER_PREFIX, session.user.id);
     let markers = {};
     try { markers = JSON.parse(localStorage.getItem(markerKey) || "{}") || {}; } catch (_) {}
@@ -595,6 +599,7 @@
     catch (error) {
       if (activeUserId === startingUserId) {
         emitStatus({ state: "تعذر التحقق من الحساب", pending: true, lastError: error.message || "تعذر قراءة جلسة الحساب." });
+        if (isRetryableAuthError(error)) scheduleSyncRetry(startingUserId);
       }
       return getStatus();
     }
