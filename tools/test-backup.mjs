@@ -195,7 +195,21 @@ assert.equal(snapshotSandbox.safetySnapshot("نقطة اختبار"),true,"A val
 const afterSnapshotWrite=JSON.parse(snapshotValues.get("safety-index"));
 assert.equal(afterSnapshotWrite.length,5,"Safety snapshot index must retain at most five entries");
 assert.equal(afterSnapshotWrite[2],null,"Malformed entries must not be silently discarded during rotation");
+
 assert.equal(afterSnapshotWrite[1].id,"good-1","Newest valid previous point must survive rotation");
+// If the active account context changes while a snapshot is being prepared,
+// the captured snapshot must not be written to either account's safety index.
+const snapshotIndexBeforeContextSwitch=snapshotValues.get("safety-index");
+const originalSnapshotState=snapshotSandbox.state;
+const originalSnapshotAccount=snapshotSandbox.activeAccountId;
+const originalSnapshotDbKey=snapshotSandbox.activeDbKey;
+const originalSnapshotSafetyKey=snapshotSandbox.activeSafetyKey;
+const originalReadSnapshotIndex=snapshotSandbox.readSafetySnapshotIndex;
+snapshotSandbox.readSafetySnapshotIndex=()=>{snapshotSandbox.activeAccountId="account-B";snapshotSandbox.activeDbKey="db-account-B";snapshotSandbox.activeSafetyKey="safety-index-B";snapshotSandbox.state={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"account-B-state"}]};return {unreadable:false,rawEntries:[]};};
+assert.equal(snapshotSandbox.safetySnapshot("يجب رفض تبديل الحساب أثناء النسخ"),false,"Snapshot creation must abort if account context changes before write");
+assert.equal(snapshotValues.get("safety-index"),snapshotIndexBeforeContextSwitch,"A context change must not write into the previously captured safety index");
+assert.equal(snapshotValues.has("safety-index-B"),false,"A snapshot prepared for account A must never be written into account B's index");
+snapshotSandbox.activeAccountId=originalSnapshotAccount;snapshotSandbox.activeDbKey=originalSnapshotDbKey;snapshotSandbox.activeSafetyKey=originalSnapshotSafetyKey;snapshotSandbox.state=originalSnapshotState;snapshotSandbox.readSafetySnapshotIndex=originalReadSnapshotIndex;
 const wholeIndexCorrupt="{broken-snapshot-index";
 snapshotValues.set("safety-index",wholeIndexCorrupt);
 assert.equal(snapshotSandbox.readSafetySnapshotIndex().unreadable,true,"Malformed snapshot index JSON must be reported as unreadable");
@@ -213,7 +227,7 @@ const accountHarness={
   localStorage:{getItem:key=>accountStore.has(key)?accountStore.get(key):null,setItem:(key,value)=>accountStore.set(key,String(value))},
   window:{MoalemCloud:{setActiveUserId(id){accountHarness.cloudAccountId=String(id);}}},
   loadState(key){const raw=accountStore.get(key);return raw?JSON.parse(raw):structuredClone(sandbox.__DEFAULT_STATE);},
-  hasMeaningfulLocalData:()=>true,applySettings(){},structuredClone,uid:p=>p+"_account_test",
+  hasMeaningfulLocalData:()=>true,applySettings(){},automaticSnapshotLastError:"previous-account-error",structuredClone,uid:p=>p+"_account_test",
   console:{error(){},warn(){}},Object,Array,Date,JSON,Error
 };
 const accountAState={...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"account-A-student",fullName:"تلميذ الحساب A"}]};
@@ -231,6 +245,7 @@ vm.runInContext(extractDeclaration(app,"function safetySnapshotChecksum"),accoun
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),accountHarness);
 vm.runInContext(extractDeclaration(app,"function safetySnapshot("),accountHarness);
 accountHarness.activateAccount({id:"account-A"});
+assert.equal(accountHarness.automaticSnapshotLastError,"","Switching accounts must clear the previous account's transient automatic-backup error");
 assert.equal(accountHarness.activeDbKey,"moalem_manager_v1_user_account-A");
 assert.equal(accountHarness.activeSafetyKey,"moalem_manager_safety_v2_user_account-A");
 assert.equal(accountHarness.state.students[0].id,"account-A-student");
