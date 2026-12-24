@@ -254,13 +254,19 @@ function persist(options = {}) {
   return true;
 }
 
+function safetySnapshotEntryIsValid(item) {
+  return !!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data)&&(item.schemaVersion===undefined||item.schemaVersion===1)&&(item.ownerId===undefined||item.ownerId===null||typeof item.ownerId==="string")&&(item.checksum===undefined||item.checksum===safetySnapshotChecksum(item.data)));
+}
+
 function readSafetySnapshotIndex() {
   try {
     const raw=localStorage.getItem(activeSafetyKey);
     const parsed=raw===null||raw===""?[]:JSON.parse(raw);
     if(!Array.isArray(parsed))return {snapshots:[],corruptCount:1,unreadable:true,rawEntries:[]};
-    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data)&&(item.schemaVersion===undefined||item.schemaVersion===1)&&(item.ownerId===undefined||item.ownerId===null||typeof item.ownerId==="string")&&(item.checksum===undefined||item.checksum===safetySnapshotChecksum(item.data)));
-    const snapshots=parsed.filter(isValid);
+    const validEntries=parsed.filter(safetySnapshotEntryIsValid),idCounts=new Map();
+    validEntries.forEach(item=>idCounts.set(item.id,(idCounts.get(item.id)||0)+1));
+    // A duplicate ID makes every matching entry ambiguous; keep none of them restorable.
+    const snapshots=validEntries.filter(item=>idCounts.get(item.id)===1);
     const quarantinedRaw=localStorage.getItem(activeSafetyKey+"_corrupt");
     let quarantined=[];
     if(quarantinedRaw!==null&&quarantinedRaw!==""){
@@ -293,7 +299,9 @@ function safetySnapshot(reason = "حفظ تلقائي") {
     const index=readSafetySnapshotIndex();
     if(index.unreadable)throw new Error("unreadable-snapshot-index-preserved");
     const rawEntries=index.rawEntries||[];
-    const isValid=item=>!!(item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data)&&(item.schemaVersion===undefined||item.schemaVersion===1)&&(item.ownerId===undefined||item.ownerId===null||typeof item.ownerId==="string")&&(item.checksum===undefined||item.checksum===safetySnapshotChecksum(item.data)));
+    const idCounts=new Map();
+    rawEntries.filter(safetySnapshotEntryIsValid).forEach(item=>idCounts.set(item.id,(idCounts.get(item.id)||0)+1));
+    const isValid=item=>safetySnapshotEntryIsValid(item)&&idCounts.get(item.id)===1;
     const malformed=rawEntries.filter(item=>!isValid(item));
     const quarantineKey=snapshotSafetyKey+"_corrupt";
     let quarantine=[];
