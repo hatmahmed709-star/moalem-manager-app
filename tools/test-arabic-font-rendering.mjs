@@ -318,6 +318,13 @@ try {
     if (config.paper === "portrait") fs.writeFileSync("artifacts/print-layout-portrait.pdf", pdfBytes);
     await popup.close();
   }
+  await reportAppPage.evaluate(() => {
+    state.settings.printPageNumbers = false;
+    state.settings.printPaperMode = "auto";
+    state.settings.printMarginMode = "auto";
+    state.settings.printFontSize = 14;
+    state.settings.printHeaderFields.class.position = "left";
+  });
 
   const groupPopupPromise = reportAppPage.waitForEvent("popup");
   await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
