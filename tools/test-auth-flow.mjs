@@ -212,6 +212,55 @@ const invalidRefresh=Object.assign(new Error("Invalid Refresh Token"),{name:"Aut
 const invalidRefreshSandbox=createSessionSandbox({session:expiringSession,refreshResult:{data:{session:null},error:invalidRefresh}});
 await assert.rejects(invalidRefreshSandbox.currentSession(),/Invalid Refresh Token/,"A rejected refresh token must surface an actionable authentication error");
 assert.equal(invalidRefreshSandbox.refreshCalls,1,"An invalid refresh token must not trigger an unbounded retry");
+
+function createRetrySandbox(online=true){
+  const timers=new Map();let timerId=0;
+  const sandbox={
+    activeUserId:"user-A",navigator:{onLine:online},syncRetryTimer:null,syncRetryAttempt:0,
+    syncCalls:0,timers,
+    setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
+    clearTimeout(id){timers.delete(id);},
+    syncNow(){sandbox.syncCalls++;return Promise.resolve();}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function clearSyncRetry("),sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function scheduleSyncRetry("),sandbox);
+  return sandbox;
+}
+const retrySandbox=createRetrySandbox();
+retrySandbox.scheduleSyncRetry("user-A");
+assert.equal([...retrySandbox.timers.values()][0].delay,5000,"The first transient network retry must wait five seconds");
+const firstRetry=[...retrySandbox.timers.entries()][0];
+retrySandbox.timers.delete(firstRetry[0]);firstRetry[1].callback();
+assert.equal(retrySandbox.syncCalls,1,"A scheduled retry must resume sync for the same active account");
+retrySandbox.scheduleSyncRetry("user-A");
+assert.equal([...retrySandbox.timers.values()][0].delay,15000,"Repeated network failures must use bounded exponential backoff");
+const staleRetry=[...retrySandbox.timers.entries()][0];
+retrySandbox.timers.delete(staleRetry[0]);retrySandbox.activeUserId="user-B";staleRetry[1].callback();
+assert.equal(retrySandbox.syncCalls,1,"A delayed retry must never sync after the active account changes");
+const offlineRetrySandbox=createRetrySandbox(false);
+offlineRetrySandbox.scheduleSyncRetry("user-A");
+assert.equal(offlineRetrySandbox.timers.size,0,"Offline state must not create a network retry timer");
+
+const pendingValues=new Map();let pendingStatus=null;
+const pendingSandbox={
+  activeUserId:"user-A",navigator:{onLine:false},syncTimer:null,
+  PENDING_PREFIX:"moalem_sync_pending_v1_",PENDING_VERSION_KEY:"moalem_sync_pending_version_v1_",
+  localStorage:{getItem:key=>pendingValues.has(key)?pendingValues.get(key):null,setItem:(key,value)=>pendingValues.set(key,String(value))},
+  userKey:(prefix,id)=>prefix+id,emitStatus:status=>{pendingStatus=status;},
+  setTimeout(){return 1;},clearTimeout(){},syncNow(){}
+};
+vm.createContext(pendingSandbox);
+vm.runInContext(extractFunction(cloudSource,"function markPending()"),pendingSandbox);
+pendingSandbox.markPending();
+assert.equal(pendingValues.get("moalem_sync_pending_version_v1_user-A"),"1","An offline edit must increment the local pending generation");
+assert.equal(pendingValues.get("moalem_sync_pending_v1_user-A"),"1","An offline edit must remain queued for later synchronization");
+assert.match(pendingStatus.state,/محفوظ محلياً — بانتظار الإنترنت/,"An offline edit must immediately report local-only persistence");
+
+assert(cloudSource.includes('window.addEventListener("offline"')&&cloudSource.includes("غير متصل بالإنترنت — البيانات محفوظة على الجهاز"),"The application must explicitly publish its offline state");
+assert(cloudSource.includes('window.addEventListener("online"')&&cloudSource.includes("عاد الاتصال — جارٍ استئناف المزامنة"),"The application must resume synchronization when connectivity returns");
+assert(cloudSource.includes("if (!offline) scheduleSyncRetry(userId);"),"Failed curriculum transfers must retry only while online");
+assert(appSource.indexOf('localStorage.setItem(activeDbKey, JSON.stringify(state));')<appSource.indexOf('window.MoalemCloud?.markPending();'),"Local school data must be persisted before a cloud sync is queued");
 assert(appSource.includes("requestAnimationFrame")&&appSource.includes('busy(true, "جارٍ تجهيز اختيار حساب Google...")'),"Google login must show progress and yield a frame before opening the native chooser");
 assert(appSource.includes("moalem-google-auth-progress"),"The login screen must display native Google authentication progress stages");
 assert(nativeSource.includes("reportNativeGoogleProgress")&&nativeSource.includes("جارٍ البحث عن حساب Google محفوظ")&&nativeSource.includes("تم استلام الحساب، جارٍ تأكيده مع الخادم"),"Android must report Google chooser and token stages to the login screen");
@@ -255,4 +304,4 @@ activeStatus.setMeta("account-A",{initialized:true,revision:2},0);
 assert.equal(activeStatus.events.length,1,"The active account must still receive its own sync status");
 assert.equal(activeStatus.marked,1,"The active account must still be marked cloud-initialized after successful sync");
 
-console.log("Auth-flow tests passed: native Google single-flight/progress, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account profile, proactive token refresh, offline session fallback, invalid refresh handling, safe fresh-account restoration, account-switch race protection, and per-account curriculum file isolation.");
+console.log("Auth-flow tests passed: Google authentication/progress, proactive token refresh, offline local queue, offline/online recovery, bounded retry backoff, account-switch retry isolation, safe first-account restoration, and per-account curriculum file isolation.");
