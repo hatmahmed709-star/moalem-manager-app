@@ -3364,13 +3364,26 @@ function renderSchoolYear() {
 }
 
 function rollAcademicYear(nextYear,keepSchedule) {
-  if(!confirm(`إنهاء ${state.settings.academicYear} وبدء ${nextYear}؟ سيتم إنشاء أرشيف ونسخة أمان داخلية أولاً.`))return;
-  safetySnapshot(`قبل ترحيل ${state.settings.academicYear}`);
-  const archiveData={students:structuredClone(state.students),attendance:structuredClone(state.attendance),grades:structuredClone(state.grades),behavior:structuredClone(state.behavior),homework:structuredClone(state.homework),plans:structuredClone(state.plans),dailySessions:structuredClone(state.dailySessions),calendar:structuredClone(state.calendar),announcements:structuredClone(state.announcements),schedule:structuredClone(state.schedule)};
-  state.schoolArchives.unshift({id:uid("archive"),academicYear:state.settings.academicYear,createdAt:new Date().toISOString(),data:archiveData});state.schoolArchives=state.schoolArchives.slice(0,12);
-  const promoted=[];for(const student of state.students){const cls=byId(state.classes,student.classId),index=GRADES.indexOf(cls?.grade);if(index<0)continue;if(index===5)continue;if(!student.repeated){const nextClass=state.classes.find(c=>c.grade===GRADES[index+1]);promoted.push({...student,classId:nextClass?.id||student.classId,repeated:false,previousGrade:cls.grade,previousYear:state.settings.academicYear,updatedAt:new Date().toISOString()});}else promoted.push({...student,repeated:false,previousGrade:cls.grade,previousYear:state.settings.academicYear,updatedAt:new Date().toISOString()});}
-  state.students=promoted;state.attendance={};state.grades=[];state.behavior=[];state.parentContacts=[];state.homework={};state.plans=[];state.dailySessions={};state.announcements=[];state.calendar=[];state.teacherAbsences=[];state.substitutions=[];if(!keepSchedule){state.schedule={};state.scheduleHistory=[];}
-  state.settings.academicYear=nextYear;logOperation("ترحيل السنة الدراسية",`بدء ${nextYear} • ${promoted.length} تلميذاً نشطاً`);notify("بدأت سنة دراسية جديدة",`تم أرشفة السنة السابقة وترحيل ${promoted.length} تلميذاً.`,"info");syncNativeBellSchedule();renderSchoolYear();
+  if(!confirm(`إنهاء ${state.settings.academicYear} وبدء ${nextYear}؟ سيتم إنشاء أرشيف ونسخة أمان داخلية أولاً.`))return false;
+  const previousState=state;
+  if(!safetySnapshot(`قبل ترحيل ${state.settings.academicYear}`)){toast("تعذر إنشاء نسخة الأمان؛ أُلغي ترحيل السنة ولم تتغير البيانات");return false;}
+  try {
+    const next=structuredClone(previousState);
+    const archiveData={students:structuredClone(next.students),attendance:structuredClone(next.attendance),grades:structuredClone(next.grades),behavior:structuredClone(next.behavior),homework:structuredClone(next.homework),plans:structuredClone(next.plans),dailySessions:structuredClone(next.dailySessions),calendar:structuredClone(next.calendar),announcements:structuredClone(next.announcements),schedule:structuredClone(next.schedule)};
+    next.schoolArchives.unshift({id:uid("archive"),academicYear:next.settings.academicYear,createdAt:new Date().toISOString(),data:archiveData});next.schoolArchives=next.schoolArchives.slice(0,12);
+    const promoted=[];for(const student of next.students){const cls=byId(next.classes,student.classId),index=GRADES.indexOf(cls?.grade);if(index<0||index===5)continue;if(!student.repeated){const nextClass=next.classes.find(c=>c.grade===GRADES[index+1]);promoted.push({...student,classId:nextClass?.id||student.classId,repeated:false,previousGrade:cls.grade,previousYear:next.settings.academicYear,updatedAt:new Date().toISOString()});}else promoted.push({...student,repeated:false,previousGrade:cls.grade,previousYear:next.settings.academicYear,updatedAt:new Date().toISOString()});}
+    next.students=promoted;next.attendance={};next.grades=[];next.behavior=[];next.parentContacts=[];next.homework={};next.plans=[];next.dailySessions={};next.announcements=[];next.calendar=[];next.teacherAbsences=[];next.substitutions=[];if(!keepSchedule){next.schedule={};next.scheduleHistory=[];}
+    next.settings.academicYear=nextYear;
+    next.operations=Array.isArray(next.operations)?next.operations:[];
+    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"ترحيل السنة الدراسية",details:`بدء ${nextYear} • ${promoted.length} تلميذاً نشطاً`});next.operations=next.operations.slice(0,1500);
+    next.notifications=Array.isArray(next.notifications)?next.notifications:[];
+    next.notifications.unshift({id:uid("nt"),at:new Date().toISOString(),title:"بدأت سنة دراسية جديدة",message:`تم أرشفة السنة السابقة وترحيل ${promoted.length} تلميذاً.`,kind:"info",read:false});next.notifications=next.notifications.slice(0,300);
+    state=next;
+    if(!persist()){state=previousState;toast("فشل حفظ ترحيل السنة؛ أُعيدت البيانات السابقة ولم يُعتمد الترحيل");return false;}
+    syncNativeBellSchedule();renderSchoolYear();return true;
+  } catch(error) {
+    state=previousState;console.error("Academic year rollover failed",error);toast("تعذر ترحيل السنة؛ أُعيدت الحالة السابقة");return false;
+  }
 }
 
 function openArchive(archive) {
@@ -3395,18 +3408,23 @@ function renderDataSafety() {
 }
 
 function restoreSafetySnapshot(snapshot) {
+  const previousState=state;
   try {
     if(!snapshot||!snapshot.data||typeof snapshot.data!=="object")throw new Error("invalid-snapshot");
     const candidate={...snapshot.data,schoolArchives:snapshot.data.schoolArchives||state.schoolArchives||[]};
     const validated=validateBackupState(candidate);
     if(!safetySnapshot("نسخة تلقائية قبل استعادة نقطة أمان")){toast("تعذّر حفظ الحالة الحالية؛ أُلغيت الاستعادة لحماية البيانات");return false;}
-    state=mergeRestoredState(validated,state);
-    persist();
+    const next=mergeRestoredState(validated,previousState);
+    next.operations=Array.isArray(next.operations)?next.operations:[];
+    next.operations.unshift({id:uid("op"),at:new Date().toISOString(),action:"استعادة نقطة أمان داخلية",details:String(snapshot.reason||"نسخة داخلية")});
+    next.operations=next.operations.slice(0,1500);
+    state=next;
+    if(!persist()){state=previousState;toast("فشل حفظ نقطة الأمان المستعادة؛ أُعيدت الحالة السابقة ولم تُعتمد الاستعادة");return false;}
     syncNativeBellSchedule();
-    logOperation("استعادة نقطة أمان داخلية",String(snapshot.reason||"نسخة داخلية"));
-    toast("تمت استعادة نقطة الأمان بعد التحقق منها");
+    toast("تمت استعادة نقطة الأمان وحفظها بنجاح");
     return true;
   } catch(error) {
+    state=previousState;
     console.error("Safety snapshot restore failed",error);
     toast("تعذرت الاستعادة: نقطة الأمان تالفة أو غير متوافقة");
     return false;
