@@ -116,7 +116,7 @@ async function driveRequest(url: string, accessToken: string, init: RequestInit 
   return response;
 }
 
-async function handleAction(action: string, body: Record<string, unknown>, userId: string, admin: ReturnType<typeof createClient>) {
+async function handleAction(action: string, body: Record<string, unknown>, userId: string, admin: any) {
   if (action === "connect") {
     const code = String(body.authorizationCode || "");
     if (!code || code.length > 8192) throw new Error("authorization_code_invalid");
