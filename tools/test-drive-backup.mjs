@@ -48,7 +48,7 @@ for (const token of [
   'public void authorizeGoogleDrive()',
   'window.MoalemCloud.handleDriveAuthorizationCode(',
 ]) assert.ok(native.includes(token), "Android Drive authorization bridge missing: " + token);
-assert.match(gradle, /play-services-auth:21\\.3\\.0/);
+assert.ok(gradle.includes("play-services-auth:21.3.0"));
 
 // Client actions use the signed-in Supabase session; no provider refresh token reaches WebView storage.
 for (const token of [
