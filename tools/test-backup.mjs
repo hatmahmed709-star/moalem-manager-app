@@ -254,6 +254,36 @@ secondDeviceHarness.activateAccount({id:"account-A"});
 assert.equal(secondDeviceHarness.state.students[0].id,"account-A-student","Cloud-synced account data can be loaded independently on another device");
 assert.equal(secondDeviceHarness.readSafetySnapshotIndex().snapshots.length,0,"Local safety snapshots from another device must not be presented as available here");
 
+// Signing out must detach all active storage handles from the previous account.
+const signedOutStore=new Map([
+  ["moalem_manager_v1_user_account-A",JSON.stringify(accountAState)],
+  ["moalem_manager_safety_v2_user_account-A",JSON.stringify([accountASnapshot])],
+  ["moalem_manager_v1",JSON.stringify({...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"legacy-owner-data"}]})]
+]);
+const signedOutHarness={
+  DB_KEY:"moalem_manager_v1",SAFETY_KEY:"moalem_manager_safety_v2",
+  activeAccountId:"account-A",accountEntryPromise:Promise.resolve(),activeDbKey:"moalem_manager_v1_user_account-A",activeSafetyKey:"moalem_manager_safety_v2_user_account-A",
+  state:structuredClone(accountAState),accountHadLocalData:true,automaticSnapshotLastError:"previous error",
+  DEFAULT_STATE:structuredClone(sandbox.__DEFAULT_STATE),
+  localStorage:{getItem:key=>signedOutStore.has(key)?signedOutStore.get(key):null,setItem:(key,value)=>signedOutStore.set(key,String(value))},
+  loadState(key){const raw=signedOutStore.get(key);return raw?JSON.parse(raw):structuredClone(signedOutHarness.DEFAULT_STATE);},
+  hasMeaningfulLocalData(value){return Array.isArray(value.students)&&value.students.length>0;}
+};
+vm.createContext(signedOutHarness);
+vm.runInContext(extractDeclaration(app,"function resetSignedOutAccountContext"),signedOutHarness);
+signedOutHarness.resetSignedOutAccountContext();
+assert.equal(signedOutHarness.activeAccountId,null,"Sign-out must clear the active account ID");
+assert.equal(signedOutHarness.accountEntryPromise,null,"Sign-out must release the previous account entry promise");
+assert.equal(signedOutHarness.activeDbKey,"moalem_manager_v1_signed_out","Delayed saves after sign-out must use an isolated signed-out store");
+assert.equal(signedOutHarness.activeSafetyKey,"moalem_manager_safety_v2_signed_out","Delayed safety snapshots after sign-out must use an isolated index");
+assert.equal(signedOutHarness.state.students.length,0,"The previous account's in-memory student records must not remain active after sign-out");
+assert.equal(signedOutHarness.accountHadLocalData,false,"Signed-out state must not inherit the previous account's local-data flag");
+assert.equal(signedOutHarness.automaticSnapshotLastError,"","Previous account backup errors must not leak into the signed-out session");
+signedOutStore.set(signedOutHarness.activeDbKey,JSON.stringify({students:[{id:"signed-out-write"}]}));
+assert.equal(JSON.parse(signedOutStore.get("moalem_manager_v1_user_account-A")).students[0].id,"account-A-student","A delayed signed-out write must never overwrite the previous account's data");
+assert.equal(JSON.parse(signedOutStore.get("moalem_manager_v1")).students[0].id,"legacy-owner-data","Sign-out must not expose or overwrite the legacy shared database");
+assert.ok(app.includes("resetSignedOutAccountContext();"),"SIGNED_OUT auth events must reset the active account context");
+
 const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
 const validRaw=JSON.stringify(validWithLegacySecret);
 storageValues.set("moalem_manager_v1",validRaw);
