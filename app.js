@@ -254,11 +254,25 @@ function persist(options = {}) {
   return true;
 }
 
+function readSafetySnapshotIndex() {
+  try {
+    const raw=localStorage.getItem(activeSafetyKey);
+    if(raw===null||raw==="")return {snapshots:[],corruptCount:0,unreadable:false};
+    const parsed=JSON.parse(raw);
+    if(!Array.isArray(parsed))return {snapshots:[],corruptCount:1,unreadable:true};
+    const snapshots=parsed.filter(item=>item&&typeof item==="object"&&!Array.isArray(item)&&typeof item.id==="string"&&item.id.length>0&&typeof item.at==="string"&&Number.isFinite(Date.parse(item.at))&&item.data&&typeof item.data==="object"&&!Array.isArray(item.data));
+    return {snapshots,corruptCount:parsed.length-snapshots.length,unreadable:false,rawEntries:parsed};
+  } catch(error) {
+    console.error("Safety snapshot index is unreadable",error);
+    return {snapshots:[],corruptCount:0,unreadable:true};
+  }
+}
+
 function safetySnapshot(reason = "حفظ تلقائي") {
   try {
-    const stored=localStorage.getItem(activeSafetyKey)||"[]";
-    const previous=JSON.parse(stored);
-    if(!Array.isArray(previous))throw new Error("invalid-snapshot-index");
+    const index=readSafetySnapshotIndex();
+    if(index.unreadable)throw new Error("unreadable-snapshot-index-preserved");
+    const previous=index.rawEntries||[];
     const copy=structuredClone(state);
     delete copy.security;
     previous.unshift({id:uid("safe"),at:new Date().toISOString(),reason,data:copy});
@@ -3412,7 +3426,8 @@ function openArchive(archive) {
 }
 
 function renderDataSafety() {
-  let snapshots=[];try{snapshots=JSON.parse(localStorage.getItem(activeSafetyKey)||"[]");if(!Array.isArray(snapshots))snapshots=[];}catch{}
+  const snapshotIndex=readSafetySnapshotIndex();
+  const snapshots=snapshotIndex.snapshots;
   const frequency=state.settings.backupFrequency||"أسبوعي";
   const lastAuto=Date.parse(state.settings.lastAutoSnapshotAt||"")||0;
   const interval=frequency==="يومي"?86400000:7*86400000;
@@ -3420,7 +3435,7 @@ function renderDataSafety() {
   const latestSnapshot=snapshots[0];
   const latestSnapshotLabel=latestSnapshot?.at?new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(latestSnapshot.at)):"لا توجد نقاط استعادة بعد";
   el("main-content").innerHTML=`${renderHeader("حماية البيانات وسلة المحذوفات","نسخ احتياطي موثوق واستعادة آمنة للبيانات")}
-    <section class="card safety-panel"><div class="safety-panel-heading"><div><h2>نسخ الأمان الداخلية</h2><p class="hint">نسخ محلية محفوظة على هذا الجهاز قبل العمليات المهمة.</p></div><span class="safety-count">${snapshots.length} / ٥</span></div><button id="manual-snapshot" class="btn primary">إنشاء نقطة استعادة الآن</button>${snapshots.length?`<div class="list safety-snapshot-list">${snapshots.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.reason)}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.at))}</small></div><button class="btn small secondary" data-restore-snapshot="${x.id}">استعادة</button></article>`).join("")}</div>`:""}<p class="hint safety-note">تُحفظ آخر خمس نقاط فقط على الجهاز. إذا امتلأت مساحة التخزين فلن تُسجّل نقطة جديدة، ولن تبدأ الاستعادة دون نجاح حفظ نسخة من الحالة الحالية.</p></section>
+    <section class="card safety-panel"><div class="safety-panel-heading"><div><h2>نسخ الأمان الداخلية</h2><p class="hint">نسخ محلية محفوظة على هذا الجهاز قبل العمليات المهمة.</p></div><span class="safety-count">${snapshots.length} / ٥</span></div>${snapshotIndex.unreadable?`<p class="hint safety-note" role="alert">تعذر قراءة فهرس نقاط الاستعادة. لم يُستبدل الملف حفاظاً على البيانات؛ صدّر نسخة احتياطية من بيانات التطبيق قبل أي محاولة إصلاح.</p>`:""}${snapshotIndex.corruptCount?`<p class="hint safety-note" role="alert">توجد ${snapshotIndex.corruptCount} نقطة تالفة أو غير مكتملة؛ أُخفيت من قائمة الاستعادة، وبقيت النقاط السليمة متاحة.</p>`:""}<button id="manual-snapshot" class="btn primary" ${snapshotIndex.unreadable?"disabled":""}>إنشاء نقطة استعادة الآن</button>${snapshots.length?`<div class="list safety-snapshot-list">${snapshots.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.reason||"نقطة استعادة")}</strong><small>${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.at))}</small></div><button class="btn small secondary" data-restore-snapshot="${escapeHTML(x.id)}">استعادة</button></article>`).join("")}</div>`:""}<p class="hint safety-note">تُحفظ آخر خمس نقاط فقط على الجهاز. النقاط التالفة لا تمنع فتح النقاط السليمة، ولا يُستبدل الفهرس إذا تعذرت قراءته.</p></section>
     <section class="card safety-panel"><div class="safety-panel-heading"><div><h2>سلة المحذوفات</h2><p class="hint">استعد التلميذ مع سجلاته المرتبطة دون إعادة إدخالها.</p></div><span class="safety-count">${state.trash.length}</span></div>${state.trash.length?`<div class="list">${state.trash.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.student.fullName)}</strong><small>حُذف ${new Intl.DateTimeFormat("ar-IQ",{dateStyle:"medium",timeStyle:"short"}).format(new Date(x.deletedAt))}</small></div><button class="btn small success" data-restore-student="${x.id}">استعادة</button></article>`).join("")}</div>`:emptyState("🗑️","السلة فارغة","يمكن استعادة التلميذ المحذوف وجميع سجلاته من هنا.")}</section><section class="card safety-panel"><h2>حالة النسخ الاحتياطي</h2>
       <div class="backup-status-grid">
         <div class="backup-status-item"><span class="backup-status-label">آخر نقطة استعادة ناجحة</span><strong class="backup-status-value">${escapeHTML(latestSnapshotLabel)}</strong></div>
