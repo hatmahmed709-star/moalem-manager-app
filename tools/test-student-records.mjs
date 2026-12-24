@@ -13,7 +13,7 @@ function extract(source,marker){
   }throw new Error("Unclosed source: "+marker);
 }
 const sandbox={
-  state:{students:[],grades:[],behavior:[],parentContacts:[],interventionFeedback:[],plans:[],aiPlans:[],aiToolHistory:[],notifications:[],announcements:[],attendance:{},homework:{},curriculumLetterProgress:{},dailySessions:{},trash:[]},
+  state:{classes:[],students:[],grades:[],behavior:[],parentContacts:[],interventionFeedback:[],plans:[],aiPlans:[],aiToolHistory:[],notifications:[],announcements:[],attendance:{},homework:{},curriculumLetterProgress:{},dailySessions:{},trash:[]},
   structuredClone,console,
   guardianFromName:name=>String(name).split(/\\s+/).slice(0,2).join(" "),
   splitDelimitedLine(line,delimiter){const out=[];let value="",quoted=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(c===delimiter&&!quoted){out.push(value);value="";}else value+=c;}out.push(value);return out;}
@@ -21,7 +21,7 @@ const sandbox={
 vm.createContext(sandbox);
 for(const name of ["STUDENT_LINKED_ARRAYS","STUDENT_LINKED_MAPS"]){const declaration=app.match(new RegExp("const "+name+"=[^;]+;"));assert.ok(declaration,"Missing linked collection declaration: "+name);vm.runInContext(declaration[0].replace(/^const /,"var "),sandbox);}
 for(const marker of [
-  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
+  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function isAllowedStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
 ])vm.runInContext(extract(app,marker),sandbox);
 
 assert.equal(sandbox.normalizeStudentName("  أَكْرَمـ   حاتم  "),"اكرم حاتم");
@@ -33,6 +33,10 @@ assert.equal(sandbox.isValidIraqiMobile("12345"),false);
 assert.equal(sandbox.isValidStudentBirthDate("2020-02-29"),true);
 assert.equal(sandbox.isValidStudentBirthDate("2021-02-29"),false);
 assert.equal(sandbox.isValidStudentBirthDate("2020-13-01"),false);
+sandbox.state.classes=[{id:"grade1",grade:"الأول"},{id:"grade4",grade:"الرابع"}];
+assert.equal(sandbox.isAllowedStudentBirthDate("2021-01-31","grade1"),true);
+assert.equal(sandbox.isAllowedStudentBirthDate("2021-02-01","grade1"),false);
+assert.equal(sandbox.isAllowedStudentBirthDate("2021-02-01","grade4"),true);
 
 sandbox.state.students=[{id:"s1",classId:"c1",fullName:"أكرم حاتم الغزالي",phone:"07701234567"},{id:"s2",classId:"c2",fullName:"أكرم حاتم الغزالي",phone:"07800000000"}];
 assert.equal(sandbox.findStudentDuplicate({classId:"c1",fullName:"اكرم حاتم الغزالي",phone:"07900000000"}).id,"s1");
