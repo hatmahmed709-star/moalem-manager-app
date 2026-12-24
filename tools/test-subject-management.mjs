@@ -29,7 +29,7 @@ context.state.curriculumArchive=[];
 context.state.classes=[{subjectAssignments:[{subjectId:"subject-1",subject:"العلوم"}],subjectQuotas:{}}];
 assert.equal(context.subjectReferenceCount(subject),1,"يجب احتساب إسنادات المادة إلى الصفوف");
 
-context.state.classes=[{subjectAssignments:[],subjectQuotas:{"العلوم":4}}];
+context.state.classes=[{subjectAssignments:[],subjectQuotas:{"العلوم":4,"علوم جديدة":2}}];
 assert.equal(context.subjectRenameConflict(subject,"علوم جديدة").length>0,true,"يجب منع إعادة التسمية عند وجود توزيع حصص بالاسم الجديد");
 context.state.classes=[];
 context.state.homework={"2026|class-1|العلوم":{done:true},"2026|class-1|علوم جديدة":{done:false}};
