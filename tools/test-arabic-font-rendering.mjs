@@ -512,9 +512,14 @@ try {
   await longIndividualPopup.waitForLoadState("load");
   const longIndividualState = await longIndividualPopup.evaluate(() => {
     const text=document.body.innerText;
+    const sectionRows = heading => {
+      const section=[...document.querySelectorAll(".unified-individual section")]
+        .find(node => node.querySelector("h3")?.innerText.includes(heading));
+      return section ? [...section.querySelectorAll(".unified-print-table tbody tr")].length : 0;
+    };
     return {
-      gradeRows: [...document.querySelectorAll(".unified-individual .unified-print-table")][0]?.querySelectorAll("tbody tr").length || 0,
-      behaviorRows: [...document.querySelectorAll(".unified-individual .unified-print-table")][2]?.querySelectorAll("tbody tr").length || 0,
+      gradeRows: sectionRows("الدرجات والتقييمات"),
+      behaviorRows: sectionRows("السلوك"),
       hasFirstGrade:text.includes("HistoricalGrade-01"),
       hasLastGrade:text.includes("HistoricalGrade-70"),
       hasFirstBehavior:text.includes("HistoricalBehavior-01"),
