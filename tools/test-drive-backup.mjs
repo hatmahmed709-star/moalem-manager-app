@@ -67,7 +67,7 @@ for (const token of [
   'AES-256-GCM',
   'driveBackupPasswordSecretName()',
   'window.Android.saveSecret(secretName,password)',
-  'window.Android.readSecret(secretName)',
+  'readSecret?.(secretName)',
   'window.MoalemCloud.uploadDriveBackup(envelope)',
   'window.MoalemCloud.downloadDriveBackup(backupId)',
   'backupKey(password,salt)',
