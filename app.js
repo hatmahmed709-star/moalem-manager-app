@@ -2552,6 +2552,7 @@ function normalizeIraqiPhone(value) {
 }
 function isValidIraqiMobile(value){return /^07[3-9][0-9]{8}$/.test(normalizeIraqiPhone(value));}
 function isValidStudentBirthDate(value){if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return false;const date=new Date(String(value)+"T00:00:00Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
+function isAllowedStudentBirthDate(value,classId){if(!isValidStudentBirthDate(value))return false;const cls=byId(state.classes,classId);return !(cls?.grade==="الأول"&&String(value||"").startsWith("2021-")&&String(value).slice(5,7)!=="01");}
 function findStudentDuplicate(candidate,excludeId=""){
   const name=normalizeStudentName(candidate.fullName),phone=normalizeIraqiPhone(candidate.phone);
   return (state.students||[]).find(item=>item.id!==excludeId&&item.classId===candidate.classId&&((name&&normalizeStudentName(item.fullName)===name)||(phone&&normalizeIraqiPhone(item.phone)===phone)))||null;
@@ -2627,7 +2628,7 @@ function openStudentForm(student, defaultClassId="") {
       if(name.split(/\s+/).filter(Boolean).length<3){toast("اكتب اسم التلميذ الثلاثي");return;}
       const phone=String(fd.get("phone")||"").trim(),birthDate=String(fd.get("birthDate")||"");
       if(!isValidIraqiMobile(phone)){toast("رقم الهاتف غير صحيح. أدخل رقماً عراقياً مثل 07XXXXXXXXX أو +9647XXXXXXXXX");return;}
-      if(!isValidStudentBirthDate(birthDate)){toast("تاريخ الميلاد غير صحيح");return;}
+      if(!isAllowedStudentBirthDate(birthDate,String(fd.get("classId")))){toast("تاريخ الميلاد غير صحيح؛ مواليد الصف الأول لعام 2021 تكون في شهر كانون الثاني فقط");return;}
       const candidate={fullName:name,classId:String(fd.get("classId")),phone},duplicate=findStudentDuplicate(candidate,s.id||"");
       if(duplicate&&!confirm("يوجد تلميذ في الصف نفسه بالاسم أو رقم الهاتف ذاته. هل تريد المتابعة؟"))return;
       const now=new Date().toISOString(),item={...s,id:s.id||uid("student"),fullName:name,classId:candidate.classId,studentNumber:String(fd.get("studentNumber")||""),phone,guardianName:String(fd.get("guardianName")||guardianFromName(name)),birthDate,orphan:String(fd.get("orphan")||"غير محدد"),fatherJob:String(fd.get("fatherJob")||""),fatherIlliterate:fd.get("fatherIlliterate")==="on",repeated:fd.get("repeated")==="on",previousGrade:String(fd.get("previousGrade")||""),previousYear:String(fd.get("previousYear")||""),livesWithParents:String(fd.get("livesWithParents")||"نعم"),livesWith:String(fd.get("livesWith")||""),academicLevel:String(fd.get("academicLevel")||"AVERAGE"),learningStyleFlags:fd.getAll("learningStyleFlags"),interventionCounter:Number(s.interventionCounter)||0,needsDeeperMultisensory:Boolean(s.needsDeeperMultisensory),notes:String(fd.get("notes")||""),createdAt:s.createdAt||now,updatedAt:now};
@@ -2987,7 +2988,7 @@ function parseStudentImport(text,classId) {
     const fullName=parts[0]||"",phone=normalizeImportedPhone(parts[1]||""),guardianName=parts[2]||guardianFromName(fullName),birthDate=normalizeImportedDate(parts[3]||""),notes=parts.slice(4).join("، "),errors=[];
     if(normalizeStudentName(fullName).split(" ").filter(Boolean).length<3)errors.push("الاسم ليس ثلاثياً");
     if(!isValidIraqiMobile(phone))errors.push("رقم الهاتف غير صحيح");
-    if(!isValidStudentBirthDate(birthDate))errors.push("تاريخ الميلاد غير صحيح");
+    if(!isAllowedStudentBirthDate(birthDate,classId))errors.push("تاريخ الميلاد غير صحيح أو خارج ضابط مواليد الصف الأول");
     return{fullName,phone,guardianName,birthDate,notes,studentNumber:"",valid:errors.length===0,errors,duplicate:false};
   });
   const seenNames=new Set(),seenPhones=new Set();
