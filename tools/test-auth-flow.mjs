@@ -282,6 +282,7 @@ function createSyncStatusSandbox(activeUserId){
     CONFLICT_PREFIX:"moalem_sync_conflict_v1_",
     marked:0,
     events,
+    clearSyncRetry(){},
     userKey(prefix,userId){return prefix+String(userId);},
     getMeta(){return {initialized:false,revision:0,lastSuccessAt:""};},
     localStorage:{
