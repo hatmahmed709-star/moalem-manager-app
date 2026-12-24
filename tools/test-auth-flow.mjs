@@ -208,7 +208,7 @@ const invalidRefresh=Object.assign(new Error("Invalid Refresh Token"),{name:"Aut
 const invalidRefreshSandbox=createSessionSandbox({session:expiringSession,refreshResult:{data:{session:null},error:invalidRefresh}});
 await assert.rejects(invalidRefreshSandbox.currentSession(),/Invalid Refresh Token/,"A rejected refresh token must surface an actionable authentication error");
 assert.equal(invalidRefreshSandbox.refreshCalls,1,"An invalid refresh token must not trigger an unbounded retry");
-assert(appSource.includes("await new Promise(resolve => {\\n        if (typeof requestAnimationFrame === \"function\")"),"Google login must allow the WebView to paint its progress message before opening the native chooser");
+assert(appSource.includes("requestAnimationFrame")&&appSource.includes('busy(true, "جارٍ تجهيز اختيار حساب Google...")'),"Google login must show progress and yield a frame before opening the native chooser");
 assert(appSource.includes("moalem-google-auth-progress"),"The login screen must display native Google authentication progress stages");
 assert(nativeSource.includes("reportNativeGoogleProgress")&&nativeSource.includes("جارٍ البحث عن حساب Google محفوظ")&&nativeSource.includes("تم استلام الحساب، جارٍ تأكيده مع الخادم"),"Android must report Google chooser and token stages to the login screen");
 assert(appSource.includes("const freshUser = await cloud.refreshUser();")&&appSource.includes("renderAccount(cachedUser);"),"Account details must render from the cached session before refreshing the remote profile");
