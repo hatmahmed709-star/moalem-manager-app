@@ -146,7 +146,7 @@ const encryptedBytes=new Uint8Array(await webcrypto.subtle.encrypt({name:"AES-GC
 const decryptedPayload=JSON.parse(new TextDecoder().decode(await webcrypto.subtle.decrypt({name:"AES-GCM",iv},key,encryptedBytes)));
 assert.equal(sandbox.extractBackupState(decryptedPayload).students[0].id,"s1","Versioned encrypted payload must validate after decryption");
 const decrypted=await webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("correct horse battery staple",salt),encryptedBytes);
-assert.deepEqual(JSON.parse(new TextDecoder().decode(decrypted)).students.map(x=>x.id),["s1"],"Encrypted backup must round-trip");
+assert.deepEqual(sandbox.extractBackupState(JSON.parse(new TextDecoder().decode(decrypted))).students.map(x=>x.id),["s1"],"Encrypted backup must round-trip");
 await assert.rejects(async()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("wrong password",salt),encryptedBytes),{name:"OperationError"},"Wrong password must fail authentication");
 const tampered=new Uint8Array(encryptedBytes);tampered[tampered.length-1]^=1;
 await assert.rejects(async()=>webcrypto.subtle.decrypt({name:"AES-GCM",iv},await sandbox.backupKey("correct horse battery staple",salt),tampered),{name:"OperationError"},"Tampered ciphertext must fail authentication");
