@@ -39,7 +39,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check the deployed Edge Function source
-        run: deno check supabase/functions/moalem-drive-backup/index.ts
+        run: deno check --config supabase/functions/moalem-drive-backup/deno.json supabase/functions/moalem-drive-backup/index.ts
 
   android-java-compile:
     name: Android Java compilation only (no APK build)
