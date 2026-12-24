@@ -53,7 +53,7 @@ function extractConstObject(source,name){
 }
 const declarations=[
   extractConstObject(app,"DEFAULT_STATE"),
-  ...["bytesToBase64","base64ToBytes","backupKey","createPlainBackupPayload","createEncryptedBackupPayload","validateBackupState","extractBackupState","mergeRestoredState"].map(name=>extractDeclaration(app,"function "+name))
+  ...["bytesToBase64","base64ToBytes","backupKey","createPlainBackupPayload","createEncryptedBackupPayload","validateBackupState","extractBackupState","mergeRestoredState","stableStateStringify"].map(name=>extractDeclaration(app,"function "+name))
 ];
 const sandbox={structuredClone,crypto:webcrypto,TextEncoder,TextDecoder,btoa,atob,DEFAULT_STATE:undefined,state:{settings:{telegramBotToken:"KEEP-ME",geminiApiKey:"KEEP-API"},security:{pin:"never-export"}},Object,Array,Error};
 vm.createContext(sandbox);
