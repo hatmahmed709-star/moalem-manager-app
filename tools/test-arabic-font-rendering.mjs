@@ -151,17 +151,19 @@ try {
     schoolHidden: !document.querySelector(".print-field-school"),
     administrationRight: !!document.querySelector(".unified-print-header .right .print-field-administration"),
     titleCentered: !!document.querySelector(".unified-print-header .center .print-field-reportTitle"),
+    classLeft: !!document.querySelector(".unified-print-header .left .print-field-class"),
     teacherInFooter: !!document.querySelector(".unified-print-footer .print-field-teacher"),
     pageNumbersDisabled: !document.querySelector("style").textContent.includes("counter(page)"),
     pupilRows: document.querySelectorAll(".unified-print-table tbody tr").length
   }));
   if (!groupPrintState.fontFamily.includes("Moalem-Amiri") || !groupPrintState.fontLoaded || !groupPrintState.schoolHidden ||
-      !groupPrintState.administrationRight || !groupPrintState.titleCentered || !groupPrintState.teacherInFooter ||
+      !groupPrintState.administrationRight || !groupPrintState.titleCentered || !groupPrintState.classLeft || !groupPrintState.teacherInFooter ||
       !groupPrintState.pageNumbersDisabled || groupPrintState.pupilRows !== 1) {
     throw new Error("إعدادات التقرير الجماعي لم تنعكس في مستند الطباعة الفعلي: " + JSON.stringify(groupPrintState));
   }
   await groupPopup.close();
 
+  await reportAppPage.evaluate(() => { state.settings.printPageNumbers = true; });
   const individualPopupPromise = reportAppPage.waitForEvent("popup");
   await reportAppPage.evaluate(() => openUnifiedPrint("individual", "print-class", "print-student", "اللغة العربية", "2026-12", "الأول"));
   const individualPopup = await individualPopupPromise;
@@ -174,10 +176,27 @@ try {
     behavior: document.body.innerText.includes("شارك في الدرس"),
     pageNumberRule: document.querySelector("style").textContent.includes("counter(page)")
   }));
-  if (Object.entries(individualPrintState).some(([key, value]) => key !== "pageNumberRule" && value !== true)) {
+  if (Object.entries(individualPrintState).some(([, value]) => value !== true)) {
     throw new Error("الملف الفردي لا يتضمن كل السجلات التجريبية: " + JSON.stringify(individualPrintState));
   }
   await individualPopup.close();
+
+  await reportAppPage.evaluate(() => {
+    state.settings.printHeaderEnabled = false;
+    state.settings.printFooterEnabled = false;
+  });
+  const hiddenHeaderPopupPromise = reportAppPage.waitForEvent("popup");
+  await reportAppPage.evaluate(() => openUnifiedPrint("students", "print-class", "", "اللغة العربية", "2026-12", "الأول"));
+  const hiddenHeaderPopup = await hiddenHeaderPopupPromise;
+  await hiddenHeaderPopup.waitForLoadState("load");
+  const globalVisibilityState = await hiddenHeaderPopup.evaluate(() => ({
+    headerHidden: !document.querySelector(".unified-print-header"),
+    footerHidden: !document.querySelector(".unified-print-footer")
+  }));
+  if (!globalVisibilityState.headerHidden || !globalVisibilityState.footerHidden) {
+    throw new Error("مفاتيح إخفاء الترويسة والتذييل العامة لا تؤثر في التقرير: " + JSON.stringify(globalVisibilityState));
+  }
+  await hiddenHeaderPopup.close();
   await reportAppPage.close();
 
   const printFontPage = await browser.newPage({ viewport: { width: 1000, height: 800 } });
@@ -240,6 +259,7 @@ try {
     printDocumentFontsLoaded: printFontResults.filter(result => result.loaded).length,
     actualGroupPrint: groupPrintState,
     actualIndividualPrint: individualPrintState,
+    globalHeaderFooterVisibility: globalVisibilityState,
     overflowFailures: failed.length,
     printToolbarHidden: printState.toolbarDisplay === "none",
     printHeaderVisible: printState.headerDisplay !== "none",
