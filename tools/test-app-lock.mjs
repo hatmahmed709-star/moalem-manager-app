@@ -13,6 +13,8 @@ assert.match(java, /biometricPinRecoveryUntilMs = System\.currentTimeMillis\(\) 
 assert.match(java, /isAppLockEnabled\(\) && !hasAppLockPin\(\).*biometricPinRecoveryUntilMs/, "damaged PIN reset requires recent biometric verification");
 assert.match(java, /MessageDigest\.isEqual/, "PIN comparison remains constant-time");
 assert.match(java, /app_lock_pin_lockout_until/, "PIN lockout persists in private preferences");
+assert.match(java, /long\[\] lockoutDurations = \{30_000L, 60_000L, 300_000L, 900_000L\}/, "repeated PIN failures use escalating lockout durations");
+assert.match(java, /app_lock_pin_lockout_level/, "lockout escalation level persists across app restarts");
 assert.match(java, /AES\/GCM\/NoPadding/, "PIN secrets remain encrypted with AES-GCM");
 assert.match(manifest, /android:allowBackup="false"/, "Android automatic backup remains disabled");
 assert.match(app, /\.every\(method => typeof bridge\[method\] === "function"\)/, "JS verifies all required bridge methods");
