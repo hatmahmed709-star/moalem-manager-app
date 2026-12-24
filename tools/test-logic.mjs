@@ -369,6 +369,9 @@ assert.equal(activityHarness.sanitizeAuditText("ربط https://school.example/ap
 assert.equal(activityHarness.sanitizeAuditText("Bearer abc.def.ghi"),"Bearer [محجوب]","Audit details must redact bearer tokens");
 assert.equal(activityHarness.sanitizeAuditText("password=hunter2"),"password=[محجوب]","Audit details must redact password-like values");
 assert.equal(activityHarness.sanitizeAuditText("اتصل user@example.com أو 07701234567"),"اتصل [بريد محجوب] أو [رقم هاتف محجوب]","Audit details must redact email addresses and Iraqi phone numbers");
+activityHarness.state.students=[{fullName:"حسن علي كريم",guardianName:"علي كريم"}];
+assert.equal(activityHarness.sanitizeAuditText("حسن علي كريم • علي كريم"),"[اسم محجوب] • [اسم محجوب]","Audit details must redact known pupil and guardian names");
+activityHarness.state.students=[];
 assert.equal(activityHarness.sanitizeAuditText("x".repeat(300)).length,240,"Audit details must have a bounded length");
 activityHarness.state.operations=Array.from({length:1500},(_,i)=>({id:"op-"+i}));
 activityHarness.state.notifications=Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}));
@@ -378,9 +381,11 @@ assert.equal(activityHarness.logOperation("اختبار","تفاصيل"),true,"A
 assert.equal(activityHarness.state.operations.length,1500,"The activity log must remain capped at 1500 entries");
 assert.equal(activityHarness.state.operations[0].action,"اختبار","The newest activity entry must be first");
 const stableOperations=activityHarness.state.operations;
+activityHarness.state.unsavedMutation="must rollback";
 activityHarness.persistResult=false;
 assert.equal(activityHarness.logOperation("فشل","لا يحفظ"),false,"An activity entry must report a failed persistence attempt");
 assert.equal(JSON.stringify(activityHarness.state.operations),JSON.stringify(stableOperations),"A failed activity write must restore the prior durable log contents");
+assert.equal(activityHarness.state.unsavedMutation,undefined,"A failed legacy audited write must restore the full last durable state, not only its audit array");
 activityHarness.persistResult=true;
 activityHarness.state={operations:[],notifications:[]};
 activityHarness.persistResult=true;
