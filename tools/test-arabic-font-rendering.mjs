@@ -180,7 +180,7 @@ try {
     };
     state.grades = [{
       studentId: "print-student", date: "2026-12-24", subject: "اللغة العربية",
-      assessment: "يومي", score: 9, maxScore: 9, skill: "قراءة الحروف"
+      assessment: "يومي", score: 9, maxScore: 9, skill: "قراءة الحروف", baseScore: 7, attendanceScore: 1, notebookScore: 2, activityScore: 0, source: "اختبار ميداني", note: "تحقق تفصيلي"
     }];
     state.homework = {
       "2026-12-24|print-class|اللغة العربية": {
@@ -190,7 +190,7 @@ try {
     state.behavior = [{
       studentId: "print-student", date: "2026-12-24", kind: "إيجابي",
       category: "المشاركة", severity: "منخفض", description: "شارك في الدرس",
-      action: "تعزيز", parentFollowup: "إبلاغ ولي الأمر", points: 0, resolved: true
+      action: "تعزيز", parentFollowup: "إبلاغ ولي الأمر", points: 0, resolved: true, notes: "ملاحظة سلوك كاملة"
     }];
     for (let index = 2; index <= 40; index++) {
       const id = "print-student-" + String(index).padStart(2, "0");
@@ -222,12 +222,39 @@ try {
     }
     state.plans = [{
       id: "print-plan-1", classId: "print-class", date: "2026-12-24",
-      subject: "اللغة العربية", title: "خطة اختبار القراءة",
-      objective: "تمييز الحروف", notes: "خطة تجريبية"
+      subject: "اللغة العربية", grade: "الأول", type: "five", title: "خطة اختبار القراءة",
+      unit: "الحروف الصديقة", chapter: "الوحدة الأولى", pages: "١٢–١٣", status: "مكتملة", objectives: "تمييز الحروف", intro: "تهيئة", aids: "بطاقات", method: "التعلم النشط", activity: "مطابقة", evaluation: "سؤال شفهي", stage1: "التهيئة", stage2: "الاستكشاف", stage3: "أسئلة الكتاب", stage4: "التفسير", stage5: "التوسع", homework: "قراءة منزلية", mathActivities: ["نشاط ١", "نشاط ٢"], notes: "خطة تجريبية"
     }];
     persist();
     renderUnifiedPrintStudio();
   });
+
+  const reportCompleteness = await reportAppPage.evaluate(() => {
+    const reports = {
+      students: unifiedGroupPrint("students", byId(state.classes, "print-class"), "اللغة العربية", "2026-12"),
+      attendance: unifiedGroupPrint("attendance", byId(state.classes, "print-class"), "اللغة العربية", "2026-12"),
+      grades: unifiedGroupPrint("grades", byId(state.classes, "print-class"), "اللغة العربية", "2026-12"),
+      behavior: unifiedGroupPrint("behavior", byId(state.classes, "print-class"), "اللغة العربية", "2026-12"),
+      homework: unifiedGroupPrint("homework", byId(state.classes, "print-class"), "اللغة العربية", "2026-12"),
+      plans: unifiedGroupPrint("plans", byId(state.classes, "print-class"), "اللغة العربية", "2026-12")
+    };
+    return Object.fromEntries(Object.entries(reports).map(([key, html]) => [key, html]));
+  });
+  const requiredReportMarkers = {
+    students: ["هاتف ولي الأمر", "مهنة الأب", "حالة اليتم", "ملاحظات"],
+    attendance: ["تفاصيل السجلات", "حضر مبكراً", "2026-12-24"],
+    grades: ["سجل التقييمات التفصيلي", "قراءة الحروف", "تحقق تفصيلي", "درجة الحضور"],
+    behavior: ["متابعة ولي الأمر", "ملاحظة سلوك كاملة", "الشدة", "حالة المعالجة"],
+    homework: ["الدفتر مطلوب؟", "حالة النشاط", "المصدر", "إكمال النشاط"],
+    plans: ["الأهداف", "التمهيد", "الوسائل التعليمية", "المرحلة الخامسة", "نشاط ١"]
+  };
+  for (const [kind, markers] of Object.entries(requiredReportMarkers)) {
+    for (const marker of markers) {
+      if (!reportCompleteness[kind].includes(marker)) {
+        throw new Error("تقرير " + kind + " أسقط الحقل: " + marker);
+      }
+    }
+  }
 
   const nativePrintPreviewState = await reportAppPage.evaluate(async () => {
     let printCalls = 0;
