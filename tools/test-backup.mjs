@@ -440,7 +440,7 @@ const restoreHarness={
   activeAccountId:"account-A",activeDbKey:"db-account-A",activeSafetyKey:"restore-index",
   localStorage:{getItem:key=>restoreIndexStore.get(key)??null,setItem:(key,value)=>restoreIndexStore.set(key,String(value))},
   validateBackupState:sandbox.validateBackupState,mergeRestoredState:sandbox.mergeRestoredState,
-  structuredClone,uid:p=>p+"_test",safetySnapshot:()=>true,confirm:()=>true,
+  structuredClone,uid:p=>p+"_test",sanitizeAuditText:value=>String(value||"").slice(0,240),safetySnapshot:()=>true,confirm:()=>true,
   persist:()=>false,syncNativeBellSchedule(){},toast:message=>{restoreHarness.lastToast=message;},console,
   stableStateStringify:sandbox.stableStateStringify
 };
