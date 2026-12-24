@@ -42,4 +42,6 @@ assert.equal(context.subjectRenameConflict(subject,"العلوم"),"","السم�
 
 assert.match(source,/const refs=subjectReferenceCount\(item\),nextActive=!item\.active/,"يجب إظهار عدد الارتباطات وطلب التأكيد قبل الإيقاف أو الاستعادة");
 assert.match(source,/if\(refs\)\{toast\(/,"يجب منع حذف أي مادة مرتبطة بسجلات");
+assert.match(source,/id="subject-search"/,"يجب توفير بحث محلي في سجل المواد");
+assert.match(source,/card\.textContent\.toLocaleLowerCase\("ar"\)\.includes\(query\)/,"يجب أن يرشح البحث بطاقات المواد دون اتصال");
 console.log("نجحت اختبارات إدارة المواد: أرشيف المنهج، إسنادات الصفوف، تعارض توزيع الحصص، تعارض الواجبات، الأسماء المكررة، ومنع الحذف المرتبط.");
