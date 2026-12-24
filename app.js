@@ -3096,13 +3096,16 @@ function renderHomework() {
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>متابعة الواجب • ${subject} • ${fmtDate(date)} • ${classLabel(byId(state.classes,classId))}</p></div>
     ${!classId?emptyState("✍️","اختر الصف","اختر الصف لبدء متابعة الواجب."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الدفتر</th><th>كتاب التمرينات</th><th>التقييم</th><th>الأسبوع</th><th>الشهر</th><th>ملاحظة</th></tr></thead><tbody>${pupils.map((s,i)=>{const r=state.homework[key][s.id]||{};const rates=homeworkRates(s.id,classId,subject,date);return`<tr data-homework-row="${s.id}"><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td><input class="homework-notebook" type="checkbox" ${r.notebook?"checked":""}></td><td><input class="homework-workbook" type="checkbox" ${r.workbook?"checked":""}></td><td><select class="table-select homework-status">${["غير مسجل","ممتاز","جيد جداً","جيد","يحتاج متابعة","غائب"].map(v=>`<option ${v===(r.status||"غير مسجل")?"selected":""}>${v}</option>`).join("")}</select></td><td>${rates.week===null?"—":rates.week+"%"}</td><td>${rates.month===null?"—":rates.month+"%"}</td><td><input class="table-input homework-note" value="${escapeHTML(r.note||"")}"></td></tr>`}).join("")}</tbody></table></div>`}`;
   el("homework-class").onchange=e=>{routeContext.classId=e.target.value;routeContext.subject=defaultSubjectForClass(e.target.value);renderHomework();};el("homework-subject").onchange=e=>{routeContext.subject=e.target.value;renderHomework();};el("homework-date").onchange=e=>{routeContext.date=e.target.value;renderHomework();};
-  el("homework-all").onclick=()=>{document.querySelectorAll("[data-homework-row]").forEach(row=>{row.querySelector(".homework-notebook").checked=true;row.querySelector(".homework-workbook").checked=true;row.querySelector(".homework-status").value="ممتاز";});saveHomeworkRows(key,pupils);renderHomework();};
-  el("save-homework").onclick=()=>{saveHomeworkRows(key,pupils);toast("تم حفظ متابعة الواجب");renderHomework();};el("print-homework").onclick=()=>window.print();
+  el("homework-all").onclick=()=>{document.querySelectorAll("[data-homework-row]").forEach(row=>{row.querySelector(".homework-notebook").checked=true;row.querySelector(".homework-workbook").checked=true;row.querySelector(".homework-status").value="ممتاز";});if(saveHomeworkRows(key,pupils))renderHomework();};
+  el("save-homework").onclick=()=>{if(!saveHomeworkRows(key,pupils))return;toast("تم حفظ متابعة الواجب");renderHomework();};el("print-homework").onclick=()=>window.print();
 }
 
 function saveHomeworkRows(key,pupils) {
-  document.querySelectorAll("[data-homework-row]").forEach(row=>{state.homework[key][row.dataset.homeworkRow]={notebook:row.querySelector(".homework-notebook").checked,workbook:row.querySelector(".homework-workbook").checked,status:row.querySelector(".homework-status").value,note:row.querySelector(".homework-note").value,updatedAt:new Date().toISOString()};});
-  logOperation("حفظ متابعة الواجب",`${classLabel(byId(state.classes,pupils[0]?.classId))} – ${key.split("|")[0]}`);
+  const rows=[...document.querySelectorAll("[data-homework-row]")].map(row=>({studentId:row.dataset.homeworkRow,notebook:row.querySelector(".homework-notebook").checked,workbook:row.querySelector(".homework-workbook").checked,status:row.querySelector(".homework-status").value,note:row.querySelector(".homework-note").value}));
+  const now=new Date().toISOString();
+  const saved=commitAuditedMutation(()=>{state.homework||={};state.homework[key]||={};rows.forEach(row=>{state.homework[key][row.studentId]={notebook:row.notebook,workbook:row.workbook,status:row.status,note:row.note,updatedAt:now};});return true;},"حفظ متابعة الواجب",`${classLabel(byId(state.classes,pupils[0]?.classId))} – ${key.split("|")[0]} • ${rows.length} تلميذاً`);
+  if(!saved)toast("تعذر حفظ متابعة الواجب؛ بقيت البيانات السابقة كما هي");
+  return saved;
 }
 
 function renderStudentProfile() {
