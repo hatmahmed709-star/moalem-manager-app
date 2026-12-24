@@ -12,6 +12,8 @@ assert.match(java, /saved\.matches\("\[0-9\]\{6\}"\)/, "PIN presence validates d
 assert.match(java, /biometricPinRecoveryUntilMs = System\.currentTimeMillis\(\) \+ 120_000L/, "recovery authorization expires after two minutes");
 assert.match(java, /!isChangingConfigurations\(\) && !biometricPromptActive/, "biometric UI pause must not queue a duplicate authentication prompt");
 assert.match(java, /isAppLockEnabled\(\) && !hasAppLockPin\(\).*biometricPinRecoveryUntilMs/, "damaged PIN reset requires recent biometric verification");
+assert.match(java, /currentlyEnabled && !enabled && System\.currentTimeMillis\(\) > pinManagementAuthorizedUntilMs/, "native lock disable requires recent identity verification");
+assert.match(java, /hasAppLockPin\(\) && now > pinManagementAuthorizedUntilMs/, "native PIN change requires recent identity verification");
 assert.match(java, /MessageDigest\.isEqual/, "PIN comparison remains constant-time");
 assert.match(java, /app_lock_pin_lockout_until/, "PIN lockout persists in private preferences");
 assert.match(java, /long\[\] lockoutDurations = \{30_000L, 60_000L, 300_000L, 900_000L\}/, "repeated PIN failures use escalating lockout durations");
