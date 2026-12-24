@@ -85,7 +85,7 @@ if(!rejected)throw new Error("يجب منع توليد الأسئلة لمادة
 rejected=false;
 try{generatorSandbox.generateQuestions(activeScience,"موضوع خارج المنهج",1,"متوسط",123);}catch(error){rejected=/لا ينتمي/.test(error.message);}
 if(!rejected)throw new Error("يجب منع اختيار موضوع خارج موضوعات المادة والصف");
-for(const token of ["if(!persist()){state.grades=previousGrades;state.operations=previousOperations;a.gradesStatus=previousGradesStatus;a.status=previousStatus;return;}","state.assessments=[item,...previousAssessments]","if(!persist()){state.assessments=previousAssessments;state.questionBank=previousBank;state.operations=previousOperations;return;}","a.reviewStatus=\\"APPROVED\\""])if(!js.includes(token))throw new Error("حفظ الاختبارات والمراجعة والدرجات يجب أن يكون ذرياً مع التراجع عند فشل التخزين: "+token);
+for(const token of ["if(!persist()){state.grades=previousGrades;state.operations=previousOperations;a.gradesStatus=previousGradesStatus;a.status=previousStatus;return;}","state.assessments=[item,...previousAssessments]","if(!persist()){state.assessments=previousAssessments;state.questionBank=previousBank;state.operations=previousOperations;return;}",'a.reviewStatus="APPROVED"'])if(!js.includes(token))throw new Error("حفظ الاختبارات والمراجعة والدرجات يجب أن يكون ذرياً مع التراجع عند فشل التخزين: "+token);
 console.log("✓ assessment grade transaction and rollback behavior passed");
 console.log("✓ active curriculum question generation passed");
 
