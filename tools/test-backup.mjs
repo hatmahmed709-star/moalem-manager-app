@@ -182,6 +182,7 @@ const snapshotSandbox={
 vm.createContext(snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function stableStateStringify"),snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function safetySnapshotChecksum"),snapshotSandbox);
+vm.runInContext(extractDeclaration(app,"function safetySnapshotEntryIsValid"),snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),snapshotSandbox);
 vm.runInContext(extractDeclaration(app,"function safetySnapshot("),snapshotSandbox);
 assert.equal(snapshotSandbox.readSafetySnapshotIndex().snapshots.length,0,"Missing safety index should be treated as empty");
@@ -212,6 +213,22 @@ assert.equal(retainedFive.length,5,"Exactly five valid safety points should rema
 assert.ok(retainedFive[0].id.startsWith("safe_"),"The new point must be first in the rotated index");
 assert.deepEqual(retainedFive.slice(1).map(item=>item.id),["valid-0","valid-1","valid-2","valid-3"],"The newest five valid points must be retained in descending recency order");
 assert.equal(JSON.parse(snapshotValues.get("safety-index_corrupt")).length,4,"Malformed entries must be preserved without duplicating previously quarantined values");
+
+// Duplicate IDs are ambiguous: neither entry is restorable, and both are retained in quarantine.
+const duplicateA={...retainedFive[1],id:"duplicate-snapshot-id",reason:"نسخة مكررة أ"};
+const duplicateB={...retainedFive[2],id:"duplicate-snapshot-id",reason:"نسخة مكررة ب"};
+snapshotValues.set("safety-index",JSON.stringify([retainedFive[0],duplicateA,duplicateB,retainedFive[3]]));
+const duplicateIndex=snapshotSandbox.readSafetySnapshotIndex();
+assert.deepEqual(duplicateIndex.snapshots.map(item=>item.id),[retainedFive[0].id,retainedFive[3].id],"Duplicate IDs must be excluded while unique valid snapshots remain available");
+assert.equal(duplicateIndex.corruptCount,6,"Both ambiguous entries and existing quarantined evidence must be counted");
+assert.equal(snapshotSandbox.safetySnapshot("عزل معرفات نقاط الاستعادة المكررة"),true,"Rotation should preserve unique points and quarantine duplicate IDs");
+const afterDuplicateRotation=JSON.parse(snapshotValues.get("safety-index"));
+assert.equal(afterDuplicateRotation.length,3,"Rotation must keep the new point and the two unique valid previous points");
+assert.ok(afterDuplicateRotation.every(item=>item.id!=="duplicate-snapshot-id"),"No ambiguous duplicate ID may remain restorable");
+const duplicateQuarantine=JSON.parse(snapshotValues.get("safety-index_corrupt"));
+assert.equal(duplicateQuarantine.length,6,"Both duplicate raw snapshots must be preserved in quarantine");
+assert.equal(duplicateQuarantine.filter(item=>item?.id==="duplicate-snapshot-id").length,2,"Both colliding entries must remain distinguishable in quarantine");
+assert.equal(snapshotSandbox.readSafetySnapshotIndex().snapshots.length,3,"The index should expose only unique, valid snapshots after rotation");
 
 // An unreadable quarantine must stop rotation before modifying the valid index.
 const beforeQuarantineFailure=snapshotValues.get("safety-index");
