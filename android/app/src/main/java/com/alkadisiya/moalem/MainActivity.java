@@ -76,6 +76,7 @@ public class MainActivity extends FragmentActivity {
     private static final int BACKUP_CREATE_REQUEST = 903;
     private static final int SPREADSHEET_PICK_REQUEST = 904;
     private static final int VOICE_NOTE_REQUEST = 905;
+    private static final int DOCUMENT_CREATE_REQUEST = 906;
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
     private static final String GOOGLE_WEB_CLIENT_ID = "130736194566-v2al0pfder16f47blr02r8r2kpdikjcn.apps.googleusercontent.com";
@@ -87,6 +88,8 @@ public class MainActivity extends FragmentActivity {
     private boolean initialLockCheckDone = false;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingFileContent;
+    private byte[] pendingDocumentBytes;
+    private String pendingDocumentMimeType;
     private volatile String pendingOAuthCallback;
     private static final String GOOGLE_DIAGNOSTICS_PREFS = "moalem_google_auth_diagnostics";
 
@@ -466,6 +469,23 @@ public class MainActivity extends FragmentActivity {
             reportBackupSave(saved);
             return;
         }
+        if (requestCode == DOCUMENT_CREATE_REQUEST) {
+            boolean saved = false;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingDocumentBytes != null) {
+                try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new IllegalStateException("No output stream");
+                    output.write(pendingDocumentBytes);
+                    saved = true;
+                    Toast.makeText(this, "تم حفظ ملف التقرير", Toast.LENGTH_LONG).show();
+                } catch (Exception error) {
+                    Toast.makeText(this, "تعذر حفظ ملف التقرير", Toast.LENGTH_LONG).show();
+                }
+            }
+            pendingDocumentBytes = null;
+            pendingDocumentMimeType = null;
+            reportDocumentSave(saved);
+            return;
+        }
         if (requestCode == SPREADSHEET_PICK_REQUEST) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 try { reportSpreadsheetImport(readSpreadsheet(data.getData()), null); }
@@ -643,6 +663,43 @@ public class MainActivity extends FragmentActivity {
         }
 
         @JavascriptInterface
+        public void saveDocumentFile(String filename, String mimeType, String base64Content) {
+            runOnUiThread(() -> {
+                try {
+                    String[] allowedTypes = {
+                            "application/pdf",
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "image/png",
+                            "image/jpeg",
+                            "text/csv"
+                    };
+                    boolean allowed = false;
+                    for (String allowedType : allowedTypes) {
+                        if (allowedType.equals(mimeType)) { allowed = true; break; }
+                    }
+                    if (!allowed) throw new IllegalArgumentException("نوع ملف غير مدعوم");
+                    byte[] decoded = Base64.decode(base64Content, Base64.DEFAULT);
+                    if (decoded.length == 0 || decoded.length > 30 * 1024 * 1024) {
+                        throw new IllegalArgumentException("حجم الملف غير صالح");
+                    }
+                    pendingDocumentBytes = decoded;
+                    pendingDocumentMimeType = mimeType;
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(mimeType);
+                    intent.putExtra(Intent.EXTRA_TITLE, filename == null || filename.trim().isEmpty() ? "moalem-report" : filename);
+                    startActivityForResult(intent, DOCUMENT_CREATE_REQUEST);
+                } catch (Exception error) {
+                    pendingDocumentBytes = null;
+                    pendingDocumentMimeType = null;
+                    reportDocumentSave(false);
+                    Toast.makeText(MainActivity.this, "تعذر تجهيز ملف التقرير للحفظ", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void pickStudentSpreadsheet() {
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -786,6 +843,11 @@ public class MainActivity extends FragmentActivity {
 
     private void reportBackupSave(boolean success) {
         webView.post(() -> webView.evaluateJavascript("window.__backupSaveResult(" + success + ")", null));
+    }
+
+    private void reportDocumentSave(boolean success) {
+        webView.post(() -> webView.evaluateJavascript(
+                "window.__documentSaveResult&&window.__documentSaveResult(" + success + ")", null));
     }
 
     private void reportSpreadsheetImport(String text, String error) {
