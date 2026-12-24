@@ -263,6 +263,13 @@ try {
       restoredFormValues.subjectChecked) {
     throw new Error("واجهة إعدادات الطباعة لم تعرض القيم المستعادة: " + JSON.stringify(restoredFormValues));
   }
+  await reportAppPage.evaluate(() => {
+    state.settings.printPageNumbers = false;
+    state.settings.printPaperMode = "auto";
+    state.settings.printMarginMode = "auto";
+    state.settings.printFontSize = 14;
+    state.settings.printHeaderFields.class.position = "left";
+  });
 
   const printLayoutMatrix = [];
   for (const config of [
