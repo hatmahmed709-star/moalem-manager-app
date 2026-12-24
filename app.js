@@ -3901,10 +3901,15 @@ function openSyncSettings() {
     loadAccount();
     connectButton.onclick=async()=>{
       if(!cloud?.signInWithGoogle){toast("خدمة ربط Google غير متاحة في هذه النسخة.");return;}
+      const previousLabel=connectButton.textContent;
       connectButton.disabled=true;
+      connectButton.textContent="بانتظار اختيار حساب Google...";
       try{await cloud.signInWithGoogle();toast("تم ربط حساب Google بنجاح.");}
       catch(error){toast(error.message||"تعذر بدء ربط Google.");}
-      finally{connectButton.disabled=false;}
+      finally{
+        connectButton.disabled=false;
+        if(connectButton.textContent==="بانتظار اختيار حساب Google...")connectButton.textContent=previousLabel;
+      }
     };
     root.querySelector("#sync-refresh-account").onclick=async()=>{
       const button=root.querySelector("#sync-refresh-account");button.disabled=true;
