@@ -414,6 +414,14 @@ assert.equal(offlineNavigation.status,200,"An offline navigation must fall back 
 assert.match(await offlineNavigation.text(),/cached shell/,"The navigation fallback must return the cached index document");
 
 
+
+const conflictResolver=extractFunction(cloudSource,"async function resolveConflict(choice)");
+const conflictRecordResolver=extractFunction(cloudSource,"async function resolveConflictRecord(userId, conflict, choice)");
+assert.match(conflictResolver,/pendingResolution && conflict\.pendingResolution\.choice !== choice/,"A conflict resolution must not silently switch choices after an attempt starts");
+assert.match(conflictResolver,/localStorage\.setItem\(key, JSON\.stringify\(conflict\)\)/,"The selected conflict resolution must be persisted locally before remote completion");
+assert.match(conflictRecordResolver,/\.eq\("user_id", userId\)/,"Conflict audit updates must be scoped to the authenticated account");
+assert.match(conflictRecordResolver,/Idempotent recovery/,"A lost response after a successful conflict audit update must be recoverable without duplicate resolution");
+assert.match(conflictResolver,/if \(activeUserId !== userId\) throw new Error\("تغير الحساب بعد إغلاق سجل التعارض/,"A stale account must not apply a conflict result to the active account's local data");
 assert(cloudSource.includes("if (isRetryableAuthError(error)) scheduleSyncRetry(startingUserId);"),"A transient getSession failure must schedule a retry for the still-active account");
 assert(cloudSource.includes("const latestSession = await currentSession();")&&cloudSource.includes("await window.MoalemApp.putCurriculumFile(id, data, session.user.id);"),"Downloaded curriculum files must revalidate the account and persist under the authenticated owner");
 
