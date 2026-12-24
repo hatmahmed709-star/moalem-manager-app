@@ -150,6 +150,7 @@ let state = loadState();
 let currentRoute = "home";
 let routeContext = {};
 let nativeSaveResolver = null;
+let nativeSaveTimeout = null;
 let backendSession = (()=>{try{return JSON.parse(sessionStorage.getItem("moalem_backend_session")||"null");}catch{return null;}})();
 let aiPlannerCache = {nodes:[],classes:[],teachers:[],plans:[]};
 let pdfReaderSession = {documentId:"",pdf:null,page:1,pageCount:0,text:"",chunks:[],rendering:false};
@@ -3704,12 +3705,22 @@ function saveNativeTextFile(filename, content) {
     return Promise.resolve(false);
   }
   return new Promise(resolve => {
-    const finish = success => resolve(!!success);
+    let settled = false;
+    const finish = success => {
+      if (settled) return;
+      settled = true;
+      if (nativeSaveTimeout !== null) { clearTimeout(nativeSaveTimeout); nativeSaveTimeout = null; }
+      if (nativeSaveResolver === finish) nativeSaveResolver = null;
+      resolve(!!success);
+    };
     nativeSaveResolver = finish;
+    nativeSaveTimeout = setTimeout(() => {
+      if (nativeSaveResolver === finish) { nativeSaveResolver = null; nativeSaveTimeout = null; }
+      finish(false); toast("انتهت مهلة حفظ الملف؛ لم يتم تأكيد اكتمال الحفظ.");
+    }, 60000);
     try {
       window.Android.saveTextFile(filename, content);
     } catch (error) {
-      if (nativeSaveResolver === finish) nativeSaveResolver = null;
       finish(false);
       console.error("Native backup save request failed", error);
     }
@@ -3767,7 +3778,7 @@ async function exportBackup() {
   }
 }
 
-window.__backupSaveResult=success=>{if(nativeSaveResolver){const resolve=nativeSaveResolver;nativeSaveResolver=null;resolve(!!success);}};
+window.__backupSaveResult=success=>{if(nativeSaveResolver)nativeSaveResolver(!!success);};
 window.__gallerySaveResult=(success,error)=>{if(success)toast("تم حفظ صورة الصفحة في الاستديو داخل مجلد Pictures/Moalem");else toast("تعذر حفظ الصورة في الاستديو"+(error?": "+error:""));};
 
 function validateBackupState(candidate) {
