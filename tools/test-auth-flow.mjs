@@ -415,6 +415,55 @@ assert.match(await offlineNavigation.text(),/cached shell/,"The navigation fallb
 
 
 
+
+const accountSwitchFn=extractFunction(cloudSource,"function setActiveUserId(userId)");
+function createAccountSwitchSandbox(){
+  const values=new Map([
+    ["moalem_sync_pending_v1_account-B","1"],
+    ["moalem_sync_meta_v1_account-B",JSON.stringify({initialized:true,revision:7,lastSuccessAt:"2026-12-24T10:00:00.000Z"})]
+  ]);
+  let retryClears=0,timeoutClears=0,statusEvents=[];
+  const sandbox={
+    activeUserId:"account-A",syncing:true,syncRequested:false,syncTimer:42,
+    navigator:{onLine:true},
+    clearSyncRetry(){retryClears++;},
+    clearTimeout(){timeoutClears++;},
+    getMeta(id){return JSON.parse(values.get("moalem_sync_meta_v1_"+id)||"null");},
+    userKey:(prefix,id)=>prefix+id,
+    PENDING_PREFIX:"moalem_sync_pending_v1_",
+    localStorage:{getItem(key){return values.has(key)?values.get(key):null;}},
+    emitStatus(status){statusEvents.push({...status});},
+    lastStatus:{state:"تمت المزامنة",pending:false,conflict:{id:"old-account-conflict"},lastError:"old error",lastSuccessAt:"old"},
+    get retryClears(){return retryClears;},
+    get timeoutClears(){return timeoutClears;},
+    get statusEvents(){return statusEvents;}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(accountSwitchFn,sandbox);
+  return sandbox;
+}
+const accountSwitchSandbox=createAccountSwitchSandbox();
+accountSwitchSandbox.setActiveUserId("account-B");
+assert.equal(accountSwitchSandbox.activeUserId,"account-B","Switching accounts must update the active account ID");
+assert.equal(accountSwitchSandbox.syncTimer,null,"A pending debounce timer from the previous account must be canceled");
+assert.equal(accountSwitchSandbox.timeoutClears,1,"Account switching must clear the old debounce timeout");
+assert.equal(accountSwitchSandbox.retryClears,1,"Account switching must clear the old retry timer");
+assert.equal(accountSwitchSandbox.syncRequested,true,"An in-flight sync must yield and allow the new account to sync next");
+assert.equal(accountSwitchSandbox.lastStatus.conflict,null,"A previous account's conflict must not remain visible");
+assert.equal(accountSwitchSandbox.lastStatus.lastError,"","A previous account's error must not remain visible");
+assert.equal(accountSwitchSandbox.lastStatus.lastSuccessAt,"2026-12-24T10:00:00.000Z","The new account must show only its own last successful sync time");
+assert.equal(accountSwitchSandbox.lastStatus.pending,true,"The new account's own pending state must be restored");
+assert.equal(accountSwitchSandbox.statusEvents.length,1,"The account switch must publish the reset status immediately");
+accountSwitchSandbox.setActiveUserId(null);
+assert.equal(accountSwitchSandbox.lastStatus.state,"غير متصل","Signing out must clear the authenticated account status");
+assert.equal(accountSwitchSandbox.lastStatus.lastSuccessAt,"","Signing out must not expose the previous account's sync timestamp");
+assert(appSource.includes("let accountRequestVersion = 0;")
+  && appSource.includes("version === accountRequestVersion && root.isConnected")
+  && appSource.includes("String(freshUser.id) === String(cachedUser.id)"),
+  "Account settings must ignore stale session/profile responses after an auth change or modal close");
+assert(appSource.includes("accountRequestVersion++;")&&appSource.includes("event.detail?.session?.user||null"),
+  "Auth-state events must invalidate earlier account-profile requests before rendering the new identity");
+
 const conflictResolver=extractFunction(cloudSource,"async function resolveConflict(choice)");
 const conflictRecordResolver=extractFunction(cloudSource,"async function resolveConflictRecord(userId, conflict, choice)");
 assert.match(conflictResolver,/pendingResolution && conflict\.pendingResolution\.choice !== choice/,"A conflict resolution must not silently switch choices after an attempt starts");
