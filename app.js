@@ -3857,7 +3857,11 @@ function mergeRestoredState(imported,current=state) {
   return {...structuredClone(DEFAULT_STATE),...next,settings};
 }
 
-function commitImportedBackup(imported,fileName,recoveryMode=false) {
+function commitImportedBackup(imported,fileName,recoveryMode=false,expectedContext=null) {
+  if(expectedContext && (activeAccountId!==expectedContext.accountId || activeDbKey!==expectedContext.dbKey)) {
+    toast("تغير الحساب قبل اعتماد الاستعادة؛ لم تُكتب النسخة الاحتياطية.");
+    return false;
+  }
   const previousState=state;
   try {
     const next=mergeRestoredState(imported,previousState);
@@ -3907,7 +3911,7 @@ async function importBackup(event) {
     if(!importContextIsCurrent())throw new Error("account-changed");
     if(!recoveryMode && !await exportBackup(state)){toast("أُلغيت الاستعادة لأن نسخة الأمان لم تُنشأ");return;}
     if(!importContextIsCurrent())throw new Error("account-changed");
-    if(!commitImportedBackup(imported,file.name,recoveryMode))throw new Error("recovery-write-failed");
+    if(!commitImportedBackup(imported,file.name,recoveryMode,{accountId:importAccountId,dbKey:importDbKey}))throw new Error("recovery-write-failed");
     toast("تمت استعادة النسخة بعد التحقق منها");navigate("home");
   } catch(error) {
     const messages={"cancelled":"أُلغيت الاستعادة","account-changed":"تغير الحساب أثناء الاستعادة؛ أُلغيت العملية ولم تُكتب بيانات النسخة في حساب آخر.","file-too-large":"حجم ملف النسخة يتجاوز الحد المسموح","unsupported-version":"إصدار النسخة غير مدعوم","unsupported-encryption":"صيغة التشفير غير مدعومة","crypto-unavailable":"التشفير غير مدعوم في هذا الجهاز","recovery-write-failed":"تعذرت كتابة النسخة المستعادة؛ بقيت البيانات الأصلية محفوظة ولم تُعتمد الاستعادة"};
