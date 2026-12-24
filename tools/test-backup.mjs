@@ -420,7 +420,7 @@ const importedCommitHarness={
   activeAccountId:"account-A",activeDbKey:"db-account-A",
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"before-import",fullName:"قبل الاستيراد"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings,telegramBotToken:"preserve-token"}},
   mergeRestoredState:sandbox.mergeRestoredState,structuredClone,uid:p=>p+"_import_test",
-  persist:()=>false,syncNativeBellSchedule(){},console
+  persist:()=>false,syncNativeBellSchedule(){},toast(){},console
 };
 vm.createContext(importedCommitHarness);
 vm.runInContext(extractDeclaration(app,"function commitImportedBackup"),importedCommitHarness);
