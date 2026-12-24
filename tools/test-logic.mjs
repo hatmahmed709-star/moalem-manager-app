@@ -210,7 +210,7 @@ const restoreFlowCheck=await vm.runInContext(`(async()=>{
   const originalState=state;
   let persisted=0,backups=0;
   state={...state,settings:{...state.settings,telegramBotToken:"local-token"}};
-  confirm=()=>true;exportBackup=async()=>{backups++;return true;};persist=()=>{persisted++;};syncNativeBellSchedule=()=>{};logOperation=()=>{};toast=()=>{};navigate=()=>{};
+  confirm=()=>true;exportBackup=async()=>{backups++;return true;};persist=()=>{persisted++;return true;};syncNativeBellSchedule=()=>{};logOperation=()=>{};toast=()=>{};navigate=()=>{};
   const sample={...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"مدرسة اختبار",telegramBotToken:"backup-token"},students:[{id:"restore-flow-1",fullName:"تلميذ اختبار"}]};
   const file={size:200,text:async()=>JSON.stringify(createPlainBackupPayload(sample))};
   const event={target:{files:[file],value:"selected"}};
@@ -225,6 +225,27 @@ const restoreFlowCheck=await vm.runInContext(`(async()=>{
   return {validImport:true,invalidImportRejected:rejected,localSecretPreserved:true,backupBeforeWrite:true};
 })()`,context);
 if(!restoreFlowCheck.validImport||!restoreFlowCheck.invalidImportRejected||!restoreFlowCheck.localSecretPreserved||!restoreFlowCheck.backupBeforeWrite)throw new Error("اختبار تكامل الاستعادة الآمنة");
+
+const corruptStorageRestoreCheck=await vm.runInContext(`(async()=>{
+  const originalState=state;
+  let persisted=0,backups=0,confirmation="";
+  state={...state,settings:{...state.settings,telegramBotToken:"local-token"}};
+  window.__moalemStorageRecoveryRequired=true;
+  confirm=message=>{confirmation=message;return true;};
+  exportBackup=async()=>{backups++;return true;};
+  persist=options=>{persisted++;if(options?.allowRecovery)window.__moalemStorageRecoveryRequired=false;return true;};
+  syncNativeBellSchedule=()=>{};logOperation=()=>{};toast=()=>{};navigate=()=>{};
+  const sample={...structuredClone(DEFAULT_STATE),settings:{...DEFAULT_STATE.settings,schoolName:"مدرسة استعادة آمنة"},students:[{id:"corrupt-restore-1",fullName:"تلميذ مستعاد"}]};
+  const file={size:200,text:async()=>JSON.stringify(createPlainBackupPayload(sample))};
+  const event={target:{files:[file],value:"selected"}};
+  await importBackup(event);
+  const result={student:state.students[0]?.id,backups,persisted,cleared:window.__moalemStorageRecoveryRequired===false,confirmation,selectionCleared:event.target.value===""};
+  state=originalState;window.__moalemStorageRecoveryRequired=false;
+  if(result.student!=="corrupt-restore-1"||backups!==0||persisted!==1||!result.cleared||!result.confirmation.includes("دون تعديل")||!result.selectionCleared)throw new Error("يجب استعادة التخزين التالف دون إنشاء نسخة أمان زائفة أو الكتابة فوق المصدر قبل التحقق");
+  return {restored:true,safetyExportSkipped:true,explicitRecoveryWrite:true,originalDataDisclosure:true};
+})()`,context);
+if(!corruptStorageRestoreCheck.restored||!corruptStorageRestoreCheck.safetyExportSkipped||!corruptStorageRestoreCheck.explicitRecoveryWrite||!corruptStorageRestoreCheck.originalDataDisclosure)throw new Error("اختبار استعادة التخزين التالف");
+
 
 if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applicationJS.includes("if(!safetySnapshot(\"نسخة تلقائية قبل استعادة نقطة أمان\"))")||!applicationJS.includes("validateBackupState(candidate)"))throw new Error("استعادة النسخة الداخلية يجب أن تتحقق من البيانات وتحفظ الحالة الحالية أولاً");
 const safetyRestoreCheck=vm.runInContext(`(()=>{
