@@ -340,7 +340,7 @@ if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applica
 const extractActivityFunction=(source,marker)=>{const start=source.indexOf(marker);const end=source.indexOf("\n}\n",start);if(start<0||end<0)throw new Error("Activity function missing: "+marker);return source.slice(start,end+2);};
 const activityHarness={
   state:{operations:Array.from({length:1500},(_,i)=>({id:"op-"+i})),notifications:Array.from({length:300},(_,i)=>({id:"nt-"+i,read:false}))},
-  persistResult:true,persist(){if(!activityHarness.persistResult)return false;activityHarness.durableActivityState=JSON.stringify(activityHarness.state);return true;},localStorage:{getItem:()=>activityHarness.durableActivityState||null},activeDbKey:"activity-test",durableActivityState:"",uid:prefix=>prefix+"_new",
+  persistResult:true,persist(){if(!activityHarness.persistResult)return false;activityHarness.durableActivityState=JSON.stringify(activityHarness.state);return true;},localStorage:{getItem:()=>activityHarness.durableActivityState||null},activeDbKey:"activity-test",durableActivityState:"",auditWriteFailurePending:false,setTimeout:()=>{},uid:prefix=>prefix+"_new",
   refreshBadge(){activityHarness.badgeRefreshes=(activityHarness.badgeRefreshes||0)+1;},badgeRefreshes:0,Date
 };
 vm.createContext(activityHarness);
@@ -386,7 +386,7 @@ activityHarness.persistResult=false;
 assert.equal(activityHarness.logOperation("فشل","لا يحفظ"),false,"An activity entry must report a failed persistence attempt");
 assert.equal(JSON.stringify(activityHarness.state.operations),JSON.stringify(stableOperations),"A failed activity write must restore the prior durable log contents");
 assert.equal(activityHarness.state.unsavedMutation,undefined,"A failed legacy audited write must restore the full last durable state, not only its audit array");
-const firstRunAuditHarness={state:{settings:{schoolName:"الافتراضية"},operations:[]},lastPersistedState:{settings:{schoolName:"الافتراضية"},operations:[]},lastPersistedStateKey:"first-run",activeDbKey:"first-run",localStorage:{getItem:()=>null},persist:()=>false,structuredClone,uid:prefix=>prefix+"_first",sanitizeAuditText:value=>String(value||""),Date};
+const firstRunAuditHarness={state:{settings:{schoolName:"الافتراضية"},operations:[]},lastPersistedState:{settings:{schoolName:"الافتراضية"},operations:[]},lastPersistedStateKey:"first-run",activeDbKey:"first-run",localStorage:{getItem:()=>null},persist:()=>false,structuredClone,uid:prefix=>prefix+"_first",sanitizeAuditText:value=>String(value||""),auditWriteFailurePending:false,setTimeout:()=>{},Date};
 vm.createContext(firstRunAuditHarness);vm.runInContext(extractActivityFunction(applicationJS,"function logOperation("),firstRunAuditHarness);
 firstRunAuditHarness.state.settings.schoolName="تغيير غير محفوظ";
 assert.equal(firstRunAuditHarness.logOperation("تعديل","اختبار"),false,"First-run failed audit writes must report failure");
@@ -445,6 +445,8 @@ if(!auditSanitizer.includes("knownPupils")||!auditSanitizer.includes("[اسم م
 const attendanceReminderFunction=applicationJS.slice(applicationJS.indexOf("function ensureDailyAttendanceReminder()"),applicationJS.indexOf("\nfunction bindGlobalEvents()",applicationJS.indexOf("function ensureDailyAttendanceReminder()")));
 if(!attendanceReminderFunction.includes("if(!persist())throw new Error")||!attendanceReminderFunction.includes("state=previousState")||!attendanceReminderFunction.includes("state.notifications.slice(0,300)"))throw new Error("تذكير الحضور يجب أن يحفظ بشكل ذري مع حد الاحتفاظ والتراجع عند الفشل");
 const notifyFunction=applicationJS.slice(applicationJS.indexOf("function notify("),applicationJS.indexOf("\nfunction toast(",applicationJS.indexOf("function notify(")));
+const toastFunction=applicationJS.slice(applicationJS.indexOf("function toast("),applicationJS.indexOf("\nfunction themeContrastColor(",applicationJS.indexOf("function toast(")));
+if(!applicationJS.slice(applicationJS.indexOf("function logOperation("),applicationJS.indexOf("\nfunction commitAuditedMutation(",applicationJS.indexOf("function logOperation("))).includes("auditWriteFailurePending=true")||!toastFunction.includes("if(auditWriteFailurePending)")||!notifyFunction.includes("if(auditWriteFailurePending)"))throw new Error("Legacy write failures must suppress immediate success feedback after rollback");
 for(const contract of ["dedupeWindowMs=10*60*1000","if(duplicate)return true","state=structuredClone(previousState)","if(!persist())throw new Error","state=previousState","refreshBadge()"])if(!notifyFunction.includes(contract))throw new Error("Notification deduplication and rollback contract missing: "+contract);
 const aiSettingsFunction=applicationJS.slice(applicationJS.indexOf("function openAIProviderSettings()"),applicationJS.indexOf("\nfunction decodeGeminiJson(",applicationJS.indexOf("function openAIProviderSettings()")));
 if(!aiSettingsFunction.includes("commitAuditedMutation")||aiSettingsFunction.includes('logOperation("تغيير محرك المساعد الذكي"'))throw new Error("AI provider settings and audit entry must commit atomically");
