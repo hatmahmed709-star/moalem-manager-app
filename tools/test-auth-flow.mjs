@@ -16,14 +16,14 @@ function extractFunction(source,marker){
   const signatureStart=source.indexOf("(",start);
   let parenDepth=0,signatureQuote="",signatureEscaped=false,signatureEnd=-1;
   for(let i=signatureStart;i<source.length;i++){
-      else if(c===String.fromCharCode(92))signatureEscaped=true;
+    const c=source[i];
     if(signatureQuote){
       if(signatureEscaped)signatureEscaped=false;
-      else if(c==="\\\\")signatureEscaped=true;
-    if(c===String.fromCharCode(34)||c==="\'"){signatureQuote=c;continue;}
+      else if(c===String.fromCharCode(92))signatureEscaped=true;
+      else if(c===signatureQuote)signatureQuote="";
       continue;
     }
-    if(c==="\\\""||c==="'"){signatureQuote=c;continue;}
+    if(c===String.fromCharCode(34)||c===String.fromCharCode(39)){signatureQuote=c;continue;}
     if(c==="(")parenDepth++;
     else if(c===")"&&--parenDepth===0){signatureEnd=i;break;}
   }
@@ -33,17 +33,16 @@ function extractFunction(source,marker){
     const c=source[i];
     if(quote){
       if(escaped)escaped=false;
-      else if(c==="\\")escaped=true;
+      else if(c===String.fromCharCode(92))escaped=true;
       else if(c===quote)quote="";
       continue;
     }
-    if(c==="\x60"){quote=c;continue;}
+    if(c===String.fromCharCode(34)||c===String.fromCharCode(39)||c===String.fromCharCode(96)){quote=c;continue;}
     if(c==="{")depth++;
     if(c==="}"&&--depth===0)return source.slice(start,i+1);
   }
   throw new Error("Unclosed function: "+marker);
 }
-
 function createGoogleSandbox(){
   const listeners=new Map(),timers=new Map();
   let timerId=0,androidCalls=0;
