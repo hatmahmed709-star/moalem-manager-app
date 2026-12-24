@@ -745,9 +745,23 @@
 
   function setActiveUserId(userId) {
     const nextUserId = userId ? String(userId) : null;
-    if (activeUserId !== nextUserId) clearSyncRetry(true);
-    if (activeUserId && activeUserId !== nextUserId && syncing) syncRequested = true;
-    activeUserId = nextUserId;
+    if (activeUserId !== nextUserId) {
+      clearSyncRetry(true);
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = null;
+      if (activeUserId && syncing) syncRequested = true;
+      activeUserId = nextUserId;
+      const meta = nextUserId ? getMeta(nextUserId) : null;
+      const hasPending = !!nextUserId && localStorage.getItem(userKey(PENDING_PREFIX, nextUserId)) === "1";
+      lastStatus = {
+        state: !nextUserId ? "غير متصل" : (navigator.onLine === false ? "محفوظ محلياً — بانتظار الإنترنت" : "جارٍ التحقق من الحساب"),
+        pending: hasPending,
+        conflict: null,
+        lastError: "",
+        lastSuccessAt: meta?.lastSuccessAt || ""
+      };
+      emitStatus(lastStatus);
+    }
   }
 
   function waitForCurrentSync() {
