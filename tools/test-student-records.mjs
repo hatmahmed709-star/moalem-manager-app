@@ -86,6 +86,9 @@ assert.match(app,/if\(!safetySnapshot\(\`قبل حذف/,"Delete must abort when 
 assert.match(app,/if\(!safetySnapshot\("قبل استعادة التلميذ/,"Restore must abort when its safety snapshot fails");
 assert.doesNotMatch(app,/state\.trash=state\.trash\.slice\(0,100\)/,"Trash must not silently discard entries beyond 100");
 assert.match(app,/rows\.some\(r=>!r\.valid\|\|r\.duplicate\)/,"Import must reject partial batches");
+assert.match(app,/const pageSize=60,pageCount=/,"Large student directories must render in bounded pages");
+assert.match(app,/normalizeStudentName\(query\),phoneQuery=normalizeIraqiPhone\(query\)/,"Student search must normalize Arabic names and Iraqi phone formats");
+assert.match(app,/!isValidIraqiMobile\(student\.phone\)/,"Legacy malformed guardian phone numbers must be flagged for review");
 assert.match(app,/if\(!persist\(\)\)\{state=previous;return false;\}/,"Failed persistence must roll back in-memory student state");
 sandbox.uid=prefix=>prefix+"_test";
 sandbox.persist=()=>true;
