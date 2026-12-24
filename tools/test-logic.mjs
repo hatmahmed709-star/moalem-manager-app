@@ -279,18 +279,21 @@ if(!applicationJS.includes("function restoreSafetySnapshot(snapshot)")||!applica
 
 const automaticBackupFunction=applicationJS.slice(applicationJS.indexOf("function ensureAutomaticSafetySnapshot()"),applicationJS.indexOf("\nfunction logOperation(",applicationJS.indexOf("function ensureAutomaticSafetySnapshot()")));
 if(!automaticBackupFunction.includes("if(!persist())")||!automaticBackupFunction.includes("state.settings.lastAutoSnapshotAt=previousTimestamp")||!automaticBackupFunction.includes("return true;"))throw new Error("النسخ التلقائي يجب ألا يحدّث موعده عند فشل حفظ الحالة");
-const automaticBackupHarness={state:{settings:{backupFrequency:"يومي",lastAutoSnapshotAt:""}},safetySnapshot:()=>true,persist:()=>false,Date,console};
+const automaticBackupHarness={state:{settings:{backupFrequency:"يومي",lastAutoSnapshotAt:""}},automaticSnapshotLastError:"",safetySnapshot:()=>true,persist:()=>false,Date,console};
 vm.createContext(automaticBackupHarness);
 vm.runInContext(automaticBackupFunction,automaticBackupHarness);
 const failedAutomaticBackup=automaticBackupHarness.ensureAutomaticSafetySnapshot();
-if(failedAutomaticBackup!==false||automaticBackupHarness.state.settings.lastAutoSnapshotAt!=="")throw new Error("فشل حفظ موعد النسخ التلقائي يجب أن يعيد الموعد السابق");
+if(failedAutomaticBackup!==false||automaticBackupHarness.state.settings.lastAutoSnapshotAt!==""||!automaticBackupHarness.automaticSnapshotLastError.includes("تعذر حفظ موعد"))throw new Error("فشل حفظ موعد النسخ التلقائي يجب أن يعيد الموعد السابق ويعرض سبب التعثر");
 automaticBackupHarness.persist=()=>true;
 const successfulAutomaticBackup=automaticBackupHarness.ensureAutomaticSafetySnapshot();
-if(successfulAutomaticBackup!==true||!automaticBackupHarness.state.settings.lastAutoSnapshotAt)throw new Error("النسخ التلقائي الناجح يجب أن يحفظ موعده");
+if(successfulAutomaticBackup!==true||!automaticBackupHarness.state.settings.lastAutoSnapshotAt||automaticBackupHarness.automaticSnapshotLastError!=="")throw new Error("النسخ التلقائي الناجح يجب أن يحفظ موعده ويمسح التعثر");
 const savedAutomaticTimestamp=automaticBackupHarness.state.settings.lastAutoSnapshotAt;
 if(automaticBackupHarness.ensureAutomaticSafetySnapshot()!==false||automaticBackupHarness.state.settings.lastAutoSnapshotAt!==savedAutomaticTimestamp)throw new Error("لا يجب تكرار النسخ قبل انقضاء الفترة المحددة");
 automaticBackupHarness.state.settings.backupFrequency="معطل";
 if(automaticBackupHarness.ensureAutomaticSafetySnapshot()!==false)throw new Error("خيار تعطيل النسخ يجب أن يمنع النسخ التلقائي");
+
+if(!applicationJS.includes("آخر نقطة استعادة ناجحة")||!applicationJS.includes("موعد النسخة التلقائية القادمة")||!applicationJS.includes("نقاط الاستعادة المتاحة")||!applicationJS.includes("آخر تعثر خلال الجلسة الحالية")||!applicationJS.includes("automaticSnapshotLastError"))throw new Error("لوحة حالة النسخ يجب أن تعرض آخر نسخة والموعد القادم والعدد وسبب التعثر");
+if(!stylesheetCSS.includes(".backup-status-grid")||!stylesheetCSS.includes("var(--surface-2)")||!stylesheetCSS.includes("var(--text)"))throw new Error("تنسيق حالة النسخ يجب أن يستخدم ألوان الثيم النشط");
 
 const safetyRestoreCheck=vm.runInContext(`(()=>{
   const oldState=state;
