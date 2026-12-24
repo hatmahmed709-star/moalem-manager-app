@@ -44,7 +44,7 @@ const declarations=[
 const sandbox={structuredClone,DEFAULT_STATE:undefined,state:{settings:{telegramBotToken:"KEEP-ME",geminiApiKey:"KEEP-API"},security:{pin:"never-export"}},Object,Array,Error};
 vm.createContext(sandbox);
 vm.runInContext(declarations[0],sandbox);
-vm.runInContext(declarations.slice(1).join("\\n"),sandbox);
+vm.runInContext(declarations.slice(1).join("\n"),sandbox);
 
 const sample={...structuredClone(sandbox.DEFAULT_STATE),settings:{...sandbox.DEFAULT_STATE.settings,telegramBotToken:"secret-token",geminiApiKey:"secret-key"},students:[{id:"s1",fullName:"تلميذ تجريبي"}],classes:[{id:"c1",grade:"الأول"}],grades:[{id:"g1",studentId:"s1",score:8}],security:{pin:"123456"}};
 const plain=sandbox.createPlainBackupPayload(sample,"2026-12-24T00:00:00.000Z");
