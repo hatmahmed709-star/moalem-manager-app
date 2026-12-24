@@ -20,7 +20,7 @@
   function write16(view, offset, value) { view.setUint16(offset, value, true); }
   function write32(view, offset, value) { view.setUint32(offset, value >>> 0, true); }
 
-  function zipStored(entries) {
+  function zipStored(entries, mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
     const localParts = [], centralParts = [];
     let localOffset = 0;
     for (const entry of entries) {
@@ -53,7 +53,7 @@
     write32(ev, 0, 0x06054B50); write16(ev, 4, 0); write16(ev, 6, 0);
     write16(ev, 8, entries.length); write16(ev, 10, entries.length);
     write32(ev, 12, centralSize); write32(ev, 16, localOffset); write16(ev, 20, 0);
-    return new Blob([...localParts, ...centralParts, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    return new Blob([...localParts, ...centralParts, end], { type: mimeType });
   }
 
   function xmlEscape(value) {
@@ -111,5 +111,57 @@
     return zipStored(entries);
   }
 
-  root.MoalemReportFormats = Object.freeze({ buildXlsx, worksheetXml, zipStored });
+
+  function docxParagraph(text, bold = false, size = 22) {
+    return '<w:p><w:pPr><w:bidi/><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:rtl/><w:lang w:val="ar-IQ"/>' +
+      (bold ? '<w:b/>' : '') + '<w:sz w:val="' + size + '"/></w:rPr><w:t xml:space="preserve">' +
+      xmlEscape(text) + '</w:t></w:r></w:p>';
+  }
+
+  function docxTable(rows) {
+    const normalizedRows = Array.isArray(rows) ? rows : [];
+    const columnCount = Math.max(1, ...normalizedRows.map(row => Array.isArray(row) ? row.length : 1));
+    const grid = Array.from({ length: columnCount }, () => '<w:gridCol w:w="' + Math.floor(9000 / columnCount) + '"/>').join("");
+    const body = normalizedRows.map((row, rowIndex) => {
+      const values = Array.isArray(row) ? row : [row];
+      const cells = Array.from({ length: columnCount }, (_, columnIndex) => {
+        const value = values[columnIndex] ?? "";
+        const bold = rowIndex === 0;
+        return '<w:tc><w:tcPr><w:tcW w:w="' + Math.floor(9000 / columnCount) + '" w:type="dxa"/></w:tcPr>' +
+          docxParagraph(value, bold, 20) + '</w:tc>';
+      }).join("");
+      return '<w:tr>' + cells + '</w:tr>';
+    }).join("");
+    return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:bidiVisual/><w:tblLayout w:type="autofit"/>' +
+      '<w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:left w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:right w:val="single" w:sz="4" w:space="0" w:color="777777"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="AAAAAA"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="AAAAAA"/></w:tblBorders></w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' + body + '</w:tbl>';
+  }
+
+  function buildDocx(documentData) {
+    if (!documentData || typeof documentData !== "object" || !Array.isArray(documentData.sections) || !documentData.sections.length) {
+      throw new TypeError("يجب توفير أقسام مستند Word");
+    }
+    if (documentData.sections.length > 30) throw new RangeError("عدد أقسام مستند Word يتجاوز الحد المدعوم");
+    const title = String(documentData.title || "تقرير مدرسي");
+    const parts = [
+      docxParagraph(documentData.schoolName || "مدرسة القادسية الابتدائية للبنين", true, 30),
+      docxParagraph(title, true, 28),
+      docxParagraph("معلم المادة: " + (documentData.teacherName || "—") + " • العام الدراسي: " + (documentData.academicYear || "—"), false, 20)
+    ];
+    documentData.sections.forEach(section => {
+      parts.push(docxParagraph(section.title || "بيانات التقرير", true, 24));
+      if (Array.isArray(section.rows) && section.rows.length) parts.push(docxTable(section.rows));
+      else parts.push(docxParagraph("لا توجد سجلات في هذا القسم.", false, 20));
+    });
+    const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      parts.join("") + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>';
+    const entries = [
+      { name: "[Content_Types].xml", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>' },
+      { name: "_rels/.rels", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+      { name: "word/document.xml", content: documentXml },
+      { name: "word/styles.xml", content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:lang w:val="ar-IQ" w:bidi="ar-IQ"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>' }
+    ];
+    return zipStored(entries, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  }
+
+  root.MoalemReportFormats = Object.freeze({ buildXlsx, buildDocx, worksheetXml, zipStored });
 })(window);
