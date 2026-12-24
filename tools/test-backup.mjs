@@ -49,6 +49,19 @@ vm.runInContext("globalThis.__DEFAULT_STATE = DEFAULT_STATE;",sandbox);
 vm.runInContext(declarations.slice(1).join("\n"),sandbox);
 const storageValues=new Map([["moalem_manager_v1","{broken-json-preserve-me"]]);
 let failWrites=false;
+const validWithLegacySecret={...structuredClone(storageSandbox.__DEFAULT_STATE),students:[{id:"valid-stored",fullName:"بيانات سليمة"}],security:{pin:"legacy"}};
+const validRaw=JSON.stringify(validWithLegacySecret);
+storageValues.set("moalem_manager_v1",validRaw);
+failWrites=true;
+const validDespiteSanitizationFailure=storageSandbox.loadState();
+assert.equal(validDespiteSanitizationFailure.students[0].id,"valid-stored","Valid stored data must load even if legacy sanitization cannot write");
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,false,"A failed legacy cleanup write must not falsely trigger corruption recovery");
+assert.equal(storageValues.get("moalem_manager_v1"),validRaw,"Failed legacy cleanup must leave the original valid data untouched");
+failWrites=false;
+storageValues.set("moalem_manager_v1","");
+const emptyRawState=storageSandbox.loadState();
+assert.equal(storageSandbox.window.__moalemStorageRecoveryRequired,true,"An existing empty storage value must be treated as malformed, not as a fresh install");
+assert.equal(storageValues.get("moalem_manager_v1"),"","Empty malformed storage must remain untouched");
 const storageSandbox={
   structuredClone,
   DEFAULT_STATE:sandbox.__DEFAULT_STATE,
@@ -60,7 +73,7 @@ const storageSandbox={
     getItem:key=>storageValues.has(key)?storageValues.get(key):null,
     setItem:(key,value)=>{if(failWrites)throw new Error("quota-exceeded");storageValues.set(key,String(value));}
   },
-  console:{error(){}},
+  console:{error(){},warn(){}},
   Object,Array,Error,JSON,
   applySettings(){},refreshBadge(){},toast(message){storageSandbox.lastToast=message;}
 };
