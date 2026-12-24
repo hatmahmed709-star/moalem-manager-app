@@ -562,7 +562,22 @@ function enterAccount(user) {
   }
   if (activeAccountId === userId && accountEntryPromise) return accountEntryPromise;
   activateAccount(user);
-  renderAuthScreen("loading", "جارٍ التحقق من بيانات المدرسة ومزامنتها...");
+
+  // A returning account with a valid local snapshot should not wait for the
+  // network round-trip before seeing its classroom data. Cloud reconciliation
+  // continues in the background and remains guarded by the active user ID.
+  if (accountHadLocalData) {
+    startApp();
+    const promise = Promise.resolve().then(() => window.MoalemCloud.syncNow());
+    accountEntryPromise = promise;
+    return promise.finally(() => {
+      if (accountEntryPromise === promise) accountEntryPromise = null;
+    });
+  }
+
+  // A fresh installation must wait for the first cloud read so remote data is
+  // restored before the empty local state can be shown or initialized.
+  renderAuthScreen("loading", "تم التحقق من الحساب. جارٍ استعادة بيانات المدرسة...");
   const promise = window.MoalemCloud.syncNow().then(() => {
     if (activeAccountId === userId) startApp();
   });
@@ -577,6 +592,16 @@ function initializeAuthGate() {
   let sessionResolved = false;
   let initialSession = null;
   let initializationError = "";
+  window.addEventListener("moalem-sync-status", event => {
+    if (appStarted) return;
+    const messageNode = el("auth-message");
+    const status = event.detail || {};
+    if (!messageNode || !status.state) return;
+    messageNode.textContent = status.state === "جارٍ مزامنة البيانات"
+      ? "تم التحقق من الحساب. جارٍ استعادة بيانات المدرسة..."
+      : status.state;
+    if (status.lastError) messageNode.textContent += " — " + status.lastError;
+  });
   renderWelcomeIntro(() => {
     introFinished = true;
     if (sessionResolved && !initialSession?.user) renderAuthScreen("home", initializationError);
