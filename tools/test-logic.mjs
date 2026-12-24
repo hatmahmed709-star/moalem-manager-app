@@ -39,6 +39,14 @@ if(!applicationJS.includes("ARABIC_FONT_CATALOG")||!applicationJS.includes("appF
 
 const themeApplySection=applicationJS.slice(applicationJS.indexOf("function applySettings()"),applicationJS.indexOf("\nfunction ",applicationJS.indexOf("function applySettings()")+12));
 for(const token of ['setProperty("--on-primary"','setProperty("--on-accent"','setProperty("--danger"','setProperty("--warning"','setProperty("--success"','setProperty("--on-danger"'])if(!themeApplySection.includes(token))throw new Error("ألوان الحالة والتباين يجب أن تتبع الثيم النشط: "+token);
+
+const schoolSettingsSection=applicationJS.slice(applicationJS.indexOf("function openSchoolInfoSettings("),applicationJS.indexOf("\nfunction openLegacySchoolInfoSettings()",applicationJS.indexOf("function openSchoolInfoSettings(")));
+const socialSettingsSection=applicationJS.slice(applicationJS.indexOf("function openSocialSettings()"),applicationJS.indexOf("\nfunction openAlerts()",applicationJS.indexOf("function openSocialSettings()")));
+for(const [name,section] of [["school",schoolSettingsSection],["social",socialSettingsSection]]){
+  if(!section.includes("previousState=state")||!section.includes("state=structuredClone(state)")||!section.includes("if(!persist()){state=previousState")||!section.includes("أُعيدت البيانات السابقة"))throw new Error("إعدادات "+name+" يجب أن تُحفظ كوحدة واحدة مع rollback عند فشل التخزين");
+}
+if(!schoolSettingsSection.includes("state.notifications.unshift")||!schoolSettingsSection.includes("state.operations.unshift")||!schoolSettingsSection.includes("syncNativeBellSchedule"))throw new Error("تغيير نظام الدوام يجب أن يحفظ أثر العملية والتنبيه مع الإعدادات قبل تحديث Android");
+
 const themeSettingsSection=applicationJS.slice(applicationJS.indexOf("function openThemeSettings()"),applicationJS.indexOf("\nfunction openSocialSettings()",applicationJS.indexOf("function openThemeSettings()")));
 if(!themeSettingsSection.includes("applySettings();toast(\"تعذر حفظ تغيير المظهر")||!themeSettingsSection.includes("applySettings();\n      closeModal();"))throw new Error("تغيير الثيم يجب أن يطبق فوراً ويعيد الإعدادات عند فشل الحفظ");
 
