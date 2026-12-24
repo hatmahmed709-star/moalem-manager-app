@@ -34,15 +34,15 @@ for (const token of [
   'backup_integrity_check_failed',
   'eq("user_id", userId)',
   'https://oauth2.googleapis.com/revoke',
+  'redirect_uri: ""',
 ]) assert.ok(edge.includes(token), "Edge Function missing security or backup behavior: " + token);
 assert.ok(!edge.includes('"https://www.googleapis.com/auth/drive"'), "Broad Google Drive scope must never be requested");
 assert.match(edge, /Authorization: "Bearer " \+ accessToken/);
 
 // Native authorization is separate from ID-token sign-in and requests only offline drive.file access.
 for (const token of [
-  'requestOfflineAccess(GOOGLE_WEB_CLIENT_ID)',
+  'requestOfflineAccess(GOOGLE_WEB_CLIENT_ID, true)',
   'setRequestedScopes(Collections.singletonList(new Scope(GOOGLE_DRIVE_SCOPE)))',
-  'AuthorizationRequest.Prompt.CONSENT',
   'getServerAuthCode()',
   'DRIVE_AUTH_REQUEST',
   'public void authorizeGoogleDrive()',
