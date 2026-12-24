@@ -159,5 +159,6 @@ assert.equal(storageSandbox.canReadLegacyCurriculumFile("account-A"),true,"Legac
 assert.equal(storageSandbox.canReadLegacyCurriculumFile("account-B"),false,"A different account must never read the legacy owner's unscoped files");
 assert(appSource.includes('getCurriculumFile(id,ownerId=activeAccountId)')&&appSource.includes('putCurriculumFile(id,file,ownerId=activeAccountId)')&&appSource.includes('curriculumStorageKey(documentId,ownerId)'),"PDF and extracted page text storage must consistently use the account namespace");
 assert(cloudSource.includes('getCurriculumFile(id, userId)')&&cloudSource.includes('putCurriculumFile(id, data, userId)')&&cloudSource.includes('getCurriculumFile(id, session.user.id)'),"Cloud file upload and download must pass the authenticated owner ID");
+assert(cloudSource.includes("if (activeUserId !== userId) return { total: docs.length, failed, cancelled: true };")&&cloudSource.includes("if (activeUserId !== userId) break;"),"A cloud account switch must stop pending curriculum uploads and downloads before processing another file");
 
 console.log("Auth-flow tests passed: native Google single-flight, success, cancellation, timeout, bridge failure, browser OAuth fallback, cached-first account entry, fresh-account restoration, account-switch race protection, and per-account curriculum file isolation.");
