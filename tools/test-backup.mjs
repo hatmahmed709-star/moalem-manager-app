@@ -526,7 +526,7 @@ assert.notEqual(scheduleHarness.getAutomaticSnapshotNextLabel("أسبوعي",now
 
 const frequencyHarness={
   state:{settings:{backupFrequency:"أسبوعي"}},
-  logOperation(action,details){this.lastLog={action,details};return this.persistResult;},
+  logOperation(action,details){frequencyHarness.lastLog={action,details};return frequencyHarness.persistResult;},
   persistResult:true
 };
 vm.createContext(frequencyHarness);
