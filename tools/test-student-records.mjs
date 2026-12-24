@@ -21,7 +21,7 @@ const sandbox={
 vm.createContext(sandbox);
 for(const name of ["STUDENT_LINKED_ARRAYS","STUDENT_LINKED_MAPS"]){const declaration=app.match(new RegExp("const "+name+"=[^;]+;"));assert.ok(declaration,"Missing linked collection declaration: "+name);vm.runInContext(declaration[0].replace(/^const /,"var "),sandbox);}
 for(const marker of [
-  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
+  "function normalizeStudentName(","function normalizeIraqiPhone(","function isValidIraqiMobile(","function isValidStudentBirthDate(","function findStudentDuplicate(","function captureStudentLinkedRecords(","function removeStudentLinkedRecords(","function restoreStudentLinkedRecords(","function commitStudentState(","function normalizeImportedDate(","function normalizeImportedPhone(","function parseStudentImport("
 ])vm.runInContext(extract(app,marker),sandbox);
 
 assert.equal(sandbox.normalizeStudentName("  أَكْرَمـ   حاتم  "),"اكرم حاتم");
@@ -83,4 +83,16 @@ assert.match(app,/if\(!safetySnapshot\("قبل استعادة التلميذ/,"R
 assert.doesNotMatch(app,/state\.trash=state\.trash\.slice\(0,100\)/,"Trash must not silently discard entries beyond 100");
 assert.match(app,/rows\.some\(r=>!r\.valid\|\|r\.duplicate\)/,"Import must reject partial batches");
 assert.match(app,/if\(!persist\(\)\)\{state=previous;return false;\}/,"Failed persistence must roll back in-memory student state");
+sandbox.uid=prefix=>prefix+"_test";
+sandbox.persist=()=>true;
+sandbox.state={operations:[]};
+const committed={students:[{id:"new"}],operations:[]};
+assert.equal(sandbox.commitStudentState(committed,"إضافة تلميذ: اختبار"),true);
+assert.equal(sandbox.state.students[0].id,"new");
+assert.equal(sandbox.state.operations[0].details,"إضافة تلميذ: اختبار");
+const previous=sandbox.state,failed={students:[],operations:[]};
+sandbox.persist=()=>false;
+assert.equal(sandbox.commitStudentState(failed,"يجب التراجع"),false);
+assert.equal(sandbox.state,previous,"A failed local write must restore the previous in-memory state");
+
 console.log("PASS: Iraqi phone normalization, Arabic name matching, date validation, complete student-linked record trash/restore, batch duplicate detection and atomic import safeguards.");
