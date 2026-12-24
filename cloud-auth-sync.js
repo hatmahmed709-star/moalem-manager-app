@@ -380,7 +380,9 @@
     try { deletions = JSON.parse(localStorage.getItem(deleteKey) || "[]") || []; } catch (_) {}
 
     const failed = [];
+    if (activeUserId !== userId) return { total: docs.length, failed, cancelled: true };
     if (deletions.length) {
+      if (activeUserId !== userId) return { total: docs.length, failed, cancelled: true };
       const paths = deletions.map(id => userId + "/" + encodeURIComponent(id) + ".pdf");
       const { error } = await getClient().storage.from(CURRICULUM_BUCKET).remove(paths);
       if (error) failed.push("حذف ملفات PDF: " + error.message);
@@ -391,10 +393,12 @@
     }
 
     for (const item of docs) {
+      if (activeUserId !== userId) break;
       const id = String(item.id);
       const path = userId + "/" + encodeURIComponent(id) + ".pdf";
       try {
         const localFile = await window.MoalemApp.getCurriculumFile(id, userId);
+        if (activeUserId !== userId) break;
         const marker = String(item.sizeBytes || localFile?.size || 0) + "|" + String(item.uploadedAt || "");
         if (localFile) {
           if (markers[id] === marker) continue;
@@ -408,6 +412,7 @@
         } else {
           const { data, error } = await getClient().storage.from(CURRICULUM_BUCKET).download(path);
           if (error) throw error;
+          if (activeUserId !== userId) break;
           await window.MoalemApp.putCurriculumFile(id, data, userId);
           markers[id] = marker;
         }
