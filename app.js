@@ -3455,8 +3455,8 @@ function restoreSafetySnapshot(snapshot) {
     next.operations=next.operations.slice(0,1500);
     state=next;
     if(!persist()){state=previousState;toast("فشل حفظ نقطة الأمان المستعادة؛ أُعيدت الحالة السابقة ولم تُعتمد الاستعادة");return false;}
-    syncNativeBellSchedule();
-    toast("تمت استعادة نقطة الأمان وحفظها بنجاح");
+    try { syncNativeBellSchedule(); } catch(error) { console.warn("Safety snapshot restored, but native notification refresh failed.",error); }
+    try { toast("تمت استعادة نقطة الأمان وحفظها بنجاح"); } catch(error) { console.warn("Safety snapshot restored, but confirmation display failed.",error); }
     return true;
   } catch(error) {
     state=previousState;
@@ -3832,7 +3832,7 @@ function commitImportedBackup(imported,fileName,recoveryMode=false) {
     next.operations=next.operations.slice(0,1500);
     state=next;
     if(!persist({allowRecovery:recoveryMode})){state=previousState;return false;}
-    syncNativeBellSchedule();
+    try { syncNativeBellSchedule(); } catch(error) { console.warn("Backup restored, but native notification refresh failed.",error); }
     return true;
   } catch(error) {
     state=previousState;
