@@ -678,19 +678,20 @@ const result=vm.runInContext(`(()=>{
 
 
 const dailySaveIntegration=vm.runInContext(`(()=>{
-  navigate=()=>{};persist=()=>{};
-  state.grades=[];state.attendance={};state.homework={};state.behavior=[];state.operations=[];state.notifications=[];
-  const student={id:"daily-score-test",classId:"c1",fullName:"تلميذ اختبار"};
+  navigate=()=>{};persist=()=>true;
+  state.grades=[];state.attendance={};state.homework={};state.behavior=[];state.operations=[];state.notifications=[];state.students=[];state.dailySessions={};
+  const student={id:"daily-score-test",classId:"c1",fullName:"تلميذ اختبار"};state.students=[student];
   const pupils=[student],cls={grade:"الأول"};
-  const session={date:"2026-12-13",classId:"c1",notebookRequired:true,activityRequired:true,behaviorEnabled:true,records:{}};
+  const session={date:"2026-12-13",classId:"c1",notebookRequired:true,activityRequired:true,behaviorEnabled:true,records:{}};state.dailySessions["2026-12-13|c1"]=session;
   saveDailyInspection({session,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:5,skill:"قراءة الكلمات",notebookCompleted:true,activityCompleted:true,behavior:"يحتاج متابعة",note:"اختبار"});
-  const record=session.records[student.id],grade=state.grades[0],behavior=state.behavior[0],homework=state.homework["2026-12-13|c1|اللغة العربية (القراءة الجديدة)"][student.id];
+  const record=state.dailySessions["2026-12-13|c1"].records[student.id],grade=state.grades[0],behavior=state.behavior[0],homework=state.homework["2026-12-13|c1|اللغة العربية (القراءة الجديدة)"][student.id];
   if(record.dailyTotal!==9||record.dailyBaseScore!==5||record.attendanceScore!==1||grade.score!==9||grade.maxScore!==9)throw new Error("حفظ مكونات التقييم اليومي");
   if(!homework.notebook||!homework.workbook||behavior.points!==0)throw new Error("حفظ الواجب ومنع خصم السلوك");
-  const one={date:"2026-12-13",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};
+  const one={date:"2026-12-14",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};state.dailySessions["2026-12-14|c1"]=one;
   saveDailyInspection({session:one,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});
-  if(one.records[student.id].availableDailyScore!==7||one.records[student.id].dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
-  return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:one.records[student.id].dailyTotal};
+  const oneRecord=state.dailySessions["2026-12-14|c1"].records[student.id];
+  if(oneRecord.availableDailyScore!==7||oneRecord.dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
+  return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:oneRecord.dailyTotal};
 })()`,context);
 if(dailySaveIntegration.bothHomeworkTotal!==9||dailySaveIntegration.attendance!==1||dailySaveIntegration.behaviorPoints!==0||dailySaveIntegration.oneHomeworkTotal!==7)throw new Error("اختبار تكامل حفظ التفقد");
 
