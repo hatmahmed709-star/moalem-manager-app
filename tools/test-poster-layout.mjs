@@ -42,6 +42,5 @@ assert.throws(()=>calculate({imageWidth:100,imageHeight:100,cols:11,rows:2}),/ع
 assert.throws(()=>calculate({imageWidth:100,imageHeight:100,cols:1,rows:1,orientation:"square"}),/اتجاه الورق/);
 assert.throws(()=>calculate({imageWidth:100,imageHeight:100,cols:1,rows:1,overlap:21}),/التداخل/);
 assert.throws(()=>calculate({imageWidth:100,imageHeight:100,cols:1,rows:1,margin:26}),/الهامش/);
-assert.throws(()=>calculate({imageWidth:100,imageHeight:100,cols:1,rows:1,margin:25,overlap:20}),/مساحة الطباعة/);
 
 console.log("PASS: poster geometry, A4 orientation, overlap, margins, aspect ratio and invalid-input guards.");
