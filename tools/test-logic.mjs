@@ -186,7 +186,7 @@ vm.runInContext("ensureSubjectRegistry()",context);
 
 const classVisibilityCheck=vm.runInContext(`(()=>{
   const originalClasses=state.classes,originalStudents=state.students,originalGrades=state.grades,originalAttendance=state.attendance;
-  let writes=0;persist=()=>{writes++;};
+  let writes=0;persist=()=>{writes++;return true;};
   state.classes=[{id:"visibility-one",grade:"الأول"},{id:"visibility-four",grade:"الرابع",hidden:true}];
   state.students=[{id:"visibility-pupil",classId:"visibility-one",fullName:"تلميذ محفوظ"}];
   state.grades=[{studentId:"visibility-pupil",classId:"visibility-one",score:8}];
