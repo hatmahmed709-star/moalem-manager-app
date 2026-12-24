@@ -394,7 +394,7 @@ async function dispatchFetch(request){
 }
 const missingScript=await dispatchFetch({method:"GET",url:"https://moalem.test/app.js",mode:"same-origin"});
 assert.equal(missingScript.status,503,"An uncached offline JavaScript dependency must return an explicit unavailable response");
-assert.match(missingScript.headers.get("Content-Type"),/text\\/plain/i,"An unavailable script must not be served as HTML");
+assert.match(missingScript.headers.get("Content-Type"),/text\/plain/i,"An unavailable script must not be served as HTML");
 assert.doesNotMatch(await missingScript.text(),/<html>/i,"The offline worker must never substitute the HTML shell for a missing script");
 const offlineNavigation=await dispatchFetch({method:"GET",url:"https://moalem.test/",mode:"navigate"});
 assert.equal(offlineNavigation.status,200,"An offline navigation must fall back to the cached application shell");
