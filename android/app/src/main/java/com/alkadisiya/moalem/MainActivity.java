@@ -37,6 +37,11 @@ import androidx.credentials.exceptions.NoCredentialException;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.Scope;
+import java.util.Collections;
 import org.json.JSONObject;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -77,6 +82,8 @@ public class MainActivity extends FragmentActivity {
     private static final int SPREADSHEET_PICK_REQUEST = 904;
     private static final int VOICE_NOTE_REQUEST = 905;
     private static final int DOCUMENT_CREATE_REQUEST = 906;
+    private static final int DRIVE_AUTH_REQUEST = 907;
+    private static final String GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
     private static final String GOOGLE_WEB_CLIENT_ID = "130736194566-v2al0pfder16f47blr02r8r2kpdikjcn.apps.googleusercontent.com";
@@ -294,6 +301,58 @@ public class MainActivity extends FragmentActivity {
         } catch (Throwable ignored) { }
     }
 
+    private void beginGoogleDriveAuthorization() {
+        try {
+            AuthorizationRequest request = AuthorizationRequest.builder()
+                    .requestOfflineAccess(GOOGLE_WEB_CLIENT_ID)
+                    .setRequestedScopes(Collections.singletonList(new Scope(GOOGLE_DRIVE_SCOPE)))
+                    .setPrompt(AuthorizationRequest.Prompt.CONSENT)
+                    .build();
+            Identity.getAuthorizationClient(this).authorize(request)
+                    .addOnSuccessListener(result -> handleGoogleDriveAuthorizationResult(result))
+                    .addOnFailureListener(error -> reportGoogleDriveAuthorizationError(
+                            "تعذر طلب صلاحية Google Drive: " + error.getClass().getSimpleName()));
+        } catch (Throwable error) {
+            reportGoogleDriveAuthorizationError("تعذر بدء تفويض Google Drive: " + error.getClass().getSimpleName());
+        }
+    }
+
+    private void handleGoogleDriveAuthorizationResult(AuthorizationResult result) {
+        if (result == null) {
+            reportGoogleDriveAuthorizationError("لم تصل نتيجة تفويض Google Drive.");
+            return;
+        }
+        if (result.hasResolution()) {
+            try {
+                startIntentSenderForResult(
+                        result.getPendingIntent().getIntentSender(),
+                        DRIVE_AUTH_REQUEST, null, 0, 0, 0, null);
+            } catch (android.content.IntentSender.SendIntentException error) {
+                reportGoogleDriveAuthorizationError("تعذر فتح نافذة صلاحية Google Drive.");
+            }
+            return;
+        }
+        String code = result.getServerAuthCode();
+        if (code == null || code.trim().isEmpty()) {
+            reportGoogleDriveAuthorizationError("لم يُرجع Google رمز التفويض للخادم.");
+            return;
+        }
+        String script = "window.MoalemCloud&&window.MoalemCloud.handleDriveAuthorizationCode("
+                + JSONObject.quote(code) + ").catch(function(e){window.MoalemCloud.handleDriveAuthorizationError(e&&e.message||'تعذر ربط Google Drive.');});";
+        runOnUiThread(() -> { if (webView != null) webView.evaluateJavascript(script, null); });
+    }
+
+    private void reportGoogleDriveAuthorizationError(String message) {
+        String safeMessage = message == null || message.trim().isEmpty()
+                ? "تعذر تفويض Google Drive." : message;
+        String script = "window.MoalemCloud&&window.MoalemCloud.handleDriveAuthorizationError("
+                + JSONObject.quote(safeMessage) + ");";
+        runOnUiThread(() -> {
+            Toast.makeText(MainActivity.this, safeMessage, Toast.LENGTH_LONG).show();
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
     private void beginNativeGoogleSignIn() {
         try {
             googleAuthStartedAtMs = System.currentTimeMillis();
@@ -481,6 +540,20 @@ public class MainActivity extends FragmentActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == DRIVE_AUTH_REQUEST) {
+            if (resultCode != RESULT_OK || data == null) {
+                reportGoogleDriveAuthorizationError("أُلغي تفويض Google Drive.");
+                return;
+            }
+            try {
+                AuthorizationResult authorizationResult =
+                        Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
+                handleGoogleDriveAuthorizationResult(authorizationResult);
+            } catch (Exception error) {
+                reportGoogleDriveAuthorizationError("تعذر قراءة نتيجة تفويض Google Drive: " + error.getClass().getSimpleName());
+            }
+            return;
+        }
         if (requestCode == BACKUP_CREATE_REQUEST) {
             boolean saved = false;
             if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingFileContent != null) {
@@ -611,6 +684,11 @@ public class MainActivity extends FragmentActivity {
             Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + getPackageName()));
             startActivity(intent);
+        }
+
+        @JavascriptInterface
+        public void authorizeGoogleDrive() {
+            runOnUiThread(() -> beginGoogleDriveAuthorization());
         }
 
         @JavascriptInterface
