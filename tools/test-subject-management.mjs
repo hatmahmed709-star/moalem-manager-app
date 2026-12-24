@@ -84,6 +84,14 @@ assert.deepEqual(migrationContext.state.subjects.find(item=>item.id==="subject_s
 assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_4").subject,"علوم الرابع الابتدائي","يجب ربط مفتاح كتاب العلوم الرابع بالمادة الجديدة الصحيحة");
 assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_4").active,true,"يجب تفعيل مرجع العلوم للصف الرابع");
 assert.equal(migrationContext.subjectMetaFromKey("SCIENCE_GRADE_3").active,false,"يجب إبقاء مرجع العلوم الثالث التاريخي غير نشط");
+migrationContext.state.curriculumArchive=[
+  {id:"legacy-science-3",subjectEnum:"SCIENCE_GRADE_3",gradeLevel:3},
+  {id:"current-science-4",subjectEnum:"SCIENCE_GRADE_4",gradeLevel:4}
+];
+migrationContext.ensureSubjectRegistry();
+assert.equal(migrationContext.state.curriculumArchive.find(row=>row.id==="legacy-science-3").subjectId,"subject_science","يجب إبقاء مرجع كتاب الصف الثالث مرتبطاً بسجله التاريخي");
+assert.equal(migrationContext.state.curriculumArchive.find(row=>row.id==="current-science-4").subjectId,"subject_science_g4","يجب ربط كتاب الصف الرابع بالمادة النشطة الصحيحة");
+
 const countBefore=migrationContext.state.subjects.length;
 migrationContext.ensureSubjectRegistry();
 assert.equal(migrationContext.state.subjects.length,countBefore,"يجب أن تكون ترقية سجل المواد آمنة عند تكرار تشغيلها");
