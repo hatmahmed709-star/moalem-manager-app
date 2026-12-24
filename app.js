@@ -147,6 +147,8 @@ const DEFAULT_STATE = {
 
 let automaticSnapshotLastError = "";
 let state = loadState();
+let lastPersistedState = structuredClone(state);
+let lastPersistedStateKey = activeDbKey;
 let currentRoute = "home";
 let routeContext = {};
 let nativeSaveResolver = null;
@@ -237,6 +239,7 @@ function persist(options = {}) {
   delete state.security;
   try {
     localStorage.setItem(activeDbKey, JSON.stringify(state));
+    lastPersistedState=structuredClone(state);lastPersistedStateKey=activeDbKey;
   } catch (error) {
     console.error("School data could not be saved.", error);
     toast("تعذر حفظ البيانات في التخزين المحلي؛ لم تُعتمد العملية.");
@@ -365,7 +368,7 @@ function sanitizeAuditText(value) {
 
 function logOperation(action, details = "") {
   let rollbackState;
-  try{const durable=localStorage.getItem(activeDbKey);rollbackState=durable?JSON.parse(durable):structuredClone(state);}catch(error){rollbackState=structuredClone(state);}
+  try{const durable=localStorage.getItem(activeDbKey);rollbackState=durable?JSON.parse(durable):(lastPersistedStateKey===activeDbKey?structuredClone(lastPersistedState):structuredClone(state));}catch(error){rollbackState=lastPersistedStateKey===activeDbKey?structuredClone(lastPersistedState):structuredClone(state);}
   const next=Array.isArray(state.operations)?state.operations.slice():[];
   next.unshift({id:uid("op"),at:new Date().toISOString(),action:sanitizeAuditText(action),details:sanitizeAuditText(details)});
   state.operations=next.slice(0,1500);
@@ -504,6 +507,7 @@ function activateAccount(user) {
   activeSafetyKey = SAFETY_KEY + "_user_" + userId;
   window.MoalemCloud?.setActiveUserId(userId);
   state = loadState(activeDbKey);
+  lastPersistedState=structuredClone(state);lastPersistedStateKey=activeDbKey;
   accountHadLocalData = hasMeaningfulLocalData(state);
   applySettings();
   return state;
@@ -517,6 +521,7 @@ function resetSignedOutAccountContext() {
   activeDbKey = DB_KEY + "_signed_out";
   activeSafetyKey = SAFETY_KEY + "_signed_out";
   state = loadState(activeDbKey);
+  lastPersistedState=structuredClone(state);lastPersistedStateKey=activeDbKey;
   accountHadLocalData = hasMeaningfulLocalData(state);
   automaticSnapshotLastError = "";
 }
