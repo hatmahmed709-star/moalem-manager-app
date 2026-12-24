@@ -64,7 +64,7 @@ vm.runInContext(declarations.slice(1).join("\n"),sandbox);
 const saveSandbox={nativeSaveResolver:null,nativeSaveTimeout:null,window:{Android:{saveTextFile(filename,content){saveSandbox.nativeCalls.push({filename,content});}}},nativeCalls:[],timeoutCallback:null,timeoutDelay:0,timeoutCleared:false,setTimeout(callback,delay){saveSandbox.timeoutCallback=callback;saveSandbox.timeoutDelay=delay;return 1;},clearTimeout(id){saveSandbox.timeoutCleared=id===1;},toast(message){saveSandbox.lastToast=message;},console};
 vm.createContext(saveSandbox);
 vm.runInContext(extractDeclaration(app,"function saveNativeTextFile"),saveSandbox);
-vm.runInContext("window.__backupSaveResult=success=>{if(nativeSaveResolver)nativeSaveResolver(!!success);};",saveSandbox);
+vm.runInContext("window.__backupSaveResult=success=>{if(nativeSaveResolver){const finish=nativeSaveResolver;nativeSaveResolver=null;finish(!!success);}};",saveSandbox);
 const firstSave=vm.runInContext('saveNativeTextFile("first.json","first-content")',saveSandbox);
 const secondSave=await vm.runInContext('saveNativeTextFile("second.json","second-content")',saveSandbox);
 assert.equal(secondSave,false,"A concurrent backup save must be rejected");
