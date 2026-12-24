@@ -17,6 +17,8 @@
   let client = null;
   let nativeGoogleSignInPromise = null;
   let syncTimer = null;
+  let syncRetryTimer = null;
+  let syncRetryAttempt = 0;
   let activeUserId = null;
   let syncing = false;
   let syncRequested = false;
@@ -104,6 +106,7 @@
     if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
     else localStorage.removeItem(pendingKey);
     if (activeUserId === userId) {
+      clearSyncRetry(true);
       window.MoalemApp?.markCloudInitialized?.();
       emitStatus({
         state: hasNewerChanges ? "تغييرات أحدث بانتظار المزامنة" : "تمت المزامنة",
@@ -501,6 +504,7 @@
           lastError: error.message || "تعذر نقل ملفات الكتب.",
           lastSuccessAt: lastSuccessAt || new Date().toISOString()
         });
+        scheduleSyncRetry(userId);
       } finally {
         filesSyncing = false;
         if (filesSyncRequested) {
@@ -559,6 +563,23 @@
       });
     }
     return conflict;
+  }
+
+  function clearSyncRetry(resetAttempt = false) {
+    if (syncRetryTimer) clearTimeout(syncRetryTimer);
+    syncRetryTimer = null;
+    if (resetAttempt) syncRetryAttempt = 0;
+  }
+
+  function scheduleSyncRetry(userId) {
+    if (!userId || activeUserId !== userId || navigator.onLine === false || syncRetryTimer) return;
+    const delays = [5000, 15000, 30000, 60000];
+    const delay = delays[Math.min(syncRetryAttempt, delays.length - 1)];
+    syncRetryAttempt = Math.min(syncRetryAttempt + 1, delays.length - 1);
+    syncRetryTimer = setTimeout(() => {
+      syncRetryTimer = null;
+      if (activeUserId === userId && navigator.onLine !== false) syncNow();
+    }, delay);
   }
 
   async function syncNow() {
@@ -696,6 +717,7 @@
           pending: true,
           lastError: message
         });
+        if (requestUserId && isRetryableAuthError(error)) scheduleSyncRetry(requestUserId);
       }
       return getStatus();
     } finally {
@@ -881,7 +903,24 @@
       }, 0);
     });
 
-    window.addEventListener("online", () => syncNow());
+    window.addEventListener("offline", () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = null;
+      clearSyncRetry(false);
+      const hasPending = !!activeUserId && localStorage.getItem(userKey(PENDING_PREFIX, activeUserId)) === "1";
+      emitStatus({
+        state: "غير متصل بالإنترنت — البيانات محفوظة على الجهاز",
+        pending: hasPending,
+        lastError: hasPending ? "توجد تغييرات محلية ستتم مزامنتها تلقائياً عند عودة الاتصال." : ""
+      });
+    });
+    window.addEventListener("online", () => {
+      clearSyncRetry(true);
+      if (activeUserId) {
+        emitStatus({ state: "عاد الاتصال — جارٍ استئناف المزامنة", pending: true, lastError: "" });
+        syncNow();
+      }
+    });
     window.addEventListener("focus", () => syncNow());
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") syncNow();
