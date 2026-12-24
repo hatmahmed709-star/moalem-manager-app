@@ -196,8 +196,9 @@ const encryptedPayloadCheck=vm.runInContext(`(()=> {
   const keys=["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"];
   return {payload,sourceUnchanged:!!sample.settings.telegramBotToken&&!!sample.security};
 })()`,context);
-for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(encryptedPayloadCheck.payload.settings,key))throw new Error("تسريب سر إلى النسخة المشفرة: "+key);
-if(Object.hasOwn(encryptedPayloadCheck.payload,"security")||!encryptedPayloadCheck.sourceUnchanged)throw new Error("سلامة/عدم تعديل مصدر النسخة المشفرة");
+if(encryptedPayloadCheck.payload.format!=="moalem-encrypted-payload"||encryptedPayloadCheck.payload.schemaVersion!==1)throw new Error("غلاف إصدار النسخة المشفرة");
+for(const key of ["telegramBotToken","geminiApiKey","backendPassword","serviceRoleKey"])if(Object.hasOwn(encryptedPayloadCheck.payload.state.settings,key))throw new Error("تسريب سر إلى النسخة المشفرة: "+key);
+if(Object.hasOwn(encryptedPayloadCheck.payload.state,"security")||!encryptedPayloadCheck.sourceUnchanged)throw new Error("سلامة/عدم تعديل مصدر النسخة المشفرة");
 if(!applicationJS.includes("function createPlainBackupPayload")||!applicationJS.includes('id="export-plain-backup"')||!applicationJS.includes("exportPlainBackup"))throw new Error("واجهة تصدير JSON العادي");
 const restoreCheck=vm.runInContext(`(()=>{
   const source={settings:{schoolName:"مدرسة الاستعادة",telegramBotToken:"backup-secret"},students:[{id:"restore-1",fullName:"تلميذ تجريبي"}],classes:[{id:"class-1",grade:"الأول"}],subjects:[{id:"subject-1",name:"العلوم"}],curriculumArchive:[{id:"archive-1",title:"كتاب مؤرشف"}]};
