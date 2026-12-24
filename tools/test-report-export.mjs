@@ -52,7 +52,7 @@ function loadModule(window) {
   const pending = api.saveBlob(new Blob([bytes], {
     type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   }), "ملف.docx");
-  await Promise.resolve();
+  for (let attempt = 0; attempt < 10 && !nativeArgs; attempt++) await new Promise(resolve => setTimeout(resolve, 0));
   assert.ok(nativeArgs, "native save bridge should receive a document");
   assert.equal(nativeArgs[0], "ملف.docx");
   assert.equal(nativeArgs[1], "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
