@@ -138,7 +138,7 @@ const durableSandbox={
   applySettings(){throw new Error("ui-refresh-failed");},
   refreshBadge(){throw new Error("badge-refresh-failed");},
   console:{error(){},warn(){}},Object,Array,Error,JSON,
-  uid:p=>p+"_durable",syncNativeBellSchedule(){throw new Error("native-refresh-failed");}
+  uid:p=>p+"_durable",sanitizeAuditText:value=>String(value||"").slice(0,240),syncNativeBellSchedule(){throw new Error("native-refresh-failed");}
 };
 vm.createContext(durableSandbox);
 vm.runInContext(extractConstObject(app,"DEFAULT_STATE"),durableSandbox);
