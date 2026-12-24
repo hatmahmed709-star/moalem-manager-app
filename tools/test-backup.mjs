@@ -281,6 +281,7 @@ vm.createContext(accountHarness);
 vm.runInContext(extractDeclaration(app,"function activateAccount"),accountHarness);
 vm.runInContext(extractDeclaration(app,"function stableStateStringify"),accountHarness);
 vm.runInContext(extractDeclaration(app,"function safetySnapshotChecksum"),accountHarness);
+vm.runInContext(extractDeclaration(app,"function safetySnapshotEntryIsValid"),accountHarness);
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),accountHarness);
 vm.runInContext(extractDeclaration(app,"function safetySnapshot("),accountHarness);
 accountHarness.activateAccount({id:"account-A"});
@@ -308,6 +309,8 @@ const secondDeviceStore=new Map([["moalem_manager_v1_user_account-A",JSON.string
 const secondDeviceHarness={...accountHarness,activeDbKey:"moalem_manager_v1",activeSafetyKey:"moalem_manager_safety_v2",activeAccountId:null,localStorage:{getItem:key=>secondDeviceStore.has(key)?secondDeviceStore.get(key):null,setItem:(key,value)=>secondDeviceStore.set(key,String(value))},window:{MoalemCloud:{setActiveUserId(){}}},loadState(key){const raw=secondDeviceStore.get(key);return raw?JSON.parse(raw):structuredClone(sandbox.__DEFAULT_STATE);},hasMeaningfulLocalData:()=>true};
 vm.createContext(secondDeviceHarness);
 vm.runInContext(extractDeclaration(app,"function activateAccount"),secondDeviceHarness);
+vm.runInContext(extractDeclaration(app,"function safetySnapshotChecksum"),secondDeviceHarness);
+vm.runInContext(extractDeclaration(app,"function safetySnapshotEntryIsValid"),secondDeviceHarness);
 vm.runInContext(extractDeclaration(app,"function readSafetySnapshotIndex"),secondDeviceHarness);
 secondDeviceHarness.activateAccount({id:"account-A"});
 assert.equal(secondDeviceHarness.state.students[0].id,"account-A-student","Cloud-synced account data can be loaded independently on another device");
