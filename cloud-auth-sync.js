@@ -498,13 +498,14 @@
           });
         }
       } catch (error) {
+        const offline = navigator.onLine === false;
         emitStatus({
-          state: "تمت مزامنة البيانات — تعذرت مزامنة ملفات PDF",
+          state: offline ? "غير متصل بالإنترنت — البيانات محفوظة على الجهاز" : "تمت مزامنة البيانات — تعذرت مزامنة ملفات PDF",
           pending: true,
-          lastError: error.message || "تعذر نقل ملفات الكتب.",
+          lastError: offline ? "ملفات الكتب بانتظار عودة الاتصال." : (error.message || "تعذر نقل ملفات الكتب."),
           lastSuccessAt: lastSuccessAt || new Date().toISOString()
         });
-        scheduleSyncRetry(userId);
+        if (!offline) scheduleSyncRetry(userId);
       } finally {
         filesSyncing = false;
         if (filesSyncRequested) {
@@ -917,7 +918,8 @@
     window.addEventListener("online", () => {
       clearSyncRetry(true);
       if (activeUserId) {
-        emitStatus({ state: "عاد الاتصال — جارٍ استئناف المزامنة", pending: true, lastError: "" });
+        const hasPending = localStorage.getItem(userKey(PENDING_PREFIX, activeUserId)) === "1";
+        emitStatus({ state: "عاد الاتصال — جارٍ استئناف المزامنة", pending: hasPending, lastError: "" });
         syncNow();
       }
     });
