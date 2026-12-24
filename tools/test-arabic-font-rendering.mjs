@@ -655,8 +655,11 @@ try {
     const pageText = await (await stressGroupDoc.getPage(pageNo)).getTextContent();
     stressPdfText += pageText.items.map(item=>item.str).join(" ");
   }
-  if (stressGroupDoc.numPages < 3 || !stressPdfText.includes("StressPupil-120") ||
-      !stressPdfText.includes("StressPupil-041")) {
+  // PDF text extraction may split Latin identifiers across visual line fragments.
+  // Normalize whitespace before checking sentinels; DOM row assertions above verify exact names.
+  const normalizedStressPdfText = stressPdfText.replace(/\\s+/g, "");
+  if (stressGroupDoc.numPages < 3 || !normalizedStressPdfText.includes("StressPupil-120") ||
+      !normalizedStressPdfText.includes("StressPupil-041")) {
     throw new Error("PDF قائمة 120 تلميذاً فقد بيانات الأطراف أو لم ينقسم لصفحات: " +
       JSON.stringify({pages:stressGroupDoc.numPages, firstFound:stressPdfText.includes("StressPupil-041"),
         lastFound:stressPdfText.includes("StressPupil-120"), textLength:stressPdfText.length}));
