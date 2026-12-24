@@ -442,7 +442,7 @@ assert.equal(importedCommitHarness.state,beforeWrongOwnerCommit,"Rejected wrong-
 const importFlowHarness={
   structuredClone,DEFAULT_STATE:sandbox.__DEFAULT_STATE,
   state:{...structuredClone(sandbox.__DEFAULT_STATE),students:[{id:"flow-before",fullName:"قبل"}],operations:[],settings:{...sandbox.__DEFAULT_STATE.settings}},
-  window:{},activeDbKey:"active-db",confirm:()=>true,
+  window:{},activeAccountId:null,activeDbKey:"active-db",confirm:()=>true,
   exportBackup:async()=>false,commitCount:0,navigations:0,
   persist:()=>true,uid:p=>p+"_flow",syncNativeBellSchedule(){throw new Error("native refresh unavailable");},
   toast(message){importFlowHarness.lastToast=message;},navigate(){importFlowHarness.navigations++;},
