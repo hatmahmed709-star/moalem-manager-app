@@ -6,6 +6,7 @@ on:
     branches:
       - feature/cloud-sync-backup-foundation-20261205
       - fix/google-crash-diagnostics-20261219
+      - work/feature-completion-no-apk-20261221
     paths:
       - "android/**"
       - "android/app/build.gradle"
