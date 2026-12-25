@@ -148,7 +148,7 @@ const retentionEnd = edge.indexOf("\n}", retentionStart) + 2;
 const retentionSource = retentionStart >= 0 && retentionEnd > 1 ? edge.slice(retentionStart, retentionEnd) : "";
 assert.ok(retentionSource, "Drive retention selector must be testable");
 const retentionRuntime = { RETENTION_POLICY: { daily: 7, weekly: 4, monthly: 12 } };
-vm.runInNewContext(retentionSource.replace("rows: Array<{ id: string; file_name: string; created_at: string }>", "rows").replace(": Set<string>", ""), retentionRuntime);
+vm.runInNewContext(retentionSource.replace("rows: Array<{ id: string; file_name: string; created_at: string }>", "rows").replace(": Set<string>", "").replace("new Set<string>()", "new Set()"), retentionRuntime);
 const retentionRows = [];
 for (let i=0;i<9;i++) retentionRows.push({id:"d"+i,file_name:"Moalem-Backup-daily-"+i,created_at:new Date(now-i*86400000).toISOString()});
 for (let i=0;i<6;i++) retentionRows.push({id:"w"+i,file_name:"Moalem-Backup-weekly-"+i,created_at:new Date(now-i*7*86400000).toISOString()});
