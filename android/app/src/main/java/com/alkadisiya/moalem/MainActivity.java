@@ -86,7 +86,7 @@ public class MainActivity extends FragmentActivity {
     private static final String GOOGLE_DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     private static final String SECRET_KEY_ALIAS = "moalem_manager_private_key";
     private static final String SECRET_PREFS = "moalem_manager_private_values";
-    private static final String GOOGLE_WEB_CLIENT_ID = "130736194566-v2al0pfder16f47blr02r8r2kpdikjcn.apps.googleusercontent.com";
+    private static final String GOOGLE_WEB_CLIENT_ID = "130736194566-6jhl6jtc1p9cb6159gl6g84c998pi2sf.apps.googleusercontent.com";
     private static final String GOOGLE_AUTH_TAG = "MoalemGoogleAuth";
     private WebView webView;
     private boolean hasResumedOnce = false;
