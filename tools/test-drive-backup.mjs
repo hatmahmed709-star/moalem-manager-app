@@ -118,6 +118,17 @@ const cipher = Buffer.from(envelope.data, "base64");
 const material = await webcrypto.subtle.importKey("raw", new TextEncoder().encode("correct-horse-battery"), "PBKDF2", false, ["deriveKey"]);
 const key = await webcrypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 210000, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
 const plaintext = await webcrypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+
 assert.deepEqual(JSON.parse(new TextDecoder().decode(plaintext)), { ...samplePayload, ownerId: "drive-test-user" });
+
+// Wrong passwords and ciphertext tampering must fail closed under AES-GCM authentication.
+const wrongMaterial = await webcrypto.subtle.importKey("raw", new TextEncoder().encode("incorrect-password"), "PBKDF2", false, ["deriveKey"]);
+const wrongKey = await webcrypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 210000, hash: "SHA-256" }, wrongMaterial, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+await assert.rejects(() => webcrypto.subtle.decrypt({ name: "AES-GCM", iv }, wrongKey, cipher));
+
+const tamperedCipher = Uint8Array.from(cipher);
+tamperedCipher[tamperedCipher.length - 1] ^= 1;
+await assert.rejects(() => webcrypto.subtle.decrypt({ name: "AES-GCM", iv }, key, tamperedCipher));
+
 
 console.log("Google Drive backup security and integration contract checks passed.");
