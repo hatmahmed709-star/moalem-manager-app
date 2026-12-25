@@ -4157,6 +4157,23 @@ async function importBackup(event) {
   } finally {if(event.target)event.target.value="";}
 }
 
+function getDueDriveBackupType(backups,now=Date.now()) {
+  const rows=Array.isArray(backups)?backups:[];
+  if(!rows.length)return "initial";
+  const latestOverall=Math.max(0,...rows.map(row=>Date.parse(row.created_at||"")||0));
+  const latestFor=type=>Math.max(0,...rows.filter(row=>String(row.file_name||"").startsWith("Moalem-Backup-"+type+"-")).map(row=>Date.parse(row.created_at||"")||0))||latestOverall;
+  const dailyDue=now-latestFor("daily")>=24*60*60*1000;
+  const weeklyDue=now-latestFor("weekly")>=7*24*60*60*1000;
+  const monthlyLast=latestFor("monthly");
+  const monthlyDate=new Date(monthlyLast);
+  monthlyDate.setMonth(monthlyDate.getMonth()+1);
+  const monthlyDue=!monthlyLast||now>=monthlyDate.getTime();
+  if(monthlyDue)return "monthly";
+  if(weeklyDue)return "weekly";
+  if(dailyDue)return "daily";
+  return "";
+}
+
 let driveBackupBusy = false;
 let driveBackupEventsBound = false;
 let driveBackupLastAttemptAt = 0;
@@ -4253,7 +4270,7 @@ async function createDriveBackupNow(interactive=true) {
     const backupContext={accountId:activeAccountId,dbKey:activeDbKey};
     const envelope=await createEncryptedBackupEnvelope(state,password);
     if(activeAccountId!==backupContext.accountId||activeDbKey!==backupContext.dbKey)throw new Error("تغير الحساب أثناء تجهيز النسخة؛ أُلغيت العملية.");
-    await window.MoalemCloud.uploadDriveBackup(envelope);
+    await window.MoalemCloud.uploadDriveBackup(envelope,interactive?(status.backups?.length?"manual":"initial"):"manual");
     driveBackupLastAttemptAt=Date.now();
     await refreshDriveBackupPanel();
     if(interactive)toast("تم رفع نسخة مشفّرة إلى Google Drive.");
@@ -4272,14 +4289,14 @@ async function maybeAutoDriveBackup() {
   try {
     const status=await window.MoalemCloud.getDriveBackupStatus();
     if(!status.connected)return;
-    const latest=Date.parse(status.backups?.[0]?.created_at||"")||0;
-    if(latest&&Date.now()-latest<24*60*60*1000)return;
+    const backupType=getDueDriveBackupType(status.backups,Date.now());
+    if(!backupType)return;
     const password=await getDriveBackupPassword(false);
     if(!password)return;
     const accountId=activeAccountId,dbKey=activeDbKey;
     const envelope=await createEncryptedBackupEnvelope(state,password);
     if(activeAccountId!==accountId||activeDbKey!==dbKey)return;
-    await window.MoalemCloud.uploadDriveBackup(envelope);
+    await window.MoalemCloud.uploadDriveBackup(envelope,backupType);
     driveBackupLastAttemptAt=Date.now();
     await refreshDriveBackupPanel();
   } catch(error) {
