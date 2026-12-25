@@ -22,6 +22,7 @@ function createHarness({ localFiles = {}, remoteFiles = {}, storage = {}, deleti
     activeUserId: "user-1",
     FILE_MARKER_PREFIX: "moalem_sync_files_v1_",
     FILE_DELETE_PREFIX: "moalem_sync_file_deletions_v1_",
+    CURRICULUM_BUCKET: "moalem-curriculum",
     userKey(prefix, userId) { return prefix + String(userId || ""); },
     localStorage,
     calls,
