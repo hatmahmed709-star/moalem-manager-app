@@ -969,8 +969,8 @@
     return invokeDriveBackup("status");
   }
 
-  async function uploadDriveBackup(encryptedEnvelope) {
-    return invokeDriveBackup("backup", { encryptedEnvelope: String(encryptedEnvelope || "") });
+  async function uploadDriveBackup(encryptedEnvelope, backupType="manual") {
+    return invokeDriveBackup("backup", { encryptedEnvelope: String(encryptedEnvelope || ""), backupType: String(backupType || "manual") });
   }
 
   async function downloadDriveBackup(backupId) {
