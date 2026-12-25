@@ -72,17 +72,17 @@ assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
 assert.match(workflow,/push:\s+branches:\s+- feature\/cloud-sync-backup-foundation-20261205/);
 
-assert.match(app,/async function renderPdfReader\\(\\)/);
-assert.match(app,/const runPdfSearch=async\\(\\)=>/);
-assert.match(app,/window\\.Android\\?\\.saveImageToGallery/);
-assert.match(app,/window\\.__gallerySaveResult=/);
-assert.match(native,/@JavascriptInterface\\s+public void saveImageToGallery\\(String dataUrl, String filename\\)/);
-assert.match(native,/MediaStore\\.Images\\.Media\\.RELATIVE_PATH/);
+assert.ok(app.includes("async function renderPdfReader()"));
+assert.ok(app.includes("const runPdfSearch=async()=>"));
+assert.ok(app.includes("window.Android?.saveImageToGallery"));
+assert.ok(app.includes("window.__gallerySaveResult="));
+assert.ok(native.includes("public void saveImageToGallery(String dataUrl, String filename)"));
+assert.ok(native.includes("MediaStore.Images.Media.RELATIVE_PATH"));
 assert.ok(native.includes('"Pictures/Moalem"'));
-assert.match(native,/MediaStore\\.Images\\.Media\\.IS_PENDING/);
-assert.match(native,/reportGallerySave\\(true, null\\)/);
-assert.match(native,/reportGallerySave\\(false, error\\.getMessage\\(\\)\\)/);
-assert.match(app,/state\\.curriculumReadingProgress\\[id\\]/);
-assert.match(app,/visitedPages/);
+assert.ok(native.includes("MediaStore.Images.Media.IS_PENDING"));
+assert.ok(native.includes("reportGallerySave(true, null)"));
+assert.ok(native.includes("reportGallerySave(false, error.getMessage())"));
+assert.ok(app.includes("state.curriculumReadingProgress[id]"));
+assert.ok(app.includes("visitedPages"));
 
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
