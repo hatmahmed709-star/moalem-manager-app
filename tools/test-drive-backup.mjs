@@ -126,7 +126,7 @@ assert.ok(passwordPersistence > restoreCommit, "The saved Drive password must no
 
 // Exercise the Drive backup cadence and retention policy without contacting Google.
 const schedulerStart = app.indexOf("function getDueDriveBackupType(");
-const schedulerEnd = app.indexOf("\\n}", schedulerStart) + 2;
+const schedulerEnd = app.indexOf("\n}", schedulerStart) + 2;
 const schedulerSource = schedulerStart >= 0 && schedulerEnd > 1 ? app.slice(schedulerStart, schedulerEnd) : "";
 assert.ok(schedulerSource, "Drive backup scheduler must be testable as a pure function");
 const schedulerRuntime = {};
@@ -144,11 +144,11 @@ assert.equal(schedulerRuntime.getDueDriveBackupType(afterWeekly, now), "daily", 
 assert.equal(schedulerRuntime.getDueDriveBackupType([{file_name:"Moalem-Backup-daily-x",created_at:"2026-12-25T09:30:00Z"},{file_name:"Moalem-Backup-weekly-x",created_at:"2026-12-24T10:00:00Z"},{file_name:"Moalem-Backup-monthly-x",created_at:"2026-12-01T10:00:00Z"}], now), "");
 
 const retentionStart = edge.indexOf("function retainedDriveBackupIds(");
-const retentionEnd = edge.indexOf("\\n}", retentionStart) + 2;
+const retentionEnd = edge.indexOf("\n}", retentionStart) + 2;
 const retentionSource = retentionStart >= 0 && retentionEnd > 1 ? edge.slice(retentionStart, retentionEnd) : "";
 assert.ok(retentionSource, "Drive retention selector must be testable");
 const retentionRuntime = { RETENTION_POLICY: { daily: 7, weekly: 4, monthly: 12 } };
-vm.runInNewContext(retentionSource.replace("rows: Array<{ id: string; file_name: string; created_at: string }>", "rows"), retentionRuntime);
+vm.runInNewContext(retentionSource.replace("rows: Array<{ id: string; file_name: string; created_at: string }>", "rows").replace(": Set<string>", ""), retentionRuntime);
 const retentionRows = [];
 for (let i=0;i<9;i++) retentionRows.push({id:"d"+i,file_name:"Moalem-Backup-daily-"+i,created_at:new Date(now-i*86400000).toISOString()});
 for (let i=0;i<6;i++) retentionRows.push({id:"w"+i,file_name:"Moalem-Backup-weekly-"+i,created_at:new Date(now-i*7*86400000).toISOString()});
