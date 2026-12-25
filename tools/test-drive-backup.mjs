@@ -39,7 +39,22 @@ for (const token of [
   'redirect_uri: ""',
 ]) assert.ok(edge.includes(token), "Edge Function missing security or backup behavior: " + token);
 assert.ok(!edge.includes('"https://www.googleapis.com/auth/drive"'), "Broad Google Drive scope must never be requested");
-assert.match(edge, /Authorization: "Bearer " \+ accessToken/);
+
+assert.match(edge, /Authorization: "Bearer " \\+ accessToken/);
+
+// Reauthorization must preserve the previously stored refresh token when Google
+// omits a new one, and must reject a first-time connection without a refresh token.
+const connectStart = edge.indexOf('if (action === "connect")');
+const statusStart = edge.indexOf('if (action === "status")', connectStart);
+const connectBlock = edge.slice(connectStart, statusStart);
+assert.ok(connectBlock.includes('token.refresh_token || (existing ? await decryptRefreshToken(existing) : "")'),
+  "Reconnect must retain the existing refresh token when Google does not issue another");
+assert.ok(connectBlock.includes('if (!refreshToken) throw new Error("google_refresh_token_missing_reconnect")'),
+  "First-time connection must fail closed when Google returns no refresh token");
+assert.ok(connectBlock.indexOf('if (!scopes.includes(DRIVE_SCOPE))') < connectBlock.indexOf('.upsert({'),
+  "The server must validate the granted Drive scope before saving credentials");
+assert.ok(edge.includes('if (!match) return json(401, { error: "unauthorized" })'),
+  "Requests without a bearer token must be rejected before action execution");
 
 // Native authorization is separate from ID-token sign-in and requests only offline drive.file access.
 for (const token of [
@@ -50,7 +65,19 @@ for (const token of [
   'public void authorizeGoogleDrive()',
   'window.MoalemCloud.handleDriveAuthorizationCode(',
 ]) assert.ok(native.includes(token), "Android Drive authorization bridge missing: " + token);
+
 assert.ok(gradle.includes("play-services-auth:21.3.0"));
+
+// Authorization must complete through the Activity result path, handle cancellation,
+// and safely quote the one-time server auth code before crossing into the WebView.
+for (const token of [
+  'if (requestCode == DRIVE_AUTH_REQUEST)',
+  'if (resultCode != RESULT_OK || data == null)',
+  'getAuthorizationResultFromIntent(data)',
+  'JSONObject.quote(code)',
+  'reportGoogleDriveAuthorizationError("أُلغي تفويض Google Drive.")',
+]) assert.ok(native.includes(token), "Android Drive authorization result handling missing: " + token);
+
 
 // Client actions use the signed-in Supabase session; no provider refresh token reaches WebView storage.
 for (const token of [
