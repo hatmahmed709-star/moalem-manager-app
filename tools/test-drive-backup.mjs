@@ -31,7 +31,7 @@ for (const token of [
   'name: "AES-GCM"',
   'refresh_token_ciphertext',
   'https://www.googleapis.com/auth/drive.file',
-  'appProperties: { moalemBackup: "v1" }',
+  'appProperties: { moalemBackup: "v1", backupType }',
   'daily: 7, weekly: 4, monthly: 12',
   'STATUS_BACKUP_LIMIT = 100',
   'drive_backup_verification_failed',
