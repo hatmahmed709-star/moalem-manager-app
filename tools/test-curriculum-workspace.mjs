@@ -11,6 +11,7 @@ const assetVerifier=fs.readFileSync(new URL("../tools/verify-android-assets.sh",
 const apkVerifier=fs.readFileSync(new URL("../tools/verify-apk-assets.sh",import.meta.url),"utf8");
 const serviceWorker=fs.readFileSync(new URL("../sw.js",import.meta.url),"utf8");
 const cloud=fs.readFileSync(new URL("../cloud-auth-sync.js",import.meta.url),"utf8");
+const native=fs.readFileSync(new URL("../android/app/src/main/java/com/alkadisiya/moalem/MainActivity.java",import.meta.url),"utf8");
 
 assert.match(subjects,/const DEFAULT_SUBJECT_DEFINITIONS = \[\];/);
 assert.doesNotMatch(subjects,/applyTeacherSubjectProfile\(\)/);
@@ -70,5 +71,18 @@ assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
 assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
 assert.match(workflow,/push:\s+branches:\s+- feature\/cloud-sync-backup-foundation-20261205/);
+
+assert.match(app,/async function renderPdfReader\\(\\)/);
+assert.match(app,/const runPdfSearch=async\\(\\)=>/);
+assert.match(app,/window\\.Android\\?\\.saveImageToGallery/);
+assert.match(app,/window\\.__gallerySaveResult=/);
+assert.match(native,/@JavascriptInterface\\s+public void saveImageToGallery\\(String dataUrl, String filename\\)/);
+assert.match(native,/MediaStore\\.Images\\.Media\\.RELATIVE_PATH/);
+assert.match(native,/Pictures\\/Moalem/);
+assert.match(native,/MediaStore\\.Images\\.Media\\.IS_PENDING/);
+assert.match(native,/reportGallerySave\\(true, null\\)/);
+assert.match(native,/reportGallerySave\\(false, error\\.getMessage\\(\\)\\)/);
+assert.match(app,/state\\.curriculumReadingProgress\\[id\\]/);
+assert.match(app,/visitedPages/);
 
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
