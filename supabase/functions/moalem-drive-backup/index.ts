@@ -3,7 +3,22 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const MAX_ENVELOPE_BYTES = 4 * 1024 * 1024;
-const RETENTION_COUNT = 10;
+const RETENTION_POLICY = { daily: 7, weekly: 4, monthly: 12 } as const;
+const STATUS_BACKUP_LIMIT = 100;
+
+function retainedDriveBackupIds(rows: Array<{ id: string; file_name: string; created_at: string }>): Set<string> {
+  const retained = new Set<string>();
+  for (const [type, limit] of Object.entries(RETENTION_POLICY)) {
+    const matching = rows.filter((row) => row.file_name.startsWith("Moalem-Backup-" + type + "-"))
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    for (const row of matching.slice(0, limit)) retained.add(row.id);
+  }
+  // Keep initial, manual, and legacy backups; they are not periodic retention slots.
+  for (const row of rows) {
+    if (!/^Moalem-Backup-(daily|weekly|monthly)-/.test(row.file_name)) retained.add(row.id);
+  }
+  return retained;
+}
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -160,13 +175,15 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
     if (error) throw new Error("drive_status_failed");
     const { data: backups, error: backupError } = await admin.from("moalem_drive_backups")
       .select("id,file_name,size_bytes,created_at")
-      .eq("user_id", userId).order("created_at", { ascending: false }).limit(RETENTION_COUNT);
+      .eq("user_id", userId).order("created_at", { ascending: false }).limit(STATUS_BACKUP_LIMIT);
     if (backupError) throw new Error("drive_status_failed");
     return { connected: !!data, connectedAt: data?.connected_at || null, backups: backups || [] };
   }
 
   if (action === "backup") {
     const envelope = String(body.encryptedEnvelope || "");
+    const backupType = String(body.backupType || "manual");
+    if (!["initial", "manual", "daily", "weekly", "monthly"].includes(backupType)) throw new Error("backup_type_invalid");
     const byteLength = new TextEncoder().encode(envelope).length;
     if (!envelope || byteLength > MAX_ENVELOPE_BYTES) throw new Error("backup_size_invalid");
     let parsed: Record<string, unknown>;
@@ -179,12 +196,12 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
     const accessToken = await getDriveAccessToken(admin, userId);
     const checksum = await sha256Hex(envelope);
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const fileName = "Moalem-Backup-" + stamp + ".encrypted.json";
+    const fileName = "Moalem-Backup-" + backupType + "-" + stamp + ".encrypted.json";
     const boundary = "moalem_" + crypto.randomUUID().replaceAll("-", "");
     const metadata = JSON.stringify({
       name: fileName,
       mimeType: "application/json",
-      appProperties: { moalemBackup: "v1" },
+      appProperties: { moalemBackup: "v1", backupType },
     });
     const encoder = new TextEncoder();
     const multipart = concatBytes([
@@ -200,6 +217,21 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
     );
     const file = await response.json();
     if (!file.id) throw new Error("google_drive_file_id_missing");
+    // Read the uploaded object back and verify its exact encrypted bytes before indexing or pruning.
+    try {
+      const verification = await driveRequest(
+        "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media",
+        accessToken,
+      );
+      const verifiedEnvelope = await verification.text();
+      if (await sha256Hex(verifiedEnvelope) !== checksum) throw new Error("drive_backup_verification_failed");
+    } catch (verificationError) {
+      await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id), {
+        method: "DELETE", headers: { Authorization: "Bearer " + accessToken },
+      }).catch(() => {});
+      throw verificationError;
+    }
+
     const { data: record, error: insertError } = await admin.from("moalem_drive_backups").insert({
       user_id: userId,
       drive_file_id: file.id,
@@ -214,19 +246,23 @@ async function handleAction(action: string, body: Record<string, unknown>, userI
       throw new Error("drive_backup_index_failed");
     }
 
-    const { data: oldRows } = await admin.from("moalem_drive_backups")
-      .select("id,drive_file_id").eq("user_id", userId)
-      .order("created_at", { ascending: false }).range(RETENTION_COUNT, RETENTION_COUNT + 999);
-    for (const old of oldRows || []) {
-      try {
-        const deleted = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(old.drive_file_id), {
-          method: "DELETE", headers: { Authorization: "Bearer " + accessToken },
-        });
-        if (deleted.ok || deleted.status === 404) {
-          await admin.from("moalem_drive_backups").delete().eq("id", old.id).eq("user_id", userId);
+    const { data: allRows, error: retentionReadError } = await admin.from("moalem_drive_backups")
+      .select("id,drive_file_id,file_name,created_at").eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (!retentionReadError && allRows) {
+      const retainedIds = retainedDriveBackupIds(allRows);
+      for (const old of allRows) {
+        if (retainedIds.has(old.id)) continue;
+        try {
+          const deleted = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(old.drive_file_id), {
+            method: "DELETE", headers: { Authorization: "Bearer " + accessToken },
+          });
+          if (deleted.ok || deleted.status === 404) {
+            await admin.from("moalem_drive_backups").delete().eq("id", old.id).eq("user_id", userId);
+          }
+        } catch {
+          // A retention cleanup outage must not turn a verified backup upload into a reported failure.
         }
-      } catch {
-        // A retention cleanup outage must not turn a successful backup upload into a reported failure.
       }
     }
     return { backup: record };
