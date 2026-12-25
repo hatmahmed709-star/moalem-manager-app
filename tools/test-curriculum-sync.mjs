@@ -76,7 +76,7 @@ const uploaded = await uploadHarness.syncCurriculumFiles("user-1", {
   curriculumArchive: [{ id: "book one", title: "duplicate" }]
 });
 assert.equal(uploaded.total, 1, "Active and archived metadata with the same ID must be deduplicated");
-assert.deepEqual(uploaded.failed, []);
+assert.equal(uploaded.failed.length, 0);
 assert.equal(uploadHarness.calls.uploads.length, 1);
 assert.equal(uploadHarness.calls.uploads[0].path, "user-1/book%20one.pdf");
 assert.equal(uploadHarness.calls.uploads[0].file, pdfA);
@@ -98,9 +98,12 @@ const downloadHarness = createHarness({ remoteFiles: { [remotePath]: remotePdf }
 const downloaded = await downloadHarness.syncCurriculumFiles("user-1", {
   curriculumDocuments: [{ id: "remote/book", title: "كتاب العلوم", sizeBytes: 456, uploadedAt: "remote-time" }]
 });
-assert.deepEqual(downloaded.failed, []);
+assert.equal(downloaded.failed.length, 0);
 assert.deepEqual(downloadHarness.calls.downloads, [remotePath]);
-assert.deepEqual(downloadHarness.calls.puts, [{ id: "remote/book", data: remotePdf, userId: "user-1" }]);
+assert.equal(downloadHarness.calls.puts.length, 1);
+assert.equal(downloadHarness.calls.puts[0].id, "remote/book");
+assert.equal(downloadHarness.calls.puts[0].data, remotePdf);
+assert.equal(downloadHarness.calls.puts[0].userId, "user-1");
 
 const deletionHarness = createHarness({
   deletions: ["old-book"],
@@ -108,7 +111,7 @@ const deletionHarness = createHarness({
   remoteFiles: { "user-1/old-book.pdf": { size: 1 } }
 });
 await deletionHarness.syncCurriculumFiles("user-1", { curriculumDocuments: [] });
-assert.deepEqual(deletionHarness.calls.removals, [["user-1/old-book.pdf"]]);
+assert.equal(JSON.stringify(deletionHarness.calls.removals), '[["user-1/old-book.pdf"]]');
 assert.equal(deletionHarness.values.has("moalem_sync_file_deletions_v1_user-1"), false);
 assert.equal(JSON.parse(deletionHarness.values.get("moalem_sync_files_v1_user-1"))["old-book"], undefined);
 
