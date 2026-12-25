@@ -32,7 +32,10 @@ for (const token of [
   'refresh_token_ciphertext',
   'https://www.googleapis.com/auth/drive.file',
   'appProperties: { moalemBackup: "v1" }',
-  'RETENTION_COUNT = 10',
+  'daily: 7, weekly: 4, monthly: 12',
+  'STATUS_BACKUP_LIMIT = 100',
+  'drive_backup_verification_failed',
+  'retainedDriveBackupIds',
   'backup_integrity_check_failed',
   'eq("user_id", userId)',
   'https://oauth2.googleapis.com/revoke',
@@ -120,6 +123,34 @@ assert.ok(restoreConfirmation > ownerCheck, "Drive restore must ask for explicit
 assert.ok(safetyExport > restoreConfirmation, "Drive restore must create a safety export before commit");
 assert.ok(restoreCommit > safetyExport, "Drive restore must commit only after the safety export succeeds");
 assert.ok(passwordPersistence > restoreCommit, "The saved Drive password must not change before the durable restore commit");
+
+// Exercise the Drive backup cadence and retention policy without contacting Google.
+const schedulerSource = app.match(/function getDueDriveBackupType\\(backups,now=Date\\.now\\(\\)\\) \\{[\\s\\S]*?\\n\\}/)?.[0];
+assert.ok(schedulerSource, "Drive backup scheduler must be testable as a pure function");
+const schedulerRuntime = {};
+vm.runInNewContext(schedulerSource, schedulerRuntime);
+const now = Date.parse("2026-12-25T10:00:00Z");
+assert.equal(schedulerRuntime.getDueDriveBackupType([], now), "initial");
+assert.equal(schedulerRuntime.getDueDriveBackupType([{file_name:"Moalem-Backup-initial-x",created_at:"2026-12-24T09:00:00Z"}], now), "daily");
+assert.equal(schedulerRuntime.getDueDriveBackupType([{file_name:"Moalem-Backup-initial-x",created_at:"2026-12-17T09:00:00Z"}], now), "weekly");
+assert.equal(schedulerRuntime.getDueDriveBackupType([{file_name:"Moalem-Backup-initial-x",created_at:"2026-11-24T09:00:00Z"}], now), "monthly");
+assert.equal(schedulerRuntime.getDueDriveBackupType([{file_name:"Moalem-Backup-daily-x",created_at:"2026-12-25T09:30:00Z"},{file_name:"Moalem-Backup-weekly-x",created_at:"2026-12-24T10:00:00Z"},{file_name:"Moalem-Backup-monthly-x",created_at:"2026-12-01T10:00:00Z"}], now), "");
+
+const retentionSource = edge.match(/function retainedDriveBackupIds\\(rows: Array<[\\s\\S]*?\\n\\}/)?.[0];
+assert.ok(retentionSource, "Drive retention selector must be testable");
+const retentionRuntime = {};
+vm.runInNewContext(retentionSource.replace(/: Array<[^>]+>/,""), retentionRuntime);
+const retentionRows = [];
+for (let i=0;i<9;i++) retentionRows.push({id:"d"+i,file_name:"Moalem-Backup-daily-"+i,created_at:new Date(now-i*86400000).toISOString()});
+for (let i=0;i<6;i++) retentionRows.push({id:"w"+i,file_name:"Moalem-Backup-weekly-"+i,created_at:new Date(now-i*7*86400000).toISOString()});
+for (let i=0;i<14;i++) retentionRows.push({id:"m"+i,file_name:"Moalem-Backup-monthly-"+i,created_at:new Date(now-i*30*86400000).toISOString()});
+retentionRows.push({id:"manual",file_name:"Moalem-Backup-manual-x",created_at:new Date(now).toISOString()});
+retentionRows.push({id:"initial",file_name:"Moalem-Backup-initial-x",created_at:new Date(now).toISOString()});
+const retained = retentionRuntime.retainedDriveBackupIds(retentionRows);
+assert.equal([...retained].filter(id=>id.startsWith("d")).length,7);
+assert.equal([...retained].filter(id=>id.startsWith("w")).length,4);
+assert.equal([...retained].filter(id=>id.startsWith("m")).length,12);
+assert.ok(retained.has("manual") && retained.has("initial"));
 
 // Exercise the exact app encryption helper and verify the generated envelope decrypts correctly.
 const backupKeySource = app.match(/async function backupKey\(password,salt\) \{[\s\S]*?\n\}/)?.[0];
