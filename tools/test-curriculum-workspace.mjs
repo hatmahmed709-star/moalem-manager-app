@@ -78,7 +78,7 @@ assert.match(app,/window\\.Android\\?\\.saveImageToGallery/);
 assert.match(app,/window\\.__gallerySaveResult=/);
 assert.match(native,/@JavascriptInterface\\s+public void saveImageToGallery\\(String dataUrl, String filename\\)/);
 assert.match(native,/MediaStore\\.Images\\.Media\\.RELATIVE_PATH/);
-assert.match(native,/Pictures\\/Moalem/);
+assert.ok(native.includes('"Pictures/Moalem"'));
 assert.match(native,/MediaStore\\.Images\\.Media\\.IS_PENDING/);
 assert.match(native,/reportGallerySave\\(true, null\\)/);
 assert.match(native,/reportGallerySave\\(false, error\\.getMessage\\(\\)\\)/);
