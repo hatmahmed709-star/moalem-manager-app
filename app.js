@@ -4161,7 +4161,10 @@ function getDueDriveBackupType(backups,now=Date.now()) {
   const rows=Array.isArray(backups)?backups:[];
   if(!rows.length)return "initial";
   const latestOverall=Math.max(0,...rows.map(row=>Date.parse(row.created_at||"")||0));
-  const latestFor=type=>Math.max(0,...rows.filter(row=>String(row.file_name||"").startsWith("Moalem-Backup-"+type+"-")).map(row=>Date.parse(row.created_at||"")||0))||latestOverall;
+  const latestInitial=Math.max(0,...rows.filter(row=>String(row.file_name||"").startsWith("Moalem-Backup-initial-")).map(row=>Date.parse(row.created_at||"")||0));
+  const hasPeriodic=rows.some(row=>/^Moalem-Backup-(daily|weekly|monthly)-/.test(String(row.file_name||"")));
+  const baseline=latestInitial||(!hasPeriodic?latestOverall:0);
+  const latestFor=type=>Math.max(0,...rows.filter(row=>String(row.file_name||"").startsWith("Moalem-Backup-"+type+"-")).map(row=>Date.parse(row.created_at||"")||0))||baseline;
   const dailyDue=now-latestFor("daily")>=24*60*60*1000;
   const weeklyDue=now-latestFor("weekly")>=7*24*60*60*1000;
   const monthlyLast=latestFor("monthly");
@@ -4270,7 +4273,7 @@ async function createDriveBackupNow(interactive=true) {
     const backupContext={accountId:activeAccountId,dbKey:activeDbKey};
     const envelope=await createEncryptedBackupEnvelope(state,password);
     if(activeAccountId!==backupContext.accountId||activeDbKey!==backupContext.dbKey)throw new Error("تغير الحساب أثناء تجهيز النسخة؛ أُلغيت العملية.");
-    await window.MoalemCloud.uploadDriveBackup(envelope,interactive?(status.backups?.length?"manual":"initial"):"manual");
+    await window.MoalemCloud.uploadDriveBackup(envelope,interactive?"manual":(status.backups?.length?"manual":"initial"));
     driveBackupLastAttemptAt=Date.now();
     await refreshDriveBackupPanel();
     if(interactive)toast("تم رفع نسخة مشفّرة إلى Google Drive.");
