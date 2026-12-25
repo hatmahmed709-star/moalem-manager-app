@@ -40,7 +40,7 @@ for (const token of [
 ]) assert.ok(edge.includes(token), "Edge Function missing security or backup behavior: " + token);
 assert.ok(!edge.includes('"https://www.googleapis.com/auth/drive"'), "Broad Google Drive scope must never be requested");
 
-assert.match(edge, /Authorization: "Bearer " \\+ accessToken/);
+assert.match(edge, /Authorization: "Bearer " \+ accessToken/);
 
 // Reauthorization must preserve the previously stored refresh token when Google
 // omits a new one, and must reject a first-time connection without a refresh token.
