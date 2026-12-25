@@ -158,7 +158,7 @@ retentionRows.push({id:"initial",file_name:"Moalem-Backup-initial-x",created_at:
 const retained = retentionRuntime.retainedDriveBackupIds(retentionRows);
 assert.equal([...retained].filter(id=>id.startsWith("d")).length,7);
 assert.equal([...retained].filter(id=>id.startsWith("w")).length,4);
-assert.equal([...retained].filter(id=>id.startsWith("m")).length,12);
+assert.equal([...retained].filter(id=>/^m\\d+$/.test(id)).length,12);
 assert.ok(retained.has("manual") && retained.has("initial"));
 
 // Exercise the exact app encryption helper and verify the generated envelope decrypts correctly.
