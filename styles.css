@@ -1421,6 +1421,7 @@ tr:last-child td { border-bottom: 0; }
 .calendar-day.is-today{border:2px solid var(--primary);background:color-mix(in srgb,var(--primary) 8%,var(--surface))}
 .calendar-day-empty{background:transparent;border-color:transparent}
 .calendar-day-top{display:flex;align-items:center;justify-content:space-between;gap:2px}
+.calendar-lesson-count{display:inline-flex;align-self:flex-start;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--primary-2) 12%,var(--surface));color:var(--muted);font-size:.58rem;font-weight:800}
 .calendar-day-top strong{font-size:.9rem;font-weight:900}
 .calendar-day-top small{font-size:.62rem;color:var(--muted);white-space:nowrap}
 .calendar-day-events{display:flex;flex-direction:column;gap:3px;min-width:0}
