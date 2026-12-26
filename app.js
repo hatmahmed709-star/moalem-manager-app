@@ -174,7 +174,9 @@ const todayISO = () => {
 const fmtDate = value => new Intl.DateTimeFormat("ar-IQ", {weekday:"long", year:"numeric", month:"long", day:"numeric"}).format(value ? new Date(`${value}T12:00:00`) : new Date());
 const formatCalendarDate = (value, calendar = "gregory") => {
   const date = value instanceof Date ? value : value ? new Date(`${value}T12:00:00`) : new Date();
-  const locale = calendar === "hijri" ? "ar-IQ-u-ca-islamic-umalqura-nu-latn" : "ar-IQ-u-ca-gregory-nu-latn";
+  const calendarId = calendar === "hijri" ? (state.settings.hijriCalendar || "islamic-umalqura") : "gregory";
+  const numberingSystem = state.settings.calendarDigits || "latn";
+  const locale = `ar-IQ-u-ca-${calendarId}-nu-${numberingSystem}`;
   return new Intl.DateTimeFormat(locale, {weekday:"long", year:"numeric", month:"long", day:"numeric"}).format(date);
 };
 const escapeHTML = value => String(value ?? "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
