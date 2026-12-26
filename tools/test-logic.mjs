@@ -713,6 +713,7 @@ const result=vm.runInContext(`(()=>{
    ];
    const normalizedDailySummary=summaryForStudent("scale-test","الرياضيات","2026-09");
    if(normalizedDailySummary.daily!==8.5)throw new Error("يجب عرض متوسط التفقد اليومي من 9 بعد تحويله إلى مقياس 10");
+   state.grades=monthlyOverrideRows;
   const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
   if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
   for(const expected of ["٩","٨","٦"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
