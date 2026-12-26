@@ -102,6 +102,11 @@ const DEFAULT_STATE = {
     homeworkAlertCount: 3,
     behaviorAlertCount: 3,
     bellsEnabled: true,
+    calendarDateDisplay: "toggle",
+    calendarDigits: "latn",
+    hijriCalendar: "islamic-umalqura",
+    calendarRemindersEnabled: false,
+    calendarEventTypes: ["امتحان", "عطلة", "موعد شخصي"],
     lastFullScheduleSavedAt: "",
     backendUrl: "",
     aiMode: "offline",
@@ -167,6 +172,11 @@ const todayISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 };
 const fmtDate = value => new Intl.DateTimeFormat("ar-IQ", {weekday:"long", year:"numeric", month:"long", day:"numeric"}).format(value ? new Date(`${value}T12:00:00`) : new Date());
+const formatCalendarDate = (value, calendar = "gregory") => {
+  const date = value instanceof Date ? value : value ? new Date(`${value}T12:00:00`) : new Date();
+  const locale = calendar === "hijri" ? "ar-IQ-u-ca-islamic-umalqura-nu-latn" : "ar-IQ-u-ca-gregory-nu-latn";
+  return new Intl.DateTimeFormat(locale, {weekday:"long", year:"numeric", month:"long", day:"numeric"}).format(date);
+};
 const escapeHTML = value => String(value ?? "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
 const byId = (items, id) => items.find(item => item.id === id);
 
@@ -1659,7 +1669,7 @@ function renderHome() {
   });
   el("main-content").innerHTML = `
     <section class="hero">
-      <button type="button" id="home-clock" class="today home-clock" aria-label="عرض التاريخ العربي">${new Intl.DateTimeFormat("ar-IQ",{hour:"numeric",minute:"2-digit"}).format(new Date())}</button>
+      <button type="button" id="home-clock" class="today home-clock" aria-label="عرض التاريخ العربي">${new Intl.DateTimeFormat("ar-IQ-u-nu-latn",{hour:"numeric",minute:"2-digit"}).format(new Date())}</button>
       <h1 id="home-current-period">${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : ""}</h1>
       <p id="home-period-details">${period ? `${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")} • ` : ""}${period.start} – ${period.end}` : ""}</p>
       <div id="home-period-countdown" class="chip-row">${period ? `<span class="chip">⏳ متبقي ${Math.max(0,Math.ceil(period.endMin-(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)))} دقيقة</span>` : ""}</div>
@@ -1695,11 +1705,11 @@ function renderHome() {
     <h2 class="section-title">الأقسام</h2>
     <section class="grid two feature-grid">${features.map(([emoji,title,sub,go]) => `<button class="feature-card" data-go="${go}"><span class="emoji">${emoji}</span><span><strong>${title}</strong><small>${sub}</small></span><span>‹</span></button>`).join("")}</section>`;
   el("home-check-class")?.addEventListener("change",event=>{state.settings.homeCheckClassId=event.target.value;persist();renderHome();});
-  el("home-clock")?.addEventListener("click",()=>openModal("التاريخ",`<section class="card"><div class="row between center"><span class="hint" id="calendar-kind">التقويم الميلادي</span><button type="button" class="btn secondary compact" id="calendar-toggle">عرض التقويم الهجري</button></div><h2 id="calendar-date" style="margin-top:14px">${escapeHTML(fmtDate())}</h2><p class="hint" id="calendar-note">التاريخ الميلادي باللغة العربية.</p></section>`,root=>{let hijri=false;const toggle=root.querySelector("#calendar-toggle"),date=root.querySelector("#calendar-date"),kind=root.querySelector("#calendar-kind"),note=root.querySelector("#calendar-note");toggle?.addEventListener("click",()=>{hijri=!hijri;if(hijri){try{date.textContent=new Intl.DateTimeFormat("ar-IQ-u-ca-islamic",{weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(new Date());kind.textContent="التقويم الهجري";note.textContent="التاريخ الهجري باللغة العربية.";toggle.textContent="عرض التقويم الميلادي";}catch(error){hijri=false;toast("تعذر عرض التقويم الهجري على هذا الجهاز");}}else{date.textContent=fmtDate();kind.textContent="التقويم الميلادي";note.textContent="التاريخ الميلادي باللغة العربية.";toggle.textContent="عرض التقويم الهجري";}});}));
+  el("home-clock")?.addEventListener("click",()=>openModal("التاريخ",`<section class="card"><div class="row between center"><span class="hint" id="calendar-kind">التقويم الميلادي</span><button type="button" class="btn secondary compact" id="calendar-toggle">عرض التقويم الهجري</button></div><h2 id="calendar-date" style="margin-top:14px">${escapeHTML(formatCalendarDate(new Date(),"gregory"))}</h2><p class="hint" id="calendar-note">التاريخ الميلادي • الأرقام الغربية.</p></section>`,root=>{let hijri=false;const toggle=root.querySelector("#calendar-toggle"),date=root.querySelector("#calendar-date"),kind=root.querySelector("#calendar-kind"),note=root.querySelector("#calendar-note");toggle?.addEventListener("click",()=>{hijri=!hijri;if(hijri){try{date.textContent=formatCalendarDate(new Date(),"hijri");kind.textContent="التقويم الهجري — أم القرى";note.textContent="التاريخ وفق تقويم أم القرى • الأرقام الغربية.";toggle.textContent="عرض التقويم الميلادي";}catch(error){hijri=false;toast("تعذر عرض تقويم أم القرى على هذا الجهاز");}}else{date.textContent=formatCalendarDate(new Date(),"gregory");kind.textContent="التقويم الميلادي";note.textContent="التاريخ الميلادي • الأرقام الغربية.";toggle.textContent="عرض التقويم الهجري";}});}));
   const updateHomeTime=()=>{
     const clockButton=el("home-clock");if(!clockButton){if(window.__homeClockTimer){clearInterval(window.__homeClockTimer);window.__homeClockTimer=null;}return;}
     const now=new Date();
-    clockButton.textContent=new Intl.DateTimeFormat("ar-IQ",{hour:"numeric",minute:"2-digit"}).format(now);
+    clockButton.textContent=new Intl.DateTimeFormat("ar-IQ-u-nu-latn",{hour:"numeric",minute:"2-digit"}).format(now);
     const current=getCurrentPeriod();
     const heading=el("home-current-period"),details=el("home-period-details"),countdown=el("home-period-countdown");
     if(!heading||!details||!countdown)return;
@@ -3585,16 +3595,37 @@ function openReleaseForm() {
 }
 
 function renderCalendar() {
-  const events=(state.calendar||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
-  el("main-content").innerHTML=`${renderHeader("التقويم المدرسي","العطل والامتحانات والاجتماعات والمناسبات")}
+  const events=(state.calendar||[]).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
+  const enabledTypes=Array.isArray(state.settings.calendarEventTypes)?state.settings.calendarEventTypes:["امتحان","عطلة","موعد شخصي"];
+  const typeOptions=[
+    {value:"امتحان",label:"امتحان"},
+    {value:"عطلة",label:"عطلة مدرسية"},
+    {value:"موعد شخصي",label:"موعد شخصي"}
+  ].filter(item=>enabledTypes.includes(item.value));
+  const options=typeOptions.map(item=>`<option value="${item.value}">${item.label}</option>`).join("");
+  const eventLabel=type=>type==="عطلة"?"عطلة مدرسية":type;
+  el("main-content").innerHTML=`${renderHeader("التقويم المدرسي","الامتحانات والعطل المدرسية والمواعيد الشخصية")}
     <div class="toolbar"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button></div>
-    <form id="calendar-form" class="card"><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>النوع</label><select name="type"><option>عطلة</option><option>امتحان</option><option>اجتماع</option><option>استدعاء أولياء الأمور</option><option>مناسبة</option><option>أخرى</option></select></div></div><div class="field"><label>العنوان</label><input name="title" required placeholder="مثال: امتحان الرياضيات"></div><div class="field"><label>التفاصيل</label><textarea name="details" placeholder="الوقت أو الصف أو تعليمات إضافية"></textarea></div><button class="btn primary">إضافة إلى التقويم</button></form>
-    <h2 class="section-title">المواعيد المسجلة</h2>${events.length?`<div class="list">${events.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.title)}</strong><small>${fmtDate(x.date)} • ${escapeHTML(x.type)}</small><div class="hint">${escapeHTML(x.details||"")}</div></div><div class="form-actions"><button class="btn small secondary" data-calendar-message="${x.id}">تبليغ</button><button class="btn small danger" data-delete-calendar="${x.id}">حذف</button></div></article>`).join("")}</div>`:emptyState("📅","لا توجد مواعيد","أضف عطلة أو امتحاناً أو اجتماعاً.")}`;
-  el("calendar-form").onsubmit=e=>{e.preventDefault();const fd=new FormData(e.currentTarget),item={id:uid("event"),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")).trim(),details:String(fd.get("details")||""),createdAt:new Date().toISOString()};if(!commitAuditedMutation(()=>{state.calendar.push(item);return true;},"إضافة موعد للتقويم",`${item.date}: ${item.title}`)){toast("تعذر حفظ الموعد؛ لم تتم إضافته");return;}syncNativeBellSchedule();renderCalendar();};
-  document.querySelectorAll("[data-delete-calendar]").forEach(b=>b.onclick=()=>{const id=b.dataset.deleteCalendar,item=byId(state.calendar,id);if(!item||!confirm(`حذف ${item.title}؟`))return;if(!commitAuditedMutation(()=>{const current=byId(state.calendar,id);if(!current)return false;state.calendar=state.calendar.filter(x=>x.id!==id);return true;},"حذف موعد من التقويم",item.title)){toast("تعذر حفظ حذف الموعد؛ بقي كما هو");return;}syncNativeBellSchedule();renderCalendar();});
-  document.querySelectorAll("[data-calendar-message]").forEach(b=>b.onclick=()=>{const item=byId(state.calendar,b.dataset.calendarMessage);navigate("announcements",{prefill:{template:item.type==="عطلة"?"يوم عطلة":item.type==="امتحان"?"موعد امتحان":"إعلان عام",date:item.date,subject:item.title,details:item.details}});});
+    <div class="notice"><strong>إعدادات التقويم:</strong> التاريخ بالتبديل بين الميلادي والهجري (أم القرى) • الأرقام الغربية 123 • تنبيهات المواعيد متوقفة.</div>
+    <form id="calendar-form" class="card"><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>النوع</label><select name="type" required>${options}</select></div></div><div class="field"><label>العنوان</label><input name="title" required placeholder="مثال: امتحان الرياضيات"></div><div class="field"><label>التفاصيل</label><textarea name="details" placeholder="الوقت أو الصف أو تعليمات إضافية"></textarea></div><button class="btn primary">إضافة إلى التقويم</button></form>
+    <h2 class="section-title">المواعيد المسجلة</h2>${events.length?`<div class="list">${events.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.title)}</strong><small>${escapeHTML(formatCalendarDate(x.date,"gregory"))} • ${escapeHTML(eventLabel(x.type))}</small><div class="hint">${escapeHTML(x.details||"")}</div></div><div class="form-actions"><button class="btn small secondary" data-calendar-message="${x.id}">تبليغ</button><button class="btn small danger" data-delete-calendar="${x.id}">حذف</button></div></article>`).join("")}</div>`:emptyState("📅","لا توجد مواعيد","أضف امتحاناً أو عطلة مدرسية أو موعداً شخصياً.")}`;
+  el("calendar-form").onsubmit=e=>{
+    e.preventDefault();
+    const fd=new FormData(e.currentTarget),item={id:uid("event"),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")).trim(),details:String(fd.get("details")||""),createdAt:new Date().toISOString()};
+    if(!enabledTypes.includes(item.type)){toast("نوع الحدث غير مفعّل في إعدادات التقويم");return;}
+    if(!commitAuditedMutation(()=>{state.calendar.push(item);return true;},"إضافة موعد للتقويم",`${item.date}: ${item.title}`)){toast("تعذر حفظ الموعد؛ لم تتم إضافته");return;}
+    syncNativeBellSchedule();renderCalendar();
+  };
+  document.querySelectorAll("[data-delete-calendar]").forEach(b=>b.onclick=()=>{
+    const id=b.dataset.deleteCalendar,item=byId(state.calendar,id);if(!item||!confirm(`حذف ${item.title}؟`))return;
+    if(!commitAuditedMutation(()=>{const current=byId(state.calendar,id);if(!current)return false;state.calendar=state.calendar.filter(x=>x.id!==id);return true;},"حذف موعد من التقويم",item.title)){toast("تعذر حفظ حذف الموعد؛ بقي كما هو");return;}
+    syncNativeBellSchedule();renderCalendar();
+  });
+  document.querySelectorAll("[data-calendar-message]").forEach(b=>b.onclick=()=>{
+    const item=byId(state.calendar,b.dataset.calendarMessage);
+    navigate("announcements",{prefill:{template:item.type==="عطلة"?"يوم عطلة":item.type==="امتحان"?"موعد امتحان":"إعلان عام",date:item.date,subject:item.title,details:item.details}});
+  });
 }
-
 function dateDayIndex(date){const day=new Date(`${date}T12:00:00`).getDay();return day>=0&&day<5?day:-1;}
 
 function teacherUnavailable(teacherId,date,period,dayIndex) {
