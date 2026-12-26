@@ -70,7 +70,7 @@ assert.match(apkVerifier,/sha256sum/);
 assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
 assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
-assert.match(workflow,/push:\s+branches:\s+- feature\/cloud-sync-backup-foundation-20261205/);
+assert.doesNotMatch(workflow,/(^|\n)\s*push:/,"APK builds must remain manual-only until the user explicitly requests a build");
 
 assert.ok(app.includes("async function renderPdfReader()"));
 assert.ok(app.includes("const runPdfSearch=async()=>"));
