@@ -760,7 +760,11 @@ const dailySaveIntegration=vm.runInContext(`(()=>{
   const record=state.dailySessions["2026-12-13|c1"].records[student.id],grade=state.grades[0],behavior=state.behavior[0],homework=state.homework["2026-12-13|c1|اللغة العربية (القراءة الجديدة)"][student.id];
   if(record.dailyTotal!==9||record.dailyBaseScore!==5||record.attendanceScore!==1||grade.score!==9||grade.maxScore!==9)throw new Error("حفظ مكونات التقييم اليومي");
   if(!homework.notebook||!homework.workbook||behavior.points!==0)throw new Error("حفظ الواجب ومنع خصم السلوك");
-  const one={date:"2026-12-14",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};state.dailySessions["2026-12-14|c1"]=one;
+  const halfSession={date:"2026-12-14",classId:"c1",notebookRequired:false,activityRequired:true,behaviorEnabled:false,records:{}};state.dailySessions["2026-12-14|c1"]=halfSession;
+  saveDailyInspection({session:halfSession,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"قراءة الكلمات",notebookCompleted:false,activityCompletion:"half",behavior:"طبيعي",note:""});
+  const halfRecord=state.dailySessions["2026-12-14|c1"].records[student.id],halfHomework=state.homework["2026-12-14|c1|اللغة العربية (القراءة الجديدة)"][student.id];
+  if(halfRecord.activityScore!==1||halfRecord.activityCompletion!=="half"||halfRecord.dailyTotal!==8||halfHomework.activityStatus!=="نصف"||halfHomework.workbook)throw new Error("حفظ حالة نصف واجب النشاط بدرجة واحدة دون اعتباره مكتملاً بالكامل");
+  const one={date:"2026-12-15",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};state.dailySessions["2026-12-15|c1"]=one;
   saveDailyInspection({session:one,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});
   const oneRecord=state.dailySessions["2026-12-14|c1"].records[student.id];
   if(oneRecord.availableDailyScore!==7||oneRecord.dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
