@@ -2649,13 +2649,11 @@ function renderClasses() {
   const sort = routeContext.sort || "alpha";
   const query = routeContext.query || "";
   if (!selectedClass) {
-    const cards=visibleClasses().map((cls,index)=>{const count=state.students.filter(s=>s.classId===cls.id).length,subject=defaultSubjectForClass(cls.id);return `<div class="class-card"><button type="button" data-open-class="${cls.id}"><span class="class-number">${index+1}</span><span><strong>${escapeHTML(classLabel(cls))}</strong><small>المادة المثبتة: ${escapeHTML(subject)} • ${count} تلميذ</small></span><span>‹</span></button><button type="button" class="btn secondary" data-hide-class="${cls.id}">إخفاء</button></div>`;}).join("");
+    const cards=visibleClasses().map((cls,index)=>{const count=state.students.filter(s=>s.classId===cls.id).length,subject=defaultSubjectForClass(cls.id);return `<div class="class-card"><button type="button" data-open-class="${cls.id}"><span class="class-number">${index+1}</span><span><strong>${escapeHTML(classLabel(cls))}</strong><small>المادة المثبتة: ${escapeHTML(subject)} • ${count} تلميذ</small></span><span>‹</span></button></div>`;}).join("");
     el("main-content").innerHTML=`${renderHeader("الصفوف", "اختر الصف لإدارة التلاميذ والمتابعة اليومية")}
       <section class="class-grid">${cards||emptyState("🏫","لا توجد صفوف ظاهرة","أعد إظهار صف من القائمة أدناه.")}</section>
-      <section class="card no-print" style="margin-top:14px"><h2>الصفوف المخفية</h2><p>الإخفاء لا يحذف أي تلميذ أو درجة أو سجل حضور.</p><div class="list">${hiddenClasses().map(cls=>`<div class="list-item"><strong>${escapeHTML(classLabel(cls))}</strong><button class="btn secondary" data-show-class="${cls.id}">إعادة إظهار</button></div>`).join("")||"<p>لا توجد صفوف مخفية.</p>"}</div></section>`;
+    `;
     document.querySelectorAll("[data-open-class]").forEach(b=>b.onclick=()=>navigate("classes",{classId:b.dataset.openClass}));
-    document.querySelectorAll("[data-hide-class]").forEach(b=>b.onclick=()=>{setClassVisibility(b.dataset.hideClass,false);renderClasses();});
-    document.querySelectorAll("[data-show-class]").forEach(b=>b.onclick=()=>{setClassVisibility(b.dataset.showClass,true);renderClasses();});
     return;
   }
   let pupils = state.students.filter(s => s.classId === selectedClass);
@@ -4408,10 +4406,75 @@ function renderOperations() {
     toast("تم مسح السجل مع الاحتفاظ بأثر عملية المسح");renderOperations();
   };
 }
+function openSchoolMaterialsManagementSettings() {
+  openModal("إدارة المواد والصفوف", `
+    <div class="settings-submenu">
+      <button type="button" class="settings-submenu-entry" data-school-manage-subjects>
+        <strong>إدارة المواد الدراسية</strong>
+        <small>إضافة المواد وتعديلها وإيقافها واستعادة المواد المؤرشفة</small><span>‹</span>
+      </button>
+      <button type="button" class="settings-submenu-entry" data-school-manage-classes>
+        <strong>إظهار وإخفاء الصفوف</strong>
+        <small>إدارة الصفوف الظاهرة والمخفية دون حذف التلاميذ أو سجلاتهم</small><span>‹</span>
+      </button>
+    </div>`, root => {
+      root.querySelector("[data-school-manage-subjects]").onclick = () => {
+        closeModal();
+        navigate("subjectsManagement");
+      };
+      root.querySelector("[data-school-manage-classes]").onclick = () => {
+        openClassVisibilitySettings();
+      };
+    });
+}
+
+function openClassVisibilitySettings() {
+  ensurePrimaryClasses();
+  const render = () => {
+    const classes = (state.classes || []).slice().sort((a,b) =>
+      (GRADES.indexOf(a.grade)-GRADES.indexOf(b.grade)) ||
+      String(a.name||"").localeCompare(String(b.name||""),"ar")
+    );
+    const visibleCount = classes.filter(isClassVisible).length;
+    const hiddenCount = classes.length-visibleCount;
+    openModal("إظهار وإخفاء الصفوف", `
+      <section class="card">
+        <h3>حالة الصفوف</h3>
+        <p>إخفاء الصف يمنعه من الظهور في قوائم العمل والتفقد، لكنه لا يحذف التلاميذ أو الدرجات أو الحضور أو أي سجل محفوظ.</p>
+        <div class="grid two">
+          <div><strong>${visibleCount}</strong><small>صف ظاهر</small></div>
+          <div><strong>${hiddenCount}</strong><small>صف مخفي</small></div>
+        </div>
+      </section>
+      <div class="list">${classes.map(cls => {
+        const visible = isClassVisible(cls);
+        const count = (state.students||[]).filter(student=>student.classId===cls.id).length;
+        return `<article class="list-item">
+          <div><strong>${escapeHTML(classLabel(cls))}</strong><small>${count} تلميذ • ${visible?"ظاهر":"مخفي"}</small></div>
+          <button type="button" class="btn small ${visible?"warning":"success"}" data-class-visibility-toggle="${escapeHTML(cls.id)}" data-visible="${visible?"true":"false"}">${visible?"إخفاء الصف":"إعادة إظهار"}</button>
+        </article>`;
+      }).join("") || "<p>لا توجد صفوف مسجلة.</p>"}</div>
+    `, root => {
+      root.querySelectorAll("[data-class-visibility-toggle]").forEach(button => {
+        button.onclick = () => {
+          const classId = button.dataset.classVisibilityToggle;
+          const nextVisible = button.dataset.visible !== "true";
+          if (!setClassVisibility(classId,nextVisible)) {
+            toast("تعذر حفظ حالة الصف؛ لم يتغير الإعداد.");
+            return;
+          }
+          render();
+        };
+      });
+    });
+  };
+  render();
+}
+
 function openSettings() {
   const groups = [
     {title:"الإدارة المدرسية",eyebrow:"إدارة العمل اليومي",items:[
-      {number:"01",icon:"book",title:"إدارة المواد",description:"المواد الدراسية والكتب والمصادر",action:"materials",keywords:"المواد الكتب المصادر الصفوف"},
+      {number:"01",icon:"book",title:"إدارة المواد والصفوف",description:"المواد الدراسية وإظهار الصفوف المخفية واستعادتها",action:"materials",keywords:"المواد الكتب المصادر الصفوف إخفاء إظهار مخفية"},
       {number:"02",icon:"users",title:"إدارة سجلات التلاميذ",description:"ملفات التلاميذ والصفوف والأرشفة",action:"students",keywords:"التلاميذ الطلاب الملفات الصفوف الشعب"}
     ]},
     {title:"الحساب والحماية",eyebrow:"البيانات والأمان",items:[
@@ -4464,7 +4527,7 @@ function openSettings() {
       root.querySelectorAll("[data-settings-action]").forEach(button=>button.addEventListener("click",()=>{
         const action=button.dataset.settingsAction;
         closeModal();
-        if(action==="materials")navigate("subjectsManagement");
+        if(action==="materials")openSchoolMaterialsManagementSettings();
         else if(action==="students")navigate("studentRecordsManagement");
         else if(action==="account")openSyncSettings();
         else if(action==="security")openAppLockSettings();
