@@ -543,7 +543,7 @@ if(zeroScore.totalDaily!==4||zeroScore.totalWithAttendance!==5)throw new Error("
 if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
 if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-homework-complete="activity"'))throw new Error("فصل الواجب المطلوب عن المنجز");
 if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
-if(!applicationJS.includes('class="inspection-details"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"'))throw new Error("طي التفاصيل وإظهار الحضور والغياب");
+if(!applicationJS.includes('class="inspection-details is-open"')||applicationJS.includes("<details class=\\"inspection-details\\"")||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"'))throw new Error("يجب إبقاء التقييمات مفتوحة مع أزرار الحضور والغياب");
 
 const inspectionScoreCases=[
   {input:{dailyScore:9},available:9,daily:9,homework:0,total:9},
@@ -571,8 +571,10 @@ for(const [score,expected] of expectedLevels){
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
 
-const liveCounterCheck=vm.runInContext(`dailyInspectionCounters({a:{status:"حاضر"},b:{status:"متأخر"},c:{status:"غائب"},d:{status:"إجازة"},e:{status:"استئذان"}},7)`,context);
-if(liveCounterCheck.total!==7||liveCounterCheck.inspected!==5||liveCounterCheck.present!==2||liveCounterCheck.absent!==1||liveCounterCheck.leave!==2||liveCounterCheck.remaining!==2)throw new Error("يجب فصل المتبقين عن الغائبين والإجازات والاستئذان");
+const liveCounterCheck=vm.runInContext(`dailyInspectionCounters({a:{status:"حاضر"},b:{status:"متأخر"},c:{status:"غائب"},d:{status:"إجازة"},e:{status:"استئذان"},legacy:{status:"غائب"}},["a","b","c","d","e","new"])`,context);
+if(liveCounterCheck.total!==6||liveCounterCheck.inspected!==5||liveCounterCheck.present!==2||liveCounterCheck.absent!==1||liveCounterCheck.leave!==2||liveCounterCheck.remaining!==1)throw new Error("يجب أن تستبعد العدادات السجلات القديمة التي لا تخص قائمة التلاميذ الحالية");
+const attendanceSyncCheck=vm.runInContext(`(()=>{const fixture={dailySessions:{"2026-12-27|c1":{date:"2026-12-27",classId:"c1",records:{p1:{status:"حاضر",attendanceScore:1,dailyTotal:7}}}},grades:[{studentId:"p1",classId:"c1",date:"2026-12-27",assessment:"يومي",source:"التفقد اليومي",score:7,attendanceScore:1}]};const changed=syncAttendanceWithDailyInspection(fixture,"2026-12-27|c1","p1",{status:"غائب",updatedAt:"2026-12-27T08:00:00.000Z"});return {changed,record:fixture.dailySessions["2026-12-27|c1"].records.p1,grade:fixture.grades[0]};})()`,context);
+if(!attendanceSyncCheck.changed||attendanceSyncCheck.record.status!=="غائب"||attendanceSyncCheck.record.attendanceScore!==0||attendanceSyncCheck.record.dailyTotal!==7||attendanceSyncCheck.grade.attendanceScore!==0||attendanceSyncCheck.grade.score!==7)throw new Error("تعديل الحضور يجب أن يزامن الحالة ودرجة الحضور دون تغيير درجة التقييم اليومي");
 const invalidGradeLabels=[["NaN","—"],["-1","—"],["11","—"],['""',"—"],["null","—"]];
 for(const [expression,expected] of invalidGradeLabels){const actual=vm.runInContext(`gradeLabel(${expression})`,context);if(actual!==expected)throw new Error(`يجب رفض الدرجة خارج المجال أو غير الرقمية: ${expression}`);}
 if(!applicationJS.includes('class="inspection-stats"')||!applicationJS.includes("لم يُسجلوا بعد"))throw new Error("إحصائيات التفقد يجب أن تفصل المتبقين عن الغائبين");
