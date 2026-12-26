@@ -712,7 +712,7 @@ const result=vm.runInContext(`(()=>{
   for(const expected of ["٩","٧","٥"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
   state.grades=fourWeekRows;
   const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
-  if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,5])||registerRow.monthly!==7.5)throw new Error("مطابقة سجل الصف الأول مع الحساب الشهري");
+  if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,5,6,null])||registerRow.monthly!==7.2)throw new Error("مطابقة سجل الصف الأول مع أسابيع التقويم الفعلية");
 
 
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
