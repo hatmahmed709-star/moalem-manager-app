@@ -548,7 +548,7 @@ for(const [activityCompletion,expected] of activityCompletionCases){
 const legacyActivity=vm.runInContext('calculateDailyInspectionScore({dailyScore:5,activityRequired:true,activityCompleted:true})',context);
 if(legacyActivity.activityScore!==2)throw new Error("يجب الحفاظ على سجلات واجب النشاط القديمة المنجز بالكامل");
 if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
-if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-activity-completion="${value}"')||!applicationJS.includes('activityLabels={full:"كامل",half:"نصف",none:"لم يكتب"}'))throw new Error("يجب فصل واجب الدفتر عن حالات واجب النشاط الثلاث");
+if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-activity-completion="${value}"')||!applicationJS.includes('activityLabels={full:"كامل",half:"نصف",none:"لم يكتب"}')||!applicationJS.includes('savedActivityCompletion==="full"'))throw new Error("يجب حفظ حالات واجب النشاط الثلاث مع دعم سجلات الإنجاز القديمة");
 if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
 if(!applicationJS.includes('class="inspection-details is-open"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"')||!applicationJS.includes("اختر حالة أخرى قبل الحفظ")||!applicationJS.includes("اختر حالة أخرى</option>"))throw new Error("يجب إبقاء التقييمات مفتوحة ومنع حفظ حالة افتراضية غير مقصودة");
 
@@ -766,7 +766,7 @@ const dailySaveIntegration=vm.runInContext(`(()=>{
   if(halfRecord.activityScore!==1||halfRecord.activityCompletion!=="half"||halfRecord.dailyTotal!==8||halfHomework.activityStatus!=="نصف"||halfHomework.workbook)throw new Error("حفظ حالة نصف واجب النشاط بدرجة واحدة دون اعتباره مكتملاً بالكامل");
   const one={date:"2026-12-15",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};state.dailySessions["2026-12-15|c1"]=one;
   saveDailyInspection({session:one,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});
-  const oneRecord=state.dailySessions["2026-12-14|c1"].records[student.id];
+  const oneRecord=state.dailySessions["2026-12-15|c1"].records[student.id];
   if(oneRecord.availableDailyScore!==7||oneRecord.dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
   const failSession={date:"2026-12-15",classId:"c1",notebookRequired:false,activityRequired:false,behaviorEnabled:true,records:{}};state.dailySessions["2026-12-15|c1"]=failSession;const beforeFailedDaily=state;persist=()=>false;const failedDailySave=saveDailyInspection({session:failSession,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"غائب",score:null,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});const failedWriteRolledBack=failedDailySave===false&&state===beforeFailedDaily&&!state.attendance["2026-12-15|c1"];
   return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:oneRecord.dailyTotal,failedWriteRolledBack};
