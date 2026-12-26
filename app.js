@@ -3380,13 +3380,20 @@ function monthlyAssessmentBreakdown(records) {
   if(!dated.length)return {weekly:Array(6).fill(null),monthly:null};
   const monthKey=dated[0].date.slice(0,7),firstWeek=new Date(`${monthKey}-01T12:00:00`);
   firstWeek.setDate(firstWeek.getDate()-firstWeek.getDay());
-  const weeklyExplicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,6).map(g=>g.score);
+  const weeklyExplicit=Array(6).fill(null);
+  const weekIndexFor=dateValue=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateValue||"")))return -1;
+    const date=new Date(`${dateValue}T12:00:00`),weekStart=new Date(date);
+    weekStart.setDate(date.getDate()-date.getDay());
+    return Math.floor((weekStart-firstWeek)/604800000);
+  };
+  records.filter(g=>g.assessment==="أسبوعي").forEach(g=>{
+    const index=weekIndexFor(g.date),score=Number(g.score);
+    if(index>=0&&index<weeklyExplicit.length&&Number.isFinite(score))weeklyExplicit[index]=score;
+  });
   const dailyGroups=Array.from({length:6},()=>[]);
   records.filter(g=>g.assessment==="يومي").forEach(g=>{
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||"")))return;
-    const date=new Date(`${g.date}T12:00:00`),weekStart=new Date(date);
-    weekStart.setDate(date.getDate()-date.getDay());
-    const index=Math.floor((weekStart-firstWeek)/604800000);
+    const index=weekIndexFor(g.date);
     if(index<0||index>=dailyGroups.length)return;
     const score=Number(g.score),scale=Number(g.maxScore)===9?10/9:1;
     if(Number.isFinite(score))dailyGroups[index].push(score*scale);
