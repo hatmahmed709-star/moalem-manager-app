@@ -2649,9 +2649,17 @@ function renderClasses() {
   const sort = routeContext.sort || "alpha";
   const query = routeContext.query || "";
   if (!selectedClass) {
-    const cards=visibleClasses().map((cls,index)=>{const count=state.students.filter(s=>s.classId===cls.id).length,subject=defaultSubjectForClass(cls.id);return `<div class="class-card"><button type="button" data-open-class="${cls.id}"><span class="class-number">${index+1}</span><span><strong>${escapeHTML(classLabel(cls))}</strong><small>المادة المثبتة: ${escapeHTML(subject)} • ${count} تلميذ</small></span><span>‹</span></button></div>`;}).join("");
+    const cards=visibleClasses().map((cls,index)=>{
+      const count=state.students.filter(s=>s.classId===cls.id).length;
+      const subject=defaultSubjectForClass(cls.id);
+      return `<button type="button" class="class-card" data-open-class="${cls.id}">
+        <span class="class-number">${index+1}</span>
+        <span class="class-card-copy"><strong>${escapeHTML(classLabel(cls))}</strong><small>المادة المثبتة: ${escapeHTML(subject)} • السجل والمتابعة اليومية</small></span>
+        <span class="class-card-tail"><span class="class-count">${count}</span><small>تلميذ</small><i aria-hidden="true">‹</i></span>
+      </button>`;
+    }).join("");
     el("main-content").innerHTML=`${renderHeader("الصفوف", "اختر الصف لإدارة التلاميذ والمتابعة اليومية")}
-      <section class="class-grid">${cards||emptyState("🏫","لا توجد صفوف ظاهرة","أعد إظهار صف من القائمة أدناه.")}</section>
+      <section class="class-grid">${cards||emptyState("🏫","لا توجد صفوف ظاهرة","أضف صفاً من الإعدادات.")}</section>
     `;
     document.querySelectorAll("[data-open-class]").forEach(b=>b.onclick=()=>navigate("classes",{classId:b.dataset.openClass}));
     return;
