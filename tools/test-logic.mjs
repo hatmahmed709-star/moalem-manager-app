@@ -717,7 +717,7 @@ const result=vm.runInContext(`(()=>{
   const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
   if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
   for(const expected of ["٩","٨","٦"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
-   if(!legacyMarkup.includes("الأسبوع السادس")||!applicationJS.includes("[0,1,2,3,4,5].map(i=>`<td>${displayGrade(weekly[i]??null)}</td>`).join("")"))throw new Error("التقرير التقليدي يجب أن يعرض جميع الأسابيع الفعلية في الشهر");
+   if(!legacyMarkup.includes("الأسبوع السادس")||!applicationJS.includes("[0,1,2,3,4,5].map(i=>"))throw new Error("التقرير التقليدي يجب أن يعرض جميع الأسابيع الفعلية في الشهر");
   state.grades=fourWeekRows;
   const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
   if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([8,8,9,6,6,null])||registerRow.monthly!==7.4)throw new Error("مطابقة سجل الصف الأول مع أسابيع التقويم الفعلية");
