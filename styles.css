@@ -1371,7 +1371,7 @@ tr:last-child td { border-bottom: 0; }
 
 
 /* قائمة درجات امتحان نصف السنة وفق النموذج الورقي المعتمد */
-.half-year-roster{direction:rtl;background:#fff;color:#111;font-family:Tahoma,Arial,sans-serif;padding:8px;font-size:12px}
+.half-year-roster{direction:rtl;background:white;color:black;font-family:Tahoma,Arial,sans-serif;padding:8px;font-size:12px}
 .half-roster-heading{display:grid;grid-template-columns:1fr 1.4fr 1fr;grid-template-areas:"administration title subject" "school year grade";gap:5px 8px;align-items:center;text-align:center;margin-bottom:12px;font-weight:800}
 .half-roster-administration{grid-area:administration;text-align:right}
 .half-roster-title{grid-area:title;font-size:16px;line-height:1.5}
@@ -1381,12 +1381,12 @@ tr:last-child td { border-bottom: 0; }
 .half-roster-grade{grid-area:grade;text-align:left}
 .half-roster-table-wrap{width:100%;overflow-x:auto}
 .half-roster-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;direction:rtl}
-.half-roster-table th,.half-roster-table td{border:1px solid #222;text-align:center;vertical-align:middle;padding:3px 2px;height:29px;overflow-wrap:anywhere}
-.half-roster-table th{font-weight:800;background:#f1f1f1}
+.half-roster-table th,.half-roster-table td{border:1px solid black;text-align:center;vertical-align:middle;padding:3px 2px;height:29px;overflow-wrap:anywhere}
+.half-roster-table th{font-weight:800;background:whitesmoke}
 .half-roster-table th:first-child,.half-roster-index{width:4%}
 .half-roster-table th:nth-child(2),.half-roster-name{width:20%;text-align:right}
-.half-roster-table input{width:100%;min-width:0;border:0;background:transparent;color:#111;text-align:center;padding:1px;font:inherit}
-.half-roster-table input:focus{outline:1px solid #777;background:#fffbe6}
+.half-roster-table input{width:100%;min-width:0;border:0;background:transparent;color:black;text-align:center;padding:1px;font:inherit}
+.half-roster-table input:focus{outline:1px solid gray;background:lightyellow}
 .half-roster-total,.half-roster-final,.half-roster-words{font-weight:700}
 .half-roster-footer{margin-top:12px;font-weight:700;font-size:11px}
 .half-roster-counts,.half-roster-signatures{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px}
