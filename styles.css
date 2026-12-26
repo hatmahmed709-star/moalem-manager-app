@@ -432,7 +432,8 @@ body.dark .class-card { color:var(--on-accent); border-color:color-mix(in srgb,v
   box-shadow: var(--shadow);
 }
 .hero::after { content:""; position:absolute; width:160px; height:160px; border-radius:50%; background:rgba(255,255,255,.08); left:-40px; bottom:-75px; }
-.hero .today { opacity: .82; font-size: .85rem; }
+.hero .today { opacity: .9; font-size: .95rem; }
+.hero .home-clock { display:inline-flex; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; text-decoration-color:color-mix(in srgb,var(--on-primary) 45%,transparent); text-underline-offset:4px; }
 .hero h1 { font-size: 1.35rem; margin: 10px 0 6px; }
 .hero p { margin: 0; opacity: .9; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
