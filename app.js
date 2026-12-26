@@ -1652,7 +1652,7 @@ function renderHome() {
   const dailyPupils=state.students.filter(s=>s.classId===dailyClass?.id);
   const dailySession=state.dailySessions?.[`${todayISO()}|${dailyClass?.id}`];
   const checkedCount=dailySession?Object.keys(dailySession.records||{}).filter(id=>dailyPupils.some(s=>s.id===id)).length:0;
-  const homeSubjects=state.classes.flatMap(cls=>{
+  const homeSubjects=visibleClasses().flatMap(cls=>{
     const gradeLevel=GRADES.indexOf(cls.grade)+1;
     return activeSubjectsForGrade(gradeLevel).map(subject=>({grade:cls.grade,cls,subject:subject.name,subjectId:subject.id,emoji:subject.icon||subjectEmoji(subject.name)}));
   });
@@ -1675,7 +1675,7 @@ function renderHome() {
 
     <h2 class="section-title">موجز اليوم</h2>
     <section class="dashboard-grid">
-      <article class="card stat-card"><span class="label">إجمالي التلاميذ</span><span class="value">${state.students.length}</span><span class="hint">في ستة صفوف</span></article>
+      <article class="card stat-card"><span class="label">إجمالي التلاميذ</span><span class="value">${state.students.length}</span><span class="hint">ضمن ${visibleClasses().length} صفوف ظاهرة</span></article>
       <article class="card stat-card"><span class="label">حضور غير مكتمل</span><span class="value">${incompleteClasses}</span><span class="hint">صفوف تحتاج تسجيل اليوم</span></article>
       <article class="card stat-card"><span class="label">خطط هذا الشهر</span><span class="value">${state.plans.filter(p => p.date?.slice(0,7) === todayISO().slice(0,7)).length}</span><span class="hint">محفوظة تلقائياً</span></article>
       <article class="card stat-card"><span class="label">تنبيهات جديدة</span><span class="value">${state.notifications.filter(n=>!n.read).length}</span><span class="hint">اضغط الجرس لعرضها</span></article>
