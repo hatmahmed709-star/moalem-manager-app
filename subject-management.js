@@ -163,6 +163,35 @@ function openSubjectEditor(id=""){
     };
   });
 }
+function openSubjectDeleteConfirmation(item){
+  const words=["قلم","كتاب","دفتر","مسطرة","سبورة","مدرسة","ممحاة","حقيبة"];
+  const word=words[Math.floor(Math.random()*words.length)];
+  const token=`${word} ${Math.floor(100+Math.random()*900)}`;
+  openModal("تأكيد حذف المادة",`
+    <form id="subject-delete-confirm-form">
+      <div class="notice warning">أنت على وشك حذف المادة «${escapeHTML(item.name)}» نهائياً. لا يمكن التراجع عن هذه العملية.</div>
+      <p>اكتب رمز التأكيد التالي كما يظهر تماماً:</p>
+      <div class="subject-delete-token" dir="ltr"><strong>${token}</strong></div>
+      <div class="field"><label for="subject-delete-token-input">رمز التأكيد</label><input id="subject-delete-token-input" name="token" type="text" autocomplete="off" spellcheck="false" placeholder="اكتب الرمز هنا" required></div>
+      <div class="form-actions"><button id="subject-delete-confirm-button" class="btn danger" type="submit" disabled>حذف المادة نهائياً</button><button id="subject-delete-cancel" class="btn secondary" type="button">إلغاء</button></div>
+    </form>`,root=>{
+      const form=root.querySelector("#subject-delete-confirm-form");
+      const input=root.querySelector("#subject-delete-token-input");
+      const confirmButton=root.querySelector("#subject-delete-confirm-button");
+      input.oninput=()=>{confirmButton.disabled=input.value.trim()!==token;};
+      root.querySelector("#subject-delete-cancel").onclick=closeModal;
+      form.onsubmit=event=>{
+        event.preventDefault();
+        if(input.value.trim()!==token)return;
+        const current=subjectById(item.id);if(!current){closeModal();renderSubjectManagement();return;}
+        const refs=subjectReferenceCount(current);
+        if(refs){closeModal();toast(`تعذر الحذف؛ أصبحت للمادة ${refs} ارتباطات محفوظة. أوقفها بدلاً من ذلك.`);renderSubjectManagement();return;}
+        state.subjects=state.subjects.filter(row=>row.id!==current.id);
+        logOperation("حذف مادة غير مرتبطة",current.name);
+        closeModal();renderSubjectManagement();
+      };
+    });
+}
 function renderSubjectManagement(){
   ensureSubjectRegistry();
   const all=state.subjects||[],showArchived=routeContext.showArchived===true;
@@ -202,5 +231,10 @@ function renderSubjectManagement(){
   el("subject-archive-toggle").onclick=()=>navigate("subjectsManagement",{showArchived:!showArchived});
   document.querySelectorAll("[data-subject-edit]").forEach(button=>button.onclick=()=>openSubjectEditor(button.dataset.subjectEdit));
   document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;const refs=subjectReferenceCount(item),nextActive=!item.active;const message=nextActive?`استعادة مادة «${item.name}» وإظهارها مجدداً في الاختيارات؟`:`إيقاف مادة «${item.name}»؟\\n\\nلها ${refs} ارتباط محفوظ. سيقتصر الإيقاف على منع استخدامها في العمليات الجديدة، ولن تُحذف درجات أو حصص أو كتب أو سجلات سابقة.`;if(!confirm(message))return;item.active=nextActive;item.updatedAt=new Date().toISOString();logOperation(item.active?"استعادة مادة":"إيقاف مادة",`${item.name} • ${refs} ارتباط محفوظ`);renderSubjectManagement();});
-  document.querySelectorAll("[data-subject-delete]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectDelete);if(!item)return;const refs=subjectReferenceCount(item);if(refs){toast(`لا يمكن حذف المادة؛ توجد ${refs} ارتباطات محفوظة. أوقفها بدلاً من ذلك.`);return;}if(!confirm(`حذف مادة «${item.name}» نهائياً؟`))return;state.subjects=state.subjects.filter(row=>row.id!==item.id);logOperation("حذف مادة غير مرتبطة",item.name);renderSubjectManagement();});
+  document.querySelectorAll("[data-subject-delete]").forEach(button=>button.onclick=()=>{
+    const item=subjectById(button.dataset.subjectDelete);if(!item)return;
+    const refs=subjectReferenceCount(item);
+    if(refs){toast(`لا يمكن حذف المادة؛ توجد ${refs} ارتباطات محفوظة. أوقفها أو أزل ارتباطاتها أولاً.`);return;}
+    openSubjectDeleteConfirmation(item);
+  });
 }
