@@ -3606,17 +3606,57 @@ function renderCalendar() {
   ].filter(item=>enabledTypes.includes(item.value));
   const options=typeOptions.map(item=>`<option value="${item.value}">${item.label}</option>`).join("");
   const eventLabel=type=>type==="عطلة"?"عطلة مدرسية":type;
-  el("main-content").innerHTML=`${renderHeader("التقويم المدرسي","الامتحانات والعطل المدرسية والمواعيد الشخصية")}
+  const monthValue=/^\d{4}-\d{2}$/.test(routeContext.calendarMonth||"")?routeContext.calendarMonth:todayISO().slice(0,7);
+  const [year,month]=monthValue.split("-").map(Number);
+  const firstDay=new Date(year,month-1,1,12),daysInMonth=new Date(year,month,0,12).getDate(),offset=firstDay.getDay();
+  const monthTitle=new Intl.DateTimeFormat("ar-IQ-u-ca-gregory-nu-latn",{month:"long",year:"numeric"}).format(firstDay);
+  const weekdays=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  const hijriDay=date=>new Intl.DateTimeFormat("ar-IQ-u-ca-islamic-umalqura-nu-latn",{day:"numeric"}).format(date);
+  const cells=Array.from({length:Math.ceil((offset+daysInMonth)/7)*7},(_,index)=>{
+    const day=index-offset+1;
+    if(day<1||day>daysInMonth)return '<div class="calendar-day calendar-day-empty" aria-hidden="true"></div>';
+    const date=new Date(year,month-1,day,12),iso=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+    const dayEvents=events.filter(item=>item.date===iso);
+    const isToday=iso===todayISO();
+    return `<button type="button" class="calendar-day ${isToday?"is-today":""}" data-calendar-day="${iso}" aria-label="${escapeHTML(formatCalendarDate(iso,"gregory"))} • ${dayEvents.length} أحداث">
+      <span class="calendar-day-top"><strong>${day}</strong><small>${escapeHTML(hijriDay(date))} هـ</small></span>
+      <span class="calendar-day-events">${dayEvents.slice(0,3).map(item=>`<span class="calendar-event-dot ${item.type==="امتحان"?"event-exam":item.type==="عطلة"?"event-holiday":"event-personal"}" data-calendar-event="${item.id}">${escapeHTML(item.title)}</span>`).join("")}${dayEvents.length>3?'<small class="calendar-more">+'+(dayEvents.length-3)+' أخرى</small>':""}</span>
+    </button>`;
+  }).join("");
+  el("main-content").innerHTML=`${renderHeader("التقويم المدرسي","عرض شهري تفاعلي للامتحانات والعطل المدرسية والمواعيد الشخصية")}
     <div class="toolbar"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button></div>
-    <div class="notice"><strong>إعدادات التقويم:</strong> التاريخ بالتبديل بين الميلادي والهجري (أم القرى) • الأرقام الغربية 123 • تنبيهات المواعيد متوقفة.</div>
-    <form id="calendar-form" class="card"><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>النوع</label><select name="type" required>${options}</select></div></div><div class="field"><label>العنوان</label><input name="title" required placeholder="مثال: امتحان الرياضيات"></div><div class="field"><label>التفاصيل</label><textarea name="details" placeholder="الوقت أو الصف أو تعليمات إضافية"></textarea></div><button class="btn primary">إضافة إلى التقويم</button></form>
-    <h2 class="section-title">المواعيد المسجلة</h2>${events.length?`<div class="list">${events.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.title)}</strong><small>${escapeHTML(formatCalendarDate(x.date,"gregory"))} • ${escapeHTML(eventLabel(x.type))}</small><div class="hint">${escapeHTML(x.details||"")}</div></div><div class="form-actions"><button class="btn small secondary" data-calendar-message="${x.id}">تبليغ</button><button class="btn small danger" data-delete-calendar="${x.id}">حذف</button></div></article>`).join("")}</div>`:emptyState("📅","لا توجد مواعيد","أضف امتحاناً أو عطلة مدرسية أو موعداً شخصياً.")}`;
+    <div class="notice"><strong>إعدادات التقويم:</strong> التبديل بين الميلادي والهجري (أم القرى) • الأرقام الغربية 123 • التنبيهات متوقفة.</div>
+    <section class="card calendar-month-card">
+      <div class="calendar-month-toolbar"><button type="button" class="btn secondary" data-calendar-shift="-1" aria-label="الشهر السابق">‹ السابق</button><div class="calendar-month-heading"><h2>${escapeHTML(monthTitle)}</h2><button type="button" class="btn small secondary" data-calendar-today>هذا الشهر</button></div><button type="button" class="btn secondary" data-calendar-shift="1" aria-label="الشهر التالي">التالي ›</button></div>
+      <div class="calendar-weekdays">${weekdays.map(day=>`<span>${day}</span>`).join("")}</div>
+      <div class="calendar-month-grid">${cells}</div>
+      <div class="calendar-legend"><span><i class="event-exam"></i> امتحان</span><span><i class="event-holiday"></i> عطلة</span><span><i class="event-personal"></i> موعد شخصي</span></div>
+    </section>
+    <form id="calendar-form" class="card"><h2 class="section-title">إضافة حدث</h2><div class="grid two"><div class="field"><label>التاريخ</label><input name="date" type="date" value="${todayISO()}" required></div><div class="field"><label>النوع</label><select name="type" required>${options}</select></div></div><div class="field"><label>العنوان</label><input name="title" required placeholder="مثال: امتحان الرياضيات"></div><div class="field"><label>التفاصيل</label><textarea name="details" placeholder="الوقت أو الصف أو تعليمات إضافية"></textarea></div><button class="btn primary">إضافة إلى التقويم</button></form>
+    <h2 class="section-title">أحداث هذا الشهر</h2>${events.filter(x=>String(x.date||"").startsWith(monthValue)).length?`<div class="list">${events.filter(x=>String(x.date||"").startsWith(monthValue)).map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.title)}</strong><small>${escapeHTML(formatCalendarDate(x.date,"gregory"))} • ${escapeHTML(eventLabel(x.type))}</small><div class="hint">${escapeHTML(x.details||"")}</div></div><div class="form-actions"><button class="btn small secondary" data-calendar-message="${x.id}">تبليغ</button><button class="btn small danger" data-delete-calendar="${x.id}">حذف</button></div></article>`).join("")}</div>`:emptyState("📅","لا توجد أحداث في هذا الشهر","اضغط على يوم في التقويم لاختيار تاريخه، أو أضف حدثاً جديداً.")}`;
+  document.querySelectorAll("[data-calendar-shift]").forEach(button=>button.onclick=()=>{
+    const next=new Date(year,month-1+Number(button.dataset.calendarShift),1,12);
+    navigate("calendar",{calendarMonth:`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,"0")}`});
+  });
+  el("main-content").querySelector("[data-calendar-today]")?.addEventListener("click",()=>navigate("calendar",{calendarMonth:todayISO().slice(0,7)}));
+  document.querySelectorAll("[data-calendar-day]").forEach(button=>button.onclick=()=>{
+    const date=button.dataset.calendarDay,field=el("calendar-form")?.querySelector('[name="date"]');
+    if(field){field.value=date;el("calendar-form").scrollIntoView({behavior:"smooth",block:"center"});}
+  });
+  document.querySelectorAll("[data-calendar-event]").forEach(button=>button.onclick=event=>{
+    event.stopPropagation();
+    const item=byId(state.calendar,button.dataset.calendarEvent);if(!item)return;
+    openModal(item.title,`<div class="notice">${escapeHTML(eventLabel(item.type))} • ${escapeHTML(formatCalendarDate(item.date,"gregory"))}</div><p>${escapeHTML(item.details||"لا توجد تفاصيل إضافية.")}</p><div class="form-actions"><button class="btn secondary" id="calendar-event-message">إنشاء تبليغ</button><button class="btn danger" id="calendar-event-delete">حذف الحدث</button></div>`,root=>{
+      root.querySelector("#calendar-event-message")?.addEventListener("click",()=>{closeModal();navigate("announcements",{prefill:{template:item.type==="عطلة"?"يوم عطلة":item.type==="امتحان"?"موعد امتحان":"إعلان عام",date:item.date,subject:item.title,details:item.details}});});
+      root.querySelector("#calendar-event-delete")?.addEventListener("click",()=>{if(!confirm(`حذف ${item.title}؟`))return;if(!commitAuditedMutation(()=>{state.calendar=state.calendar.filter(x=>x.id!==item.id);return true;},"حذف موعد من التقويم",item.title)){toast("تعذر حفظ حذف الموعد؛ بقي كما هو");return;}closeModal();syncNativeBellSchedule();renderCalendar();});
+    });
+  });
   el("calendar-form").onsubmit=e=>{
     e.preventDefault();
     const fd=new FormData(e.currentTarget),item={id:uid("event"),date:String(fd.get("date")),type:String(fd.get("type")),title:String(fd.get("title")).trim(),details:String(fd.get("details")||""),createdAt:new Date().toISOString()};
     if(!enabledTypes.includes(item.type)){toast("نوع الحدث غير مفعّل في إعدادات التقويم");return;}
     if(!commitAuditedMutation(()=>{state.calendar.push(item);return true;},"إضافة موعد للتقويم",`${item.date}: ${item.title}`)){toast("تعذر حفظ الموعد؛ لم تتم إضافته");return;}
-    syncNativeBellSchedule();renderCalendar();
+    syncNativeBellSchedule();navigate("calendar",{calendarMonth:item.date.slice(0,7)});
   };
   document.querySelectorAll("[data-delete-calendar]").forEach(b=>b.onclick=()=>{
     const id=b.dataset.deleteCalendar,item=byId(state.calendar,id);if(!item||!confirm(`حذف ${item.title}؟`))return;
