@@ -3372,8 +3372,10 @@ function average(values) {
 }
 
 function roundWeeklyAverage(values) {
-  const mean=average(values);
-  return mean===null?null:Math.floor(mean+0.5);
+  const clean=values.filter(v=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))).map(Number);
+  if(!clean.length)return null;
+  const mean=clean.reduce((sum,value)=>sum+value,0)/clean.length;
+  return Math.floor(mean+0.5);
 }
 
 function monthlyAssessmentBreakdown(records) {
