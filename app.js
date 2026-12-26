@@ -3606,6 +3606,16 @@ function renderCalendar() {
   ].filter(item=>enabledTypes.includes(item.value));
   const options=typeOptions.map(item=>`<option value="${item.value}">${item.label}</option>`).join("");
   const eventLabel=type=>type==="عطلة"?"عطلة مدرسية":type;
+  const scheduleForDate=date=>{
+    const dayIndex=new Date(date+"T12:00:00").getDay();
+    if(dayIndex>=DAYS.length||(state.calendar||[]).some(item=>item.date===date&&item.type==="عطلة"))return [];
+    const shift=schoolShiftForDay(dayIndex),rows=[];
+    for(let period=1;period<=Number(state.settings.periodsPerDay);period++){
+      const lessons=visibleClasses().map(cls=>({cls,item:scheduleItemForDate(shift+"|"+cls.id+"|"+dayIndex+"|"+period+"|slot",date)})).filter(row=>row.item);
+      if(lessons.length)rows.push({period,lessons});
+    }
+    return rows;
+  };
   const monthValue=/^\d{4}-\d{2}$/.test(routeContext.calendarMonth||"")?routeContext.calendarMonth:todayISO().slice(0,7);
   const [year,month]=monthValue.split("-").map(Number);
   const firstDay=new Date(year,month-1,1,12),daysInMonth=new Date(year,month,0,12).getDate(),offset=firstDay.getDay();
@@ -3616,10 +3626,11 @@ function renderCalendar() {
     const day=index-offset+1;
     if(day<1||day>daysInMonth)return '<div class="calendar-day calendar-day-empty" aria-hidden="true"></div>';
     const date=new Date(year,month-1,day,12),iso=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
-    const dayEvents=events.filter(item=>item.date===iso);
+    const dayEvents=events.filter(item=>item.date===iso),lessonCount=scheduleForDate(iso).reduce((total,row)=>total+row.lessons.length,0);
     const isToday=iso===todayISO();
     return `<button type="button" class="calendar-day ${isToday?"is-today":""}" data-calendar-day="${iso}" aria-label="${escapeHTML(formatCalendarDate(iso,"gregory"))} • ${dayEvents.length} أحداث">
       <span class="calendar-day-top"><strong>${day}</strong><small>${escapeHTML(hijriDay(date))} هـ</small></span>
+      ${lessonCount?`<small class="calendar-lesson-count">حصص ${lessonCount}</small>`:""}
       <span class="calendar-day-events">${dayEvents.slice(0,3).map(item=>`<span class="calendar-event-dot ${item.type==="امتحان"?"event-exam":item.type==="عطلة"?"event-holiday":"event-personal"}" data-calendar-event="${item.id}">${escapeHTML(item.title)}</span>`).join("")}${dayEvents.length>3?'<small class="calendar-more">+'+(dayEvents.length-3)+' أخرى</small>':""}</span>
     </button>`;
   }).join("");
