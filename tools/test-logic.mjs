@@ -707,6 +707,12 @@ const result=vm.runInContext(`(()=>{
   state.grades=monthlyOverrideRows;
   const monthlyOverride=summaryForStudent("four-week","الرياضيات","2026-09").monthly;
   if(monthlyOverride!==6)throw new Error("الحفاظ على التقييم الشهري اليدوي المسجل");
+   state.grades=[
+     {studentId:"scale-test",subject:"الرياضيات",assessment:"يومي",date:"2026-09-03",score:9,maxScore:9},
+     {studentId:"scale-test",subject:"الرياضيات",assessment:"يومي",date:"2026-09-04",score:6.3,maxScore:9}
+   ];
+   const normalizedDailySummary=summaryForStudent("scale-test","الرياضيات","2026-09");
+   if(normalizedDailySummary.daily!==8.5)throw new Error("يجب عرض متوسط التفقد اليومي من 9 بعد تحويله إلى مقياس 10");
   const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
   if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
   for(const expected of ["٩","٨","٦"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
