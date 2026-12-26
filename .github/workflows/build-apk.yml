@@ -2,25 +2,6 @@ name: Build Android APK (auth boot verification)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/cloud-sync-backup-foundation-20261205
-      - fix/google-crash-diagnostics-20261219
-      - work/feature-completion-no-apk-20261221
-    paths:
-      - "android/**"
-      - "android/app/build.gradle"
-      - ".github/workflows/build-apk.yml"
-      - "sync-assets.sh"
-      - "tools/verify-android-assets.sh"
-      - "tools/verify-apk-assets.sh"
-      - "package.json"
-      - "package-lock.json"
-      - "app.js"
-      - "cloud-auth-sync.js"
-      - "tools/test-curriculum-workspace.mjs"
-      - "tools/test-logic.mjs"
-
 permissions:
   contents: read
 
