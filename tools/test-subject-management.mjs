@@ -106,11 +106,11 @@ migrationContext.ensureSubjectRegistry();
 assert.equal(JSON.stringify(migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort()),JSON.stringify(["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort()),"يجب إعداد المادتين المعتمدتين تلقائياً للحساب الجديد");
 
 
-assert.match(source,/function openSubjectDeleteConfirmation\\(item\\)/,"يجب عرض نافذة تأكيد مخصصة قبل الحذف النهائي");
-assert.match(source,/const words=\\["قلم","كتاب","دفتر","مسطرة","سبورة","مدرسة","ممحاة","حقيبة"\\]/,"يجب توليد كلمة تأكيد عشوائية");
-assert.match(source,/Math\\.floor\\(100\\+Math\\.random\\(\\)\\*900\\)/,"يجب إلحاق أرقام عشوائية بكلمة التأكيد");
-assert.match(source,/confirmButton\\.disabled=input\\.value\\.trim\\(\\)!==token/,"يجب تعطيل زر الحذف حتى مطابقة الرمز بدقة");
-assert.match(source,/openSubjectDeleteConfirmation\\(item\\)/,"يجب أن يستخدم زر حذف المادة نافذة الرمز العشوائي");
-assert.match(source,/subjectReferenceCount\\(current\\)/,"يجب إعادة فحص الارتباطات قبل الحذف النهائي");
+assert.ok(source.includes("function openSubjectDeleteConfirmation(item)"),"يجب عرض نافذة تأكيد مخصصة قبل الحذف النهائي");
+assert.ok(source.includes('const words=["قلم","كتاب","دفتر","مسطرة","سبورة","مدرسة","ممحاة","حقيبة"]'),"يجب توليد كلمة تأكيد عشوائية");
+assert.ok(source.includes("Math.floor(100+Math.random()*900)"),"يجب إلحاق أرقام عشوائية بكلمة التأكيد");
+assert.ok(source.includes("confirmButton.disabled=input.value.trim()!==token"),"يجب تعطيل زر الحذف حتى مطابقة الرمز بدقة");
+assert.ok(source.includes("openSubjectDeleteConfirmation(item)"),"يجب أن يستخدم زر حذف المادة نافذة الرمز العشوائي");
+assert.ok(source.includes("subjectReferenceCount(current)"),"يجب إعادة فحص الارتباطات قبل الحذف النهائي");
 
 console.log("نجحت اختبارات إدارة المواد: أرشيف المنهج، إسنادات الصفوف، تعارض توزيع الحصص، تعارض الواجبات، الأسماء المكررة، ومنع الحذف المرتبط.");
