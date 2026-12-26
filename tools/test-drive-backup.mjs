@@ -124,6 +124,18 @@ assert.ok(safetyExport > restoreConfirmation, "Drive restore must create a safet
 assert.ok(restoreCommit > safetyExport, "Drive restore must commit only after the safety export succeeds");
 assert.ok(passwordPersistence > restoreCommit, "The saved Drive password must not change before the durable restore commit");
 
+// UI copy must match the server retention policy and avoid claiming background scheduling or connection without verification.
+const drivePanelStart = app.indexOf('<section class="card safety-panel"><h2>النسخ الاحتياطي التلقائي إلى Google Drive</h2>');
+const drivePanelEnd = app.indexOf("</section>", drivePanelStart);
+assert.ok(drivePanelStart >= 0 && drivePanelEnd > drivePanelStart, "Google Drive backup panel must exist");
+const drivePanel = app.slice(drivePanelStart, drivePanelEnd);
+assert.ok(drivePanel.includes("آخر 7 نسخ يومية و4 أسبوعية و12 شهرية"), "Drive UI retention must match the server policy");
+assert.ok(drivePanel.includes("النسخ التأسيسية واليدوية والقديمة"), "Drive UI must explain backups outside periodic retention slots");
+assert.ok(!drivePanel.includes("آخر 10 نسخ"), "Drive UI must not advertise an incorrect fixed backup count");
+assert.ok(!drivePanel.includes("مرة كل 24 ساعة"), "Drive UI must not imply an independent exact 24-hour background schedule");
+assert.ok(!app.includes("النسخ التلقائي إلى Google Drive غير مفعّل"), "Local backup panel must not contradict the Drive integration panel");
+assert.ok(!app.includes("لم يُفعّل بعد"), "Sync settings must not state Drive is globally disabled without checking connection status");
+
 // Exercise the Drive backup cadence and retention policy without contacting Google.
 const schedulerStart = app.indexOf("function getDueDriveBackupType(");
 const schedulerEnd = app.indexOf("\n}", schedulerStart) + 2;
