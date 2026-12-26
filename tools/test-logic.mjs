@@ -570,6 +570,15 @@ for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
+const dailyExpectedLevels=[[0,"ضعيف"],[3.6,"ضعيف"],[4.5,"متوسط"],[5.4,"متوسط"],[6.3,"جيد"],[7.2,"جيد جداً"],[8.1,"ممتاز"],[9,"ممتاز"]];
+for(const [score,expected] of dailyExpectedLevels){
+  const actual=vm.runInContext(`dailyGradeLabel(${score})`,context);
+  if(actual!==expected)throw new Error(`تصنيف التقييم اليومي ${score}/9: المتوقع ${expected}، الفعلي ${actual}`);
+}
+for(const expression of ["-1","10","NaN",'""',"null"]){
+  const actual=vm.runInContext(`dailyGradeLabel(${expression})`,context);
+  if(actual!=="—")throw new Error(`يجب رفض درجة التفقد خارج مجال 0–9: ${expression}`);
+}
 
 const liveCounterCheck=vm.runInContext(`dailyInspectionCounters({a:{status:"حاضر"},b:{status:"متأخر"},c:{status:"غائب"},d:{status:"إجازة"},e:{status:"استئذان"},legacy:{status:"غائب"}},["a","b","c","d","e","new"])`,context);
 if(liveCounterCheck.total!==6||liveCounterCheck.inspected!==5||liveCounterCheck.present!==2||liveCounterCheck.absent!==1||liveCounterCheck.leave!==2||liveCounterCheck.remaining!==1)throw new Error("يجب أن تستبعد العدادات السجلات القديمة التي لا تخص قائمة التلاميذ الحالية");
@@ -578,7 +587,7 @@ if(!attendanceSyncCheck.changed||attendanceSyncCheck.record.status!=="غائب"|
 const invalidGradeLabels=[["NaN","—"],["-1","—"],["11","—"],['""',"—"],["null","—"]];
 for(const [expression,expected] of invalidGradeLabels){const actual=vm.runInContext(`gradeLabel(${expression})`,context);if(actual!==expected)throw new Error(`يجب رفض الدرجة خارج المجال أو غير الرقمية: ${expression}`);}
 if(!applicationJS.includes('class="inspection-stats"')||!applicationJS.includes("لم يُسجلوا بعد"))throw new Error("إحصائيات التفقد يجب أن تفصل المتبقين عن الغائبين");
-if(!applicationJS.includes("data-daily-level")||!applicationJS.includes("data-gradebook-level"))throw new Error("توزيع المستويات القابل للضغط مفقود");
+if(!applicationJS.includes("data-daily-level")||!applicationJS.includes("data-gradebook-level")||!applicationJS.includes("function dailyGradeLabel(score)")||!applicationJS.includes("dailyGradeLabel(Number(value))")||!applicationJS.includes("}/9</small>"))throw new Error("تصنيف مستويات التفقد يجب أن يحول من 9 إلى 10 للعرض مع إبقاء الدرجة الأصلية من 9");
 vm.runInContext(`(()=>{
   for(const subject of [
     {id:"subject_math",name:"الرياضيات",gradeIds:[1]},
