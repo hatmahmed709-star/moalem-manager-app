@@ -1368,3 +1368,41 @@ tr:last-child td { border-bottom: 0; }
 .font-preview strong { color: var(--primary-2); font-size: 1.12rem; }
 .font-preview span { font-size: 1rem; }
 .font-preview small { color: var(--muted); font-size: .82rem; }
+
+
+/* قائمة درجات امتحان نصف السنة وفق النموذج الورقي المعتمد */
+.half-year-roster{direction:rtl;background:#fff;color:#111;font-family:Tahoma,Arial,sans-serif;padding:8px;font-size:12px}
+.half-roster-heading{display:grid;grid-template-columns:1fr 1.4fr 1fr;grid-template-areas:"administration title subject" "school year grade";gap:5px 8px;align-items:center;text-align:center;margin-bottom:12px;font-weight:800}
+.half-roster-administration{grid-area:administration;text-align:right}
+.half-roster-title{grid-area:title;font-size:16px;line-height:1.5}
+.half-roster-subject{grid-area:subject;text-align:left}
+.half-roster-school{grid-area:school;text-align:right;line-height:1.5}
+.half-roster-year{grid-area:year}
+.half-roster-grade{grid-area:grade;text-align:left}
+.half-roster-table-wrap{width:100%;overflow-x:auto}
+.half-roster-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;direction:rtl}
+.half-roster-table th,.half-roster-table td{border:1px solid #222;text-align:center;vertical-align:middle;padding:3px 2px;height:29px;overflow-wrap:anywhere}
+.half-roster-table th{font-weight:800;background:#f1f1f1}
+.half-roster-table th:first-child,.half-roster-index{width:4%}
+.half-roster-table th:nth-child(2),.half-roster-name{width:20%;text-align:right}
+.half-roster-table input{width:100%;min-width:0;border:0;background:transparent;color:#111;text-align:center;padding:1px;font:inherit}
+.half-roster-table input:focus{outline:1px solid #777;background:#fffbe6}
+.half-roster-total,.half-roster-final,.half-roster-words{font-weight:700}
+.half-roster-footer{margin-top:12px;font-weight:700;font-size:11px}
+.half-roster-counts,.half-roster-signatures{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.half-roster-signatures{margin-top:24px}
+.half-roster-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+@media print{
+  @page{size:A4 portrait;margin:8mm}
+  .half-year-roster{padding:0;font-size:9px}
+  .half-roster-heading{margin-bottom:7px;gap:3px 6px}
+  .half-roster-title{font-size:13px}
+  .half-roster-table{font-size:8px}
+  .half-roster-table th,.half-roster-table td{height:24px;padding:2px 1px}
+  .half-roster-table input{appearance:none}
+  .half-roster-footer{font-size:8px;margin-top:8px}
+  .half-roster-counts{margin-bottom:10px}
+  .half-roster-signatures{margin-top:16px}
+  .half-roster-table thead{display:table-header-group}
+  .half-roster-table tr{break-inside:avoid;page-break-inside:avoid}
+}
