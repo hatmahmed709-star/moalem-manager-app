@@ -2903,10 +2903,10 @@ function renderAttendance() {
   el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
   el("attendance-date").onchange=e=>{routeContext.date=e.target.value;renderAttendance();};
   el("start-daily-check")?.addEventListener("click",()=>navigate("dailyCheckin",{classId,date,index:Number(session?.cursor||0)}));
-  el("all-present").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{state.attendance[key]||={};pupils.forEach(student=>state.attendance[key][student.id]={status:"حاضر",note:"",updatedAt:now});return true;},"حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`)){toast("تعذر حفظ حضور الكل؛ لم تتغير السجلات");return;}renderAttendance();};
+  el("all-present").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{state.attendance[key]||={};pupils.forEach(student=>{const record={status:"حاضر",note:"",updatedAt:now};state.attendance[key][student.id]=record;syncAttendanceWithDailyInspection(state,key,student.id,record);});return true;},"حضور الكل",`${classLabel(byId(state.classes,classId))} – ${date}`)){toast("تعذر حفظ حضور الكل؛ لم تتغير السجلات");return;}renderAttendance();};
   document.querySelectorAll(".attendance-status").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
   document.querySelectorAll(".attendance-note").forEach(x=>x.onchange=()=>saveAttendanceRow(key,x.dataset.student));
-  el("save-attendance").onclick=()=>{const rows=[...document.querySelectorAll(".attendance-status")].map(input=>({studentId:input.dataset.student,status:input.value,note:document.querySelector(`.attendance-note[data-student="${input.dataset.student}"]`)?.value||""})),now=new Date().toISOString();if(!commitAuditedMutation(()=>{state.attendance[key]||={};rows.forEach(row=>{state.attendance[key][row.studentId]={status:row.status,note:row.note,updatedAt:now};});appendAbsenceAlertsToState(state,now);return true;},"حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date} • ${rows.length} تلميذاً`)){toast("تعذر حفظ الحضور؛ بقيت السجلات السابقة كما هي");return;}toast("تم حفظ سجل الحضور");renderAttendance();};
+  el("save-attendance").onclick=()=>{const rows=[...document.querySelectorAll(".attendance-status")].map(input=>({studentId:input.dataset.student,status:input.value,note:document.querySelector(`.attendance-note[data-student="${input.dataset.student}"]`)?.value||""})),now=new Date().toISOString();if(!commitAuditedMutation(()=>{state.attendance[key]||={};rows.forEach(row=>{const record={status:row.status,note:row.note,updatedAt:now};state.attendance[key][row.studentId]=record;syncAttendanceWithDailyInspection(state,key,row.studentId,record);});appendAbsenceAlertsToState(state,now);return true;},"حفظ الحضور اليومي",`${classLabel(byId(state.classes,classId))} – ${date} • ${rows.length} تلميذاً`)){toast("تعذر حفظ الحضور؛ بقيت السجلات السابقة كما هي");return;}toast("تم حفظ سجل الحضور");renderAttendance();};
   el("print-attendance").onclick=()=>window.print();
 }
 
@@ -2914,7 +2914,7 @@ function saveAttendanceRow(key, studentId) {
   const status=document.querySelector(`.attendance-status[data-student="${studentId}"]`)?.value||"غير مسجل";
   const note=document.querySelector(`.attendance-note[data-student="${studentId}"]`)?.value||"";
   const now=new Date().toISOString();
-  if(!commitAuditedMutation(()=>{state.attendance[key]||={};state.attendance[key][studentId]={status,note,updatedAt:now};return true;},"تعديل حضور تلميذ",`تحديث حالة حضور • ${key.split("|")[0]}`)){toast("تعذر حفظ تعديل الحضور؛ أُعيدت الحالة السابقة");renderAttendance();return false;}
+  if(!commitAuditedMutation(()=>{state.attendance[key]||={};const record={status,note,updatedAt:now};state.attendance[key][studentId]=record;syncAttendanceWithDailyInspection(state,key,studentId,record);return true;},"تعديل حضور تلميذ",`تحديث حالة حضور • ${key.split("|")[0]}`)){toast("تعذر حفظ تعديل الحضور؛ أُعيدت الحالة السابقة");renderAttendance();return false;}
   return true;
 }
 
@@ -2940,16 +2940,31 @@ function generateAbsenceAlerts(showToast) {
 
 function dailySessionKey(date,classId){return `${date}|${classId}`;}
 
-function dailyInspectionCounters(records,pupilCount){
-  const values=Object.values(records||{});
+function syncAttendanceWithDailyInspection(targetState,key,studentId,attendanceRecord){
+  const session=targetState.dailySessions?.[key];
+  const dailyRecord=session?.records?.[studentId];
+  if(!dailyRecord||!attendanceRecord||typeof attendanceRecord.status!=="string")return false;
+  const attendanceScore=["حاضر","متأخر"].includes(attendanceRecord.status)?1:0;
+  dailyRecord.status=attendanceRecord.status;
+  dailyRecord.attendanceScore=attendanceScore;
+  dailyRecord.attendanceUpdatedAt=attendanceRecord.updatedAt||new Date().toISOString();
+  const grade=(targetState.grades||[]).find(item=>item.studentId===studentId&&item.classId===session.classId&&item.date===session.date&&item.assessment==="يومي"&&item.source==="التفقد اليومي");
+  if(grade)grade.attendanceScore=attendanceScore;
+  session.updatedAt=attendanceRecord.updatedAt||session.updatedAt||new Date().toISOString();
+  return true;
+}
+
+function dailyInspectionCounters(records,currentPupilIds){
+  const pupilIds=Array.isArray(currentPupilIds)?currentPupilIds:[];
+  const values=pupilIds.map(id=>records?.[id]).filter(record=>record&&typeof record.status==="string"&&record.status!=="غير مسجل");
   const counts=values.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{});
   return {
-    total:pupilCount,
+    total:pupilIds.length,
     inspected:values.length,
     present:(counts["حاضر"]||0)+(counts["متأخر"]||0),
     absent:(counts["غائب"]||0)+(counts["غائب بعذر"]||0)+(counts["مريض"]||0),
     leave:(counts["إجازة"]||0)+(counts["استئذان"]||0),
-    remaining:Math.max(0,pupilCount-values.length)
+    remaining:Math.max(0,pupilIds.length-values.length)
   };
 }
 
@@ -3008,7 +3023,7 @@ function renderDailyCheckin() {
     el("start-daily-inspection").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{const current=state.dailySessions?.[key];if(!current)return false;current.notebookRequired=!!draft.notebookRequired;current.activityRequired=!!draft.activityRequired;current.behaviorEnabled=!!draft.behaviorEnabled;current.setupCompleted=true;current.updatedAt=now;return true;},"إعداد التفقد اليومي",classLabel(cls)+" • "+date)){toast("تعذر حفظ إعداد التفقد؛ لم يبدأ التسجيل");return;}navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
     return;
   }
-  const liveCounters=dailyInspectionCounters(session.records,pupils.length);
+  const liveCounters=dailyInspectionCounters(session.records,pupils.map(student=>student.id));
   const livePresent=liveCounters.present;
   const liveAbsent=liveCounters.absent;
   const liveLeave=liveCounters.leave;
@@ -3082,6 +3097,7 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
     if(isAvailable&&currentSession.behaviorEnabled&&behavior&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:0,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
     currentSession.records||={};
     currentSession.records[student.id]={status,score:assessed?result.totalDaily:null,dailyTotal:assessed?result.totalDaily:null,dailyBaseScore:assessed?result.dailyScore:null,availableDailyScore:result.availableDailyScore,notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,notebookCompleted:!!(isAvailable&&notebookCompleted),activityCompleted:!!(isAvailable&&activityCompleted),notebookScore:result.notebookScore,activityScore:result.activityScore,homeworkScore:result.homeworkScore,attendanceScore:result.attendanceScore,skill:isAvailable?skill:"غير مُقيّم",behavior:isAvailable&&currentSession.behaviorEnabled?behavior:"غير مُقيّم",note,updatedAt:now};
+    syncAttendanceWithDailyInspection(state,key,student.id,state.attendance[key][student.id]);
     currentSession.cursor=index+1;currentSession.completed=false;currentSession.updatedAt=now;
     if(status==="غائب"||status==="غائب بعذر"){state.notifications||=[];const marker="daily-absence:"+student.id+":"+date;if(!state.notifications.some(item=>item.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:"تم تسجيل غياب "+student.fullName+". يمكن إبلاغ ولي الأمر من ملخص الجولة.",kind:"warning",read:false});state.notifications=state.notifications.slice(0,300);}}
     return true;
@@ -3093,7 +3109,7 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
 }
 function renderDailySummary(session,pupils,cls) {
   const key=dailySessionKey(session.date,session.classId),date=session.date;
-  const records=session.records||{},values=Object.values(records),counts=values.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{}),missing=pupils.filter(student=>!records[student.id]);
+  const allRecords=session.records||{},records=Object.fromEntries(pupils.filter(student=>allRecords[student.id]).map(student=>[student.id,allRecords[student.id]])),values=Object.values(records),counts=values.reduce((acc,record)=>(acc[record.status]=(acc[record.status]||0)+1,acc),{}),missing=pupils.filter(student=>!records[student.id]);
   const scored=values.map(record=>record.dailyTotal??record.score).filter(Number.isFinite),averageScore=average(scored);
   const attendanceTotal=values.reduce((sum,record)=>sum+(Number(record.attendanceScore)||0),0);
   const completedHomework=values.reduce((sum,record)=>sum+(Number(record.homeworkScore)||0),0);
