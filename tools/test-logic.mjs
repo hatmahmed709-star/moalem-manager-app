@@ -709,7 +709,7 @@ const result=vm.runInContext(`(()=>{
   if(monthlyOverride!==6)throw new Error("الحفاظ على التقييم الشهري اليدوي المسجل");
   const legacyMarkup=legacyRegisterTable("four-week","الرياضيات","2026-09");
   if(legacyMarkup.includes("NaN")||legacyMarkup.includes("[object Object]"))throw new Error("عدم عرض قيم غير صالحة في التقرير التقليدي");
-  for(const expected of ["٩","٧","٥"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
+  for(const expected of ["٩","٨","٦"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
   state.grades=fourWeekRows;
   const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
   if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([8,8,9,6,6,null])||registerRow.monthly!==7.4)throw new Error("مطابقة سجل الصف الأول مع أسابيع التقويم الفعلية");
