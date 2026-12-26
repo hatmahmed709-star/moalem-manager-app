@@ -3060,7 +3060,7 @@ function renderDailyCheckin() {
       <section class="inspection-details is-open"><h3>✍️ متابعة الواجبات <span>${(session.notebookRequired?1:0)+(session.activityRequired?1:0)} مطلوب</span></h3><div class="inspection-section">${homeworkControls}</div></section>
       ${session.behaviorEnabled?`<section class="inspection-details is-open"><h3>🌟 تقييم السلوك</h3><div class="inspection-section"><div class="quick-picker">${["طبيعي","إيجابي","يحتاج متابعة"].map(v=>`<button type="button" class="quick-button ${behaviorChoice===v?"selected":""}" data-behavior-choice="${v}">${v}</button>`).join("")}</div><small>السلوك سجل مستقل ولا يضيف أو يخصم من درجات التقييم.</small></div></section>`:""}
       <section class="inspection-details is-open"><h3>📝 ملاحظة اليوم</h3><div class="field"><label>ملاحظة اختيارية</label><textarea id="daily-note" placeholder="ملاحظة مختصرة عن التلميذ">${escapeHTML(existing.note??attendance.note??"")}</textarea></div></section>
-      <div class="other-status"><select id="daily-other-status">${["غائب بعذر","إجازة","استئذان","متأخر","مريض"].map(v=>`<option ${attendance.status===v?"selected":""}>${v}</option>`).join("")}</select><button id="save-other-status" class="btn secondary">حفظ الحالة والانتقال</button></div>
+      <div class="other-status"><select id="daily-other-status"><option value="" disabled ${!["غائب بعذر","إجازة","استئذان","متأخر","مريض"].includes(attendance.status)?"selected":""}>اختر حالة أخرى</option>${["غائب بعذر","إجازة","استئذان","متأخر","مريض"].map(v=>`<option value="${v}" ${attendance.status===v?"selected":""}>${v}</option>`).join("")}</select><button id="save-other-status" class="btn secondary">حفظ الحالة والانتقال</button></div>
       <div class="inspection-nav"><button id="daily-previous" class="btn secondary" ${index===0?"disabled":""}>السابق</button><button id="daily-summary" class="btn secondary">ملخص الجولة</button></div>
     </section>
     ${liveStatsMarkup}`;
@@ -3073,7 +3073,7 @@ function renderDailyCheckin() {
   document.querySelectorAll("[data-behavior-choice]").forEach(button=>button.onclick=()=>{selectedBehavior=button.dataset.behaviorChoice;document.querySelectorAll("[data-behavior-choice]").forEach(item=>item.classList.toggle("selected",item===button));});
   updatePreview();
   const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,notebookCompleted:selectedNotebook,activityCompleted:selectedActivity,behavior:selectedBehavior,note:el("daily-note")?.value||""});
-  el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>save(el("daily-other-status").value);
+  el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>{const status=el("daily-other-status").value;if(!status){toast("اختر حالة أخرى قبل الحفظ");return;}save(status);};
   el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
 }
 
