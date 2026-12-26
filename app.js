@@ -2866,7 +2866,7 @@ function renderAttendance() {
     <div class="toolbar no-print"><div class="field"><label>الصف</label><select id="attendance-class"><option value="">اختر الصف</option>${visibleClasses().map(c=>`<option value="${c.id}" ${c.id===classId?"selected":""}>${classLabel(c)}</option>`).join("")}</select></div><div class="field"><label>اليوم والتاريخ</label><input id="attendance-date" type="date" value="${date}"></div></div>
     <div class="chip-row"><span class="chip">حاضر: ${counts["حاضر"]||0}</span><span class="chip">غائب: ${(counts["غائب"]||0)+(counts["غائب بعذر"]||0)}</span><span class="chip">متأخر: ${counts["متأخر"]||0}</span><span class="chip">إجازة: ${counts["إجازة"]||0}</span></div>
     ${classId&&pupils.length?`<section class="card daily-launch no-print" style="margin:14px 0"><div><span class="pill success">الحضور + التقييم + الواجب + السلوك</span><h2>${session&&!session.completed?"متابعة تفقّد التلاميذ":"ابدأ تفقّد التلاميذ"}</h2><p>تسجيل جميع المعلومات اليومية لكل تلميذ مرة واحدة.</p></div><button id="start-daily-check" class="btn primary block">${session&&!session.completed?`متابعة من ${Number(session.cursor||0)+1} من ${pupils.length}`:"ابدأ تفقّد التلاميذ"}</button></section>`:""}
-    <div class="toolbar no-print" style="margin-top:14px"><button id="all-present" class="btn success">✓ حضور الكل</button><button id="save-attendance" class="btn primary">حفظ سجل اليوم</button><button id="print-attendance" class="btn secondary">🖨️ طباعة</button></div>
+    <div class="toolbar no-print" style="margin-top:14px"><button id="all-present" class="btn success">✓ حضور الكل</button><button id="save-attendance" class="btn primary">حفظ سجل اليوم</button><button id="print-attendance" class="btn secondary">🖨️ طباعة</button>${assessment==="نصف السنة"&&/قراءة|اللغة العربية/.test(subject)?'<button id="open-half-year-roster" class="btn secondary">📋 قائمة درجات الامتحان</button>':""}</div>
     <div class="print-header"><h2>${state.settings.schoolName}</h2><p>سجل الحضور • ${fmtDate(date)} • ${classLabel(byId(state.classes,classId))}</p></div>
     ${!classId?emptyState("✅","اختر الصف","اختر الصف لبدء تسجيل الحضور."):!pupils.length?emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى هذا الصف أولاً."):`<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم التلميذ</th><th>الحالة</th><th>الوقت/السبب</th></tr></thead><tbody>${pupils.map((s,i)=>{const rec=state.attendance[key][s.id]||{status:"غير مسجل",note:""};return`<tr><td>${i+1}</td><td>${escapeHTML(s.fullName)}</td><td><select class="table-select attendance-status" data-student="${s.id}">${ATTENDANCE_STATUSES.map(v=>`<option ${v===rec.status?"selected":""}>${v}</option>`).join("")}</select></td><td><input class="table-input attendance-note" data-student="${s.id}" value="${escapeHTML(rec.note||"")}" placeholder="اختياري"></td></tr>`}).join("")}</tbody></table></div>`}`;
   el("attendance-class").onchange=e=>{routeContext.classId=e.target.value;renderAttendance();};
@@ -3218,6 +3218,61 @@ function numberToArabicWords(score) {
 function gradeKey(studentId,subject,assessment,date){return `${studentId}|${subject}|${assessment}|${date}`;}
 function gradeRecord(studentId,subject,assessment,date){return state.grades.find(g=>g.key===gradeKey(studentId,subject,assessment,date));}
 
+function halfYearArabicRosterValue(value){const n=Number(value);return Number.isFinite(n)?String(n).replace(/\.0$/,""):"";}
+function halfYearArabicRosterMarkup({classId,subject,date,pupils}){
+  const cls=byId(state.classes,classId),records=pupils.map(student=>gradeRecord(student.id,subject,"نصف السنة",date)||{});
+  const parts=[["listening","الاستماع"],["conversation","المحادثة"],["reading","القراءة والتلفظ"],["writing","الكتابة والخط"],["memorization","المحفوظات"],["dictation","إملاء منقول"]];
+  const rows=pupils.map((student,index)=>{
+    const record=records[index],values=parts.map(([key])=>record[key]??"");
+    const total=values.every(v=>v!==""&&v!==null)?values.reduce((sum,v)=>sum+Number(v),0):"";
+    const final=total===""?"":Math.round(total/3*100)/100;
+    return '<tr data-half-roster-row="'+escapeHTML(student.id)+'"><td class="half-roster-index">'+(index+1)+'</td><td class="half-roster-name">'+escapeHTML(student.fullName)+'</td>'+parts.map(([key,label],i)=>'<td><input class="half-roster-part" data-part="'+key+'" aria-label="'+label+' - '+escapeHTML(student.fullName)+'" type="number" min="0" max="5" step="0.5" value="'+values[i]+'"></td>').join("")+'<td class="half-roster-total">'+(total===""?"—":total)+'</td><td class="half-roster-final">'+(final===""?"—":final)+'</td><td class="half-roster-words">'+(final===""?"—":numberToArabicWords(final))+'</td></tr>';
+  }).join("");
+  return '<article class="half-year-roster" dir="rtl"><header class="half-roster-heading"><div class="half-roster-administration">إدارة: __________________</div><div class="half-roster-title">قائمة درجات ('+escapeHTML(subject)+')<br>لامتحان نصف السنة</div><div class="half-roster-subject">المادة: '+escapeHTML(subject)+'</div><div class="half-roster-school">'+escapeHTML(state.settings.schoolName||"مدرسة القادسية الابتدائية")+'<br>للبنين</div><div class="half-roster-year">للعام الدراسي '+escapeHTML(state.settings.academicYear||"٢٠٢٦–٢٠٢٧")+'</div><div class="half-roster-grade">الصف: '+escapeHTML(classLabel(cls))+'</div></header><div class="half-roster-table-wrap"><table class="half-roster-table"><thead><tr><th rowspan="2">ت</th><th rowspan="2">اسم التلميذ</th>'+parts.map(([key,label])=>'<th rowspan="2">'+label+'<br>٥ درجات</th>').join("")+'<th rowspan="2">المجموع<br>٣٠ درجة</th><th colspan="2">الدرجة النهائية بعد ÷ ٣</th></tr><tr><th>رقماً</th><th>كتابة</th></tr></thead><tbody>'+rows+'</tbody></table></div><footer class="half-roster-footer"><div class="half-roster-counts"><span>المشاركون: <b id="half-roster-participants">'+pupils.length+'</b></span><span>الناجحون: <b id="half-roster-passed">—</b></span><span>الراسبون: <b id="half-roster-failed">—</b></span><span>نسبة النجاح: <b id="half-roster-rate">—</b>٪</span></div><div class="half-roster-signatures"><span>اسم وتوقيع المدقق: __________________</span><span>اسم وتوقيع معلم المادة: '+escapeHTML(state.settings.teacherName||"__________________")+'</span></div></footer></article>';
+}
+function openHalfYearArabicRoster({classId,subject,date,pupils}){
+  if(!classId||!pupils.length){toast("اختر صفاً يحتوي على تلاميذ أولاً");return;}
+  const body='<div class="half-roster-toolbar no-print"><button type="button" class="btn primary" id="save-half-roster">حفظ الدرجات</button><button type="button" class="btn secondary" id="print-half-roster">🖨️ معاينة وطباعة</button></div><p class="hint no-print">أدخل درجة كل فقرة من ٥. يحسب التطبيق المجموع من ٣٠ ثم يقسمه على ٣ لإظهار الدرجة النهائية من ١٠.</p>'+halfYearArabicRosterMarkup({classId,subject,date,pupils});
+  openModal("قائمة درجات امتحان نصف السنة",body,root=>{
+    const updateRow=row=>{
+      const inputs=[...row.querySelectorAll(".half-roster-part")],values=inputs.map(input=>input.value===""?null:Number(input.value));
+      const invalid=values.some(value=>value!==null&&(!Number.isFinite(value)||value<0||value>5));
+      const totalCell=row.querySelector(".half-roster-total"),finalCell=row.querySelector(".half-roster-final"),wordsCell=row.querySelector(".half-roster-words");
+      if(invalid){totalCell.textContent="غير صالح";finalCell.textContent="—";wordsCell.textContent="—";return null;}
+      if(values.some(value=>value===null)){totalCell.textContent="—";finalCell.textContent="—";wordsCell.textContent="—";return null;}
+      const total=Math.round(values.reduce((sum,value)=>sum+value,0)*100)/100,score=Math.round(total/3*100)/100;
+      totalCell.textContent=halfYearArabicRosterValue(total);finalCell.textContent=halfYearArabicRosterValue(score);wordsCell.textContent=numberToArabicWords(score);
+      return {total,score,values};
+    };
+    const recalculate=()=>{
+      const calculated=[...root.querySelectorAll("[data-half-roster-row]")].map(row=>({row,result:updateRow(row)}));
+      const complete=calculated.filter(item=>item.result),passed=complete.filter(item=>item.result.score>=5).length,failed=complete.length-passed;
+      root.querySelector("#half-roster-passed").textContent=passed;root.querySelector("#half-roster-failed").textContent=failed;
+      root.querySelector("#half-roster-rate").textContent=complete.length?Math.round(passed/complete.length*100):"—";
+      return calculated;
+    };
+    root.querySelectorAll(".half-roster-part").forEach(input=>input.oninput=()=>recalculate());recalculate();
+    root.querySelector("#save-half-roster").onclick=()=>{
+      const calculated=recalculate();
+      const incomplete=calculated.find(item=>item.result===null&&[...item.row.querySelectorAll(".half-roster-part")].some(input=>input.value!==""));
+      if(incomplete){toast("أكمل درجات الفقرات الست للتلميذ أو اتركها كلها فارغة");return;}
+      const entries=calculated.filter(item=>item.result).map(({row,result})=>({studentId:row.dataset.halfRosterRow,total:result.total,score:result.score,values:result.values}));
+      if(!entries.length){toast("أدخل درجات تلميذ واحد على الأقل");return;}
+      const now=new Date().toISOString();
+      const saved=commitAuditedMutation(()=>{
+        entries.forEach(entry=>{
+          const key=gradeKey(entry.studentId,subject,"نصف السنة",date),index=state.grades.findIndex(record=>record.key===key);
+          const record={key,studentId:entry.studentId,classId,subject,subjectId:subjectIdForName(subject),assessment:"نصف السنة",date,score:entry.score,rawScore:entry.total,rawMaxScore:30,maxScore:10,listening:entry.values[0],conversation:entry.values[1],reading:entry.values[2],writing:entry.values[3],memorization:entry.values[4],dictation:entry.values[5],updatedAt:now,source:"قائمة امتحان نصف السنة"};
+          if(index>=0)state.grades[index]=record;else state.grades.push(record);
+        });
+        return true;
+      },"حفظ قائمة امتحان نصف السنة",subject+" – "+classLabel(byId(state.classes,classId))+" – "+entries.length+" تلميذ");
+      if(!saved){toast("تعذر حفظ الدرجات؛ بقيت السجلات السابقة كما هي");return;}
+      toast("تم حفظ درجات "+entries.length+" تلميذاً وربطها بسجل نصف السنة");
+    };
+    root.querySelector("#print-half-roster").onclick=printModal;
+  });
+}
 function renderGrades() {
   const classId=routeContext.classId||visibleClasses()[0]?.id||"";
   const subject=routeContext.subject||defaultSubjectForClass(classId);
@@ -3247,6 +3302,7 @@ function renderGrades() {
     if(!saved){toast("تعذر حفظ الدرجات؛ أُعيدت السجلات السابقة");return;}toast("تم حفظ الدرجات");renderGrades();
   };
   el("print-grades").onclick=()=>window.print();
+  el("open-half-year-roster")?.addEventListener("click",()=>openHalfYearArabicRoster({classId,subject,date,pupils}));
 }
 
 function average(values) {
