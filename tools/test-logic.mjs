@@ -213,6 +213,19 @@ if(applicationJS.includes("routeContext.classId||state.classes[0]?.id")||applica
 if(!applicationJS.includes('visibleClasses().map(c=>`<option value="${c.id}">${classLabel(c)}</option>`)'))throw new Error("قائمة التبليغات يجب أن تستبعد الصفوف المخفية");
 
 
+if(!applicationJS.includes("function openHalfYearArabicRoster")||!applicationJS.includes('id="open-half-year-roster"')||!applicationJS.includes('rawMaxScore:30')||!applicationJS.includes("Math.round(total/3*100)/100"))throw new Error("نموذج امتحان نصف السنة يجب أن يحفظ ست فقرات من ٥ ويحسب النهائي بقسمة المجموع على ٣");
+const halfYearRosterCheck=vm.runInContext(`(()=>{
+  const previousState=state;
+  state={...structuredClone(DEFAULT_STATE),classes:[{id:"exam-class",grade:"الأول"}],students:[{id:"exam-pupil",classId:"exam-class",fullName:"تلميذ تجريبي"}],grades:[{key:gradeKey("exam-pupil","اللغة العربية (القراءة الجديدة)","نصف السنة","2027-01-15"),studentId:"exam-pupil",subject:"اللغة العربية (القراءة الجديدة)",assessment:"نصف السنة",date:"2027-01-15",listening:5,conversation:5,reading:5,writing:5,memorization:5,dictation:5}],settings:{...DEFAULT_STATE.settings,schoolName:"مدرسة القادسية الابتدائية",academicYear:"٢٠٢٦–٢٠٢٧",teacherName:"الأستاذ أكرم"}};
+  const markup=halfYearArabicRosterMarkup({classId:"exam-class",subject:"اللغة العربية (القراءة الجديدة)",date:"2027-01-15",pupils:state.students});
+  state=previousState;
+  if(!markup.includes('30</td><td class="half-roster-final">10</td>'))throw new Error("حساب الدرجة النهائية: مجموع ٣٠ يجب أن ينتج ١٠");
+  if(!markup.includes("الاستماع")||!markup.includes("المحادثة")||!markup.includes("القراءة والتلفظ")||!markup.includes("الكتابة والخط")||!markup.includes("المحفوظات")||!markup.includes("إملاء منقول"))throw new Error("أعمدة نموذج القراءة الستة غير مكتملة");
+  if(!markup.includes("مدرسة القادسية الابتدائية")||!markup.includes("٢٠٢٦–٢٠٢٧"))throw new Error("ترويسة نموذج الامتحان لا تسحب بيانات المدرسة والسنة");
+  return {maxScore:30,finalScore:10,components:6,schoolHeader:true};
+})()`,context);
+if(halfYearRosterCheck.maxScore!==30||halfYearRosterCheck.finalScore!==10||halfYearRosterCheck.components!==6||!halfYearRosterCheck.schoolHeader)throw new Error("فشل اختبار نموذج امتحان نصف السنة");
+
 const teacherSubjectProfileCheck=vm.runInContext(`(()=>{
   const previousState=state;
   state={...structuredClone(DEFAULT_STATE),subjects:[],subjectsInitialized:true,userManagedSubjectsVersion:0};
