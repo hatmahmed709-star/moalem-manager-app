@@ -966,3 +966,17 @@ for (const token of ['id="export-png"', 'id="export-jpeg"', "exportUnifiedReport
 for (const token of ["const nativePreview=!!window.Android?.printPage", "unified-native-print-preview", "window.Android.printPage()", "body>*:not(#unified-native-print-preview)", "bindPreviewActions(overlay)"]) {
   if (!applicationJS.includes(token)) throw new Error("مسار معاينة/طباعة Android لا يستخدم WebView الأصلي: " + token);
 }
+
+
+// Daily inspection UI contract: assessment controls stay expanded, counters follow the card,
+// and the next pupil is shown in a compact hint with an optional future photo slot.
+const dailyUiStart=applicationJS.indexOf("function renderDailyCheckin()");
+const dailyUiEnd=applicationJS.indexOf("\nfunction saveDailyInspection(",dailyUiStart);
+if(dailyUiStart<0||dailyUiEnd<0)throw new Error("تعذر تحديد شاشة التفقد اليومي للاختبار");
+const dailyUi=applicationJS.slice(dailyUiStart,dailyUiEnd);
+for(const token of ['class="inspection-details is-open"','class="next-student-hint"','student.photoDataUrl||student.photoUrl','${liveStatsMarkup}','skill:selectedSkill'])if(!dailyUi.includes(token))throw new Error("واجهة التفقد اليومي لا تحقق المتطلب: "+token);
+if(dailyUi.includes("<details class=\"inspection-details\"")||dailyUi.includes("<summary>⭐ التقييم اليومي"))throw new Error("أقسام التقييم ما زالت قابلة للطي");
+const dailyStatsAt=dailyUi.indexOf("${liveStatsMarkup}");
+const dailyCardEnd=dailyUi.indexOf("</section>;",dailyUi.indexOf('<section class="daily-inspection card">'));
+if(dailyStatsAt<dailyCardEnd)throw new Error("إحصائيات التفقد يجب أن تظهر أسفل بطاقة التقييم");
+if(!stylesheetCSS.includes(".daily-inspection .next-student-hint")||!stylesheetCSS.includes(".daily-inspection .student-focus .student-avatar img"))throw new Error("تنسيق اسم التلميذ التالي أو مساحة الصورة المستقبلية غير موجود");
