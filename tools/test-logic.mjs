@@ -767,7 +767,7 @@ const dailySaveIntegration=vm.runInContext(`(()=>{
   const one={date:"2026-12-15",classId:"c1",notebookRequired:true,activityRequired:false,behaviorEnabled:false,records:{}};state.dailySessions["2026-12-15|c1"]=one;
   saveDailyInspection({session:one,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"حاضر",score:7,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});
   const oneRecord=state.dailySessions["2026-12-15|c1"].records[student.id];
-  if(oneRecord.availableDailyScore!==7||oneRecord.dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز");
+  if(oneRecord.availableDailyScore!==7||oneRecord.dailyTotal!==7)throw new Error("حفظ حالة واجب واحد غير منجز: "+JSON.stringify({oneRecord,keys:Object.keys(state.dailySessions)}));
   const failSession={date:"2026-12-15",classId:"c1",notebookRequired:false,activityRequired:false,behaviorEnabled:true,records:{}};state.dailySessions["2026-12-15|c1"]=failSession;const beforeFailedDaily=state;persist=()=>false;const failedDailySave=saveDailyInspection({session:failSession,pupils,index:0,student,cls,subject:"اللغة العربية (القراءة الجديدة)",status:"غائب",score:null,skill:"عام",notebookCompleted:false,activityCompleted:false,behavior:"طبيعي",note:""});const failedWriteRolledBack=failedDailySave===false&&state===beforeFailedDaily&&!state.attendance["2026-12-15|c1"];
   return {bothHomeworkTotal:record.dailyTotal,attendance:record.attendanceScore,behaviorPoints:behavior.points,oneHomeworkTotal:oneRecord.dailyTotal,failedWriteRolledBack};
 })()`,context);
