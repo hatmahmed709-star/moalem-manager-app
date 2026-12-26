@@ -543,7 +543,7 @@ if(zeroScore.totalDaily!==4||zeroScore.totalWithAttendance!==5)throw new Error("
 if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
 if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-homework-complete="activity"'))throw new Error("فصل الواجب المطلوب عن المنجز");
 if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
-if(!applicationJS.includes('class="inspection-details is-open"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"'))throw new Error("يجب إبقاء التقييمات مفتوحة مع أزرار الحضور والغياب");
+if(!applicationJS.includes('class="inspection-details is-open"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"')||!applicationJS.includes("اختر حالة أخرى قبل الحفظ")||!applicationJS.includes("اختر حالة أخرى</option>"))throw new Error("يجب إبقاء التقييمات مفتوحة ومنع حفظ حالة افتراضية غير مقصودة");
 
 const inspectionScoreCases=[
   {input:{dailyScore:9},available:9,daily:9,homework:0,total:9},
