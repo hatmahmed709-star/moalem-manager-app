@@ -2974,6 +2974,7 @@ function calculateDailyInspectionScore({
   activityRequired = false,
   notebookCompleted = false,
   activityCompleted = false,
+  activityCompletion = "",
   attendanceStatus = "غير مسجل"
 } = {}) {
   const availableDailyScore = 9
@@ -2984,7 +2985,12 @@ function calculateDailyInspectionScore({
     ? Math.min(availableDailyScore, Math.max(0, rawScore))
     : 0;
   const notebookScore = notebookRequired && notebookCompleted ? 2 : 0;
-  const activityScore = activityRequired && activityCompleted ? 2 : 0;
+  const normalizedActivityCompletion = ["full","half","none"].includes(activityCompletion)
+    ? activityCompletion
+    : (activityCompleted ? "full" : "none");
+  const activityScore = !activityRequired ? 0
+    : normalizedActivityCompletion === "full" ? 2
+    : normalizedActivityCompletion === "half" ? 1 : 0;
   const totalDaily = normalizedDailyScore + notebookScore + activityScore;
   const attendanceScore = attendanceStatus === "حاضر" || attendanceStatus === "متأخر" ? 1 : 0;
 
@@ -3043,10 +3049,12 @@ function renderDailyCheckin() {
   const skill=grade?.skill||existing.skill||"عام";
   const notebookCompleted=existing.notebookCompleted??homework.notebook??false;
   const activityCompleted=existing.activityCompleted??homework.workbook??false;
+  const activityCompletion=existing.activityCompletion||homework.activityCompletion||(activityCompleted?"full":"none");
   const behaviorChoice=existing.behavior||behavior?.kind||"طبيعي";
   const progress=Math.round((index/pupils.length)*100);
   const scoreButtons=Array.from({length:availableDailyScore+1},(_,n)=>`<button type="button" class="score-button ${Number(score)===n&&score!==""?"selected":""}" data-daily-score="${n}">${n}</button>`).join("");
-  const homeworkControls=`<div class="quick-picker">${session.notebookRequired?`<button type="button" class="quick-button ${notebookCompleted?"selected":""}" data-homework-complete="notebook">${notebookCompleted?"✓ أنجز واجب الدفتر":"لم ينجز واجب الدفتر"}</button>`:""}${session.activityRequired?`<button type="button" class="quick-button ${activityCompleted?"selected":""}" data-homework-complete="activity">${activityCompleted?"✓ أنجز واجب النشاط":"لم ينجز واجب النشاط"}</button>`:""}${!session.notebookRequired&&!session.activityRequired?"<span>لا توجد واجبات مطلوبة اليوم.</span>":""}</div>`;
+  const activityLabels={full:"كامل",half:"نصف",none:"لم يكتب"};
+  const homeworkControls=`<div class="quick-picker">${session.notebookRequired?`<button type="button" class="quick-button ${notebookCompleted?"selected":""}" data-homework-complete="notebook">${notebookCompleted?"✓ أنجز واجب الدفتر":"لم ينجز واجب الدفتر"}</button>`:""}${session.activityRequired?`<div class="activity-completion-control"><span>واجب النشاط</span><div class="quick-picker">${Object.entries(activityLabels).map(([value,label])=>`<button type="button" class="quick-button ${activityCompletion===value?"selected":""}" data-activity-completion="${value}">${label}</button>`).join("")}</div></div>`:""}${!session.notebookRequired&&!session.activityRequired?"<span>لا توجد واجبات مطلوبة اليوم.</span>":""}</div>`;
   el("main-content").innerHTML=`${renderHeader("التفقد اليومي",`${classLabel(cls)} • ${fmtDate(date)}`)}
     <section class="daily-inspection card">
       <div class="inspection-top"><span>التلميذ ${index+1} من ${pupils.length}</span><strong>${progress}%</strong></div><div class="progress"><span style="width:${progress}%"></span></div>
@@ -3064,20 +3072,21 @@ function renderDailyCheckin() {
       <div class="inspection-nav"><button id="daily-previous" class="btn secondary" ${index===0?"disabled":""}>السابق</button><button id="daily-summary" class="btn secondary">ملخص الجولة</button></div>
     </section>
     ${liveStatsMarkup}`;
-  let selectedScore=score===""?null:Number(score),selectedSkill=skill,selectedNotebook=!!notebookCompleted,selectedActivity=!!activityCompleted,selectedBehavior=behaviorChoice;
-  const updatePreview=()=>{const result=calculateDailyInspectionScore({dailyScore:selectedScore??0,notebookRequired:session.notebookRequired,activityRequired:session.activityRequired,notebookCompleted:selectedNotebook,activityCompleted:selectedActivity,attendanceStatus:attendance.status||"غير مسجل"});el("daily-score-preview").textContent=selectedScore===null?"لم يُسجل تقييم يومي":`التقييم اليومي: ${result.totalDaily} / 9 • الحضور: ${result.attendanceScore} / 1`;};
+  let selectedScore=score===""?null:Number(score),selectedSkill=skill,selectedNotebook=!!notebookCompleted,selectedActivityCompletion=activityCompletion,selectedBehavior=behaviorChoice;
+  const updatePreview=()=>{const result=calculateDailyInspectionScore({dailyScore:selectedScore??0,notebookRequired:session.notebookRequired,activityRequired:session.activityRequired,notebookCompleted:selectedNotebook,activityCompletion:selectedActivityCompletion,attendanceStatus:attendance.status||"غير مسجل"});el("daily-score-preview").textContent=selectedScore===null?"لم يُسجل تقييم يومي":`التقييم اليومي: ${result.totalDaily} / 9 • الحضور: ${result.attendanceScore} / 1`;};
   document.querySelectorAll("[data-daily-score]").forEach(button=>button.onclick=()=>{selectedScore=Number(button.dataset.dailyScore);document.querySelectorAll("[data-daily-score]").forEach(item=>item.classList.toggle("selected",item===button));el("not-assessed").classList.remove("active");updatePreview();});
   el("not-assessed").onclick=()=>{selectedScore=null;document.querySelectorAll("[data-daily-score]").forEach(item=>item.classList.remove("selected"));el("not-assessed").classList.add("active");updatePreview();};
-  document.querySelectorAll("[data-homework-complete]").forEach(button=>button.onclick=()=>{if(button.dataset.homeworkComplete==="notebook")selectedNotebook=!selectedNotebook;else selectedActivity=!selectedActivity;const completed=button.dataset.homeworkComplete==="notebook"?selectedNotebook:selectedActivity;button.classList.toggle("selected",completed);button.textContent=button.dataset.homeworkComplete==="notebook"?(completed?"✓ أنجز واجب الدفتر":"لم ينجز واجب الدفتر"):(completed?"✓ أنجز واجب النشاط":"لم ينجز واجب النشاط");updatePreview();});
+  document.querySelectorAll("[data-homework-complete]").forEach(button=>button.onclick=()=>{selectedNotebook=!selectedNotebook;button.classList.toggle("selected",selectedNotebook);button.textContent=selectedNotebook?"✓ أنجز واجب الدفتر":"لم ينجز واجب الدفتر";updatePreview();});
+  document.querySelectorAll("[data-activity-completion]").forEach(button=>button.onclick=()=>{selectedActivityCompletion=button.dataset.activityCompletion;document.querySelectorAll("[data-activity-completion]").forEach(item=>item.classList.toggle("selected",item===button));updatePreview();});
   document.querySelectorAll("[data-skill-choice]").forEach(button=>button.onclick=()=>{selectedSkill=button.dataset.skillChoice;document.querySelectorAll("[data-skill-choice]").forEach(item=>item.classList.toggle("selected",item===button));});
   document.querySelectorAll("[data-behavior-choice]").forEach(button=>button.onclick=()=>{selectedBehavior=button.dataset.behaviorChoice;document.querySelectorAll("[data-behavior-choice]").forEach(item=>item.classList.toggle("selected",item===button));});
   updatePreview();
-  const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,notebookCompleted:selectedNotebook,activityCompleted:selectedActivity,behavior:selectedBehavior,note:el("daily-note")?.value||""});
+  const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,notebookCompleted:selectedNotebook,activityCompletion:selectedActivityCompletion,behavior:selectedBehavior,note:el("daily-note")?.value||""});
   el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>{const status=el("daily-other-status").value;if(!status){toast("اختر حالة أخرى قبل الحفظ");return;}save(status);};
   el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
 }
 
-function saveDailyInspection({session,pupils,index,student,cls,subject,status,score,skill,notebookCompleted,activityCompleted,behavior,note}) {
+function saveDailyInspection({session,pupils,index,student,cls,subject,status,score,skill,notebookCompleted,activityCompletion="none",behavior,note}) {
   const date=session.date,classId=session.classId,key=dailySessionKey(date,classId),now=new Date().toISOString();
   const allowedStatuses=["حاضر","غائب","غائب بعذر","إجازة","استئذان","متأخر","مريض"];
   if(!allowedStatuses.includes(status)){toast("حالة الحضور غير معروفة؛ لم يتم الحفظ");return false;}
@@ -3087,16 +3096,16 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
     state.attendance[date+"|"+classId][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
     const isAvailable=["حاضر","متأخر"].includes(status);
     const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(item=>item.key===gradeKeyValue);
-    const result=calculateDailyInspectionScore({dailyScore:score??0,notebookRequired:currentSession.notebookRequired,activityRequired:currentSession.activityRequired,notebookCompleted:isAvailable&&notebookCompleted,activityCompleted:isAvailable&&activityCompleted,attendanceStatus:status});
+    const result=calculateDailyInspectionScore({dailyScore:score??0,notebookRequired:currentSession.notebookRequired,activityRequired:currentSession.activityRequired,notebookCompleted:isAvailable&&notebookCompleted,activityCompletion:isAvailable?activityCompletion:"none",attendanceStatus:status});
     const assessed=isAvailable&&score!==null&&score!==undefined&&Number.isFinite(Number(score));
     if(assessed){if(Number(score)<0||Number(score)>result.availableDailyScore)return false;const item={key:gradeKeyValue,studentId:student.id,classId,subject,assessment:"يومي",date,score:result.totalDaily,maxScore:9,baseScore:result.dailyScore,availableDailyScore:result.availableDailyScore,notebookScore:result.notebookScore,activityScore:result.activityScore,attendanceScore:result.attendanceScore,skill,updatedAt:now,source:"التفقد اليومي"};if(gradeIndex>=0)state.grades[gradeIndex]=item;else state.grades.push(item);}
     else if(gradeIndex>=0)state.grades.splice(gradeIndex,1);
     const homeworkKey=date+"|"+classId+"|"+subject;state.homework||={};state.homework[homeworkKey]||={};
-    state.homework[homeworkKey][student.id]={notebook:!!(isAvailable&&currentSession.notebookRequired&&notebookCompleted),workbook:!!(isAvailable&&currentSession.activityRequired&&activityCompleted),notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,status:!isAvailable?"غائب":(currentSession.notebookRequired||currentSession.activityRequired)?(notebookCompleted||activityCompleted?"تمت المتابعة":"لم ينجز"):"لا يوجد واجب",note,updatedAt:now,source:"التفقد اليومي"};
+    state.homework[homeworkKey][student.id]={notebook:!!(isAvailable&&currentSession.notebookRequired&&notebookCompleted),workbook:!!(isAvailable&&currentSession.activityRequired&&activityCompletion==="full"),activityCompletion:isAvailable&&currentSession.activityRequired?activityCompletion:"none",activityStatus:isAvailable&&currentSession.activityRequired?({full:"كامل",half:"نصف",none:"لم يكتب"}[activityCompletion]||"لم يكتب"):"غير مطلوب",notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,status:!isAvailable?"غائب":(currentSession.notebookRequired||currentSession.activityRequired)?(notebookCompleted||activityCompletion!=="none"?"تمت المتابعة":"لم ينجز"):"لا يوجد واجب",note,updatedAt:now,source:"التفقد اليومي"};
     const sourceKey=key+"|"+student.id;state.behavior=state.behavior.filter(item=>item.sourceKey!==sourceKey);
     if(isAvailable&&currentSession.behaviorEnabled&&behavior&&behavior!=="طبيعي")state.behavior.push({id:uid("behavior"),sourceKey,classId,studentId:student.id,date,kind:behavior,category:behavior==="إيجابي"?"التعاون والمشاركة":"يحتاج متابعة يومية",severity:"بسيط",points:0,description:note||behavior,action:"",parentFollowup:"",resolved:false,updatedAt:now});
     currentSession.records||={};
-    currentSession.records[student.id]={status,score:assessed?result.totalDaily:null,dailyTotal:assessed?result.totalDaily:null,dailyBaseScore:assessed?result.dailyScore:null,availableDailyScore:result.availableDailyScore,notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,notebookCompleted:!!(isAvailable&&notebookCompleted),activityCompleted:!!(isAvailable&&activityCompleted),notebookScore:result.notebookScore,activityScore:result.activityScore,homeworkScore:result.homeworkScore,attendanceScore:result.attendanceScore,skill:isAvailable?skill:"غير مُقيّم",behavior:isAvailable&&currentSession.behaviorEnabled?behavior:"غير مُقيّم",note,updatedAt:now};
+    currentSession.records[student.id]={status,score:assessed?result.totalDaily:null,dailyTotal:assessed?result.totalDaily:null,dailyBaseScore:assessed?result.dailyScore:null,availableDailyScore:result.availableDailyScore,notebookRequired:!!currentSession.notebookRequired,activityRequired:!!currentSession.activityRequired,notebookCompleted:!!(isAvailable&&notebookCompleted),activityCompleted:!!(isAvailable&&currentSession.activityRequired&&activityCompletion==="full"),activityCompletion:isAvailable&&currentSession.activityRequired?activityCompletion:"none",activityStatus:isAvailable&&currentSession.activityRequired?({full:"كامل",half:"نصف",none:"لم يكتب"}[activityCompletion]||"لم يكتب"):"غير مطلوب",notebookScore:result.notebookScore,activityScore:result.activityScore,homeworkScore:result.homeworkScore,attendanceScore:result.attendanceScore,skill:isAvailable?skill:"غير مُقيّم",behavior:isAvailable&&currentSession.behaviorEnabled?behavior:"غير مُقيّم",note,updatedAt:now};
     syncAttendanceWithDailyInspection(state,key,student.id,state.attendance[key][student.id]);
     currentSession.cursor=index+1;currentSession.completed=false;currentSession.updatedAt=now;
     if(status==="غائب"||status==="غائب بعذر"){state.notifications||=[];const marker="daily-absence:"+student.id+":"+date;if(!state.notifications.some(item=>item.marker===marker)){state.notifications.unshift({id:uid("nt"),marker,studentId:student.id,at:now,title:"غياب مسجل",message:"تم تسجيل غياب "+student.fullName+". يمكن إبلاغ ولي الأمر من ملخص الجولة.",kind:"warning",read:false});state.notifications=state.notifications.slice(0,300);}}
@@ -3166,7 +3175,7 @@ function homeworkRates(studentId,classId,subject,date) {
   const end=new Date(start);end.setDate(start.getDate()+6);
   const records=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");const at=new Date(`${d}T12:00:00`);return c===classId&&s===subject&&value[studentId]&&d.slice(0,7)===date.slice(0,7)&&at>=start&&at<=end;}).map(([,value])=>value[studentId]);
   const monthRecords=Object.entries(state.homework).filter(([key,value])=>{const [d,c,s]=key.split("|");return c===classId&&s===subject&&d.slice(0,7)===date.slice(0,7)&&value[studentId];}).map(([,value])=>value[studentId]);
-  const rate=list=>list.length?Math.round(list.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.workbook?1:0),0)/(list.length*2)*100):null;
+  const rate=list=>list.length?Math.round(list.reduce((sum,r)=>sum+(r.notebook?1:0)+(r.activityCompletion==="half"?0.5:(r.workbook?1:0)),0)/(list.length*2)*100):null;
   return {week:rate(records),month:rate(monthRecords)};
 }
 
@@ -3361,6 +3370,11 @@ function average(values) {
   return clean.length ? Math.round((clean.reduce((a,b)=>a+b,0)/clean.length)*100)/100 : null;
 }
 
+function roundWeeklyAverage(values) {
+  const mean=average(values);
+  return mean===null?null:Math.floor(mean+0.5);
+}
+
 function monthlyAssessmentBreakdown(records) {
   const weeklyExplicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,4).map(g=>g.score);
   const dailyGroups=[[],[],[],[]];
@@ -3368,7 +3382,7 @@ function monthlyAssessmentBreakdown(records) {
     const day=Number(String(g.date||"").slice(8,10))||1;
     dailyGroups[Math.min(3,Math.floor((day-1)/7))].push(g.score);
   });
-  const weekly=[0,1,2,3].map(index=>weeklyExplicit[index]??average(dailyGroups[index]));
+  const weekly=[0,1,2,3].map(index=>weeklyExplicit[index]??roundWeeklyAverage(dailyGroups[index]));
   return {weekly,monthly:average(weekly)};
 }
 
