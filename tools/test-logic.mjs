@@ -690,9 +690,9 @@ const result=vm.runInContext(`(()=>{
   ];
   state.grades=fourWeekRows;
   const fourWeekSummary=summaryForStudent("four-week","الرياضيات","2026-09");
-  if(fourWeekSummary.weekly!==7.2||fourWeekSummary.monthly!==7.2)throw new Error("يجب احتساب متوسط الأسابيع الفعلية المسجلة (9، 7، 9، 5، 6) دون اختراع أسبوع إضافي");
+  if(fourWeekSummary.weekly!==7||fourWeekSummary.monthly!==7)throw new Error("يجب احتساب متوسط الأسابيع الفعلية المسجلة (9، 7، 9، 4، 6) دون اختراع أسبوع إضافي");
   const fourWeekRegister=monthlyRegisterData("four-week","الرياضيات","2026-09")[0];
-  if(JSON.stringify(fourWeekRegister.weekly)!==JSON.stringify([9,7,9,5,6,null])||fourWeekRegister.monthly!==7.2)throw new Error("يجب عرض الأسابيع الفعلية حتى الأسبوع السادس في سجل الصف الأول");
+  if(JSON.stringify(fourWeekRegister.weekly)!==JSON.stringify([9,7,9,4,6,null])||fourWeekRegister.monthly!==7)throw new Error("يجب عرض الأسابيع الفعلية حتى الأسبوع السادس في سجل الصف الأول");
   const explicitWeekRows=[...fourWeekRows,
     {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-07",score:8},
     {studentId:"four-week",subject:"الرياضيات",assessment:"أسبوعي",date:"2026-09-14",score:6},
@@ -701,7 +701,7 @@ const result=vm.runInContext(`(()=>{
   ];
   state.grades=explicitWeekRows;
   const explicitWeekCheck={summary:summaryForStudent("four-week","الرياضيات","2026-09"),register:monthlyRegisterData("four-week","الرياضيات","2026-09")[0]};
-  if(explicitWeekCheck.summary.monthly!==6.8||JSON.stringify(explicitWeekCheck.register.weekly)!==JSON.stringify([8,6,10,4,6,null]))throw new Error("يجب اعتماد التقييم الأسبوعي المسجل عند توفره مع إبقاء أسابيع التقييم اليومي الأخرى");
+  if(explicitWeekCheck.summary.monthly!==7.4||JSON.stringify(explicitWeekCheck.register.weekly)!==JSON.stringify([9,8,6,10,4,null]))throw new Error("يجب وضع التقييم الأسبوعي اليدوي في أسبوعه الفعلي واستكمال الأسابيع الأخرى من التقييم اليومي");
   if(average([null,undefined,"",8,10])!==9)throw new Error("القيم المفقودة لا تُحسب صفراً ضمن المتوسط");
   const monthlyOverrideRows=[...fourWeekRows,{studentId:"four-week",subject:"الرياضيات",assessment:"شهري",date:"2026-09-30",score:6}];
   state.grades=monthlyOverrideRows;
@@ -712,7 +712,7 @@ const result=vm.runInContext(`(()=>{
   for(const expected of ["٩","٧","٥"])if(!legacyMarkup.includes(expected))throw new Error("التقرير التقليدي لا يعرض متوسط الأسبوع "+expected);
   state.grades=fourWeekRows;
   const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
-  if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,5,6,null])||registerRow.monthly!==7.2)throw new Error("مطابقة سجل الصف الأول مع أسابيع التقويم الفعلية");
+  if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([9,7,9,4,6,null])||registerRow.monthly!==7)throw new Error("مطابقة سجل الصف الأول مع أسابيع التقويم الفعلية");
 
 
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
