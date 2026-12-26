@@ -1629,6 +1629,7 @@ function incompleteDailyClass() {
 }
 
 function renderHome() {
+  if(window.__homeClockTimer){clearInterval(window.__homeClockTimer);window.__homeClockTimer=null;}
   const period = getCurrentPeriod();
   const todayDay = new Intl.DateTimeFormat("ar-IQ", {weekday:"long"}).format(new Date());
   const dayIndex = DAYS.indexOf(todayDay);
@@ -1658,10 +1659,10 @@ function renderHome() {
   });
   el("main-content").innerHTML = `
     <section class="hero">
-      <div class="today">${fmtDate()}</div>
-      <h1>${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : "لا توجد حصة جارية الآن"}</h1>
-      <p>${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")}` : period ? `${period.start} – ${period.end}` : "راجع جدول اليوم أو أضف خطة جديدة"}</p>
-      <div class="chip-row"><span class="chip">⏱️ مدة الحصة ${state.settings.periodMinutes} دقيقة</span><span class="chip">📅 ${state.settings.academicYear}</span></div>
+      <button type="button" id="home-clock" class="today home-clock" aria-label="عرض التاريخ العربي">${new Intl.DateTimeFormat("ar-IQ",{hour:"numeric",minute:"2-digit"}).format(new Date())}</button>
+      <h1 id="home-current-period">${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : ""}</h1>
+      <p id="home-period-details">${period ? `${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")} • ` : ""}${period.start} – ${period.end}` : ""}</p>
+      <div id="home-period-countdown" class="chip-row">${period ? `<span class="chip">⏳ متبقي ${Math.max(0,Math.ceil(period.endMin-(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)))} دقيقة</span>` : ""}</div>
     </section>
 
     <section class="card daily-launch home-daily-check no-print">
@@ -1694,6 +1695,24 @@ function renderHome() {
     <h2 class="section-title">الأقسام</h2>
     <section class="grid two feature-grid">${features.map(([emoji,title,sub,go]) => `<button class="feature-card" data-go="${go}"><span class="emoji">${emoji}</span><span><strong>${title}</strong><small>${sub}</small></span><span>‹</span></button>`).join("")}</section>`;
   el("home-check-class")?.addEventListener("change",event=>{state.settings.homeCheckClassId=event.target.value;persist();renderHome();});
+  el("home-clock")?.addEventListener("click",()=>openModal("التاريخ العربي",`<section class="card"><h2>${escapeHTML(fmtDate())}</h2><p class="hint">التاريخ حسب التقويم الميلادي باللغة العربية.</p></section>`));
+  const updateHomeTime=()=>{
+    const clockButton=el("home-clock");if(!clockButton){if(window.__homeClockTimer){clearInterval(window.__homeClockTimer);window.__homeClockTimer=null;}return;}
+    const now=new Date();
+    clockButton.textContent=new Intl.DateTimeFormat("ar-IQ",{hour:"numeric",minute:"2-digit"}).format(now);
+    const current=getCurrentPeriod();
+    const heading=el("home-current-period"),details=el("home-period-details"),countdown=el("home-period-countdown");
+    if(!heading||!details||!countdown)return;
+    if(!current){heading.textContent="";details.textContent="";countdown.innerHTML="";return;}
+    const dayIndex=DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(now));
+    const entry=dayIndex>=0?Object.entries(state.schedule).find(([key])=>{const parts=key.split("|");return parts.length===5&&parts[0]===current.shift&&Number(parts[2])===dayIndex&&Number(parts[3])===current.number;})?.[1]:null;
+    const remaining=Math.max(0,Math.ceil(current.endMin-(now.getHours()*60+now.getMinutes()+now.getSeconds()/60)));
+    heading.textContent=`الحصة ${ordinal(current.number)} – ${current.shift}`;
+    details.textContent=`${entry?`${entry.subject} • ${entry.className||""} • `:""}${current.start} – ${current.end}`;
+    countdown.innerHTML=`<span class="chip">⏳ متبقي ${remaining} دقيقة</span>`;
+  };
+  updateHomeTime();
+  window.__homeClockTimer=setInterval(updateHomeTime,1000);
   el("home-start-daily")?.addEventListener("click",()=>{
     if(!dailyClass)return;
     state.settings.homeCheckClassId=dailyClass.id;persist();
