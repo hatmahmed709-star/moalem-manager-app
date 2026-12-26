@@ -1448,3 +1448,14 @@ tr:last-child td { border-bottom: 0; }
  .calendar-event-dot{font-size:.54rem;padding:2px 3px}
  .calendar-legend{font-size:.68rem;gap:8px}
 }
+
+
+/* Daily inspection: keep every assessment control visible and place live totals last. */
+.daily-inspection .inspection-details.is-open{display:block;margin:12px 0;padding:13px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2)}
+.daily-inspection .inspection-details.is-open>h3{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:.96rem;color:var(--text)}
+.daily-inspection .inspection-details.is-open>h3 span{font-size:.76rem;color:var(--muted);font-weight:600}
+.daily-inspection .inspection-details.is-open .inspection-section{padding:0;border:0;background:transparent}
+.daily-inspection .student-focus .student-avatar{overflow:hidden;display:grid;place-items:center}
+.daily-inspection .student-focus .student-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.daily-inspection .next-student-hint{margin:4px 0 0;font-size:.72rem;color:var(--muted)}
+.daily-inspection+.inspection-stats{margin-top:14px}
