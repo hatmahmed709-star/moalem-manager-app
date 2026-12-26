@@ -540,8 +540,15 @@ for(const item of requiredScoreRanges){
 }
 const zeroScore=vm.runInContext('calculateDailyInspectionScore({dailyScore:0,notebookRequired:true,activityRequired:true,notebookCompleted:true,activityCompleted:true,attendanceStatus:"حاضر"})',context);
 if(zeroScore.totalDaily!==4||zeroScore.totalWithAttendance!==5)throw new Error("يجب قبول درجة صفر وإضافة الواجب والحضور بصورة مستقلة");
+const activityCompletionCases=[["full",2],["half",1],["none",0]];
+for(const [activityCompletion,expected] of activityCompletionCases){
+ const actual=vm.runInContext(`calculateDailyInspectionScore({dailyScore:5,activityRequired:true,activityCompletion:"${activityCompletion}"})`,context);
+ if(actual.activityScore!==expected||actual.totalDaily!==5+expected)throw new Error("درجة واجب النشاط غير صحيحة للحالة: "+activityCompletion);
+}
+const legacyActivity=vm.runInContext('calculateDailyInspectionScore({dailyScore:5,activityRequired:true,activityCompleted:true})',context);
+if(legacyActivity.activityScore!==2)throw new Error("يجب الحفاظ على سجلات واجب النشاط القديمة المنجز بالكامل");
 if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
-if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-homework-complete="activity"'))throw new Error("فصل الواجب المطلوب عن المنجز");
+if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-activity-completion="full"')||!applicationJS.includes('data-activity-completion="half"')||!applicationJS.includes('data-activity-completion="none"'))throw new Error("يجب فصل واجب الدفتر عن حالات واجب النشاط الثلاث");
 if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
 if(!applicationJS.includes('class="inspection-details is-open"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"')||!applicationJS.includes("اختر حالة أخرى قبل الحفظ")||!applicationJS.includes("اختر حالة أخرى</option>"))throw new Error("يجب إبقاء التقييمات مفتوحة ومنع حفظ حالة افتراضية غير مقصودة");
 
@@ -570,6 +577,9 @@ for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
+const weeklyRoundingCases=[[[10,7,5,8],8],[[7.1,7.2,7.3,7.4],7],[[7.5,7.6,7.7,7.9],8],[[10,7,null,5,8],8],[[7.4],7],[[7.5],8]];
+for(const [values,expected] of weeklyRoundingCases){const actual=vm.runInContext(`roundWeeklyAverage(${JSON.stringify(values)})`,context);if(actual!==expected)throw new Error("تقريب المعدل الأسبوعي غير صحيح: "+JSON.stringify(values)+" => "+actual);}
+if(vm.runInContext("roundWeeklyAverage([])",context)!==null)throw new Error("الأسبوع الذي لا يحتوي درجات يجب أن يبقى بلا نتيجة");
 const dailyExpectedLevels=[[0,"ضعيف"],[3.6,"ضعيف"],[4.5,"متوسط"],[5.4,"متوسط"],[6.3,"جيد"],[7.2,"جيد جداً"],[8.1,"ممتاز"],[9,"ممتاز"]];
 for(const [score,expected] of dailyExpectedLevels){
   const actual=vm.runInContext(`dailyGradeLabel(${score})`,context);
