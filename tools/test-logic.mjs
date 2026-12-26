@@ -577,7 +577,7 @@ for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
-const weeklyRoundingCases=[[[10,7,5,8],8],[[7.1,7.2,7.3,7.4],7],[[7.5,7.6,7.7,7.9],8],[[10,7,null,5,8],8],[[7.4],7],[[7.5],8]];
+const weeklyRoundingCases=[[[10,7,5,8],8],[[7.1,7.2,7.3,7.4],7],[[7.5,7.6,7.7,7.9],8],[[10,7,null,5,8],8],[[7.4],7],[[7.499],7],[[7.5],8]];
 for(const [values,expected] of weeklyRoundingCases){const actual=vm.runInContext(`roundWeeklyAverage(${JSON.stringify(values)})`,context);if(actual!==expected)throw new Error("تقريب المعدل الأسبوعي غير صحيح: "+JSON.stringify(values)+" => "+actual);}
 if(vm.runInContext("roundWeeklyAverage([])",context)!==null)throw new Error("الأسبوع الذي لا يحتوي درجات يجب أن يبقى بلا نتيجة");
 const calendarWeekCheck=vm.runInContext(`monthlyAssessmentBreakdown([
