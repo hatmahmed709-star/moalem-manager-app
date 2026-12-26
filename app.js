@@ -3117,7 +3117,7 @@ function renderDailySummary(session,pupils,cls) {
   const absentCount=(counts["غائب"]||0)+(counts["غائب بعذر"]||0)+(counts["مريض"]||0);
   const levelOrder=["ممتاز","جيد جداً","جيد","متوسط","ضعيف"];
   const dailyLevelMembers=Object.fromEntries(levelOrder.map(level=>[level,[]]));
-  pupils.forEach(student=>{const record=records[student.id],value=record?.dailyTotal??record?.score;if(value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=10)dailyLevelMembers[gradeLabel(Number(value))].push(student);});
+  pupils.forEach(student=>{const record=records[student.id],value=record?.dailyTotal??record?.score;if(value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=9)dailyLevelMembers[dailyGradeLabel(Number(value))].push(student);});
   const dailyLevelsMarkup=`<section class="level-distribution card"><h3>توزيع مستويات التقييم اليومي</h3><p>اضغط على المستوى لعرض أسماء التلاميذ.</p><div class="level-chips">${levelOrder.map(level=>`<button type="button" class="level-chip" data-daily-level="${level}"><span>${level}</span><strong>${dailyLevelMembers[level].length}</strong></button>`).join("")}</div><div id="daily-level-members" class="level-members" hidden></div></section>`;
   el("main-content").innerHTML=
 `${renderHeader("ملخص التفقد اليومي",`${classLabel(cls)} • ${fmtDate(session.date)}`)}
@@ -3129,7 +3129,7 @@ function renderDailySummary(session,pupils,cls) {
   document.querySelectorAll("[data-daily-level]").forEach(button=>button.onclick=()=>{
     const level=button.dataset.dailyLevel,members=dailyLevelMembers[level]||[],container=el("daily-level-members");
     container.hidden=false;
-    container.innerHTML=`<h4>${level} (${members.length})</h4>${members.length?members.map((student,index)=>`<div class="level-member"><span>${index+1}. ${escapeHTML(student.fullName)}</span><small>${records[student.id]?.dailyTotal??records[student.id]?.score}/10</small></div>`).join(""):"<p>لا يوجد تلاميذ في هذا المستوى.</p>"}`;
+    container.innerHTML=`<h4>${level} (${members.length})</h4>${members.length?members.map((student,index)=>`<div class="level-member"><span>${index+1}. ${escapeHTML(student.fullName)}</span><small>${records[student.id]?.dailyTotal??records[student.id]?.score}/9</small></div>`).join(""):"<p>لا يوجد تلاميذ في هذا المستوى.</p>"}`;
     document.querySelectorAll("[data-daily-level]").forEach(item=>item.classList.toggle("active",item===button));
   });
   document.querySelectorAll("[data-recheck-index]").forEach(button=>button.onclick=()=>reopen(Number(button.dataset.recheckIndex)));
@@ -3429,6 +3429,12 @@ function gradeLabel(score) {
   if(n>=7)return "جيد";
   if(n>=5)return "متوسط";
   return "ضعيف";
+}
+
+function dailyGradeLabel(score) {
+  const n=Number(score);
+  if(score===null||score===undefined||String(score).trim()===""||!Number.isFinite(n)||n<0||n>9)return "—";
+  return gradeLabel(n*10/9);
 }
 
 function schoolYearMonthRows(selectedMonth) {
