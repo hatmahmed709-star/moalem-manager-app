@@ -3195,9 +3195,9 @@ function renderHomework() {
 }
 
 function saveHomeworkRows(key,pupils) {
-  const rows=[...document.querySelectorAll("[data-homework-row]")].map(row=>({studentId:row.dataset.homeworkRow,notebook:row.querySelector(".homework-notebook").checked,workbook:row.querySelector(".homework-workbook").checked,status:row.querySelector(".homework-status").value,note:row.querySelector(".homework-note").value}));
+  const rows=[...document.querySelectorAll("[data-homework-row]")].map(row=>({studentId:row.dataset.homeworkRow,notebook:row.querySelector(".homework-notebook").checked,workbook:row.querySelector(".homework-workbook").checked,activityCompletion:row.querySelector(".homework-workbook").checked?"full":"none",status:row.querySelector(".homework-status").value,note:row.querySelector(".homework-note").value}));
   const now=new Date().toISOString();
-  const saved=commitAuditedMutation(()=>{state.homework||={};state.homework[key]||={};rows.forEach(row=>{state.homework[key][row.studentId]={notebook:row.notebook,workbook:row.workbook,status:row.status,note:row.note,updatedAt:now};});return true;},"حفظ متابعة الواجب",`${classLabel(byId(state.classes,pupils[0]?.classId))} – ${key.split("|")[0]} • ${rows.length} تلميذاً`);
+  const saved=commitAuditedMutation(()=>{state.homework||={};state.homework[key]||={};rows.forEach(row=>{const previous=state.homework[key][row.studentId]||{};state.homework[key][row.studentId]={...previous,notebook:row.notebook,workbook:row.workbook,activityCompletion:row.activityCompletion,activityStatus:row.activityCompletion==="full"?"كامل":"لم يكتب",status:row.status,note:row.note,updatedAt:now};});return true;},"حفظ متابعة الواجب",`${classLabel(byId(state.classes,pupils[0]?.classId))} – ${key.split("|")[0]} • ${rows.length} تلميذاً`);
   if(!saved)toast("تعذر حفظ متابعة الواجب؛ بقيت البيانات السابقة كما هي");
   return saved;
 }
@@ -3376,13 +3376,22 @@ function roundWeeklyAverage(values) {
 }
 
 function monthlyAssessmentBreakdown(records) {
-  const weeklyExplicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,4).map(g=>g.score);
-  const dailyGroups=[[],[],[],[]];
+  const dated=records.filter(g=>/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||"")));
+  if(!dated.length)return {weekly:Array(6).fill(null),monthly:null};
+  const monthKey=dated[0].date.slice(0,7),firstWeek=new Date(`${monthKey}-01T12:00:00`);
+  firstWeek.setDate(firstWeek.getDate()-firstWeek.getDay());
+  const weeklyExplicit=records.filter(g=>g.assessment==="أسبوعي").sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,6).map(g=>g.score);
+  const dailyGroups=Array.from({length:6},()=>[]);
   records.filter(g=>g.assessment==="يومي").forEach(g=>{
-    const day=Number(String(g.date||"").slice(8,10))||1;
-    dailyGroups[Math.min(3,Math.floor((day-1)/7))].push(g.score);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||"")))return;
+    const date=new Date(`${g.date}T12:00:00`),weekStart=new Date(date);
+    weekStart.setDate(date.getDate()-date.getDay());
+    const index=Math.floor((weekStart-firstWeek)/604800000);
+    if(index<0||index>=dailyGroups.length)return;
+    const score=Number(g.score),scale=Number(g.maxScore)===9?10/9:1;
+    if(Number.isFinite(score))dailyGroups[index].push(score*scale);
   });
-  const weekly=[0,1,2,3].map(index=>weeklyExplicit[index]??roundWeeklyAverage(dailyGroups[index]));
+  const weekly=Array.from({length:6},(_,index)=>weeklyExplicit[index]??roundWeeklyAverage(dailyGroups[index]));
   return {weekly,monthly:average(weekly)};
 }
 
@@ -3473,11 +3482,11 @@ function primaryGradeRegister(student,subject,month,page) {
   const cls=byId(state.classes,student.classId),rows=monthlyRegisterData(student.id,subject,month),summary=summaryForStudent(student.id,subject,month);
   const classification=["ممتاز","جيد جداً","جيد","متوسط","ضعيف"],counts=Object.fromEntries(classification.map(x=>[x,0]));
   rows.forEach(row=>{if(row.monthly===null||row.monthly===undefined)return;const n=Number(row.monthly),label=gradeLabel(n);counts[label]++;});
-  const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="7">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="6">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="6">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
+  const tableRows=rows.map((row,index)=>`${index===5?'<tr class="spring-break-row"><td colspan="9">العطلة الربيعية</td></tr>':""}<tr><th>${row.name}</th>${row.weekly.map(displayGrade).map(value=>`<td>${value}</td>`).join("")}<td>${row.behavior}</td><td class="monthly-cell">${displayGrade(row.monthly)}</td></tr>${index===4?`<tr class="register-summary-row"><th>درجة نصف السنة</th><td colspan="8">${displayGrade(summary.half)} ${summary.half===null?"":`— ${numberToArabicWords(summary.half)}`}</td></tr>`:""}${index===rows.length-1?`<tr class="register-summary-row"><th>درجة نهاية السنة</th><td colspan="8">${displayGrade(summary.end)} ${summary.end===null?"":`— ${numberToArabicWords(summary.end)}`}</td></tr>`:""}`).join("");
   return `<div class="primary-register-viewport"><article class="primary-grade-register">
     <header class="primary-register-top"><div class="register-title-box"><strong>سجل الدرجات للصفوف الأولية</strong><span>${escapeHTML(state.settings.schoolName)}</span><small>للعام الدراسي ${escapeHTML(state.settings.academicYear)}</small></div><div class="register-side-box">إدارة المدرسة<br><strong>${escapeHTML(state.settings.schoolName)}</strong></div><div class="register-side-box">رقم الصفحة<strong class="page-number">${page}</strong></div></header>
     <section class="primary-student-info"><div class="wide"><strong>الاسم:</strong> ${escapeHTML(student.fullName)}</div><div><strong>هاتف ولي الأمر:</strong> ${escapeHTML(student.phone||"—")}</div><div><strong>الصف:</strong> ${escapeHTML(classLabel(cls))}</div><div><strong>المادة:</strong> ${escapeHTML(subject)}</div><div><strong>رقم التلميذ:</strong> ${escapeHTML(student.studentNumber||"—")}</div><div><strong>التولد:</strong> ${escapeHTML(student.birthDate||"—")}</div><div><strong>راسب من العام الماضي:</strong> ${student.repeated?"نعم":"لا"}</div><div><strong>يعيش مع والديه:</strong> ${escapeHTML(student.livesWithParents||"—")}</div><div><strong>حالة اليتم:</strong> ${escapeHTML(student.orphan||"غير محدد")}</div></section>
-    <div class="primary-register-table-wrap"><table class="primary-register-table"><thead><tr><th rowspan="2">الشهر</th><th colspan="4">التقييم الأسبوعي</th><th rowspan="2">السلوك</th><th rowspan="2">التقييم الشهري</th></tr><tr><th>الأول</th><th>الثاني</th><th>الثالث</th><th>الرابع</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+    <div class="primary-register-table-wrap"><table class="primary-register-table"><thead><tr><th rowspan="2">الشهر</th><th colspan="6">التقييم الأسبوعي</th><th rowspan="2">السلوك</th><th rowspan="2">التقييم الشهري</th></tr><tr><th>الأول</th><th>الثاني</th><th>الثالث</th><th>الرابع</th><th>الخامس</th><th>السادس</th></tr></thead><tbody>${tableRows}</tbody></table></div>
     <section class="classification-strip"><strong>التقييمات الشهرية:</strong>${classification.map(label=>`<div><span>${label}</span><b>${counts[label]}</b></div>`).join("")}</section>
     <section class="register-lower"><div class="register-signatures"><div><strong>مرشد/ة الصف</strong><span>${escapeHTML(state.settings.teacherName)}</span></div><div><strong>مدير/ة المدرسة</strong><span>${escapeHTML(state.settings.teacherName)}</span></div></div><div class="register-notes"><strong>الملاحظات</strong><p>${escapeHTML(student.notes||"لا توجد ملاحظات")}</p></div></section>
     <section class="parent-visits">${[1,2,3].map(i=>`<div><strong>اسم وتوقيع ولي الأمر (${i})</strong><span>${escapeHTML(student.guardianName||"________________")}</span><small>تاريخ الزيارة: ____ / ____ / ______</small></div>`).join("")}</section>
@@ -3917,7 +3926,7 @@ function unifiedStudentAttendance(student){
  return Object.entries(state.attendance||{}).flatMap(([key,group])=>{const parts=key.split('|');if(parts.length<2||parts[1]!==student.classId)return[];const record=group?.[student.id];return record?[{date:parts[0],status:record.status||'غير مسجل',note:record.note||'',updatedAt:record.updatedAt||''}]:[];}).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function unifiedStudentHomework(student){
- return Object.entries(state.homework||{}).flatMap(([key,group])=>{const parts=key.split('|');if(parts.length<2||parts[1]!==student.classId)return[];const record=group?.[student.id];return record?[{date:parts[0],subject:parts[2]||'—',notebook:!!record.notebook,workbook:!!record.workbook,notebookRequired:!!record.notebookRequired,activityRequired:!!record.activityRequired,status:record.status||'—',note:record.note||'',source:record.source||'',updatedAt:record.updatedAt||''}]:[];}).sort((a,b)=>a.date.localeCompare(b.date));
+ return Object.entries(state.homework||{}).flatMap(([key,group])=>{const parts=key.split('|');if(parts.length<2||parts[1]!==student.classId)return[];const record=group?.[student.id];return record?[{date:parts[0],subject:parts[2]||'—',notebook:!!record.notebook,workbook:!!record.workbook,activityCompletion:record.activityCompletion||(record.workbook?'full':'none'),activityStatus:record.activityStatus||(record.workbook?'كامل':'لم يكتب'),notebookRequired:!!record.notebookRequired,activityRequired:!!record.activityRequired,status:record.status||'—',note:record.note||'',source:record.source||'',updatedAt:record.updatedAt||''}]:[];}).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function unifiedIndividualPrint(student){
  const cls=byId(state.classes,student.classId),attendance=unifiedStudentAttendance(student),homework=unifiedStudentHomework(student);
@@ -3928,7 +3937,7 @@ function unifiedIndividualPrint(student){
  return '<article class="unified-individual"><h2 class="individual-name">'+escapeHTML(student.fullName)+'</h2><section><h3>البيانات الشخصية</h3><div class="individual-data-grid">'+data.filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='').map(x=>'<div><b>'+escapeHTML(x[0])+':</b> '+escapeHTML(x[1])+'</div>').join('')+'</div></section>'+
  '<section><h3>الحضور والغياب والإجازات والاستئذان ('+attendance.length+')</h3>'+unifiedPrintTable(['التاريخ','الحالة','التفاصيل'],attendance.map(x=>[x.date,x.status,x.note]))+'</section>'+
  '<section><h3>الدرجات والتقييمات ('+grades.length+')</h3>'+unifiedPrintTable(['التاريخ','المادة','نوع التقييم','الدرجة','التفاصيل','المصدر'],grades.map(x=>[x.date,x.subject,x.assessment||x.type,displayGrade(x.score)+' / '+(x.maxScore??(x.assessment==='يومي'?9:10)),[x.skill,x.baseScore!==undefined?'الأساس '+displayGrade(x.baseScore):'',x.attendanceScore!==undefined?'الحضور '+displayGrade(x.attendanceScore):'',x.notebookScore!==undefined?'الدفتر '+displayGrade(x.notebookScore):'',x.activityScore!==undefined?'النشاط '+displayGrade(x.activityScore):''].filter(Boolean).join(' • '),x.source||'إدخال الدرجات']))+'</section>'+
- '<section><h3>الواجبات والأنشطة ('+homework.length+')</h3>'+unifiedPrintTable(['التاريخ','المادة','دفتر','نشاط','حالة المتابعة','ملاحظة'],homework.map(x=>[x.date,x.subject,x.notebookRequired?(x.notebook?'منجز':'لم ينجز'):'غير مطلوب',x.activityRequired?(x.workbook?'منجز':'لم ينجز'):'غير مطلوب',x.status,x.note]))+'</section>'+
+ '<section><h3>الواجبات والأنشطة ('+homework.length+')</h3>'+unifiedPrintTable(['التاريخ','المادة','دفتر','نشاط','حالة المتابعة','ملاحظة'],homework.map(x=>[x.date,x.subject,x.notebookRequired?(x.notebook?'منجز':'لم ينجز'):'غير مطلوب',x.activityRequired?x.activityStatus:'غير مطلوب',x.status,x.note]))+'</section>'+
  '<section><h3>السلوك ('+behavior.length+')</h3>'+unifiedPrintTable(['التاريخ','النوع','التصنيف','الشدة','الوصف','الإجراء','متابعة ولي الأمر','النقاط','المعالجة'],behavior.map(x=>[x.date,x.kind,x.category,x.severity,x.description,x.action,x.parentFollowup,x.points??0,x.resolved?'تمت':'مفتوحة']))+'</section></article>';
 }
 function unifiedGroupPrint(type,cls,subject,month){
