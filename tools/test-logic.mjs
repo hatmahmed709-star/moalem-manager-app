@@ -580,6 +580,18 @@ for(const [score,expected] of expectedLevels){
 const weeklyRoundingCases=[[[10,7,5,8],8],[[7.1,7.2,7.3,7.4],7],[[7.5,7.6,7.7,7.9],8],[[10,7,null,5,8],8],[[7.4],7],[[7.5],8]];
 for(const [values,expected] of weeklyRoundingCases){const actual=vm.runInContext(`roundWeeklyAverage(${JSON.stringify(values)})`,context);if(actual!==expected)throw new Error("تقريب المعدل الأسبوعي غير صحيح: "+JSON.stringify(values)+" => "+actual);}
 if(vm.runInContext("roundWeeklyAverage([])",context)!==null)throw new Error("الأسبوع الذي لا يحتوي درجات يجب أن يبقى بلا نتيجة");
+const calendarWeekCheck=vm.runInContext(`monthlyAssessmentBreakdown([
+ {assessment:"يومي",date:"2026-12-06",score:10,maxScore:10},
+ {assessment:"يومي",date:"2026-12-07",score:7,maxScore:10},
+ {assessment:"يومي",date:"2026-12-08",score:5,maxScore:10},
+ {assessment:"يومي",date:"2026-12-09",score:8,maxScore:10}
+])`,context);
+if(calendarWeekCheck.weekly[1]!==8)throw new Error("يجب جمع درجات الأحد إلى الخميس في الأسبوع الفعلي وقسمتها على الأيام المسجلة، لا تقسيم الشهر إلى كتل تبدأ باليوم الأول");
+const ninePointScaleCheck=vm.runInContext(`monthlyAssessmentBreakdown([
+ {assessment:"يومي",date:"2026-12-06",score:9,maxScore:9},
+ {assessment:"يومي",date:"2026-12-07",score:6.3,maxScore:9}
+])`,context);
+if(ninePointScaleCheck.weekly[1]!==9)throw new Error("يجب تحويل درجات التفقد من 9 إلى مقياس 10 قبل حساب المعدل الأسبوعي");
 const dailyExpectedLevels=[[0,"ضعيف"],[3.6,"ضعيف"],[4.5,"متوسط"],[5.4,"متوسط"],[6.3,"جيد"],[7.2,"جيد جداً"],[8.1,"ممتاز"],[9,"ممتاز"]];
 for(const [score,expected] of dailyExpectedLevels){
   const actual=vm.runInContext(`dailyGradeLabel(${score})`,context);
