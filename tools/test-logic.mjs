@@ -1144,3 +1144,10 @@ if(pupilReportStart<0||pupilReportEnd<0)throw new Error("تعذر تحديد م�
 const pupilReportSource=applicationJS.slice(pupilReportStart,pupilReportEnd);
 for(const token of ["renderStudentInspectionTable(inspectionRecords)","inspectionRecords.map(item=>","<th>الدرجة /9</th>","<th>الدفتر</th>","<th>النشاط</th>"])if(!pupilReportSource.includes(token))throw new Error("تقرير التلميذ المطبوع يجب أن يضم تفاصيل التفقد اليومي لجميع الصفوف");
 if(!pupilReportSource.includes("primaryGradeRegister(student,subject,month,page)"))throw new Error("تقرير الصف الأول يجب أن يحتفظ بنموذج السجل الأساسي");
+
+if(!applicationJS.includes("displayScore=Number(rec.maxScore)===9?Number(rec.score)*10/9:rec.score"))throw new Error("سجل الدرجات يجب أن يعرض تقييم التفقد /9 بصورة مكافئة من 10 دون تغيير القيمة المخزنة");
+for(const token of ["linkedDaily=assessment===\"يومي\"&&previous?.source===\"التفقد اليومي\"&&Number(previous.maxScore)===9","dailyRecord.score=storedScore","dailyRecord.dailyTotal=storedScore","dailyRecord.dailyBaseScore=item.baseScore","dailyRecord.score=null","session.subject===subject"])if(!applicationJS.includes(token))throw new Error("تعديل الدرجة يجب أن يزامن جلسة التفقد دون المساس بالواجب والسلوك: "+token);
+const dailyEditNormalization=vm.runInContext("normalizeDailyInspectionGradeEdit(8,{homeworkScore:2,availableDailyScore:7})",context);
+if(dailyEditNormalization.score!==7.2||dailyEditNormalization.baseScore!==5.2||dailyEditNormalization.maxScore!==9||dailyEditNormalization.source!=="التفقد اليومي")throw new Error("تحويل الدرجة المعدلة من /10 إلى /9 يجب أن يحافظ على نقاط الواجب ومصدر التفقد");
+const zeroDailyEdit=vm.runInContext("normalizeDailyInspectionGradeEdit(0,{homeworkScore:2,availableDailyScore:7})",context);
+if(zeroDailyEdit.score!==0||zeroDailyEdit.baseScore!==0)throw new Error("يجب الحفاظ على الدرجة صفر عند تعديل التفقد");
