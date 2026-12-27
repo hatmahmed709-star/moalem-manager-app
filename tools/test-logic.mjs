@@ -911,6 +911,8 @@ const result=vm.runInContext(`(()=>{
   state.grades=fourWeekRows;
   const fourWeekSummary=summaryForStudent("four-week","الرياضيات","2026-09");
   if(fourWeekSummary.weekly!==7.4||fourWeekSummary.monthly!==7.4)throw new Error("يجب احتساب متوسط الأسابيع الفعلية المسجلة (8، 8، 9، 6، 6) دون اختراع أسبوع إضافي");
+  const fourWeekStudentBefore=state.students.find(student=>student.id==="four-week");
+  if(!fourWeekStudentBefore)state.students.push({id:"four-week",classId:"c1",classHistory:[]});
   const fourWeekRegister=monthlyRegisterData("four-week","الرياضيات","2026-09")[0];
   if(JSON.stringify(fourWeekRegister.weekly)!==JSON.stringify([8,8,9,6,6,null])||fourWeekRegister.monthly!==7.4)throw new Error("يجب عرض الأسابيع الفعلية حتى الأسبوع السادس في سجل الصف الأول");
   const explicitWeekRows=[...fourWeekRows,
@@ -941,6 +943,7 @@ const result=vm.runInContext(`(()=>{
   state.grades=fourWeekRows;
   const registerRow=monthlyRegisterData("four-week","الرياضيات","2026-09").find(row=>row.key==="2026-09");
   if(!registerRow||JSON.stringify(registerRow.weekly)!==JSON.stringify([8,8,9,6,6,null])||registerRow.monthly!==7.4)throw new Error("مطابقة سجل الصف الأول مع أسابيع التقويم الفعلية");
+  if(!fourWeekStudentBefore)state.students=state.students.filter(student=>student.id!=="four-week");
 
 
   state.grades=[{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-01",score:8},{studentId:"s1",subject:"الرياضيات",assessment:"يومي",date:"2026-09-02",score:10}];
