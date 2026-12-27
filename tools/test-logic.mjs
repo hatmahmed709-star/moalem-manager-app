@@ -227,6 +227,17 @@ if(Object.values(studentTrashRoundTripCheck.removed).some(value=>!value))throw n
 if(studentTrashRoundTripCheck.firstCounts.grades!==1||studentTrashRoundTripCheck.firstCounts.behavior!==1||studentTrashRoundTripCheck.firstCounts.attendance!=="حاضر"||studentTrashRoundTripCheck.firstCounts.homework!==true||studentTrashRoundTripCheck.firstCounts.curriculum!==3||studentTrashRoundTripCheck.firstCounts.daily!==8)throw new Error("استعادة التلميذ يجب أن تعيد جميع سجلاته المرتبطة بما فيها التفقد اليومي");
 if(studentTrashRoundTripCheck.duplicateCounts.grades!==1||studentTrashRoundTripCheck.duplicateCounts.behavior!==1||studentTrashRoundTripCheck.duplicateCounts.parentContacts!==1||!studentTrashRoundTripCheck.otherPreserved)throw new Error("استعادة سجلات التلميذ يجب ألا تنشئ نسخاً مكررة أو تمس سجلات بقية التلاميذ");
 
+const studentBackupRoundTripCheck=vm.runInContext(`(()=>{
+  const source=structuredClone(DEFAULT_STATE);
+  source.students=[{id:"backup-pupil",classId:"c1",fullName:"تلميذ نسخة"}];
+  source.dailySessions={"2026-12-27|c1":{date:"2026-12-27",classId:"c1",subject:"العلوم",records:{"backup-pupil":{status:"حاضر",dailyTotal:8}}}};
+  source.trash=[{id:"trash-backup",student:{id:"old-pupil",classId:"c1",fullName:"تلميذ محذوف"},linkedRecords:{arrays:{grades:[{id:"old-grade",studentId:"old-pupil",score:7}]},maps:{}}}];
+  const payload=createPlainBackupPayload(source,"2026-12-27T10:00:00.000Z");
+  const restored=extractBackupState(payload);
+  return {format:payload.format,session:restored.dailySessions["2026-12-27|c1"]?.records?.["backup-pupil"]?.dailyTotal,trashId:restored.trash[0]?.id,trashGrade:restored.trash[0]?.linkedRecords?.arrays?.grades?.[0]?.score};
+})()`,context);
+if(studentBackupRoundTripCheck.format!=="moalem-json-backup"||studentBackupRoundTripCheck.session!==8||studentBackupRoundTripCheck.trashId!=="trash-backup"||studentBackupRoundTripCheck.trashGrade!==7)throw new Error("النسخة الاحتياطية JSON يجب أن تحفظ سجلات التفقد وسلة المحذوفات وسجلاتها المرتبطة");
+
 const classVisibilityCheck=vm.runInContext(`(()=>{
   const originalClasses=state.classes,originalStudents=state.students,originalGrades=state.grades,originalAttendance=state.attendance;
   let writes=0;persist=()=>{writes++;return true;};
