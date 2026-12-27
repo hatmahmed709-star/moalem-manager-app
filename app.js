@@ -2892,7 +2892,7 @@ function buildStudentProgressMessage(student,subject=defaultSubjectForClass(stud
     `نصف السنة: ${displayGrade(summary.half)} | نهاية السنة: ${displayGrade(summary.end)}`,
     "",
     `الحضور خلال الشهر: ${present} حضور، ${absent} غياب، ${leave} إجازة/استئذان.`,
-    `متابعة الواجبات: ${homework.length} سجلاً؛ كامل ${homework.filter(row=>row.activityCompletion==="full"||row.workbook).length}، نصف ${homework.filter(row=>row.activityCompletion==="half").length}، لم يكتب ${homework.filter(row=>row.activityCompletion==="none"&&!row.workbook).length}.`,
+    `متابعة الواجبات: ${homework.length} سجلاً؛ دفتر مكتمل ${homework.filter(row=>row.notebook).length}، نشاط كامل ${homework.filter(row=>row.activityCompletion==="full"||row.workbook).length}، نشاط نصف ${homework.filter(row=>row.activityRequired&&row.activityCompletion==="half").length}، نشاط لم يكتب ${homework.filter(row=>row.activityRequired&&row.activityCompletion==="none").length}.`,
     `ملاحظات السلوك المسجلة: ${behavior.length}.`
   ];
   if(inspections.length){
@@ -3246,11 +3246,20 @@ function saveHomeworkRows(key,pupils) {
   return saved;
 }
 
+function renderStudentInspectionTable(records) {
+  if(!records.length)return "";
+  const rows=records.map(item=>{
+    const r=item.record,notebook=r.notebookRequired?(r.notebookCompleted?"كامل":"لم يكتب"):"غير مطلوب",activity=r.activityRequired?(r.activityStatus||({full:"كامل",half:"نصف",none:"لم يكتب"}[r.activityCompletion]||"لم يكتب")):"غير مطلوب";
+    return "<tr><td>"+escapeHTML(item.date)+"</td><td>"+escapeHTML(r.status||"—")+"</td><td>"+displayGrade(r.dailyTotal??r.score)+"</td><td>"+escapeHTML(r.skill||"—")+"</td><td>"+notebook+"</td><td>"+escapeHTML(activity)+"</td><td>"+escapeHTML([r.behavior,r.note].filter(Boolean).join(" • ")||"—")+"</td></tr>";
+  }).join("");
+  return '<section class="card" style="margin-top:14px"><h2 class="section-title">تفاصيل التفقد اليومي</h2><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحضور</th><th>الدرجة /9</th><th>المهارة</th><th>واجب الدفتر</th><th>واجب النشاط</th><th>السلوك والملاحظة</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+}
+
 function renderStudentProfile() {
   const student=byId(state.students,routeContext.studentId);if(!student){navigate("classes");return;}
   const cls=byId(state.classes,student.classId),subject=defaultSubjectForClass(student.classId),month=routeContext.month||todayISO().slice(0,7);
   const attendance=Object.entries(state.attendance).filter(([k,v])=>k.split("|")[1]===student.classId&&v[student.id]).map(([k,v])=>({date:k.split("|")[0],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
-  const present=attendance.filter(x=>["حاضر","متأخر"].includes(x.status)).length,absent=attendance.filter(x=>["غائب","غائب بعذر"].includes(x.status)).length,attendanceRate=attendance.length?Math.round(present/attendance.length*100):null;
+  const present=attendance.filter(x=>["حاضر","متأخر"].includes(x.status)).length,absent=attendance.filter(x=>["غائب","غائب بعذر","مريض"].includes(x.status)).length,attendanceRate=attendance.length?Math.round(present/attendance.length*100):null;
   const grades=state.grades.filter(g=>g.studentId===student.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))),summary=summaryForStudent(student.id,subject,month);
   const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],subject:k.split("|")[2],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date)),inspectionRecords=studentInspectionRecords(student.id,student.classId,month,subject);
   const behaviors=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
@@ -3267,6 +3276,7 @@ function renderStudentProfile() {
     ${isGradeOne?`<section class="card student-curriculum-progress"><h2>تقدم القراءة والحروف</h2><strong>${letterDone} من ${letterTotal} حصة منجزة</strong><progress max="${letterTotal}" value="${Math.min(letterDone,letterTotal)}"></progress><button id="profile-letter-lessons" class="btn secondary">فتح دروس الحروف لهذا التلميذ</button></section>`:""}
     <section class="card" style="margin-top:14px"><h2 class="section-title" style="margin-top:0">اتجاه التقييم اليومي</h2>${recentScores.length?`<div class="score-trend">${recentScores.map(x=>`<div><span style="height:${Math.max(8,(Number(x.maxScore)===9?Number(x.score)*10/9:Number(x.score))*9)}%"></span><small>${displayGrade(Number(x.maxScore)===9?Number(x.score)*10/9:x.score)}</small></div>`).join("")}</div>`:'<p class="hint">لا توجد تقييمات يومية بعد.</p>'}</section>
     <h2 class="section-title">السجل الزمني</h2>${timeline.length?`<div class="list">${timeline.map(x=>`<article class="list-item"><div><strong>${escapeHTML(x.type)}</strong><small>${escapeHTML(x.date)}</small><div>${escapeHTML(x.text)}</div></div></article>`).join("")}</div>`:emptyState("🗂️","لا توجد سجلات","ستظهر المتابعات اليومية هنا تلقائياً.")}
+    ${renderStudentInspectionTable(inspectionRecords)}
     <p class="hint">الرسائل المجهزة لولي الأمر: ${messages.length}</p>`;
   el("back-student-profile").onclick=()=>navigate("classes",{classId:student.classId});
   el("profile-letter-lessons")?.addEventListener("click",()=>window.openArabicLetterLessons?.(student.id));
@@ -3551,7 +3561,7 @@ function openPupilReport(student, subject, month) {
   const ordered=state.students.filter(s=>s.classId===student.classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   const page=ordered.findIndex(s=>s.id===student.id)+1;
   const summary=summaryForStudent(student.id,subject,month);
-  const attendanceRows=Object.entries(state.attendance).filter(([key,val])=>key.includes(`|${student.classId}`)&&val[student.id]).map(([key,val])=>({date:key.split("|")[0],...val[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const attendanceRows=Object.entries(state.attendance).filter(([key,val])=>key.split("|")[1]===student.classId&&val[student.id]).map(([key,val])=>({date:key.split("|")[0],...val[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
   const absence=attendanceRows.filter(r=>["غائب","غائب بعذر","مريض"].includes(r.status)).length,inspectionRecords=studentInspectionRecords(student.id,student.classId,month,subject);
   const behavior=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
   const monthRecords=state.grades.filter(g=>g.studentId===student.id&&g.subject===subject&&String(g.date).startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
