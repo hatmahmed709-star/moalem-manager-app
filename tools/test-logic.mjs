@@ -304,6 +304,22 @@ const printableTransferIsolationCheck=vm.runInContext(`(()=>{
 })()`,context);
 if(printableTransferIsolationCheck.monthly!==8||printableTransferIsolationCheck.behavior!=="جيد")throw new Error("يجب أن تستبعد السجلات المطبوعة درجات وسلوك الصف السابق بعد انتقال التلميذ");
 
+const idlessRestoreIdempotencyCheck=vm.runInContext(`(()=>{
+ const fixture={grades:[{studentId:"legacy-pupil",date:"2026-12-01",score:5}],behavior:[],parentContacts:[]};
+ const item={student:{id:"legacy-pupil"},linkedRecords:{arrays:{
+  grades:[
+   {studentId:"legacy-pupil",date:"2026-12-02",score:7},
+   {studentId:"legacy-pupil",date:"2026-12-02",score:7},
+   {id:"grade-with-id",studentId:"legacy-pupil",date:"2026-12-03",score:8},
+   {id:"grade-with-id",studentId:"legacy-pupil",date:"2026-12-03",score:8}
+  ]},maps:{}}};
+ restoreStudentLinkedRecords(fixture,item);
+ const once=fixture.grades.length;
+ restoreStudentLinkedRecords(fixture,item);
+ return {once,twice:fixture.grades.length,idless:fixture.grades.filter(row=>row.date==="2026-12-02").length,identified:fixture.grades.filter(row=>row.id==="grade-with-id").length,original:fixture.grades.some(row=>row.date==="2026-12-01")};
+})()`,context);
+if(idlessRestoreIdempotencyCheck.once!==3||idlessRestoreIdempotencyCheck.twice!==3||idlessRestoreIdempotencyCheck.idless!==1||idlessRestoreIdempotencyCheck.identified!==1||!idlessRestoreIdempotencyCheck.original)throw new Error("استعادة سجلات قديمة بلا معرفات يجب أن تكون آمنة من التكرار وتحافظ على سجلات التلميذ الحالية");
+
 const studentTrashRoundTripCheck=vm.runInContext(`(()=>{
   const studentId="trash-pupil",otherId="other-pupil";
   const fixture={
