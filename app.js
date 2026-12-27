@@ -2865,6 +2865,12 @@ function openStudentForm(student, defaultClassId="") {
   });
 }
 
+function studentRecordBelongsToCurrentClass(student,record) {
+  if(!student||!record)return false;
+  if(record.classId)return record.classId===student.classId;
+  return !(Array.isArray(student.classHistory)&&student.classHistory.length>0);
+}
+
 function studentInspectionRecords(studentId,classId,month,subject) {
   return Object.entries(state.dailySessions||{}).filter(([key,session])=>{
     const date=String(session.date||key.split("|")[0]),sessionClass=session.classId||key.split("|")[1],sessionSubject=session.subject||defaultSubjectForClass(sessionClass);
@@ -2879,7 +2885,7 @@ function buildStudentProgressMessage(student,subject=defaultSubjectForClass(stud
   const present=attendance.filter(row=>["حاضر","متأخر"].includes(row.status)).length,absent=attendance.filter(row=>["غائب","غائب بعذر","مريض"].includes(row.status)).length,leave=attendance.filter(row=>["إجازة","استئذان"].includes(row.status)).length;
   const homework=Object.entries(state.homework||{}).filter(([key,value])=>{const [date,classId,recordSubject]=key.split("|");return classId===student.classId&&recordSubject===subject&&date.startsWith(month)&&value?.[student.id];}).map(([key,value])=>({date:key.split("|")[0],...value[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
   const inspections=studentInspectionRecords(student.id,student.classId,month,subject);
-  const behavior=(state.behavior||[]).filter(row=>row.studentId===student.id&&(!row.classId||row.classId===student.classId)&&String(row.date||"").startsWith(month));
+  const behavior=(state.behavior||[]).filter(row=>row.studentId===student.id&&studentRecordBelongsToCurrentClass(student,row)&&String(row.date||"").startsWith(month));
   const lines=[
     `تقرير متابعة التلميذ: ${student.fullName}`,
     `الصف: ${classLabel(cls)} | المادة: ${subject}`,
@@ -3309,7 +3315,7 @@ function renderStudentProfile() {
   const present=attendance.filter(x=>["حاضر","متأخر"].includes(x.status)).length,absent=attendance.filter(x=>["غائب","غائب بعذر","مريض"].includes(x.status)).length,attendanceRate=attendance.length?Math.round(present/attendance.length*100):null;
   const grades=state.grades.filter(g=>g.studentId===student.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))),summary=summaryForStudent(student.id,subject,month);
   const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],classId:k.split("|")[1],subject:k.split("|")[2],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date)),currentHomework=homework.filter(row=>row.classId===student.classId),inspectionRecords=studentInspectionRecords(student.id,student.classId,month,subject);
-  const behaviors=state.behavior.filter(r=>r.studentId===student.id&&(!r.classId||r.classId===student.classId)).sort((a,b)=>b.date.localeCompare(a.date));
+  const behaviors=state.behavior.filter(r=>r.studentId===student.id&&studentRecordBelongsToCurrentClass(student,r)).sort((a,b)=>b.date.localeCompare(a.date));
   const messages=(state.announcements||[]).filter(a=>a.studentId===student.id).sort((a,b)=>b.at.localeCompare(a.at));
   const timeline=[...(student.classHistory||[]).map(x=>({date:String(x.at||"").slice(0,10),type:"انتقال صف",text:`${classLabel(byId(state.classes,x.fromClassId))} ← ${classLabel(byId(state.classes,x.toClassId))}`})),...attendance.slice(0,20).map(x=>({date:x.date,type:"الحضور",text:x.status})),...grades.slice(0,20).map(x=>({date:x.date,type:"التقييم",text:`${x.subject}: ${displayGrade(Number(x.maxScore)===9?Number(x.score)*10/9:x.score)}/10 • ${classLabel(byId(state.classes,x.classId))}`})),...homework.slice(0,20).map(x=>({date:x.date,type:"الواجب",text:`${x.subject}: ${x.status} • ${classLabel(byId(state.classes,x.classId))}`})),...behaviors.slice(0,20).map(x=>({date:x.date,type:"السلوك",text:x.kind}))].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
   const recentScores=grades.filter(g=>g.assessment==="يومي").slice(0,8).reverse();
