@@ -2987,13 +2987,49 @@ function syncAttendanceWithDailyInspection(targetState,key,studentId,attendanceR
   const session=targetState.dailySessions?.[key];
   const dailyRecord=session?.records?.[studentId];
   if(!dailyRecord||!attendanceRecord||typeof attendanceRecord.status!=="string")return false;
-  const attendanceScore=["حاضر","متأخر"].includes(attendanceRecord.status)?1:0;
+  const previousStatus=dailyRecord.status;
+  const statusChanged=previousStatus!==attendanceRecord.status;
+  const isAvailable=["حاضر","متأخر"].includes(attendanceRecord.status);
+  const wasAvailable=["حاضر","متأخر"].includes(previousStatus);
+  const attendanceScore=isAvailable?1:0;
+  const updatedAt=attendanceRecord.updatedAt||new Date().toISOString();
   dailyRecord.status=attendanceRecord.status;
   dailyRecord.attendanceScore=attendanceScore;
-  dailyRecord.attendanceUpdatedAt=attendanceRecord.updatedAt||new Date().toISOString();
-  const grade=(targetState.grades||[]).find(item=>item.studentId===studentId&&item.classId===session.classId&&item.subject===(session.subject||defaultSubjectForClass(session.classId))&&item.date===session.date&&item.assessment==="يومي"&&item.source==="التفقد اليومي");
-  if(grade)grade.attendanceScore=attendanceScore;
-  session.updatedAt=attendanceRecord.updatedAt||session.updatedAt||new Date().toISOString();
+  dailyRecord.attendanceUpdatedAt=updatedAt;
+  const subject=session.subject||defaultSubjectForClass(session.classId);
+  const gradeIndex=(targetState.grades||[]).findIndex(item=>item.studentId===studentId&&item.classId===session.classId&&item.subject===subject&&item.date===session.date&&item.assessment==="يومي"&&item.source==="التفقد اليومي");
+  if(gradeIndex>=0){
+    if(!isAvailable)targetState.grades.splice(gradeIndex,1);
+    else targetState.grades[gradeIndex].attendanceScore=attendanceScore;
+  }
+  if(statusChanged){
+    const homeworkKey=session.date+"|"+session.classId+"|"+subject;
+    const homework=targetState.homework?.[homeworkKey]?.[studentId];
+    if(homework){
+      homework.notebook=false;
+      homework.workbook=false;
+      homework.activityCompletion="none";
+      homework.activityStatus=homework.activityRequired?(isAvailable?"بانتظار التفقد":"غير مطلوب"):"غير مطلوب";
+      homework.status=!isAvailable?"غائب":(homework.notebookRequired||homework.activityRequired)?"بانتظار التفقد":"لا يوجد واجب";
+      homework.updatedAt=updatedAt;
+    }
+    if(!isAvailable){
+      const sourceKey=key+"|"+studentId;
+      targetState.behavior=(targetState.behavior||[]).filter(item=>item.sourceKey!==sourceKey);
+      dailyRecord.score=null;dailyRecord.dailyTotal=null;dailyRecord.dailyBaseScore=null;
+      dailyRecord.notebookCompleted=false;dailyRecord.activityCompleted=false;
+      dailyRecord.activityCompletion="none";dailyRecord.activityStatus="غير مطلوب";
+      dailyRecord.notebookScore=0;dailyRecord.activityScore=0;dailyRecord.homeworkScore=0;
+      dailyRecord.skill="غير مُقيّم";dailyRecord.behavior="غير مُقيّم";
+    }else if(!wasAvailable){
+      dailyRecord.score=null;dailyRecord.dailyTotal=null;dailyRecord.dailyBaseScore=null;
+      dailyRecord.notebookCompleted=false;dailyRecord.activityCompleted=false;
+      dailyRecord.activityCompletion="none";dailyRecord.activityStatus="غير مطلوب";
+      dailyRecord.notebookScore=0;dailyRecord.activityScore=0;dailyRecord.homeworkScore=0;
+      dailyRecord.skill="غير مُقيّم";dailyRecord.behavior="غير مُقيّم";
+    }
+  }
+  session.updatedAt=updatedAt;
   return true;
 }
 
