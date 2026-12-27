@@ -2865,18 +2865,61 @@ function openStudentForm(student, defaultClassId="") {
   });
 }
 
-function shareTelegram(student) {
-  const text = `السلام عليكم، ولي أمر التلميذ ${student.fullName}.\nتحية طيبة من ${state.settings.schoolName}.`;
-  openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(text)}`);
-  logOperation("فتح Telegram للتواصل","فتح وسيلة تواصل لولي الأمر");
+function studentInspectionRecords(studentId,classId,month,subject) {
+  return Object.entries(state.dailySessions||{}).filter(([key,session])=>{
+    const date=String(session.date||key.split("|")[0]),sessionClass=session.classId||key.split("|")[1],sessionSubject=session.subject||defaultSubjectForClass(sessionClass);
+    return sessionClass===classId&&date.startsWith(month)&&(!subject||sessionSubject===subject)&&session.records?.[studentId];
+  }).map(([key,session])=>({date:session.date||key.split("|")[0],subject:session.subject||defaultSubjectForClass(session.classId||key.split("|")[1]),record:session.records[studentId]})).sort((a,b)=>b.date.localeCompare(a.date));
 }
 
-function shareWhatsApp(student) {
+function buildStudentProgressMessage(student,subject=defaultSubjectForClass(student?.classId),month=todayISO().slice(0,7)) {
+  if(!student)return "";
+  const cls=byId(state.classes,student.classId),summary=summaryForStudent(student.id,subject,month);
+  const attendance=Object.entries(state.attendance||{}).filter(([key,value])=>key.split("|")[1]===student.classId&&key.split("|")[0].startsWith(month)&&value?.[student.id]).map(([key,value])=>({date:key.split("|")[0],...value[student.id]}));
+  const present=attendance.filter(row=>["حاضر","متأخر"].includes(row.status)).length,absent=attendance.filter(row=>["غائب","غائب بعذر","مريض"].includes(row.status)).length,leave=attendance.filter(row=>["إجازة","استئذان"].includes(row.status)).length;
+  const homework=Object.entries(state.homework||{}).filter(([key,value])=>{const [date,classId,recordSubject]=key.split("|");return classId===student.classId&&recordSubject===subject&&date.startsWith(month)&&value?.[student.id];}).map(([key,value])=>({date:key.split("|")[0],...value[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const inspections=studentInspectionRecords(student.id,student.classId,month,subject);
+  const behavior=(state.behavior||[]).filter(row=>row.studentId===student.id&&String(row.date||"").startsWith(month));
+  const lines=[
+    `تقرير متابعة التلميذ: ${student.fullName}`,
+    `الصف: ${classLabel(cls)} | المادة: ${subject}`,
+    `الشهر: ${month} | العام الدراسي: ${state.settings.academicYear||"—"}`,
+    "",
+    "النتائج:",
+    `التقييم اليومي: ${displayGrade(summary.daily)} / 10`,
+    `المعدل الأسبوعي: ${displayGrade(summary.weekly)} / 10`,
+    `التقييم الشهري: ${displayGrade(summary.monthly)} / 10`,
+    `نصف السنة: ${displayGrade(summary.half)} | نهاية السنة: ${displayGrade(summary.end)}`,
+    "",
+    `الحضور خلال الشهر: ${present} حضور، ${absent} غياب، ${leave} إجازة/استئذان.`,
+    `متابعة الواجبات: ${homework.length} سجلاً؛ كامل ${homework.filter(row=>row.activityCompletion==="full"||row.workbook).length}، نصف ${homework.filter(row=>row.activityCompletion==="half").length}، لم يكتب ${homework.filter(row=>row.activityCompletion==="none"&&!row.workbook).length}.`,
+    `ملاحظات السلوك المسجلة: ${behavior.length}.`
+  ];
+  if(inspections.length){
+    lines.push("تفاصيل التفقد اليومي:");
+    inspections.slice(0,8).reverse().forEach(item=>{
+      const r=item.record,notebook=r.notebookRequired?(r.notebookCompleted?"الدفتر كامل":"الدفتر غير مكتمل"):"لا يوجد واجب دفتر",activity=r.activityRequired?(`النشاط ${r.activityStatus||({full:"كامل",half:"نصف",none:"لم يكتب"}[r.activityCompletion]||"لم يكتب")}`):"لا يوجد واجب نشاط";
+      lines.push(`• ${item.date}: ${r.status||"—"} | الدرجة ${r.dailyTotal??r.score??"غير مقيم"}/9 | ${notebook} | ${activity} | المهارة: ${r.skill||"—"}${r.behavior&&r.behavior!=="طبيعي"?" | السلوك: "+r.behavior:""}${r.note?" | ملاحظة: "+r.note:""}`);
+    });
+  }
+  lines.push("",`مع التقدير، ${state.settings.teacherName||"المعلم"}`,state.settings.schoolName||"");
+  return lines.join("\n");
+}
+
+function shareTelegram(student,subject,month) {
   if(!student)return;
-  const text=`السلام عليكم، ولي أمر التلميذ ${student.fullName}.\nتحية طيبة من ${state.settings.schoolName}.`;
+  const text=buildStudentProgressMessage(student,subject,month);
+  openExternal(`https://t.me/share/url?url=&text=${encodeURIComponent(text)}`);
+  logOperation("إرسال تقرير تلميذ عبر Telegram","فتح مشاركة تقرير ولي الأمر");
+}
+
+function shareWhatsApp(student,subject,month) {
+  if(!student)return;
   const phone=String(student.phone||"").replace(/[^0-9]/g,"").replace(/^0/,"964");
+  if(!phone){toast("أضف رقم هاتف ولي الأمر في ملف التلميذ أولاً");return;}
+  const text=buildStudentProgressMessage(student,subject,month);
   openExternal(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`);
-  logOperation("فتح WhatsApp للتواصل","فتح وسيلة تواصل لولي الأمر");
+  logOperation("إرسال تقرير تلميذ عبر WhatsApp","فتح مشاركة تقرير ولي الأمر");
 }
 
 function openExternal(url) {
@@ -3012,7 +3055,7 @@ function renderDailyCheckin() {
   const cls=byId(state.classes,classId),pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   if(!classId||!pupils.length){el("main-content").innerHTML=`${renderHeader("التفقد اليومي",fmtDate(date))}${emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى الصف أولاً.")}<button class="btn secondary" data-go="classes">العودة إلى الصفوف</button>`;return;}
   state.dailySessions ||= {};
-  const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
+  const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,subject:defaultSubjectForClass(classId),cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
   state.dailySessions[key]=session;
   if(!session.setupCompleted){
     session.setupDraft ||= {notebookRequired:false,activityRequired:false,behaviorEnabled:false};
@@ -3026,7 +3069,7 @@ function renderDailyCheckin() {
       <div class="card" style="margin-top:12px"><strong>طريقة احتساب التقييم اليومي</strong><p>من دون واجبات: 9 درجات. واجب واحد: 7 درجات للتقييم الأساسي + درجتان للإنجاز. الواجبان: 5 درجات للتقييم الأساسي + درجتان لكل واجب.</p><small>درجة الحضور مستقلة، والسلوك لا يخصم أي درجة.</small></div>
       <div class="form-actions"><button id="start-daily-inspection" class="btn primary">بدء التفقد</button><button class="btn secondary" data-go="home">إلغاء</button></div></section>`;
     document.querySelectorAll("[data-setup-choice]").forEach(button=>button.onclick=()=>{const field=button.dataset.setupChoice;draft[field]=button.dataset.value==="yes";document.querySelectorAll(`[data-setup-choice="${field}"]`).forEach(item=>item.classList.toggle("selected",item===button));});
-    el("start-daily-inspection").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{const current=state.dailySessions?.[key];if(!current)return false;current.notebookRequired=!!draft.notebookRequired;current.activityRequired=!!draft.activityRequired;current.behaviorEnabled=!!draft.behaviorEnabled;current.setupCompleted=true;current.updatedAt=now;return true;},"إعداد التفقد اليومي",classLabel(cls)+" • "+date)){toast("تعذر حفظ إعداد التفقد؛ لم يبدأ التسجيل");return;}navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
+    el("start-daily-inspection").onclick=()=>{const now=new Date().toISOString();if(!commitAuditedMutation(()=>{const current=state.dailySessions?.[key];if(!current)return false;current.notebookRequired=!!draft.notebookRequired;current.activityRequired=!!draft.activityRequired;current.behaviorEnabled=!!draft.behaviorEnabled;current.subject=current.subject||defaultSubjectForClass(classId);current.setupCompleted=true;current.updatedAt=now;return true;},"إعداد التفقد اليومي",classLabel(cls)+" • "+date)){toast("تعذر حفظ إعداد التفقد؛ لم يبدأ التسجيل");return;}navigate("dailyCheckin",{classId,date,index:session.cursor||0});};
     return;
   }
   const liveCounters=dailyInspectionCounters(session.records,pupils.map(student=>student.id));
@@ -3036,7 +3079,7 @@ function renderDailyCheckin() {
   const liveRemaining=liveCounters.remaining;
   const liveStatsMarkup=`<section class="inspection-stats" aria-label="إحصائيات التفقد"><article class="inspection-stat"><span>إجمالي التلاميذ</span><strong>${liveCounters.total}</strong></article><article class="inspection-stat present"><span>الحاضرون</span><strong>${livePresent}</strong></article><article class="inspection-stat absent"><span>الغائبون</span><strong>${liveAbsent}</strong></article><article class="inspection-stat leave"><span>إجازة / استئذان</span><strong>${liveLeave}</strong></article><article class="inspection-stat remaining"><span>لم يُسجلوا بعد</span><strong>${liveRemaining}</strong></article></section>`;
   if(routeContext.summary||Number(routeContext.index)>=pupils.length){renderDailySummary(session,pupils,cls);return;}
-  const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=defaultSubjectForClass(classId);
+  const index=Math.max(0,Math.min(Number(routeContext.index??session.cursor??0),pupils.length-1)),student=pupils[index],subject=session.subject||defaultSubjectForClass(classId);
   const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
   const grade=gradeRecord(student.id,subject,"يومي",date);
   const homework=state.homework?.[`${date}|${classId}|${subject}`]?.[student.id]||{};
@@ -3091,7 +3134,7 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
   const allowedStatuses=["حاضر","غائب","غائب بعذر","إجازة","استئذان","متأخر","مريض"];
   if(!allowedStatuses.includes(status)){toast("حالة الحضور غير معروفة؛ لم يتم الحفظ");return false;}
   const saved=commitAuditedMutation(()=>{
-    const currentSession=state.dailySessions?.[key];if(!currentSession)return false;
+    const currentSession=state.dailySessions?.[key];if(!currentSession)return false;currentSession.subject=subject;
     state.attendance||={};state.attendance[date+"|"+classId]||={};
     state.attendance[date+"|"+classId][student.id]={status,note,updatedAt:now,source:"التفقد اليومي"};
     const isAvailable=["حاضر","متأخر"].includes(status);
@@ -3209,7 +3252,7 @@ function renderStudentProfile() {
   const attendance=Object.entries(state.attendance).filter(([k,v])=>k.split("|")[1]===student.classId&&v[student.id]).map(([k,v])=>({date:k.split("|")[0],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
   const present=attendance.filter(x=>["حاضر","متأخر"].includes(x.status)).length,absent=attendance.filter(x=>["غائب","غائب بعذر"].includes(x.status)).length,attendanceRate=attendance.length?Math.round(present/attendance.length*100):null;
   const grades=state.grades.filter(g=>g.studentId===student.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))),summary=summaryForStudent(student.id,subject,month);
-  const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],subject:k.split("|")[2],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
+  const homework=Object.entries(state.homework).filter(([,v])=>v[student.id]).map(([k,v])=>({date:k.split("|")[0],subject:k.split("|")[2],...v[student.id]})).sort((a,b)=>b.date.localeCompare(a.date)),inspectionRecords=studentInspectionRecords(student.id,student.classId,month,subject);
   const behaviors=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
   const messages=(state.announcements||[]).filter(a=>a.studentId===student.id).sort((a,b)=>b.at.localeCompare(a.at));
   const timeline=[...attendance.slice(0,20).map(x=>({date:x.date,type:"الحضور",text:x.status})),...grades.slice(0,20).map(x=>({date:x.date,type:"التقييم",text:`${x.subject}: ${displayGrade(Number(x.maxScore)===9?Number(x.score)*10/9:x.score)}/10`})),...homework.slice(0,20).map(x=>({date:x.date,type:"الواجب",text:`${x.subject}: ${x.status}`})),...behaviors.slice(0,20).map(x=>({date:x.date,type:"السلوك",text:x.kind}))].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);
@@ -3227,7 +3270,7 @@ function renderStudentProfile() {
     <p class="hint">الرسائل المجهزة لولي الأمر: ${messages.length}</p>`;
   el("back-student-profile").onclick=()=>navigate("classes",{classId:student.classId});
   el("profile-letter-lessons")?.addEventListener("click",()=>window.openArabicLetterLessons?.(student.id));
-  el("edit-profile-student").onclick=()=>openStudentForm(student,student.classId);el("profile-whatsapp").onclick=()=>shareWhatsApp(student);el("profile-telegram").onclick=()=>shareTelegram(student);el("print-profile").onclick=()=>window.print();
+  el("edit-profile-student").onclick=()=>openStudentForm(student,student.classId);el("profile-whatsapp").onclick=()=>shareWhatsApp(student,subject,month);el("profile-telegram").onclick=()=>shareTelegram(student,subject,month);el("print-profile").onclick=()=>window.print();
 }
 
 function renderImportStudents() {
@@ -3509,14 +3552,14 @@ function openPupilReport(student, subject, month) {
   const page=ordered.findIndex(s=>s.id===student.id)+1;
   const summary=summaryForStudent(student.id,subject,month);
   const attendanceRows=Object.entries(state.attendance).filter(([key,val])=>key.includes(`|${student.classId}`)&&val[student.id]).map(([key,val])=>({date:key.split("|")[0],...val[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
-  const absence=attendanceRows.filter(r=>r.status==="غائب").length;
+  const absence=attendanceRows.filter(r=>["غائب","غائب بعذر","مريض"].includes(r.status)).length,inspectionRecords=studentInspectionRecords(student.id,student.classId,month,subject);
   const behavior=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
   const monthRecords=state.grades.filter(g=>g.studentId===student.id&&g.subject===subject&&String(g.date).startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
   if(cls?.grade==="الأول"){
-    openModal("سجل تلميذ الصف الأول",`${primaryGradeRegister(student,subject,month,page)}<div class="form-actions no-print"><button id="print-pupil-report" class="btn primary">🖨️ طباعة النموذج</button><button id="message-parent-report" class="btn secondary">Telegram</button></div>`,root=>{root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student);});
+    openModal("سجل تلميذ الصف الأول",`${primaryGradeRegister(student,subject,month,page)}<div class="form-actions no-print"><button id="print-pupil-report" class="btn primary">🖨️ طباعة النموذج</button><button id="message-parent-whatsapp" class="btn success">إرسال التقرير WhatsApp</button><button id="message-parent-report" class="btn secondary">إرسال التقرير Telegram</button></div>`,root=>{root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-whatsapp").onclick=()=>shareWhatsApp(student,subject,month);root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student,subject,month);});
     return;
   }
-  openModal("تقرير التلميذ",`<article class="pupil-report"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(state.settings.teacherName)} • ${escapeHTML(state.settings.academicYear)} • رقم الصفحة ${page}</p></div><div class="card"><div class="grid two"><div><strong>اسم التلميذ:</strong> ${escapeHTML(student.fullName)}</div><div><strong>الصف:</strong> ${escapeHTML(classLabel(cls))}</div><div><strong>ولي الأمر:</strong> ${escapeHTML(student.guardianName)}</div><div><strong>الهاتف:</strong> ${escapeHTML(student.phone)}</div><div><strong>التولد:</strong> ${escapeHTML(student.birthDate||"—")}</div><div><strong>رقم التلميذ:</strong> ${escapeHTML(student.studentNumber||"—")}</div></div></div><h3>${escapeHTML(subject)} – ${escapeHTML(month)}</h3><div class="table-wrap"><table><thead><tr><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th></tr></thead><tbody><tr><td>${displayGrade(summary.daily)}</td><td>${displayGrade(summary.weekly)}</td><td>${displayGrade(summary.monthly)}</td><td>${displayGrade(summary.half)}</td><td>${displayGrade(summary.end)}</td></tr></tbody></table></div><p><strong>الدرجة كتابةً:</strong> ${summary.monthly===null?"—":numberToArabicWords(summary.monthly)} من عشر درجات</p><p><strong>غياب مسجل:</strong> ${absence} يوم • <strong>ملاحظات سلوكية:</strong> ${behavior.length}</p>${monthRecords.length?`<h3>تفاصيل تقييمات الشهر</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الدرجة</th><th>كتابةً</th></tr></thead><tbody>${monthRecords.map(g=>`<tr><td>${escapeHTML(g.date)}</td><td>${escapeHTML(g.assessment)}</td><td>${displayGrade(g.score)}</td><td>${numberToArabicWords(g.score)}</td></tr>`).join("")}</tbody></table></div>`:""}<section id="legacy-register" class="hidden"><h3>سجل الدرجات التقليدي (اختياري)</h3>${legacyRegisterTable(student.id,subject,month)}</section><h3>الملاحظات</h3><p>${escapeHTML(student.notes||"لا توجد ملاحظات")}</p><div class="grid three signatures"><div>توقيع المعلم: __________</div><div>توقيع المدير: __________</div><div>توقيع ولي الأمر: __________</div></div></article><div class="form-actions no-print"><button id="toggle-legacy" class="btn secondary">إظهار النموذج التقليدي</button><button id="print-pupil-report" class="btn primary">🖨️ طباعة التقرير</button><button id="message-parent-report" class="btn secondary">Telegram</button></div>`,root=>{root.querySelector("#toggle-legacy").onclick=()=>{const section=root.querySelector("#legacy-register"),show=section.classList.toggle("hidden");root.querySelector("#toggle-legacy").textContent=show?"إظهار النموذج التقليدي":"إخفاء النموذج التقليدي";};root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student);});
+  openModal("تقرير التلميذ",`<article class="pupil-report"><div class="print-header" style="display:block"><h2>${escapeHTML(state.settings.schoolName)}</h2><p>${escapeHTML(state.settings.teacherName)} • ${escapeHTML(state.settings.academicYear)} • رقم الصفحة ${page}</p></div><div class="card"><div class="grid two"><div><strong>اسم التلميذ:</strong> ${escapeHTML(student.fullName)}</div><div><strong>الصف:</strong> ${escapeHTML(classLabel(cls))}</div><div><strong>ولي الأمر:</strong> ${escapeHTML(student.guardianName)}</div><div><strong>الهاتف:</strong> ${escapeHTML(student.phone)}</div><div><strong>التولد:</strong> ${escapeHTML(student.birthDate||"—")}</div><div><strong>رقم التلميذ:</strong> ${escapeHTML(student.studentNumber||"—")}</div></div></div><h3>${escapeHTML(subject)} – ${escapeHTML(month)}</h3><div class="table-wrap"><table><thead><tr><th>اليومي</th><th>الأسبوعي</th><th>الشهري</th><th>نصف السنة</th><th>نهاية السنة</th></tr></thead><tbody><tr><td>${displayGrade(summary.daily)}</td><td>${displayGrade(summary.weekly)}</td><td>${displayGrade(summary.monthly)}</td><td>${displayGrade(summary.half)}</td><td>${displayGrade(summary.end)}</td></tr></tbody></table></div><p><strong>الدرجة كتابةً:</strong> ${summary.monthly===null?"—":numberToArabicWords(summary.monthly)} من عشر درجات</p><p><strong>غياب مسجل:</strong> ${absence} يوم • <strong>ملاحظات سلوكية:</strong> ${behavior.length}</p>${monthRecords.length?`<h3>تفاصيل تقييمات الشهر</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الدرجة</th><th>المقياس</th><th>كتابةً</th></tr></thead><tbody>${monthRecords.map(g=>{const max=Number(g.maxScore)===9?9:10,shown=Number(g.maxScore)===9?Number(g.score)*10/9:g.score;return`<tr><td>${escapeHTML(g.date)}</td><td>${escapeHTML(g.assessment)}</td><td>${displayGrade(g.score)}</td><td>/${max}</td><td>${numberToArabicWords(shown)}</td></tr>`;}).join("")}</tbody></table></div>`:""}${inspectionRecords.length?`<h3>تفاصيل التفقد اليومي</h3><div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحضور</th><th>الدرجة /9</th><th>المهارة</th><th>الدفتر</th><th>النشاط</th><th>ملاحظة</th></tr></thead><tbody>${inspectionRecords.map(item=>{const r=item.record;return`<tr><td>${escapeHTML(item.date)}</td><td>${escapeHTML(r.status||"—")}</td><td>${displayGrade(r.dailyTotal??r.score)}</td><td>${escapeHTML(r.skill||"—")}</td><td>${r.notebookRequired?(r.notebookCompleted?"كامل":"لم يكتب"):"غير مطلوب"}</td><td>${r.activityRequired?escapeHTML(r.activityStatus||"—"):"غير مطلوب"}</td><td>${escapeHTML(r.note||"—")}</td></tr>`;}).join("")}</tbody></table></div>`:""}<section id="legacy-register" class="hidden"><h3>سجل الدرجات التقليدي (اختياري)</h3>${legacyRegisterTable(student.id,subject,month)}</section><h3>الملاحظات</h3><p>${escapeHTML(student.notes||"لا توجد ملاحظات")}</p><div class="grid three signatures"><div>توقيع المعلم: __________</div><div>توقيع المدير: __________</div><div>توقيع ولي الأمر: __________</div></div></article><div class="form-actions no-print"><button id="toggle-legacy" class="btn secondary">إظهار النموذج التقليدي</button><button id="print-pupil-report" class="btn primary">🖨️ طباعة التقرير</button><button id="message-parent-whatsapp" class="btn success">إرسال التقرير WhatsApp</button><button id="message-parent-report" class="btn secondary">إرسال التقرير Telegram</button></div>`,root=>{root.querySelector("#toggle-legacy").onclick=()=>{const section=root.querySelector("#legacy-register"),show=section.classList.toggle("hidden");root.querySelector("#toggle-legacy").textContent=show?"إظهار النموذج التقليدي":"إخفاء النموذج التقليدي";};root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-whatsapp").onclick=()=>shareWhatsApp(student,subject,month);root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student,subject,month);});
 }
 
 function legacyRegisterTable(studentId,subject,selectedMonth) {
