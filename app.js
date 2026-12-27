@@ -3502,11 +3502,19 @@ function monthlyAssessmentBreakdown(records) {
     if(index>=0&&index<weeklyExplicit.length&&Number.isFinite(score))weeklyExplicit[index]=score;
   });
   const dailyGroups=Array.from({length:6},()=>[]);
+  const latestByDay=new Map();
   records.filter(g=>g.assessment==="يومي").forEach(g=>{
     const index=weekIndexFor(g.date);
     if(index<0||index>=dailyGroups.length)return;
-    const score=Number(g.score),scale=Number(g.maxScore)===9?10/9:1;
-    if(Number.isFinite(score))dailyGroups[index].push(score*scale);
+    const date=new Date(`${g.date}T12:00:00`);
+    const weekday=date.getDay();
+    if(weekday===5||weekday===6)return;
+    const previous=latestByDay.get(g.date);
+    if(!previous||String(g.updatedAt||"")>=String(previous.updatedAt||""))latestByDay.set(g.date,g);
+  });
+  latestByDay.forEach(g=>{
+    const index=weekIndexFor(g.date),score=Number(g.score),scale=Number(g.maxScore)===9?10/9:1;
+    if(index>=0&&index<dailyGroups.length&&Number.isFinite(score))dailyGroups[index].push(score*scale);
   });
   const weekly=Array.from({length:6},(_,index)=>weeklyExplicit[index]??roundWeeklyAverage(dailyGroups[index]));
   return {weekly,monthly:average(weekly)};
