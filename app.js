@@ -2790,17 +2790,27 @@ function removeStudentLinkedRecords(target,studentId){
     delete collection[studentId];for(const value of Object.values(collection))if(value&&typeof value==="object")delete value[studentId];
   }
 }
+function appendUniqueStudentRows(targetRows,rows){
+  const result=Array.isArray(targetRows)?targetRows:[];
+  const identities=new Set(result.map(row=>row?.id?("id:"+String(row.id)):("row:"+JSON.stringify(row))));
+  for(const row of Array.isArray(rows)?rows:[]){
+    const identity=row?.id?("id:"+String(row.id)):("row:"+JSON.stringify(row));
+    if(identities.has(identity))continue;
+    identities.add(identity);result.push(structuredClone(row));
+  }
+  return result;
+}
 function restoreStudentLinkedRecords(target,item){
   const studentId=item.student.id,records=item.linkedRecords||{arrays:{},maps:{}};
-  for(const [key,rows] of Object.entries(records.arrays||{})){if(!Array.isArray(target[key]))target[key]=[];const existing=new Set(target[key].map(row=>row?.id).filter(Boolean));target[key].push(...rows.filter(row=>!row?.id||!existing.has(row.id)));}
+  for(const [key,rows] of Object.entries(records.arrays||{}))target[key]=appendUniqueStudentRows(target[key],rows);
   for(const [key,entries] of Object.entries(records.maps||{})){target[key]||={};for(const [recordKey,value] of Object.entries(entries||{})){
     if(key==="dailySessions"){target[key][recordKey]||={};target[key][recordKey].records||={};target[key][recordKey].records[studentId]=structuredClone(value.records[studentId]);}
     else if(recordKey===studentId)target[key][studentId]=structuredClone(value);
     else{target[key][recordKey]||={};target[key][recordKey][studentId]=structuredClone(value);}
   }}
-  if(item.grades)target.grades.push(...item.grades);if(item.behavior)target.behavior.push(...item.behavior);if(item.parentContacts)target.parentContacts.push(...item.parentContacts);
-  for(const [key,value] of Object.entries(item.attendance||{})){target.attendance[key]||={};target.attendance[key][studentId]=value;}
-  for(const [key,value] of Object.entries(item.homework||{})){target.homework[key]||={};target.homework[key][studentId]=value;}
+  for(const key of ["grades","behavior","parentContacts"])if(Array.isArray(item[key]))target[key]=appendUniqueStudentRows(target[key],item[key]);
+  for(const [key,value] of Object.entries(item.attendance||{})){target.attendance[key]||={};target.attendance[key][studentId]=structuredClone(value);}
+  for(const [key,value] of Object.entries(item.homework||{})){target.homework[key]||={};target.homework[key][studentId]=structuredClone(value);}
 }
 function commitStudentState(nextState,reason){
   const previous=state;
