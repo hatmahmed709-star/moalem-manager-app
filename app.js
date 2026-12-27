@@ -3536,7 +3536,8 @@ function displayGrade(value) {
 
 function summaryForStudent(studentId, subject, month) {
   const currentStudent=state.students.find(student=>student.id===studentId),currentClassId=currentStudent?.classId||"";
-  const records = state.grades.filter(g => g.studentId===studentId && g.subject===subject && (!currentClassId||!g.classId||g.classId===currentClassId));
+  const hasClassHistory=Array.isArray(currentStudent?.classHistory)&&currentStudent.classHistory.length>0;
+  const records = state.grades.filter(g => g.studentId===studentId && g.subject===subject && (!currentClassId||(hasClassHistory?g.classId===currentClassId:(!g.classId||g.classId===currentClassId))));
   const inMonth = records.filter(g => String(g.date||"").startsWith(month));
   const daily = average(dailyAssessmentValues(inMonth));
   const breakdown=monthlyAssessmentBreakdown(inMonth);
