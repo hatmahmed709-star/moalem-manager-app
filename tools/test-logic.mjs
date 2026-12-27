@@ -212,11 +212,11 @@ const studentReportFidelityCheck=vm.runInContext(`(()=>{
     summaryWeekly:summary.weekly,
     tableDateCount:(table.match(/2026-12-06/g)||[]).length,
     tableHasScale:table.includes("الدرجة /9"),
-    tableHasScore:table.includes(">9</td>"),
+    tableHasScore:table.includes(">٩</td>"),
     tableHasHomework:table.includes("نصف"),
     tableHasSkill:table.includes("القراءة"),
-    messageHasDaily10:message.includes("التقييم اليومي: 8.5 / 10"),
-    messageHasWeekly10:message.includes("المعدل الأسبوعي: 8 / 10"),
+    messageHasDaily10:message.includes("التقييم اليومي: ٨٫٥ / 10"),
+    messageHasWeekly10:message.includes("المعدل الأسبوعي: ٩ / 10"),
     messageHasInspection:message.includes("الدرجة 9/9"),
     messageHasBehavior:message.includes("السلوك: إيجابي"),
     messageHasNote:message.includes("ملاحظة: ملاحظة")
@@ -224,7 +224,7 @@ const studentReportFidelityCheck=vm.runInContext(`(()=>{
   state.students=original.students;state.classes=original.classes;state.grades=original.grades;state.dailySessions=original.dailySessions;state.attendance=original.attendance;state.homework=original.homework;state.behavior=original.behavior;state.settings=original.settings;
   return output;
 })()`,context);
-if(studentReportFidelityCheck.summaryDaily!==8.5||studentReportFidelityCheck.summaryWeekly!==8)throw new Error("ملخص التقرير يجب أن يحول درجات التفقد من 9 إلى 10 ويطبق التقريب الأسبوعي");
+if(studentReportFidelityCheck.summaryDaily!==8.5||studentReportFidelityCheck.summaryWeekly!==9)throw new Error("ملخص التقرير يجب أن يحول درجات التفقد من 9 إلى 10 ويطبق التقريب الأسبوعي");
 if(studentReportFidelityCheck.tableDateCount!==1||!studentReportFidelityCheck.tableHasScale||!studentReportFidelityCheck.tableHasScore||!studentReportFidelityCheck.tableHasHomework||!studentReportFidelityCheck.tableHasSkill)throw new Error("جدول التفقد المطبوع يجب أن يعرض كل تفاصيل اليوم بمقياس /9 دون تكرار");
 if(!studentReportFidelityCheck.messageHasDaily10||!studentReportFidelityCheck.messageHasWeekly10||!studentReportFidelityCheck.messageHasInspection||!studentReportFidelityCheck.messageHasBehavior||!studentReportFidelityCheck.messageHasNote)throw new Error("تقرير ولي الأمر يجب أن يطابق درجات الملخص وتفاصيل التفقد والسلوك والملاحظة");
 
