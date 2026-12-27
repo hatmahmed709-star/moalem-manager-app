@@ -3484,6 +3484,13 @@ function average(values) {
   return clean.length ? Math.round((clean.reduce((a,b)=>a+b,0)/clean.length)*100)/100 : null;
 }
 
+function normalizedAssessmentScore(record) {
+  if(!record||record.score===null||record.score===undefined||String(record.score).trim()==="")return null;
+  const score=Number(record.score),max=Number(record.maxScore)>0?Number(record.maxScore):10;
+  if(!Number.isFinite(score)||score<0||score>max)return null;
+  return score*(max===9?10/9:10/max);
+}
+
 function roundWeeklyAverage(values) {
   const clean=values.filter(v=>v!==null&&v!==undefined&&String(v).trim()!==""&&Number.isFinite(Number(v))).map(Number);
   if(!clean.length)return null;
@@ -3499,7 +3506,7 @@ function dailyAssessmentValues(records) {
     const previous=latestByDay.get(g.date);
     if(!previous||String(g.updatedAt||"")>=String(previous.updatedAt||""))latestByDay.set(g.date,g);
   });
-  return [...latestByDay.values()].map(g=>Number(g.score)*(Number(g.maxScore)===9?10/9:1)).filter(Number.isFinite);
+  return [...latestByDay.values()].map(normalizedAssessmentScore).filter(value=>value!==null);
 }
 
 function monthlyAssessmentBreakdown(records) {
@@ -3515,8 +3522,8 @@ function monthlyAssessmentBreakdown(records) {
     return Math.floor((weekStart-firstWeek)/604800000);
   };
   records.filter(g=>g.assessment==="أسبوعي").forEach(g=>{
-    const index=weekIndexFor(g.date),score=Number(g.score),updated=String(g.updatedAt||"");
-    if(index>=0&&index<weeklyExplicit.length&&Number.isFinite(score)&&updated>=weeklyUpdated[index]){
+    const index=weekIndexFor(g.date),score=normalizedAssessmentScore(g),updated=String(g.updatedAt||"");
+    if(index>=0&&index<weeklyExplicit.length&&score!==null&&updated>=weeklyUpdated[index]){
       weeklyExplicit[index]=score;weeklyUpdated[index]=updated;
     }
   });
@@ -3529,8 +3536,8 @@ function monthlyAssessmentBreakdown(records) {
     if(!previous||String(g.updatedAt||"")>=String(previous.updatedAt||""))latestByDay.set(g.date,g);
   });
   latestByDay.forEach(g=>{
-    const index=weekIndexFor(g.date),score=Number(g.score)*(Number(g.maxScore)===9?10/9:1);
-    if(index>=0&&index<dailyGroups.length&&Number.isFinite(score))dailyGroups[index].push(score);
+    const index=weekIndexFor(g.date),score=normalizedAssessmentScore(g);
+    if(index>=0&&index<dailyGroups.length&&score!==null)dailyGroups[index].push(score);
   });
   const weekly=Array.from({length:6},(_,index)=>weeklyExplicit[index]??roundWeeklyAverage(dailyGroups[index]));
   return {weekly,monthly:average(weekly)};
@@ -3548,10 +3555,10 @@ function summaryForStudent(studentId, subject, month) {
   const daily = average(dailyAssessmentValues(inMonth));
   const breakdown=monthlyAssessmentBreakdown(inMonth);
   const weekly=average(breakdown.weekly);
-  const monthlyExplicit=inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score);
+  const monthlyExplicit=inMonth.filter(g=>g.assessment==="شهري").map(normalizedAssessmentScore).filter(value=>value!==null);
   const monthly=average(monthlyExplicit)??breakdown.monthly;
-  const half = records.filter(g=>g.assessment==="نصف السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
-  const end = records.filter(g=>g.assessment==="نهاية السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]?.score ?? null;
+  const halfRecord=records.filter(g=>g.assessment==="نصف السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0],endRecord=records.filter(g=>g.assessment==="نهاية السنة").sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const half=normalizedAssessmentScore(halfRecord),end=normalizedAssessmentScore(endRecord);
   return {daily,weekly,monthly,half,end,count:inMonth.length};
 }
 
