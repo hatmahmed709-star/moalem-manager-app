@@ -225,6 +225,24 @@ const studentReportFidelityCheck=vm.runInContext(`(()=>{
   return output;
 })()`,context);
 if(studentReportFidelityCheck.summaryDaily!==8.5||studentReportFidelityCheck.summaryWeekly!==9)throw new Error("ملخص التقرير يجب أن يحول درجات التفقد من 9 إلى 10 ويطبق التقريب الأسبوعي");
+const summaryRecalculationCheck=vm.runInContext(`(()=>{
+ const original=state.grades;
+ state.grades=[
+  {studentId:"recalc-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-06",score:10,maxScore:10},
+  {studentId:"recalc-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-07",score:7,maxScore:10},
+  {studentId:"recalc-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-08",score:5,maxScore:10},
+  {studentId:"recalc-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-09",score:8,maxScore:10}
+ ];
+ const before=summaryForStudent("recalc-pupil","العلوم","2026-12");
+ state.grades=state.grades.filter(g=>g.date!=="2026-12-09");
+ const afterDelete=summaryForStudent("recalc-pupil","العلوم","2026-12");
+ state.grades.push({studentId:"recalc-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-09",score:6,maxScore:10});
+ const afterEdit=summaryForStudent("recalc-pupil","العلوم","2026-12");
+ state.grades=original;
+ return {before,afterDelete,afterEdit};
+})()`,context);
+if(summaryRecalculationCheck.before.weekly!==8||summaryRecalculationCheck.afterDelete.weekly!==7||summaryRecalculationCheck.afterEdit.weekly!==7)throw new Error("يجب إعادة حساب المعدل الأسبوعي فور تعديل أو حذف تقييم يومي دون الاحتفاظ بالقيمة القديمة");
+
 if(studentReportFidelityCheck.tableDateCount!==1||!studentReportFidelityCheck.tableHasScale||!studentReportFidelityCheck.tableHasScore||!studentReportFidelityCheck.tableHasHomework||!studentReportFidelityCheck.tableHasSkill)throw new Error("جدول التفقد المطبوع يجب أن يعرض كل تفاصيل اليوم بمقياس /9 دون تكرار");
 if(!studentReportFidelityCheck.messageHasDaily10||!studentReportFidelityCheck.messageHasWeekly10||!studentReportFidelityCheck.messageHasInspection||!studentReportFidelityCheck.messageHasBehavior||!studentReportFidelityCheck.messageHasNote)throw new Error("تقرير ولي الأمر يجب أن يطابق درجات الملخص وتفاصيل التفقد والسلوك والملاحظة");
 
@@ -677,6 +695,21 @@ const calendarWeekCheck=vm.runInContext(`monthlyAssessmentBreakdown([
  {assessment:"يومي",date:"2026-12-09",score:8,maxScore:10}
 ])`,context);
 if(calendarWeekCheck.weekly[1]!==8)throw new Error("يجب جمع درجات الأحد إلى الخميس في الأسبوع الفعلي وقسمتها على الأيام المسجلة، لا تقسيم الشهر إلى كتل تبدأ باليوم الأول");
+const schoolWeekCheck=vm.runInContext(`monthlyAssessmentBreakdown([
+ {assessment:"يومي",date:"2026-12-06",score:10,maxScore:10},
+ {assessment:"يومي",date:"2026-12-07",score:7,maxScore:10},
+ {assessment:"يومي",date:"2026-12-08",score:5,maxScore:10},
+ {assessment:"يومي",date:"2026-12-09",score:8,maxScore:10},
+ {assessment:"يومي",date:"2026-12-11",score:0,maxScore:10},
+ {assessment:"يومي",date:"2026-12-12",score:0,maxScore:10}
+])`,context);
+if(schoolWeekCheck.weekly[1]!==8)throw new Error("يجب استبعاد الجمعة والسبت من معدل الأسبوع المدرسي");
+const duplicateDayCheck=vm.runInContext(`monthlyAssessmentBreakdown([
+ {assessment:"يومي",date:"2026-12-06",score:6,maxScore:10,updatedAt:"2026-12-06T08:00:00Z"},
+ {assessment:"يومي",date:"2026-12-06",score:10,maxScore:10,updatedAt:"2026-12-06T09:00:00Z"},
+ {assessment:"يومي",date:"2026-12-07",score:8,maxScore:10}
+])`,context);
+if(duplicateDayCheck.weekly[1]!==9)throw new Error("عند وجود أكثر من سجل لليوم نفسه يعتمد آخر تعديل مرة واحدة فقط");
 const ninePointScaleCheck=vm.runInContext(`monthlyAssessmentBreakdown([
  {assessment:"يومي",date:"2026-12-06",score:9,maxScore:9},
  {assessment:"يومي",date:"2026-12-07",score:6.3,maxScore:9}
