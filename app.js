@@ -3515,7 +3515,6 @@ function monthlyAssessmentBreakdown(records) {
     }
   });
   const dailyGroups=Array.from({length:6},()=>[]);
-  const dailyRecords=dailyAssessmentValues(records);
   const latestByDay=new Map();
   records.filter(g=>g.assessment==="يومي"&&/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||""))).forEach(g=>{
     const weekday=new Date(`${g.date}T12:00:00`).getDay();
