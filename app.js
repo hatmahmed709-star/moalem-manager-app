@@ -3003,6 +3003,17 @@ function syncAttendanceWithDailyInspection(targetState,key,studentId,attendanceR
     else targetState.grades[gradeIndex].attendanceScore=attendanceScore;
   }
   if(statusChanged){
+    targetState.notifications=Array.isArray(targetState.notifications)?targetState.notifications:[];
+    const absenceMarker="daily-absence:"+studentId+":"+session.date;
+    if(["غائب","غائب بعذر"].includes(attendanceRecord.status)){
+      if(!targetState.notifications.some(item=>item.marker===absenceMarker)){
+        const student=(targetState.students||[]).find(item=>item.id===studentId);
+        targetState.notifications.unshift({id:uid("nt"),marker:absenceMarker,studentId,category:"attendance",at:updatedAt,title:"غياب مسجل",message:"تم تسجيل غياب "+(student?.fullName||"التلميذ")+". يمكن إبلاغ ولي الأمر من ملخص الجولة.",kind:"warning",read:false});
+        targetState.notifications=targetState.notifications.slice(0,300);
+      }
+    }else{
+      targetState.notifications=targetState.notifications.map(item=>item.marker===absenceMarker?{...item,read:true,resolvedAt:updatedAt}:item);
+    }
     const homeworkKey=session.date+"|"+session.classId+"|"+subject;
     const homework=targetState.homework?.[homeworkKey]?.[studentId];
     if(homework){
