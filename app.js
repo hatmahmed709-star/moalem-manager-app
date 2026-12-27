@@ -3609,13 +3609,14 @@ function schoolYearMonthRows(selectedMonth) {
 }
 
 function monthlyRegisterData(studentId,subject,selectedMonth) {
+  const student=state.students.find(item=>item.id===studentId);
   return schoolYearMonthRows(selectedMonth).map(info=>{
-    const records=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date||"").startsWith(info.key));
+    const records=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&studentRecordBelongsToCurrentClass(student,g)&&String(g.date||"").startsWith(info.key));
     const breakdown=monthlyAssessmentBreakdown(records);
     const weekly=breakdown.weekly;
     const monthlyExplicit=records.filter(g=>g.assessment==="شهري").map(g=>g.score);
     const monthly=average(monthlyExplicit)??breakdown.monthly;
-    const behavior=state.behavior.filter(r=>r.studentId===studentId&&String(r.date||"").startsWith(info.key));
+    const behavior=state.behavior.filter(r=>r.studentId===studentId&&studentRecordBelongsToCurrentClass(student,r)&&String(r.date||"").startsWith(info.key));
     const points=behavior.reduce((sum,r)=>sum+Number(r.points||0),0);
     return {...info,weekly,monthly,behavior:behavior.length?(points<0?"يحتاج متابعة":"جيد"):"—"};
   });
@@ -3643,8 +3644,8 @@ function openPupilReport(student, subject, month) {
   const summary=summaryForStudent(student.id,subject,month);
   const attendanceRows=Object.entries(state.attendance).filter(([key,val])=>key.split("|")[1]===student.classId&&val[student.id]).map(([key,val])=>({date:key.split("|")[0],...val[student.id]})).sort((a,b)=>b.date.localeCompare(a.date));
   const absence=attendanceRows.filter(r=>["غائب","غائب بعذر","مريض"].includes(r.status)).length,inspectionRecords=studentInspectionRecords(student.id,student.classId,month,subject);
-  const behavior=state.behavior.filter(r=>r.studentId===student.id).sort((a,b)=>b.date.localeCompare(a.date));
-  const monthRecords=state.grades.filter(g=>g.studentId===student.id&&g.subject===subject&&String(g.date).startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
+  const behavior=state.behavior.filter(r=>r.studentId===student.id&&studentRecordBelongsToCurrentClass(student,r)).sort((a,b)=>b.date.localeCompare(a.date));
+  const monthRecords=state.grades.filter(g=>g.studentId===student.id&&g.subject===subject&&studentRecordBelongsToCurrentClass(student,g)&&String(g.date).startsWith(month)).sort((a,b)=>a.date.localeCompare(b.date));
   if(cls?.grade==="الأول"){
     openModal("سجل تلميذ الصف الأول",`${primaryGradeRegister(student,subject,month,page)}${renderStudentInspectionTable(inspectionRecords)}<div class="form-actions no-print"><button id="print-pupil-report" class="btn primary">🖨️ طباعة النموذج</button><button id="message-parent-whatsapp" class="btn success">إرسال التقرير WhatsApp</button><button id="message-parent-report" class="btn secondary">إرسال التقرير Telegram</button></div>`,root=>{root.querySelector("#print-pupil-report").onclick=printModal;root.querySelector("#message-parent-whatsapp").onclick=()=>shareWhatsApp(student,subject,month);root.querySelector("#message-parent-report").onclick=()=>shareTelegram(student,subject,month);});
     return;
@@ -3655,7 +3656,7 @@ function openPupilReport(student, subject, month) {
 function legacyRegisterTable(studentId,subject,selectedMonth) {
   const selectedYear=Number(selectedMonth.slice(0,4)),selectedNumber=Number(selectedMonth.slice(5,7)),startYear=selectedNumber>=9?selectedYear:selectedYear-1;
   const months=[[9,"أيلول"],[10,"تشرين الأول"],[11,"تشرين الثاني"],[12,"كانون الأول"],[1,"كانون الثاني"],[2,"شباط"],[3,"آذار"],[4,"نيسان"],[5,"أيار"]];
-  const rows=months.map(([number,name])=>{const year=number>=9?startYear:startYear+1,key=`${year}-${String(number).padStart(2,"0")}`;const recs=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&String(g.date).startsWith(key));const breakdown=monthlyAssessmentBreakdown(recs);const weekly=breakdown.weekly;const monthly=average(recs.filter(g=>g.assessment==="شهري").map(g=>g.score))??breakdown.monthly;return`<tr><td>${name}</td>${[0,1,2,3,4,5].map(i=>`<td>${displayGrade(weekly[i]??null)}</td>`).join("")}<td>${displayGrade(monthly)}</td></tr>`;}).join("");
+  const rows=months.map(([number,name])=>{const year=number>=9?startYear:startYear+1,key=`${year}-${String(number).padStart(2,"0")}`;const student=state.students.find(item=>item.id===studentId),recs=state.grades.filter(g=>g.studentId===studentId&&g.subject===subject&&studentRecordBelongsToCurrentClass(student,g)&&String(g.date).startsWith(key));const breakdown=monthlyAssessmentBreakdown(recs);const weekly=breakdown.weekly;const monthly=average(recs.filter(g=>g.assessment==="شهري").map(g=>g.score))??breakdown.monthly;return`<tr><td>${name}</td>${[0,1,2,3,4,5].map(i=>`<td>${displayGrade(weekly[i]??null)}</td>`).join("")}<td>${displayGrade(monthly)}</td></tr>`;}).join("");
   return `<div class="table-wrap"><table><thead><tr><th>الشهر</th><th>الأسبوع الأول</th><th>الثاني</th><th>الثالث</th><th>الرابع</th><th>الخامس</th><th>السادس</th><th>التقييم الشهري</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
