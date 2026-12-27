@@ -188,6 +188,45 @@ const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,O
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
 vm.runInContext("ensureSubjectRegistry()",context);
 
+const studentTrashRoundTripCheck=vm.runInContext(`(()=>{
+  const studentId="trash-pupil",otherId="other-pupil";
+  const fixture={
+    grades:[{id:"g1",studentId,score:8},{id:"g2",studentId:otherId,score:6}],
+    behavior:[{id:"b1",studentId,kind:"إيجابي"}],
+    parentContacts:[{id:"pc1",studentId,name:"ولي الأمر"}],
+    interventionFeedback:[{id:"if1",studentId,score:1}],
+    plans:[{id:"pl1",studentId,title:"خطة"}],
+    aiPlans:[{id:"ai1",studentId,title:"خطة ذكية"}],
+    aiToolHistory:[{id:"ah1",studentId,action:"تقرير"}],
+    notifications:[{id:"n1",studentId,title:"تنبيه"}],
+    announcements:[{id:"an1",studentId,title:"إعلان"}],
+    attendance:{"2026-12-27|c1":{[studentId]:{status:"حاضر"},[otherId]:{status:"غائب"}}},
+    homework:{"2026-12-27|c1|العلوم":{[studentId]:{notebook:true},[otherId]:{notebook:false}}},
+    curriculumLetterProgress:{[studentId]:{letter:"ا",page:3}},
+    dailySessions:{"2026-12-27|c1":{date:"2026-12-27",classId:"c1",subject:"العلوم",records:{[studentId]:{status:"حاضر",dailyTotal:8},[otherId]:{status:"غائب",dailyTotal:4}}}}
+  };
+  const captured=captureStudentLinkedRecords(fixture,studentId);
+  removeStudentLinkedRecords(fixture,studentId);
+  const removed={
+    grades:fixture.grades.length===1&&fixture.grades[0].studentId===otherId,
+    behavior:fixture.behavior.length===0,
+    attendance:!fixture.attendance["2026-12-27|c1"][studentId]&&fixture.attendance["2026-12-27|c1"][otherId].status==="غائب",
+    homework:!fixture.homework["2026-12-27|c1|العلوم"][studentId]&&fixture.homework["2026-12-27|c1|العلوم"][otherId].notebook===false,
+    curriculum:!fixture.curriculumLetterProgress[studentId],
+    daily:!fixture.dailySessions["2026-12-27|c1"].records[studentId]&&fixture.dailySessions["2026-12-27|c1"].records[otherId].dailyTotal===4
+  };
+  const trashItem={student:{id:studentId,classId:"c1",fullName:"تلميذ اختبار"},linkedRecords:captured};
+  fixture.students=[];
+  restoreStudentLinkedRecords(fixture,trashItem);
+  const firstCounts={grades:fixture.grades.filter(x=>x.studentId===studentId).length,behavior:fixture.behavior.length,attendance:fixture.attendance["2026-12-27|c1"][studentId]?.status,homework:fixture.homework["2026-12-27|c1|العلوم"][studentId]?.notebook,curriculum:fixture.curriculumLetterProgress[studentId]?.page,daily:fixture.dailySessions["2026-12-27|c1"].records[studentId]?.dailyTotal};
+  restoreStudentLinkedRecords(fixture,trashItem);
+  const duplicateCounts={grades:fixture.grades.filter(x=>x.studentId===studentId).length,behavior:fixture.behavior.length,parentContacts:fixture.parentContacts.length};
+  return {removed,firstCounts,duplicateCounts,otherPreserved:fixture.grades.some(x=>x.studentId===otherId)&&fixture.dailySessions["2026-12-27|c1"].records[otherId].dailyTotal===4};
+})()`,context);
+if(Object.values(studentTrashRoundTripCheck.removed).some(value=>!value))throw new Error("حذف التلميذ يجب أن يعزل سجلاته دون حذف سجلات بقية التلاميذ");
+if(studentTrashRoundTripCheck.firstCounts.grades!==1||studentTrashRoundTripCheck.firstCounts.behavior!==1||studentTrashRoundTripCheck.firstCounts.attendance!=="حاضر"||studentTrashRoundTripCheck.firstCounts.homework!==true||studentTrashRoundTripCheck.firstCounts.curriculum!==3||studentTrashRoundTripCheck.firstCounts.daily!==8)throw new Error("استعادة التلميذ يجب أن تعيد جميع سجلاته المرتبطة بما فيها التفقد اليومي");
+if(studentTrashRoundTripCheck.duplicateCounts.grades!==1||studentTrashRoundTripCheck.duplicateCounts.behavior!==1||studentTrashRoundTripCheck.duplicateCounts.parentContacts!==1||!studentTrashRoundTripCheck.otherPreserved)throw new Error("استعادة سجلات التلميذ يجب ألا تنشئ نسخاً مكررة أو تمس سجلات بقية التلاميذ");
+
 const classVisibilityCheck=vm.runInContext(`(()=>{
   const originalClasses=state.classes,originalStudents=state.students,originalGrades=state.grades,originalAttendance=state.attendance;
   let writes=0;persist=()=>{writes++;return true;};
