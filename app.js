@@ -3485,12 +3485,23 @@ function roundWeeklyAverage(values) {
   return Math.floor(mean+0.5);
 }
 
+function dailyAssessmentValues(records) {
+  const latestByDay=new Map();
+  records.filter(g=>g.assessment==="يومي"&&/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||""))).forEach(g=>{
+    const weekday=new Date(`${g.date}T12:00:00`).getDay();
+    if(weekday===5||weekday===6)return;
+    const previous=latestByDay.get(g.date);
+    if(!previous||String(g.updatedAt||"")>=String(previous.updatedAt||""))latestByDay.set(g.date,g);
+  });
+  return [...latestByDay.values()].map(g=>Number(g.score)*(Number(g.maxScore)===9?10/9:1)).filter(Number.isFinite);
+}
+
 function monthlyAssessmentBreakdown(records) {
   const dated=records.filter(g=>/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||"")));
   if(!dated.length)return {weekly:Array(6).fill(null),monthly:null};
   const monthKey=dated[0].date.slice(0,7),firstWeek=new Date(`${monthKey}-01T12:00:00`);
   firstWeek.setDate(firstWeek.getDate()-firstWeek.getDay());
-  const weeklyExplicit=Array(6).fill(null);
+  const weeklyExplicit=Array(6).fill(null),weeklyUpdated=Array(6).fill("");
   const weekIndexFor=dateValue=>{
     if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dateValue||"")))return -1;
     const date=new Date(`${dateValue}T12:00:00`),weekStart=new Date(date);
@@ -3498,23 +3509,23 @@ function monthlyAssessmentBreakdown(records) {
     return Math.floor((weekStart-firstWeek)/604800000);
   };
   records.filter(g=>g.assessment==="أسبوعي").forEach(g=>{
-    const index=weekIndexFor(g.date),score=Number(g.score);
-    if(index>=0&&index<weeklyExplicit.length&&Number.isFinite(score))weeklyExplicit[index]=score;
+    const index=weekIndexFor(g.date),score=Number(g.score),updated=String(g.updatedAt||"");
+    if(index>=0&&index<weeklyExplicit.length&&Number.isFinite(score)&&updated>=weeklyUpdated[index]){
+      weeklyExplicit[index]=score;weeklyUpdated[index]=updated;
+    }
   });
   const dailyGroups=Array.from({length:6},()=>[]);
+  const dailyRecords=dailyAssessmentValues(records);
   const latestByDay=new Map();
-  records.filter(g=>g.assessment==="يومي").forEach(g=>{
-    const index=weekIndexFor(g.date);
-    if(index<0||index>=dailyGroups.length)return;
-    const date=new Date(`${g.date}T12:00:00`);
-    const weekday=date.getDay();
+  records.filter(g=>g.assessment==="يومي"&&/^\d{4}-\d{2}-\d{2}$/.test(String(g.date||""))).forEach(g=>{
+    const weekday=new Date(`${g.date}T12:00:00`).getDay();
     if(weekday===5||weekday===6)return;
     const previous=latestByDay.get(g.date);
     if(!previous||String(g.updatedAt||"")>=String(previous.updatedAt||""))latestByDay.set(g.date,g);
   });
   latestByDay.forEach(g=>{
-    const index=weekIndexFor(g.date),score=Number(g.score),scale=Number(g.maxScore)===9?10/9:1;
-    if(index>=0&&index<dailyGroups.length&&Number.isFinite(score))dailyGroups[index].push(score*scale);
+    const index=weekIndexFor(g.date),score=Number(g.score)*(Number(g.maxScore)===9?10/9:1);
+    if(index>=0&&index<dailyGroups.length&&Number.isFinite(score))dailyGroups[index].push(score);
   });
   const weekly=Array.from({length:6},(_,index)=>weeklyExplicit[index]??roundWeeklyAverage(dailyGroups[index]));
   return {weekly,monthly:average(weekly)};
@@ -3527,7 +3538,7 @@ function displayGrade(value) {
 function summaryForStudent(studentId, subject, month) {
   const records = state.grades.filter(g => g.studentId===studentId && g.subject===subject);
   const inMonth = records.filter(g => String(g.date||"").startsWith(month));
-  const daily = average(inMonth.filter(g=>g.assessment==="يومي").map(g=>Number(g.maxScore)===9?Number(g.score)*10/9:g.score));
+  const daily = average(dailyAssessmentValues(inMonth));
   const breakdown=monthlyAssessmentBreakdown(inMonth);
   const weekly=average(breakdown.weekly);
   const monthlyExplicit=inMonth.filter(g=>g.assessment==="شهري").map(g=>g.score);
