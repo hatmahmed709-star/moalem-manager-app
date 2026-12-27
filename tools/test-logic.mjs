@@ -1025,3 +1025,25 @@ const dailyStatsAt=dailyUi.indexOf("${liveStatsMarkup}");
 const dailyCardEnd=dailyUi.indexOf("</section>;",dailyUi.indexOf('<section class="daily-inspection card">'));
 if(dailyStatsAt<dailyCardEnd)throw new Error("إحصائيات التفقد يجب أن تظهر أسفل بطاقة التقييم");
 if(!stylesheetCSS.includes(".daily-inspection .next-student-hint")||!stylesheetCSS.includes(".daily-inspection .student-focus .student-avatar img"))throw new Error("تنسيق اسم التلميذ التالي أو مساحة الصورة المستقبلية غير موجود");
+
+ 
+// Pupil record linkage and guardian sharing: daily inspection must remain attributable
+// to one pupil, one class, date and subject, and each share action must carry that pupil's report.
+for (const token of [
+  "function studentInspectionRecords(studentId,classId,month,subject)",
+  "session.records?.[studentId]",
+  "session.subject||defaultSubjectForClass(sessionClass)",
+  "function buildStudentProgressMessage(student,subject=defaultSubjectForClass(student?.classId)",
+  "summaryForStudent(student.id,subject,month)",
+  "studentInspectionRecords(student.id,student.classId,month,subject)",
+  "function renderStudentInspectionTable(records)",
+  "إرسال التقرير WhatsApp",
+  "إرسال التقرير Telegram",
+  "buildStudentProgressMessage(student,subject,month)",
+  "currentSession.subject=subject",
+  "subject:defaultSubjectForClass(classId)"
+]) {
+  if (!applicationJS.includes(token)) throw new Error("ربط التفقد أو إرسال تقرير التلميذ غير مكتمل: " + token);
+}
+if (!applicationJS.includes('key.split("|")[1]===student.classId')) throw new Error("تقرير التلميذ يجب أن يطابق الصف بمعرّف دقيق لا بجزء من النص");
+if (!applicationJS.includes('Number(g.maxScore)===9?Number(g.score)*10/9:g.score')) throw new Error("تفاصيل التقييم اليومي يجب أن تميّز مقياس 9 عن مقياس 10");
