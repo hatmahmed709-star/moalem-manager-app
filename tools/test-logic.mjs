@@ -258,6 +258,22 @@ if(dailySummaryConsistencyCheck.daily!==9||dailySummaryConsistencyCheck.weekly!=
 if(studentReportFidelityCheck.tableDateCount!==1||!studentReportFidelityCheck.tableHasScale||!studentReportFidelityCheck.tableHasScore||!studentReportFidelityCheck.tableHasHomework||!studentReportFidelityCheck.tableHasSkill)throw new Error("جدول التفقد المطبوع يجب أن يعرض كل تفاصيل اليوم بمقياس /9 دون تكرار");
 if(!studentReportFidelityCheck.messageHasDaily10||!studentReportFidelityCheck.messageHasWeekly10||!studentReportFidelityCheck.messageHasInspection||!studentReportFidelityCheck.messageHasBehavior||!studentReportFidelityCheck.messageHasNote)throw new Error("تقرير ولي الأمر يجب أن يطابق درجات الملخص وتفاصيل التفقد والسلوك والملاحظة");
 
+const transferIsolationCheck=vm.runInContext(`(()=>{
+ const originalStudents=state.students,originalGrades=state.grades;
+ state.students=[{id:"moved-pupil",classId:"class-new",classHistory:[{fromClassId:"class-old",toClassId:"class-new",at:"2026-12-20T09:00:00Z"}]}];
+ state.grades=[
+  {studentId:"moved-pupil",classId:"class-old",subject:"العلوم",assessment:"يومي",date:"2026-12-06",score:10,maxScore:10},
+  {studentId:"moved-pupil",classId:"class-new",subject:"العلوم",assessment:"يومي",date:"2026-12-07",score:7,maxScore:10},
+  {studentId:"moved-pupil",classId:"class-old",subject:"العلوم",assessment:"نصف السنة",date:"2026-06-01",score:9,maxScore:10},
+  {studentId:"moved-pupil",classId:"class-new",subject:"العلوم",assessment:"نصف السنة",date:"2026-12-20",score:6,maxScore:10}
+ ];
+ const result=summaryForStudent("moved-pupil","العلوم","2026-12");
+ const historical=state.grades.filter(g=>g.studentId==="moved-pupil"&&g.classId==="class-old").length;
+ state.students=originalStudents;state.grades=originalGrades;
+ return {result,historical};
+})()`,context);
+if(transferIsolationCheck.result.daily!==7||transferIsolationCheck.result.half!==6||transferIsolationCheck.historical!==2)throw new Error("يجب عزل درجات الصف السابق عن معدلات الصف الحالي مع الاحتفاظ بالسجلات التاريخية");
+
 const studentTrashRoundTripCheck=vm.runInContext(`(()=>{
   const studentId="trash-pupil",otherId="other-pupil";
   const fixture={
