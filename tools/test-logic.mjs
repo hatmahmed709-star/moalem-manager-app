@@ -1139,7 +1139,7 @@ if (!applicationJS.includes('key.split("|")[1]===student.classId')) throw new Er
 if (!applicationJS.includes('Number(g.maxScore)===9?Number(g.score)*10/9:g.score')) throw new Error("تفاصيل التقييم اليومي يجب أن تميّز مقياس 9 عن مقياس 10");
 
 const pupilReportStart=applicationJS.indexOf("function openPupilReport(");
-const pupilReportEnd=applicationJS.indexOf("\\nfunction ",pupilReportStart+12);
+const pupilReportEnd=applicationJS.indexOf("\nfunction ",pupilReportStart+12);
 if(pupilReportStart<0||pupilReportEnd<0)throw new Error("تعذر تحديد مولد تقرير التلميذ");
 const pupilReportSource=applicationJS.slice(pupilReportStart,pupilReportEnd);
 for(const token of ["renderStudentInspectionTable(inspectionRecords)","inspectionRecords.map(item=>","<th>الدرجة /9</th>","<th>الدفتر</th>","<th>النشاط</th>"])if(!pupilReportSource.includes(token))throw new Error("تقرير التلميذ المطبوع يجب أن يضم تفاصيل التفقد اليومي لجميع الصفوف");
