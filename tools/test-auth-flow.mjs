@@ -333,6 +333,26 @@ const activeStatus=createSyncStatusSandbox("account-A");
 activeStatus.setMeta("account-A",{initialized:true,revision:2},0);
 assert.equal(activeStatus.events.length,1,"The active account must still receive its own sync status");
 assert.equal(activeStatus.marked,1,"The active account must still be marked cloud-initialized after successful sync");
+const unknownGenerationStatus=createSyncStatusSandbox("account-A");
+unknownGenerationStatus.localStorage.setItem("moalem_sync_pending_v1_account-A","1");
+unknownGenerationStatus.localStorage.setItem("moalem_sync_pending_version_v1_account-A","4");
+unknownGenerationStatus.setMeta("account-A",{initialized:true,revision:3});
+assert.equal(unknownGenerationStatus.localStorage.getItem("moalem_sync_pending_v1_account-A"),"1","A sync completion without a captured generation must never clear pending local edits");
+assert.equal(unknownGenerationStatus.events.at(-1).pending,true,"Unknown-generation completion must continue to report pending work");
+
+const unchangedGenerationStatus=createSyncStatusSandbox("account-A");
+unchangedGenerationStatus.localStorage.setItem("moalem_sync_pending_v1_account-A","1");
+unchangedGenerationStatus.localStorage.setItem("moalem_sync_pending_version_v1_account-A","4");
+unchangedGenerationStatus.setMeta("account-A",{initialized:true,revision:4},4);
+assert.equal(unchangedGenerationStatus.localStorage.getItem("moalem_sync_pending_v1_account-A"),null,"A confirmed sync of the exact current generation may clear its pending flag");
+
+const newerGenerationStatus=createSyncStatusSandbox("account-A");
+newerGenerationStatus.localStorage.setItem("moalem_sync_pending_v1_account-A","1");
+newerGenerationStatus.localStorage.setItem("moalem_sync_pending_version_v1_account-A","5");
+newerGenerationStatus.setMeta("account-A",{initialized:true,revision:4},4);
+assert.equal(newerGenerationStatus.localStorage.getItem("moalem_sync_pending_v1_account-A"),"1","An edit made during an in-flight sync must remain queued when the older generation completes");
+assert.equal(newerGenerationStatus.events.at(-1).pending,true,"A newer local generation must remain visibly pending");
+
 
 
 
