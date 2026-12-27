@@ -743,6 +743,25 @@ for(const [score,expected] of expectedLevels){
   const actual=vm.runInContext(`gradeLabel(${score})`,context);
   if(actual!==expected)throw new Error(`تصنيف الدرجة ${score}: المتوقع ${expected}، الفعلي ${actual}`);
 }
+const invalidGradeIsolationCheck=vm.runInContext(`(()=>{
+ const daily=dailyAssessmentValues([
+  {assessment:"يومي",date:"2026-12-06",score:null,maxScore:10,updatedAt:"2026-12-06T10:00:00Z"},
+  {assessment:"يومي",date:"2026-12-07",score:"",maxScore:10},
+  {assessment:"يومي",date:"2026-12-08",score:0,maxScore:10},
+  {assessment:"يومي",date:"2026-12-09",score:11,maxScore:10},
+  {assessment:"يومي",date:"2026-12-10",score:9,maxScore:9}
+ ]);
+ const weekly=monthlyAssessmentBreakdown([
+  {assessment:"يومي",date:"2026-12-06",score:null,maxScore:10},
+  {assessment:"يومي",date:"2026-12-07",score:"",maxScore:10},
+  {assessment:"يومي",date:"2026-12-08",score:0,maxScore:10},
+  {assessment:"أسبوعي",date:"2026-12-08",score:null,updatedAt:"2026-12-08T12:00:00Z"}
+ ]);
+ return {daily,weekly:weekly.weekly};
+})()`,context);
+if(JSON.stringify(invalidGradeIsolationCheck.daily)!==JSON.stringify([0,10]))throw new Error("يجب استبعاد الدرجة الفارغة وغير الصالحة مع الإبقاء على الصفر الحقيقي وتحويل /9 إلى /10");
+if(invalidGradeIsolationCheck.weekly[1]!==0)throw new Error("يجب ألا تتحول الدرجة الأسبوعية الفارغة إلى صفر، ويُحتسب الصفر فقط عند وجود تقييم حقيقي");
+
 const weeklyRoundingCases=[[[10,7,5,8],8],[[7.1,7.2,7.3,7.4],7],[[7.5,7.6,7.7,7.9],8],[[10,7,null,5,8],8],[[7.4],7],[[7.499],7],[[7.5],8]];
 for(const [values,expected] of weeklyRoundingCases){const actual=vm.runInContext(`roundWeeklyAverage(${JSON.stringify(values)})`,context);if(actual!==expected)throw new Error("تقريب المعدل الأسبوعي غير صحيح: "+JSON.stringify(values)+" => "+actual);}
 if(vm.runInContext("roundWeeklyAverage([])",context)!==null)throw new Error("الأسبوع الذي لا يحتوي درجات يجب أن يبقى بلا نتيجة");
