@@ -258,6 +258,17 @@ if(dailySummaryConsistencyCheck.daily!==9||dailySummaryConsistencyCheck.weekly!=
 if(studentReportFidelityCheck.tableDateCount!==1||!studentReportFidelityCheck.tableHasScale||!studentReportFidelityCheck.tableHasScore||!studentReportFidelityCheck.tableHasHomework||!studentReportFidelityCheck.tableHasSkill)throw new Error("جدول التفقد المطبوع يجب أن يعرض كل تفاصيل اليوم بمقياس /9 دون تكرار");
 if(!studentReportFidelityCheck.messageHasDaily10||!studentReportFidelityCheck.messageHasWeekly10||!studentReportFidelityCheck.messageHasInspection||!studentReportFidelityCheck.messageHasBehavior||!studentReportFidelityCheck.messageHasNote)throw new Error("تقرير ولي الأمر يجب أن يطابق درجات الملخص وتفاصيل التفقد والسلوك والملاحظة");
 
+const classScopedRecordCheck=vm.runInContext(`(()=>{
+ const pupil={id:"scope-pupil",classId:"class-new",classHistory:[{fromClassId:"class-old",toClassId:"class-new"}]};
+ return {
+  oldAttendanceLike:studentRecordBelongsToCurrentClass(pupil,{classId:"class-old"}),
+  newRecord:studentRecordBelongsToCurrentClass(pupil,{classId:"class-new"}),
+  legacyUnscoped:studentRecordBelongsToCurrentClass(pupil,{date:"2026-12-01"}),
+  firstClassLegacy:studentRecordBelongsToCurrentClass({id:"legacy-pupil",classId:"class-old"},{date:"2026-12-01"})
+ };
+})()`,context);
+if(classScopedRecordCheck.oldAttendanceLike||!classScopedRecordCheck.newRecord||classScopedRecordCheck.legacyUnscoped||!classScopedRecordCheck.firstClassLegacy)throw new Error("يجب عزل سجلات السلوك غير المصنفة بعد انتقال الصف مع الإبقاء على السجلات القديمة قبل أي انتقال");
+
 const transferIsolationCheck=vm.runInContext(`(()=>{
  const originalStudents=state.students,originalGrades=state.grades;
  state.students=[{id:"moved-pupil",classId:"class-new",classHistory:[{fromClassId:"class-old",toClassId:"class-new",at:"2026-12-20T09:00:00Z"}]}];
