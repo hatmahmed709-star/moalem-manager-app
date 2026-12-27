@@ -102,7 +102,9 @@
     localStorage.setItem(userKey(META_PREFIX, userId), JSON.stringify(next));
     const pendingKey = userKey(PENDING_PREFIX, userId);
     const currentGeneration = Number(localStorage.getItem(userKey(PENDING_VERSION_KEY, userId)) || "0");
-    const hasNewerChanges = syncedGeneration !== null && currentGeneration !== syncedGeneration;
+    const hasNewerChanges = syncedGeneration === null
+      ? localStorage.getItem(pendingKey) === "1"
+      : currentGeneration !== Number(syncedGeneration);
     if (hasNewerChanges) localStorage.setItem(pendingKey, "1");
     else localStorage.removeItem(pendingKey);
     if (activeUserId === userId) {
