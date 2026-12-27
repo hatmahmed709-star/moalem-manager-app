@@ -188,6 +188,46 @@ const context={console,structuredClone,Intl,Date,Math,JSON,Number,String,Array,O
 vm.createContext(context);vm.runInContext(`${applicationJS}\n${subjectManagementJS}\n${smartToolsJS}`,context);vm.runInContext(assessmentPrintStudioJS,context);
 vm.runInContext("ensureSubjectRegistry()",context);
 
+const studentReportFidelityCheck=vm.runInContext(`(()=>{
+  const original={students:state.students,classes:state.classes,grades:state.grades,dailySessions:state.dailySessions,attendance:state.attendance,homework:state.homework,behavior:state.behavior,settings:state.settings};
+  state.classes=[{id:"report-class",grade:"الرابع"}];
+  state.students=[{id:"report-pupil",classId:"report-class",fullName:"تلميذ التقرير",phone:"07800000000"}];
+  state.settings={...state.settings,academicYear:"2026-2027",teacherName:"المعلم",schoolName:"المدرسة"};
+  state.grades=[
+    {key:"d1",studentId:"report-pupil",classId:"report-class",subject:"العلوم",assessment:"يومي",date:"2026-12-06",score:9,maxScore:9},
+    {key:"d2",studentId:"report-pupil",classId:"report-class",subject:"العلوم",assessment:"يومي",date:"2026-12-07",score:6.3,maxScore:9}
+  ];
+  state.dailySessions={
+    "2026-12-06|report-class":{date:"2026-12-06",classId:"report-class",subject:"العلوم",records:{"report-pupil":{status:"حاضر",dailyTotal:9,skill:"القراءة",notebookRequired:true,notebookCompleted:true,activityRequired:true,activityCompletion:"half",activityStatus:"نصف",behavior:"إيجابي",note:"ملاحظة"}}}
+  };
+  state.attendance={"2026-12-06|report-class":{"report-pupil":{status:"حاضر"}}};
+  state.homework={"2026-12-06|report-class|العلوم":{"report-pupil":{notebook:true,activityRequired:true,activityCompletion:"half"}}};
+  state.behavior=[{studentId:"report-pupil",date:"2026-12-06",kind:"إيجابي"}];
+  const records=studentInspectionRecords("report-pupil","report-class","2026-12","العلوم");
+  const table=renderStudentInspectionTable(records);
+  const message=buildStudentProgressMessage(state.students[0],"العلوم","2026-12");
+  const summary=summaryForStudent("report-pupil","العلوم","2026-12");
+  const output={
+    summaryDaily:summary.daily,
+    summaryWeekly:summary.weekly,
+    tableDateCount:(table.match(/2026-12-06/g)||[]).length,
+    tableHasScale:table.includes("الدرجة /9"),
+    tableHasScore:table.includes(">9</td>"),
+    tableHasHomework:table.includes("نصف"),
+    tableHasSkill:table.includes("القراءة"),
+    messageHasDaily10:message.includes("التقييم اليومي: 8.5 / 10"),
+    messageHasWeekly10:message.includes("المعدل الأسبوعي: 8 / 10"),
+    messageHasInspection:message.includes("الدرجة 9/9"),
+    messageHasBehavior:message.includes("السلوك: إيجابي"),
+    messageHasNote:message.includes("ملاحظة: ملاحظة")
+  };
+  state.students=original.students;state.classes=original.classes;state.grades=original.grades;state.dailySessions=original.dailySessions;state.attendance=original.attendance;state.homework=original.homework;state.behavior=original.behavior;state.settings=original.settings;
+  return output;
+})()`,context);
+if(studentReportFidelityCheck.summaryDaily!==8.5||studentReportFidelityCheck.summaryWeekly!==8)throw new Error("ملخص التقرير يجب أن يحول درجات التفقد من 9 إلى 10 ويطبق التقريب الأسبوعي");
+if(studentReportFidelityCheck.tableDateCount!==1||!studentReportFidelityCheck.tableHasScale||!studentReportFidelityCheck.tableHasScore||!studentReportFidelityCheck.tableHasHomework||!studentReportFidelityCheck.tableHasSkill)throw new Error("جدول التفقد المطبوع يجب أن يعرض كل تفاصيل اليوم بمقياس /9 دون تكرار");
+if(!studentReportFidelityCheck.messageHasDaily10||!studentReportFidelityCheck.messageHasWeekly10||!studentReportFidelityCheck.messageHasInspection||!studentReportFidelityCheck.messageHasBehavior||!studentReportFidelityCheck.messageHasNote)throw new Error("تقرير ولي الأمر يجب أن يطابق درجات الملخص وتفاصيل التفقد والسلوك والملاحظة");
+
 const studentTrashRoundTripCheck=vm.runInContext(`(()=>{
   const studentId="trash-pupil",otherId="other-pupil";
   const fixture={
