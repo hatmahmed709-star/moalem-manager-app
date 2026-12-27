@@ -285,6 +285,25 @@ const transferIsolationCheck=vm.runInContext(`(()=>{
 })()`,context);
 if(transferIsolationCheck.result.daily!==7||transferIsolationCheck.result.half!==6||transferIsolationCheck.historical!==2)throw new Error("يجب عزل درجات الصف السابق عن معدلات الصف الحالي مع الاحتفاظ بالسجلات التاريخية");
 
+const printableTransferIsolationCheck=vm.runInContext(`(()=>{
+ const original={students:state.students,classes:state.classes,grades:state.grades,behavior:state.behavior};
+ state.classes=[{id:"print-old",grade:"الأول",name:"الصف القديم"},{id:"print-new",grade:"الأول",name:"الصف الحالي"}];
+ state.students=[{id:"print-moved",classId:"print-new",classHistory:[{fromClassId:"print-old",toClassId:"print-new",at:"2026-12-15"}]}];
+ state.grades=[
+  {studentId:"print-moved",classId:"print-old",subject:"اللغة العربية",assessment:"شهري",date:"2026-12-10",score:2},
+  {studentId:"print-moved",classId:"print-new",subject:"اللغة العربية",assessment:"شهري",date:"2026-12-11",score:8}
+ ];
+ state.behavior=[
+  {studentId:"print-moved",classId:"print-old",date:"2026-12-10",kind:"يحتاج متابعة",points:-2},
+  {studentId:"print-moved",classId:"print-new",date:"2026-12-11",kind:"إيجابي",points:1}
+ ];
+ const row=monthlyRegisterData("print-moved","اللغة العربية","2026-12")[3];
+ const result={monthly:row.monthly,behavior:row.behavior};
+ state.students=original.students;state.classes=original.classes;state.grades=original.grades;state.behavior=original.behavior;
+ return result;
+})()`,context);
+if(printableTransferIsolationCheck.monthly!==8||printableTransferIsolationCheck.behavior!=="جيد")throw new Error("يجب أن تستبعد السجلات المطبوعة درجات وسلوك الصف السابق بعد انتقال التلميذ");
+
 const studentTrashRoundTripCheck=vm.runInContext(`(()=>{
   const studentId="trash-pupil",otherId="other-pupil";
   const fixture={
