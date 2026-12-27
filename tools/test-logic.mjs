@@ -242,6 +242,18 @@ const summaryRecalculationCheck=vm.runInContext(`(()=>{
  return {before,afterDelete,afterEdit};
 })()`,context);
 if(summaryRecalculationCheck.before.weekly!==8||summaryRecalculationCheck.afterDelete.weekly!==7||summaryRecalculationCheck.afterEdit.weekly!==7)throw new Error("يجب إعادة حساب المعدل الأسبوعي فور تعديل أو حذف تقييم يومي دون الاحتفاظ بالقيمة القديمة");
+const dailySummaryConsistencyCheck=vm.runInContext(`(()=>{
+ const original=state.grades;
+ state.grades=[
+  {studentId:"daily-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-06",score:6,maxScore:10,updatedAt:"2026-12-06T08:00:00Z"},
+  {studentId:"daily-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-06",score:10,maxScore:10,updatedAt:"2026-12-06T09:00:00Z"},
+  {studentId:"daily-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-07",score:8,maxScore:10},
+  {studentId:"daily-pupil",subject:"العلوم",assessment:"يومي",date:"2026-12-11",score:0,maxScore:10}
+ ];
+ const summary=summaryForStudent("daily-pupil","العلوم","2026-12");
+ state.grades=original;return summary;
+})()`,context);
+if(dailySummaryConsistencyCheck.daily!==9||dailySummaryConsistencyCheck.weekly!==9)throw new Error("المعدل اليومي والأسبوعي يجب أن يستبعدا الجمعة والسبت ويحتسبا آخر تعديل لليوم مرة واحدة");
 
 if(studentReportFidelityCheck.tableDateCount!==1||!studentReportFidelityCheck.tableHasScale||!studentReportFidelityCheck.tableHasScore||!studentReportFidelityCheck.tableHasHomework||!studentReportFidelityCheck.tableHasSkill)throw new Error("جدول التفقد المطبوع يجب أن يعرض كل تفاصيل اليوم بمقياس /9 دون تكرار");
 if(!studentReportFidelityCheck.messageHasDaily10||!studentReportFidelityCheck.messageHasWeekly10||!studentReportFidelityCheck.messageHasInspection||!studentReportFidelityCheck.messageHasBehavior||!studentReportFidelityCheck.messageHasNote)throw new Error("تقرير ولي الأمر يجب أن يطابق درجات الملخص وتفاصيل التفقد والسلوك والملاحظة");
