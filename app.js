@@ -2991,7 +2991,7 @@ function syncAttendanceWithDailyInspection(targetState,key,studentId,attendanceR
   dailyRecord.status=attendanceRecord.status;
   dailyRecord.attendanceScore=attendanceScore;
   dailyRecord.attendanceUpdatedAt=attendanceRecord.updatedAt||new Date().toISOString();
-  const grade=(targetState.grades||[]).find(item=>item.studentId===studentId&&item.classId===session.classId&&item.date===session.date&&item.assessment==="يومي"&&item.source==="التفقد اليومي");
+  const grade=(targetState.grades||[]).find(item=>item.studentId===studentId&&item.classId===session.classId&&item.subject===(session.subject||defaultSubjectForClass(session.classId))&&item.date===session.date&&item.assessment==="يومي"&&item.source==="التفقد اليومي");
   if(grade)grade.attendanceScore=attendanceScore;
   session.updatedAt=attendanceRecord.updatedAt||session.updatedAt||new Date().toISOString();
   return true;
