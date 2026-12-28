@@ -1023,6 +1023,19 @@ const result=vm.runInContext(`(()=>{
   state.classes[0].hidden=false;
   if(hiddenReadiness.classRows.length!==5||hiddenReadiness.totalLessons!==150||hiddenPrint.includes('colspan="2">الصف الأول</th>'))throw new Error("يجب استبعاد الصف المخفي من التوليد والطباعة دون حذف بياناته");
   const generated=buildWholeSchoolSchedule(90);if(!generated.schedule||generated.unresolved.length||Object.keys(generated.schedule).length!==180)throw new Error("توليد الجدول الكامل");
+  const generatedEntries=Object.entries(generated.schedule),teacherSlots=new Set(),classSlots=new Set();
+  for(const [key,item] of generatedEntries){
+    const parts=key.split("|");
+    if(parts.length!==5||parts[1]!==item.classId||!byId(state.classes,item.classId))throw new Error("يجب أن يبقى كل درس مرتبطاً بمعرّف شعبته الصحيح");
+    const classSlot=[parts[0],parts[1],parts[2],parts[3]].join("|");
+    if(classSlots.has(classSlot))throw new Error("لا يجوز وضع حصتين للشعبة نفسها في الوقت نفسه");
+    classSlots.add(classSlot);
+    if(!item.teacherId)throw new Error("كل حصة مولدة يجب أن تحمل معرّف معلم");
+    const teacherSlot=[item.teacherId,parts[0],parts[2],parts[3]].join("|");
+    if(teacherSlots.has(teacherSlot))throw new Error("تعارض معلم بين شعبتين في الوقت نفسه");
+    teacherSlots.add(teacherSlot);
+    if(item.className!==classLabel(byId(state.classes,item.classId)))throw new Error("اسم الشعبة في الحصة المولدة لا يطابق سجل الشعبة");
+  }
   const releasedKeys=Object.entries(generated.schedule).filter(([,item])=>item.teacherId==="tg3").map(([key])=>key);if(releasedKeys.some(key=>Number(key.split("|")[2])===0))throw new Error("مراعاة تفريغ المعلم في التوليد");
   state.schedule=generated.schedule;const printable=fullSchedulePrintMarkup();if(!printable.includes('colspan="2"')||!printable.includes("جدول يوم الأحد")||!printable.includes("المادة")||!printable.includes("المعلم")||!printable.includes("السادسة"))throw new Error("نموذج طباعة الجدول الكامل");
   return {morningEnd:morning[5].end,eveningEnd:evening[5].end,grade:9,homework:75,imported:imported.length};
