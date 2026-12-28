@@ -2220,12 +2220,14 @@ function wholeScheduleReadiness() {
     classRows.push({cls,assignments,total,target,problems,ready:!problems.length});
     problems.forEach(problem=>issues.push(`${classLabel(cls)}: ${problem}`));
   }
+  const teacherLoadDetails=[];
   for(const [teacherId,load] of teacherLoads){
     if(!teacherId)continue;
-    const available=teacherAvailableSlotCount(teacherId),teacher=byId(state.teachers,teacherId);
+    const available=teacherAvailableSlotCount(teacherId),teacher=byId(state.teachers,teacherId),monitorDays=teacherMonitorDays(teacherId);
     if(load>available)issues.push(`${teacher?.name||"معلم غير محدد"}: نصابه ${load} ويتاح له ${available} فقط بسبب التفريغ`);
+    teacherLoadDetails.push({teacherId,teacherName:teacher?.name||"معلم غير محدد",assigned:load,available,remaining:available-load,monitorDays,releasedDays:DAYS.map((_,day)=>day).filter(day=>releaseAppliesToSlot(teacherId,day,schoolShiftForDay(day)))});
   }
-  return {ready:issues.length===0,issues,classRows,teacherLoads,totalLessons:classRows.reduce((sum,row)=>sum+row.total,0)};
+  return {ready:issues.length===0,issues,classRows,teacherLoads,teacherLoadDetails,totalLessons:classRows.reduce((sum,row)=>sum+row.total,0)};
 }
 
 function seededScheduleNoise(attempt,taskIndex,day,period) {
