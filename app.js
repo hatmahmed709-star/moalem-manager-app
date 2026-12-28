@@ -2235,6 +2235,15 @@ function seededScheduleNoise(attempt,taskIndex,day,period) {
   return raw-Math.floor(raw);
 }
 
+function teacherAvailableDayCount(teacherId) {
+  return DAYS.filter((_,day)=>!releaseAppliesToSlot(teacherId,day,schoolShiftForDay(day))).length;
+}
+
+function subjectRepeatAllowance(teacherId,weeklyCount) {
+  const availableDays=teacherAvailableDayCount(teacherId),count=Math.max(0,Number(weeklyCount)||0);
+  return {availableDays,weeklyCount:count,repeatDays:Math.max(0,count-availableDays)};
+}
+
 function buildWholeSchoolSchedule(maxAttempts=90) {
   const readiness=wholeScheduleReadiness();
   if(!readiness.ready)return {schedule:null,unresolved:[],readiness};
@@ -2253,10 +2262,14 @@ function buildWholeSchoolSchedule(maxAttempts=90) {
       for(let day=0;day<DAYS.length;day++)for(let period=1;period<=Number(state.settings.periodsPerDay);period++){
         const shift=schoolShiftForDay(day),key=`${shift}|${task.classId}|${day}|${period}|slot`,busyKey=`${task.teacherId}|${day}|${period}`,sportKey=`${day}|${period}`;
         if(draft[key]||teacherBusy.has(busyKey)||releaseAppliesToSlot(task.teacherId,day,shift)||(task.subject==="الرياضة"&&sportBusy.has(sportKey))||(cls?.grade==="الأول"&&task.subject==="اللغة العربية"&&![1,2].includes(period)))continue;
-        const sameSubjectDay=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&value.subject===task.subject&&Number(otherKey.split("|")[2])===day).length;
+        const subjectEntries=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&value.subject===task.subject);
+        const sameSubjectDay=subjectEntries.filter(([otherKey])=>Number(otherKey.split("|")[2])===day).length;
+        const repeatPolicy=subjectRepeatAllowance(task.teacherId,readiness.classRows.find(row=>row.cls.id===task.classId)?.assignments.find(row=>row.subject===task.subject&&row.teacherId===task.teacherId)?.weeklyCount||0);
+        const repeatedDays=new Set(subjectEntries.filter(([otherKey])=>subjectEntries.filter(([candidateKey,candidate])=>candidate.classId===task.classId&&candidate.subject===task.subject&&Number(candidateKey.split("|")[2])===Number(otherKey.split("|")[2])).length>1).map(([otherKey])=>Number(otherKey.split("|")[2])));
+        if(sameSubjectDay>=2||(sameSubjectDay===1&&repeatedDays.size>=repeatPolicy.repeatDays))continue;
         const classDay=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&Number(otherKey.split("|")[2])===day).length;
         const teacherDay=Object.entries(draft).filter(([otherKey,value])=>value.teacherId===task.teacherId&&Number(otherKey.split("|")[2])===day).length;
-        let score=sameSubjectDay*22+classDay*3+teacherDay*4+period*.12+seededScheduleNoise(attempt,taskIndex,day,period)*3;
+        let score=sameSubjectDay*5000+classDay*3+teacherDay*4+period*.12+seededScheduleNoise(attempt,taskIndex,day,period)*3;
         if(monitorDays.includes(day))score+=58+teacherDay*14;
         if(cls?.grade==="الأول"&&task.subject==="اللغة العربية"){
           const companion=draft[`${shift}|${task.classId}|${day}|${period===1?2:1}|slot`];
@@ -2501,9 +2514,15 @@ function validateScheduleAssignment({key,shift,classId,day,period,subject,teache
     const pe=Object.entries(state.schedule).find(([k,v])=>k!==key&&v.subject==="الرياضة"&&(()=>{const p=k.split("|");return p.length===5&&p[0]===shift&&Number(p[2])===day&&Number(p[3])===period;})());
     if(pe)return {hard:"ملعب الرياضة مستخدم لصف آخر في الوقت نفسه."};
   }
-  const duplicate=Object.entries(state.schedule).some(([k,v])=>k!==key&&v.subject===subject&&(()=>{const p=k.split("|");return p.length===5&&p[1]===classId&&Number(p[2])===day;})());
+  const sameSubjectEntries=Object.entries(state.schedule).filter(([k,v])=>k!==key&&v.subject===subject&&(()=>{const p=k.split("|");return p.length===5&&p[1]===classId;})());
+  const sameSubjectDay=sameSubjectEntries.filter(([k])=>Number(k.split("|")[2])===day).length;
+  const assignment=activeClassSubjectAssignments(cls).find(row=>row.subject===subject&&row.teacherId===teacherId);
+  const repeatPolicy=subjectRepeatAllowance(teacherId,assignment?.weeklyCount||0);
+  const repeatedDays=new Set(sameSubjectEntries.filter(([k])=>sameSubjectEntries.filter(([candidateKey])=>Number(candidateKey.split("|")[2])===Number(k.split("|")[2])).length>1).map(([k])=>Number(k.split("|")[2])));
   if(cls?.grade==="الأول"&&subject==="اللغة العربية"&&![1,2].includes(period))return {hard:"اللغة العربية للصف الأول مخصصة للحصتين الأولى والثانية فقط."};
-  if(duplicate)return {warning:"المادة موجودة بالفعل لهذا الصف في اليوم نفسه."};
+  if(sameSubjectDay>=2)return {hard:"لا يمكن وضع المادة أكثر من حصتين في اليوم نفسه."};
+  if(sameSubjectDay===1&&repeatedDays.size>=repeatPolicy.repeatDays)return {hard:"تكرار المادة غير مسموح؛ لا توجد ضرورة ناتجة عن أيام دوام المعلم أو نصاب المادة."};
+  if(sameSubjectDay===1)return {warning:"تكرار استثنائي مسموح بسبب نصاب المادة مقارنة بأيام دوام المعلم."};
   if(teacherMonitorDays(teacherId).includes(day))return {warning:"هذا يوم مراقبة المعلم؛ يُفضّل تخفيف حصصه."};
   return {};
 }
