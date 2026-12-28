@@ -4818,8 +4818,8 @@ function openSchoolMaterialsManagementSettings() {
         <small>إضافة المواد وتعديلها وإيقافها واستعادة المواد المؤرشفة</small><span>‹</span>
       </button>
       <button type="button" class="settings-submenu-entry" data-school-manage-classes>
-        <strong>إظهار وإخفاء الصفوف</strong>
-        <small>إدارة الصفوف الظاهرة والمخفية دون حذف التلاميذ أو سجلاتهم</small><span>‹</span>
+        <strong>إدارة الصفوف والشعب</strong>
+        <small>إضافة الشعب وتعديل أسمائها وإخفاؤها وإظهارها دون حذف سجلات التلاميذ</small><span>‹</span>
       </button>
     </div>`, root => {
       root.querySelector("[data-school-manage-subjects]").onclick = () => {
@@ -4827,6 +4827,55 @@ function openSchoolMaterialsManagementSettings() {
         navigate("subjectsManagement");
       };
       root.querySelector("[data-school-manage-classes]").onclick = () => {
+        openClassVisibilitySettings();
+      };
+    });
+}
+
+function openAddClassSectionForm() {
+  const grades=GRADES;
+  openModal("إضافة شعبة", `
+    <form id="add-class-section-form">
+      <div class="field"><label>الصف</label><select name="grade" required>${grades.map(grade=>`<option value="${escapeHTML(grade)}">${escapeHTML("الصف "+grade)}</option>`).join("")}</select></div>
+      <div class="field"><label>اسم الشعبة</label><input name="section" required maxlength="24" placeholder="مثال: أ أو ب"></div>
+      <p class="hint">ستُنشأ الشعبة بمعرّف مستقل. لن يُنقل إليها أي تلميذ أو سجل من الشعب الأخرى.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">إنشاء الشعبة</button><button class="btn secondary" type="button" id="cancel-add-section">إلغاء</button></div>
+    </form>`, root => {
+      root.querySelector("#cancel-add-section").onclick=()=>openClassVisibilitySettings();
+      root.querySelector("#add-class-section-form").onsubmit=event=>{
+        event.preventDefault();
+        const fd=new FormData(event.currentTarget),grade=String(fd.get("grade")||""),section=String(fd.get("section")||"").trim();
+        if(!grades.includes(grade)||!section){toast("أدخل الصف واسم الشعبة بصورة صحيحة");return;}
+        const duplicate=state.classes.some(cls=>cls.grade===grade&&String(cls.section||"").trim().toLocaleLowerCase("ar")===section.toLocaleLowerCase("ar"));
+        if(duplicate){toast("هذه الشعبة موجودة في الصف المحدد");return;}
+        const template=state.classes.find(cls=>cls.grade===grade);
+        const assignments=template?classSubjectAssignments(template).map(row=>({...row,id:uid("subject")})):activeSubjectsForGrade(GRADES.indexOf(grade)+1).map(subject=>({id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0}));
+        const newClass={id:uid("class"),grade,section,shift:template?.shift||"متناوب",hidden:false,primarySubject:template?.primarySubject||defaultSubjectForGrade(grade),subjectAssignments:assignments,subjectQuotas:Object.fromEntries(assignments.filter(row=>Number(row.weeklyCount)>0).map(row=>[row.subject,Number(row.weeklyCount)]))};
+        newClass.weeklyTarget=classWeeklyTarget(newClass);
+        if(!commitAuditedMutation(()=>{state.classes.push(newClass);return true;},"إضافة شعبة",classLabel(newClass))){toast("تعذر إنشاء الشعبة؛ لم تُحفظ أي تغييرات");return;}
+        toast("تم إنشاء الشعبة. أضف التلاميذ إليها بصورة مستقلة.");
+        openClassVisibilitySettings();
+      };
+    });
+}
+
+function openRenameClassSectionForm(classId) {
+  const cls=byId(state.classes,classId);if(!cls)return;
+  openModal("تعديل اسم الصف أو الشعبة", `
+    <form id="rename-class-section-form">
+      <div class="field"><label>الصف</label><input value="${escapeHTML(cls.grade)}" disabled></div>
+      <div class="field"><label>اسم الشعبة</label><input name="section" required maxlength="24" value="${escapeHTML(cls.section||"")}" placeholder="اسم الشعبة"></div>
+      <p class="hint">تغيير الاسم لا يغيّر معرّف الصف ولا ينقل التلاميذ أو السجلات.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">حفظ الاسم</button><button class="btn secondary" type="button" id="cancel-rename-section">إلغاء</button></div>
+    </form>`, root => {
+      root.querySelector("#cancel-rename-section").onclick=()=>openClassVisibilitySettings();
+      root.querySelector("#rename-class-section-form").onsubmit=event=>{
+        event.preventDefault();
+        const section=String(new FormData(event.currentTarget).get("section")||"").trim();
+        if(!section){toast("اسم الشعبة مطلوب");return;}
+        if(state.classes.some(item=>item.id!==classId&&item.grade===cls.grade&&String(item.section||"").trim().toLocaleLowerCase("ar")===section.toLocaleLowerCase("ar"))){toast("اسم الشعبة مستخدم بالفعل في هذا الصف");return;}
+        if(!commitAuditedMutation(()=>{const target=byId(state.classes,classId);if(!target)return false;target.section=section;return true;},"تعديل اسم الشعبة",classLabel({...cls,section}))){toast("تعذر حفظ اسم الشعبة");return;}
+        toast("تم تعديل الاسم مع المحافظة على جميع السجلات");
         openClassVisibilitySettings();
       };
     });
@@ -4841,24 +4890,30 @@ function openClassVisibilitySettings() {
     );
     const visibleCount = classes.filter(isClassVisible).length;
     const hiddenCount = classes.length-visibleCount;
-    openModal("إظهار وإخفاء الصفوف", `
+    openModal("إدارة الصفوف والشعب", `
       <section class="card">
-        <h3>حالة الصفوف</h3>
-        <p>إخفاء الصف يمنعه من الظهور في قوائم العمل والتفقد، لكنه لا يحذف التلاميذ أو الدرجات أو الحضور أو أي سجل محفوظ.</p>
+        <h3>الصفوف والشعب المسجلة</h3>
+        <p>يمكنك إنشاء شعبة مستقلة أو تعديل اسمها أو إخفاؤها. الإخفاء لا يحذف التلاميذ أو الدرجات أو الحضور أو أي سجل محفوظ.</p>
         <div class="grid two">
-          <div><strong>${visibleCount}</strong><small>صف ظاهر</small></div>
-          <div><strong>${hiddenCount}</strong><small>صف مخفي</small></div>
+          <div><strong>${visibleCount}</strong><small>ظاهر</small></div>
+          <div><strong>${hiddenCount}</strong><small>مخفي</small></div>
         </div>
+        <div class="form-actions"><button type="button" class="btn primary" id="add-class-section">＋ إضافة شعبة</button></div>
       </section>
       <div class="list">${classes.map(cls => {
         const visible = isClassVisible(cls);
         const count = (state.students||[]).filter(student=>student.classId===cls.id).length;
         return `<article class="list-item">
           <div><strong>${escapeHTML(classLabel(cls))}</strong><small>${count} تلميذ • ${visible?"ظاهر":"مخفي"}</small></div>
-          <button type="button" class="btn small ${visible?"warning":"success"}" data-class-visibility-toggle="${escapeHTML(cls.id)}" data-visible="${visible?"true":"false"}">${visible?"إخفاء الصف":"إعادة إظهار"}</button>
+          <div class="form-actions">
+            <button type="button" class="btn small secondary" data-rename-class-section="${escapeHTML(cls.id)}">تعديل الاسم</button>
+            <button type="button" class="btn small ${visible?"warning":"success"}" data-class-visibility-toggle="${escapeHTML(cls.id)}" data-visible="${visible?"true":"false"}">${visible?"إخفاء":"إظهار"}</button>
+          </div>
         </article>`;
       }).join("") || "<p>لا توجد صفوف مسجلة.</p>"}</div>
     `, root => {
+      root.querySelector("#add-class-section").onclick=()=>openAddClassSectionForm();
+      root.querySelectorAll("[data-rename-class-section]").forEach(button=>button.onclick=()=>openRenameClassSectionForm(button.dataset.renameClassSection));
       root.querySelectorAll("[data-class-visibility-toggle]").forEach(button => {
         button.onclick = () => {
           const classId = button.dataset.classVisibilityToggle;
