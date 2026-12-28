@@ -4849,7 +4849,7 @@ function openAddClassSectionForm() {
         const duplicate=state.classes.some(cls=>cls.grade===grade&&String(cls.section||"").trim().toLocaleLowerCase("ar")===section.toLocaleLowerCase("ar"));
         if(duplicate){toast("هذه الشعبة موجودة في الصف المحدد");return;}
         const template=state.classes.find(cls=>cls.grade===grade);
-        const assignments=template?classSubjectAssignments(template).map(row=>({...row,id:uid("subject")})):activeSubjectsForGrade(GRADES.indexOf(grade)+1).map(subject=>({id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0}));
+        const assignments=template?classSubjectAssignments(template).map(row=>({...row,id:uid("subject"),teacherId:"",weeklyCount:0})):activeSubjectsForGrade(GRADES.indexOf(grade)+1).map(subject=>({id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0}));
         const newClass={id:uid("class"),grade,section,shift:template?.shift||"متناوب",hidden:false,primarySubject:template?.primarySubject||defaultSubjectForGrade(grade),subjectAssignments:assignments,subjectQuotas:Object.fromEntries(assignments.filter(row=>Number(row.weeklyCount)>0).map(row=>[row.subject,Number(row.weeklyCount)]))};
         newClass.weeklyTarget=classWeeklyTarget(newClass);
         if(!commitAuditedMutation(()=>{state.classes.push(newClass);return true;},"إضافة شعبة",classLabel(newClass))){toast("تعذر إنشاء الشعبة؛ لم تُحفظ أي تغييرات");return;}
