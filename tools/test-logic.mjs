@@ -1044,6 +1044,10 @@ const result=vm.runInContext(`(()=>{
     if(item.className!==classLabel(byId(state.classes,item.classId)))throw new Error("اسم الشعبة في الحصة المولدة لا يطابق سجل الشعبة");
   }
   const releasedKeys=Object.entries(generated.schedule).filter(([,item])=>item.teacherId==="tg3").map(([key])=>key);if(releasedKeys.some(key=>Number(key.split("|")[2])===0))throw new Error("مراعاة تفريغ المعلم في التوليد");
+  const firstGradeArabic=generatedEntries.filter(([,item])=>item.classId==="cg1"&&item.subject==="اللغة العربية");
+  if(firstGradeArabic.length!==9||firstGradeArabic.some(([key])=>![1,2].includes(Number(key.split("|")[3]))))throw new Error("يجب حصر عربي الصف الأول في الحصتين الأولى والثانية");
+  const firstGradeArabicLate=validateScheduleAssignment({key:"صباحي|cg1|0|3|slot",shift:"صباحي",classId:"cg1",day:0,period:3,subject:"اللغة العربية",teacherId:"tg1"});
+  if(!firstGradeArabicLate.hard)throw new Error("يجب منع إسناد عربي الصف الأول خارج الحصتين الأولى والثانية");
   state.schedule=generated.schedule;const printable=fullSchedulePrintMarkup();if(!printable.includes('colspan="2"')||!printable.includes("جدول يوم الأحد")||!printable.includes("المادة")||!printable.includes("المعلم")||!printable.includes("السادسة"))throw new Error("نموذج طباعة الجدول الكامل");
   return {morningEnd:morning[5].end,eveningEnd:evening[5].end,grade:9,homework:75,imported:imported.length};
 })()`,context);
