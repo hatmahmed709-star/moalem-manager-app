@@ -106,6 +106,14 @@ migrationContext.ensureSubjectRegistry();
 assert.equal(JSON.stringify(migrationContext.state.subjects.filter(item=>item.active!==false).map(item=>item.name).sort()),JSON.stringify(["اللغة العربية للصف الأول الابتدائي (القراءة الجديدة)","علوم الرابع الابتدائي"].sort()),"يجب إعداد المادتين المعتمدتين تلقائياً للحساب الجديد");
 
 
+assert.match(source,/subject\.shortName=normalizeSubjectName\(subject\.shortName\|\|""\)/,"يجب ترحيل الاسم المختصر افتراضياً دون فقد البيانات");
+assert.match(source,/subject\.description=String\(subject\.description\|\|""\)\.trim\(\)/,"يجب توفير وصف آمن للمادة");
+assert.match(source,/subject\.colorToken=String\(subject\.colorToken\|\|"subject-default"\)/,"يجب استخدام رمز لون متوافق مع السمات بدلاً من لون ثابت");
+assert.match(source,/subject\.sortOrder=Number\.isFinite\(Number\(subject\.sortOrder\)\)/,"يجب دعم ترتيب مستقل للمواد");
+assert.match(source,/name="shortName"/,"يجب إتاحة الاسم المختصر في محرر المادة");
+assert.match(source,/name="description"/,"يجب إتاحة وصف المادة في محررها");
+assert.match(source,/sort\(\(a,b\)=>\(Number\(a\.sortOrder\)\|\|0\)-\(Number\(b\.sortOrder\)\|\|0\)/,"يجب ترتيب المواد حسب ترتيبها المخصص");
+
 assert.ok(source.includes("function openSubjectDeleteConfirmation(item)"),"يجب عرض نافذة تأكيد مخصصة قبل الحذف النهائي");
 assert.ok(source.includes('const words=["قلم","كتاب","دفتر","مسطرة","سبورة","مدرسة","ممحاة","حقيبة"]'),"يجب توليد كلمة تأكيد عشوائية");
 assert.ok(source.includes("Math.floor(100+Math.random()*900)"),"يجب إلحاق أرقام عشوائية بكلمة التأكيد");
