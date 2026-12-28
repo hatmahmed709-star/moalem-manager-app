@@ -2135,7 +2135,7 @@ function renderTodaySchedule() {
   el("main-content").innerHTML=`${renderHeader("موجز اليوم",fmtDate())}
     <section class="hero live-period"><div class="today">دوام المدرسة الأصلية • ${shift}</div><h1>${focusLabel}</h1><div class="big-time">${focus?`${focus.start} – ${focus.end}`:"—"}</div><p>دوام المدرسة الفرعية اليوم: ${schoolShiftForDay(dayIndex,"secondary")}</p></section>
     <section class="dashboard-grid" style="margin-top:14px"><article class="card stat-card"><span class="label">المعلمون المفرغون</span><span class="value">${released.length}</span><span class="hint">${released.join("، ")||"لا يوجد"}</span></article><article class="card stat-card"><span class="label">المعلمون المراقبون</span><span class="value">${monitors.length}</span><span class="hint">${monitors.join("، ")||"لم يُحددوا"}</span></article></section>
-    <h2 class="section-title">حصص اليوم</h2><div class="table-wrap"><table><thead><tr><th>الحصة</th>${visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+    <h2 class="section-title">حصص اليوم</h2><div class="table-wrap"><table><thead><tr><th>الحصة</th>${visibleClasses().map(cls=>`<th>${classLabel(cls)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="toolbar no-print" style="margin-top:14px"><button class="btn secondary" data-go="timetable">العودة</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة اليوم</button></div>`;
 }
 
@@ -2288,7 +2288,7 @@ function storeFullSchedule(reason="حفظ يدوي") {
 
 function fullSchedulePrintMarkup() {
   const phase=state.settings.scheduleReversed?"بعد نصف السنة":"قبل نصف السنة";
-  const header=`<tr><th rowspan="2" class="lesson-column">الدرس</th>${visibleClasses().map(cls=>`<th colspan="2">الصف ${cls.grade}</th>`).join("")}</tr><tr>${visibleClasses().map(()=>"<th>المادة</th><th>المعلم</th>").join("")}</tr>`;
+  const header=`<tr><th rowspan="2" class="lesson-column">الدرس</th>${visibleClasses().map(cls=>`<th colspan="2">${classLabel(cls)}</th>`).join("")}</tr><tr>${visibleClasses().map(()=>"<th>المادة</th><th>المعلم</th>").join("")}</tr>`;
   const body=DAYS.map((day,dayIndex)=>{
     const shift=schoolShiftForDay(dayIndex),times=buildPeriodTimes(shift);
     const lessons=times.map(period=>`<tr><th class="lesson-column"><strong>${ordinal(period.number)}</strong><small>${period.start}–${period.end}</small></th>${visibleClasses().map(cls=>{const storedItem=state.schedule[`${shift}|${cls.id}|${dayIndex}|${period.number}|slot`],item=isScheduleSubjectVisible(storedItem,cls)?storedItem:null;return `<td class="print-subject">${item?escapeHTML(item.subject):"—"}</td><td class="print-teacher">${item?escapeHTML(item.teacher||"—"):"—"}</td>`;}).join("")}</tr>`).join("");
