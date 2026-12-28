@@ -82,6 +82,10 @@ function ensureSubjectRegistry(){
   for(const subject of state.subjects){
     subject.name=normalizeSubjectName(subject.name);subject.gradeIds=[...new Set((subject.gradeIds||[]).map(Number).filter(n=>n>=1&&n<=6))];subject.aliases=Array.isArray(subject.aliases)?subject.aliases:[];
     subject.active=subject.active!==false;subject.icon=subject.icon||"📚";
+    subject.shortName=normalizeSubjectName(subject.shortName||"");
+    subject.description=String(subject.description||"").trim();
+    subject.colorToken=String(subject.colorToken||"subject-default").trim()||"subject-default";
+    subject.sortOrder=Number.isFinite(Number(subject.sortOrder))?Number(subject.sortOrder):0;
   }
   const mapId=name=>subjectIdForName(name);
   for(const cls of state.classes||[])for(const row of cls.subjectAssignments||[]){const id=mapId(row.subject);if(id&&row.subjectId!==id){row.subjectId=id;changed=true;}}
@@ -143,22 +147,24 @@ function renameSubjectReferences(subject,oldName,newName){
 }
 function openSubjectEditor(id=""){
   ensureSubjectRegistry();const existing=id?subjectById(id):null;
-  const subject=existing||{name:"",gradeIds:[],icon:"📚",active:true};
+  const subject=existing||{name:"",shortName:"",description:"",gradeIds:[],icon:"📚",colorToken:"subject-default",sortOrder:0,active:true};
   openModal(existing?"تعديل المادة":"إضافة مادة جديدة",`<form id="subject-editor-form">
     <div class="field"><label>اسم المادة</label><input name="name" required maxlength="60" value="${escapeHTML(subject.name)}" placeholder="اكتب اسم المادة"></div>
+    <div class="field"><label>الاسم المختصر (اختياري)</label><input name="shortName" maxlength="24" value="${escapeHTML(subject.shortName||"")}" placeholder="مثال: علوم"></div>
+    <div class="field"><label>وصف المادة (اختياري)</label><textarea name="description" maxlength="500" rows="3" placeholder="نبذة عن المادة وأهدافها">${escapeHTML(subject.description||"")}</textarea></div>
     <div class="field"><label>رمز المادة</label><input name="icon" maxlength="8" value="${escapeHTML(subject.icon||"📚")}" placeholder="📚"></div>
     <fieldset class="card"><legend>الصفوف التي تُدرّس فيها</legend><div class="grid two">${GRADES.map((grade,index)=>`<label class="check-line"><input type="checkbox" name="gradeIds" value="${index+1}" ${(subject.gradeIds||[]).includes(index+1)?"checked":""}> الصف ${grade}</label>`).join("")}</div></fieldset>
     <div class="form-actions"><button class="btn primary" type="submit">حفظ المادة</button><button class="btn secondary" type="button" id="cancel-subject">إلغاء</button></div>
   </form>`,root=>{
     root.querySelector("#cancel-subject").onclick=closeModal;
     root.querySelector("#subject-editor-form").onsubmit=event=>{
-      event.preventDefault();const fd=new FormData(event.currentTarget),name=normalizeSubjectName(fd.get("name")),gradeIds=fd.getAll("gradeIds").map(Number),icon=String(fd.get("icon")||"📚").trim()||"📚";
+      event.preventDefault();const fd=new FormData(event.currentTarget),name=normalizeSubjectName(fd.get("name")),gradeIds=fd.getAll("gradeIds").map(Number),icon=String(fd.get("icon")||"📚").trim()||"📚",shortName=normalizeSubjectName(fd.get("shortName")),description=String(fd.get("description")||"").trim();
       if(!name||!gradeIds.length){toast("أدخل اسم المادة وحدد صفاً واحداً على الأقل");return;}
       const duplicate=state.subjects.find(item=>item.id!==subject.id&&([item.name,...(item.aliases||[])].some(value=>normalizeSubjectName(value).toLocaleLowerCase("ar")===name.toLocaleLowerCase("ar")) ));
       if(duplicate){toast("هذه المادة موجودة بالفعل");return;}
       const oldName=normalizeSubjectName(subject.name);
-      if(existing){const conflict=subjectRenameConflict(subject,name);if(conflict){toast(conflict);return;}subject.aliases=[...new Set([...(subject.aliases||[]),oldName].filter(Boolean))];subject.name=name;subject.gradeIds=gradeIds;subject.icon=icon;subject.updatedAt=new Date().toISOString();renameSubjectReferences(subject,oldName,name);}
-      else state.subjects.push({id:uid("subject"),name,gradeIds,icon,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+      if(existing){const conflict=subjectRenameConflict(subject,name);if(conflict){toast(conflict);return;}subject.aliases=[...new Set([...(subject.aliases||[]),oldName].filter(Boolean))];subject.name=name;subject.shortName=shortName;subject.description=description;subject.gradeIds=gradeIds;subject.icon=icon;subject.colorToken=subject.colorToken||"subject-default";subject.sortOrder=Number.isFinite(Number(subject.sortOrder))?Number(subject.sortOrder):0;subject.updatedAt=new Date().toISOString();renameSubjectReferences(subject,oldName,name);}
+      else state.subjects.push({id:uid("subject"),name,shortName,description,gradeIds,icon,colorToken:"subject-default",sortOrder:state.subjects.length,active:true,aliases:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
       logOperation(existing?"تعديل مادة دراسية":"إضافة مادة دراسية",name);closeModal();navigate("subjectsManagement");
     };
   });
@@ -196,7 +202,7 @@ function renderSubjectManagement(){
   ensureSubjectRegistry();
   const all=state.subjects||[],showArchived=routeContext.showArchived===true;
   const activeCount=all.filter(item=>item.active!==false).length,archivedCount=all.length-activeCount;
-  const subjects=all.filter(item=>showArchived?item.active===false:item.active!==false).slice().sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  const subjects=all.filter(item=>showArchived?item.active===false:item.active!==false).slice().sort((a,b)=>(Number(a.sortOrder)||0)-(Number(b.sortOrder)||0)||a.name.localeCompare(b.name,"ar"));
   el("main-content").innerHTML=`${renderHeader("إدارة المواد","تنظيم المواد الدراسية وربطها بالصفوف والمناهج")}
     <section class="subject-admin-hero">
       <div><span class="subject-admin-kicker">إدارة المحتوى الدراسي</span><h2>سجل المواد الدراسية</h2><p>أضف المواد التي تدرسها، وحدد صفوفها، واحتفظ بالسجلات التاريخية.</p></div>
@@ -218,7 +224,7 @@ function renderSubjectManagement(){
     ${subjects.length?`<section class="subject-admin-list">${subjects.map(subject=>{const refs=subjectReferenceCount(subject),grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).join("، ")||"لم تحدد صفوف";return `
       <article class="subject-admin-item">
         <div class="subject-admin-symbol">${escapeHTML(subject.icon||"📚")}</div>
-        <div class="subject-admin-info"><strong>${escapeHTML(subject.name)}</strong><small>الصفوف: ${escapeHTML(grades)}</small><small>${refs} ارتباط محفوظ</small></div>
+        <div class="subject-admin-info"><strong>${escapeHTML(subject.name)}</strong>${subject.shortName?`<small>الاسم المختصر: ${escapeHTML(subject.shortName)}</small>`:""}${subject.description?`<small>${escapeHTML(subject.description)}</small>`:""}<small>الصفوف: ${escapeHTML(grades)}</small><small>${refs} ارتباط محفوظ</small></div>
         <span class="subject-admin-status ${subject.active?"is-active":"is-archived"}">${subject.active?"مفعلة":"مؤرشفة"}</span>
         <div class="subject-admin-actions">
           <button class="btn small secondary" data-subject-edit="${subject.id}">تعديل</button>
