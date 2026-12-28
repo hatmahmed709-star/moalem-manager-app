@@ -198,6 +198,47 @@ function openSubjectDeleteConfirmation(item){
       };
     });
 }
+
+function renderSubjectDetails(){
+  const subject=subjectById(routeContext.subjectId);
+  if(!subject){
+    el("main-content").innerHTML=renderHeader("ملف المادة","تعذر العثور على المادة المطلوبة")+emptyState("📚","المادة غير موجودة","ربما أُزيلت أو تغير سجلها.")+'<button class="btn secondary" data-go="subjectsManagement">العودة إلى إدارة المواد</button>';
+    return;
+  }
+  const matches=row=>!!row&&(row.subjectId===subject.id||subjectRowMatches(subject,row));
+  const assignments=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).filter(row=>row.subjectId===subject.id||subjectNameMatches(subject,row.subject)).map(row=>({cls,row})));
+  const books=(state.curriculumDocuments||[]).filter(matches);
+  const archivedBooks=(state.curriculumArchive||[]).filter(matches);
+  const plans=(state.plans||[]).filter(matches).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  const smartPlans=(state.aiPlans||[]).filter(matches);
+  const lessons=Object.values(state.schedule||{}).filter(matches);
+  const grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).filter(Boolean);
+  const assignmentMarkup=assignments.length?assignments.map(({cls,row})=>{
+    const teacher=byId(state.teachers,row.teacherId);
+    return '<article class="list-item"><div><strong>'+escapeHTML(classLabel(cls))+'</strong><small>'+(teacher?escapeHTML(teacher.name):"لم يحدد المعلم")+' • '+(Number(row.weeklyCount)||0)+' حصة أسبوعية</small></div><span class="pill">'+escapeHTML(cls.grade||"")+'</span></article>';
+  }).join(""):emptyState("🏫","لا توجد إسنادات صفية","اربط المادة بالصفوف وحدد عدد الحصص من إعدادات الصف.");
+  const bookMarkup=books.length?books.map(book=>'<article class="list-item"><div><strong>'+escapeHTML(book.title||"كتاب دون عنوان")+'</strong><small>'+escapeHTML(curriculumRoleLabel(book.role))+' • '+escapeHTML(curriculumStatusLabel(book.status))+'</small></div><button class="btn small secondary" data-subject-book-open="'+escapeHTML(book.id)+'">فتح الكتاب</button></article>').join(""):emptyState("📖","لا توجد كتب مرتبطة","يمكن إضافة كتب المنهج والأنشطة من مكتبة الكتب.");
+  const planMarkup=plans.length?plans.slice(0,8).map(plan=>'<article class="list-item"><div><strong>'+escapeHTML(plan.title||"تحضير دون عنوان")+'</strong><small>'+escapeHTML(plan.grade||"")+' • '+fmtDate(plan.date)+'</small></div><button class="btn small secondary" data-subject-plan-open="'+escapeHTML(plan.id)+'">عرض التحضير</button></article>').join(""):emptyState("📝","لا توجد تحاضير محفوظة","ستظهر هنا الخطط المرتبطة بهذه المادة.");
+  let html=renderHeader(subject.name,subject.description||"ملف المادة ومصادرها وسجلاتها التعليمية");
+  html+='<div class="toolbar no-print"><button class="btn secondary" id="subject-details-back">→ إدارة المواد</button><button class="btn primary" id="subject-details-plans">＋ تحضير جديد</button><button class="btn secondary" id="subject-details-books">📚 مكتبة الكتب</button></div>';
+  html+='<section class="subject-admin-hero"><div><span class="subject-admin-kicker">الملف التعليمي للمادة</span><h2>'+escapeHTML(subject.shortName||subject.name)+'</h2><p>'+escapeHTML(subject.description||"لم يُضف وصف للمادة بعد.")+'</p><small>الصفوف: '+escapeHTML(grades.join("، ")||"غير محددة")+'</small></div><div class="subject-admin-emblem">'+escapeHTML(subject.icon||"📚")+'</div></section>';
+  html+='<section class="subject-admin-stats"><article><strong>'+assignments.length+'</strong><span>إسنادات صفية</span></article><article><strong>'+books.length+'</strong><span>كتب نشطة</span></article><article><strong>'+plans.length+'</strong><span>تحاضير محفوظة</span></article><article><strong>'+smartPlans.length+'</strong><span>خطط ذكية</span></article></section>';
+  html+='<div class="subject-admin-notice"><strong>سلامة السجلات</strong><span>هذا الملف يعرض الروابط الموجودة في سجلات التطبيق الحالية. لا ينشئ نسخاً موازية للدرجات أو الواجبات أو الحصص، ولا يغيّر البيانات التاريخية.</span></div>';
+  html+='<h3 class="section-title">الصفوف والإسنادات</h3><section class="list">'+assignmentMarkup+'</section>';
+  html+='<h3 class="section-title">الكتب والمناهج</h3><section class="list">'+bookMarkup+'</section>';
+  html+='<p class="muted">كتب مؤرشفة محفوظة: '+archivedBooks.length+' • حصص في الجدول الحالي: '+lessons.length+'</p>';
+  html+='<h3 class="section-title">التحاضير والخطط</h3><section class="list">'+planMarkup+'</section>';
+  html+='<div class="toolbar no-print"><button class="btn secondary" id="subject-details-progress">📈 سجل إنجاز المنهج</button><button class="btn secondary" id="subject-details-schedule">🗓️ الجدول اليومي</button></div>';
+  el("main-content").innerHTML=html;
+  el("subject-details-back").onclick=()=>navigate("subjectsManagement");
+  el("subject-details-plans").onclick=()=>navigate("plans",{subject:subject.name});
+  el("subject-details-books").onclick=()=>navigate("curriculumDocuments");
+  el("subject-details-progress").onclick=()=>navigate("curriculumProgress");
+  el("subject-details-schedule").onclick=()=>navigate("todaySchedule");
+  document.querySelectorAll("[data-subject-book-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.subjectBookOpen));
+  document.querySelectorAll("[data-subject-plan-open]").forEach(button=>button.onclick=()=>openPlanPreview(byId(state.plans,button.dataset.subjectPlanOpen)));
+}
+
 function renderSubjectManagement(){
   ensureSubjectRegistry();
   const all=state.subjects||[],showArchived=routeContext.showArchived===true;
@@ -227,6 +268,7 @@ function renderSubjectManagement(){
         <div class="subject-admin-info"><strong>${escapeHTML(subject.name)}</strong>${subject.shortName?`<small>الاسم المختصر: ${escapeHTML(subject.shortName)}</small>`:""}${subject.description?`<small>${escapeHTML(subject.description)}</small>`:""}<small>الصفوف: ${escapeHTML(grades)}</small><small>${refs} ارتباط محفوظ</small></div>
         <span class="subject-admin-status ${subject.active?"is-active":"is-archived"}">${subject.active?"مفعلة":"مؤرشفة"}</span>
         <div class="subject-admin-actions">
+          <button class="btn small primary" data-subject-open="${subject.id}">فتح الملف</button>
           <button class="btn small secondary" data-subject-edit="${subject.id}">تعديل</button>
           <button class="btn small ${subject.active?"warning":"success"}" data-subject-toggle="${subject.id}">${subject.active?"إيقاف":"استعادة"}</button>
           <button class="btn small danger" data-subject-delete="${subject.id}">حذف</button>
@@ -235,6 +277,7 @@ function renderSubjectManagement(){
   const search=el("subject-search");if(search)search.oninput=()=>{const query=normalizeSubjectName(search.value).toLocaleLowerCase("ar");let visible=0;document.querySelectorAll(".subject-admin-item").forEach(card=>{const matches=!query||card.textContent.toLocaleLowerCase("ar").includes(query);card.hidden=!matches;if(matches)visible++;});const empty=el("subject-search-empty");if(empty)empty.hidden=visible>0;};
   el("subject-add").onclick=()=>openSubjectEditor();
   el("subject-archive-toggle").onclick=()=>navigate("subjectsManagement",{showArchived:!showArchived});
+  document.querySelectorAll("[data-subject-open]").forEach(button=>button.onclick=()=>navigate("subjectDetails",{subjectId:button.dataset.subjectOpen}));
   document.querySelectorAll("[data-subject-edit]").forEach(button=>button.onclick=()=>openSubjectEditor(button.dataset.subjectEdit));
   document.querySelectorAll("[data-subject-toggle]").forEach(button=>button.onclick=()=>{const item=subjectById(button.dataset.subjectToggle);if(!item)return;const refs=subjectReferenceCount(item),nextActive=!item.active;const message=nextActive?`استعادة مادة «${item.name}» وإظهارها مجدداً في الاختيارات؟`:`إيقاف مادة «${item.name}»؟\\n\\nلها ${refs} ارتباط محفوظ. سيقتصر الإيقاف على منع استخدامها في العمليات الجديدة، ولن تُحذف درجات أو حصص أو كتب أو سجلات سابقة.`;if(!confirm(message))return;item.active=nextActive;item.updatedAt=new Date().toISOString();logOperation(item.active?"استعادة مادة":"إيقاف مادة",`${item.name} • ${refs} ارتباط محفوظ`);renderSubjectManagement();});
   document.querySelectorAll("[data-subject-delete]").forEach(button=>button.onclick=()=>{
