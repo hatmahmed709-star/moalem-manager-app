@@ -1046,13 +1046,23 @@ const result=vm.runInContext(`(()=>{
     if(item.className!==classLabel(byId(state.classes,item.classId)))throw new Error("اسم الشعبة في الحصة المولدة لا يطابق سجل الشعبة");
   }
   const releasedKeys=Object.entries(generated.schedule).filter(([,item])=>item.teacherId==="tg3").map(([key])=>key);if(releasedKeys.some(key=>Number(key.split("|")[2])===0))throw new Error("مراعاة تفريغ المعلم في التوليد");
-  const mathLessons=generatedEntries.filter(([,item])=>item.classId==="cg1"&&item.subject==="الرياضيات"),mathDayCounts=new Map();
-  mathLessons.forEach(([key])=>{const day=Number(key.split("|")[2]);mathDayCounts.set(day,(mathDayCounts.get(day)||0)+1);});
-  const mathRepeatDays=[...mathDayCounts.values()].filter(count=>count>1);
-  if(mathLessons.length!==6||mathRepeatDays.length!==2||[...mathDayCounts.values()].some(count=>count>2))throw new Error("يجب توزيع ست حصص رياضيات على أربعة أيام متاحة بتكرار يومين فقط وبحد أقصى حصتين يومياً");
-  state.schedule=generated.schedule;
-  const mathThird=validateScheduleAssignment({key:"صباحي|cg1|0|6|slot",shift:"صباحي",classId:"cg1",day:[...mathDayCounts].find(([,count])=>count===2)?.[0]??0,period:6,subject:"الرياضيات",teacherId:"tg2"});
-  if(!mathThird.hard)throw new Error("يجب منع الحصة الثالثة للمادة في اليوم نفسه");
+  const mathLessons=generatedEntries.filter(([,item])=>item.classId==="cg1"&&item.subject==="الرياضيات");
+  if(mathLessons.length!==6)throw new Error("يجب الحفاظ على نصاب الرياضيات الأسبوعي للشعبة");
+  for(const [mathKey] of mathLessons){
+    const parts=mathKey.split("|");
+    if(hasAdjacentMathLesson(generated.schedule,{shift:parts[0],classId:"cg1",day:Number(parts[2]),period:Number(parts[3]),exceptKey:mathKey}))throw new Error("التوليد وضع حصتي رياضيات متتاليتين للشعبة نفسها");
+  }
+  const separatedMath={"صباحي|cg1|0|1|slot":{classId:"cg1",subject:"الرياضيات"},"صباحي|cg1|0|2|slot":{classId:"cg1",subject:"العلوم"}};
+  if(hasAdjacentMathLesson(separatedMath,{shift:"صباحي",classId:"cg1",day:0,period:3}))throw new Error("يجب السماح بتكرار الرياضيات في اليوم نفسه إذا فصلت بين الحصتين مادة أخرى");
+  const adjacentMath={...separatedMath,"صباحي|cg1|0|2|slot":{classId:"cg1",subject:"الرياضيات"}};
+  if(!hasAdjacentMathLesson(adjacentMath,{shift:"صباحي",classId:"cg1",day:0,period:2}))throw new Error("يجب اكتشاف حصتي الرياضيات المتجاورتين");
+  const previousSchedule=state.schedule;
+  state.schedule={"صباحي|cg1|0|1|slot":{classId:"cg1",subject:"الرياضيات",teacherId:"tg2"}};
+  const adjacentManual=validateScheduleAssignment({key:"صباحي|cg1|0|2|slot",shift:"صباحي",classId:"cg1",day:0,period:2,subject:"الرياضيات",teacherId:"tg2"});
+  const separatedManual=validateScheduleAssignment({key:"صباحي|cg1|0|3|slot",shift:"صباحي",classId:"cg1",day:0,period:3,subject:"الرياضيات",teacherId:"tg2"});
+  if(!adjacentManual.hard||!adjacentManual.hard.includes("متتاليتين"))throw new Error("التحقق اليدوي لم يمنع حصتي رياضيات متتاليتين");
+  if(separatedManual.hard)throw new Error("التحقق اليدوي منع تكرار الرياضيات رغم وجود مادة فاصلة");
+  state.schedule=previousSchedule;
   const firstGradeArabic=generatedEntries.filter(([,item])=>item.classId==="cg1"&&item.subject==="اللغة العربية");
   if(firstGradeArabic.length!==9||firstGradeArabic.some(([key])=>![1,2].includes(Number(key.split("|")[3]))))throw new Error("يجب حصر عربي الصف الأول في الحصتين الأولى والثانية");
   const firstGradeArabicLate=validateScheduleAssignment({key:"صباحي|cg1|0|3|slot",shift:"صباحي",classId:"cg1",day:0,period:3,subject:"اللغة العربية",teacherId:"tg1"});
