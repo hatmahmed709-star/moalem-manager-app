@@ -942,7 +942,9 @@ function refreshBadge() {
 }
 
 function classLabel(c) {
-  return c ? `الصف ${c.grade}` : "غير محدد";
+  if(!c)return "غير محدد";
+  const section=String(c.section||"").trim();
+  return `الصف ${c.grade}${section?` — الشعبة ${section}`:""}`;
 }
 
 const MAX_CLASS_SUBJECTS = 30;
@@ -1028,54 +1030,79 @@ function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity
 
 function ensurePrimaryClasses() {
   ensureSubjectRegistry();
-  const before=JSON.stringify(state.classes||[]),source=Array.isArray(state.classes)?state.classes:[];
-  const canonical=[],remap=new Map();
-  for(const grade of GRADES){
-    const matches=source.filter(c=>c.grade===grade);
-    const cls=matches[0]||{id:uid("class"),grade,subjectQuotas:{}};
-    const quotas={},assignmentMap=new Map();
-    for(const item of matches){
-      remap.set(item.id,cls.id);
-      for(const [subject,count] of Object.entries(item.subjectQuotas||{}))quotas[subject]=Math.max(Number(quotas[subject]||0),Number(count||0));
-      for(const row of Array.isArray(item.subjectAssignments)?item.subjectAssignments:[]){
-        const subject=String(row.subject||"").trim();if(!subject||assignmentMap.has(subject))continue;
-        assignmentMap.set(subject,{id:row.id||uid("subject"),subjectId:row.subjectId||subjectIdForName(subject),subject,teacherId:String(row.teacherId||""),weeklyCount:Math.max(0,Number(row.weeklyCount)||0)});
-      }
-    }
-    cls.grade=grade;cls.section="";cls.shift="متناوب";cls.subjectQuotas=Object.keys(quotas).length?quotas:(cls.subjectQuotas||{});
-    for(const [subject,count] of Object.entries(cls.subjectQuotas||{}))if(!assignmentMap.has(subject))assignmentMap.set(subject,{id:uid("subject"),subjectId:subjectIdForName(subject),subject,teacherId:teacherForLegacySubject(cls.id,subject),weeklyCount:Number(count)||0});
-    for(const subject of activeSubjectsForGrade(GRADES.indexOf(grade)+1))if(!assignmentMap.has(subject.name))assignmentMap.set(subject.name,{id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0});
-    cls.subjectAssignments=[...assignmentMap.values()].slice(0,MAX_CLASS_SUBJECTS);
-    cls.subjectQuotas=Object.fromEntries(cls.subjectAssignments.filter(row=>row.weeklyCount>0).map(row=>[row.subject,row.weeklyCount]));
-    cls.weeklyTarget=classWeeklyTarget(cls);
-    if(!cls.primarySubject||subjectByName(cls.primarySubject)?.active===false)cls.primarySubject=defaultSubjectForGrade(grade);
-    canonical.push(cls);
-  }
+  const source=Array.isArray(state.classes)?state.classes:[];
+  const normalized=[];
+  const seenIds=new Set();
+  let changed=false;
+
+  // Preserve every existing class/section as an independent record.
+  // Class IDs are foreign keys used by students, attendance, grades and schedules.
   for(const item of source){
-    if(!remap.has(item.id))remap.set(item.id,canonical[0].id);
-  }
-  const mapped=id=>remap.get(id)||id;
-  const remapKeyedObject=value=>{
-    const output={};
-    for(const [key,item] of Object.entries(value||{})){
-      const nextKey=key.split("|").map(part=>mapped(part)).join("|");
-      output[nextKey]=output[nextKey]&&item&&typeof item==="object"&&!Array.isArray(item)?{...output[nextKey],...item}:item;
+    if(!item||typeof item!=="object"){changed=true;continue;}
+    const cls={...item};
+    if(!cls.id||seenIds.has(String(cls.id))){
+      cls.id=uid("class");
+      changed=true;
     }
-    return output;
-  };
-  state.classes=canonical;
-  state.students.forEach(item=>item.classId=mapped(item.classId));
-  state.grades.forEach(item=>item.classId=mapped(item.classId));
-  state.behavior.forEach(item=>item.classId=mapped(item.classId));
-  state.parentContacts.forEach(item=>{if(item.classId)item.classId=mapped(item.classId);});
-  state.announcements.forEach(item=>{if(item.classId)item.classId=mapped(item.classId);});
-  state.attendance=remapKeyedObject(state.attendance);
-  state.homework=remapKeyedObject(state.homework);
-  state.dailySessions=remapKeyedObject(state.dailySessions);
-  state.schedule=remapKeyedObject(state.schedule);
-  state.scheduleHistory.forEach(item=>item.schedule=remapKeyedObject(item.schedule));
-  state.substitutions.forEach(item=>{if(item.scheduleKey)item.scheduleKey=item.scheduleKey.split("|").map(part=>mapped(part)).join("|");});
-  if(before!==JSON.stringify(state.classes)||[...remap].some(([from,to])=>from!==to))persist();
+    cls.id=String(cls.id);
+    seenIds.add(cls.id);
+    if(!GRADES.includes(cls.grade)){changed=true;continue;}
+    if(cls.section===undefined||cls.section===null){cls.section="";changed=true;}
+    if(!cls.shift){cls.shift="متناوب";changed=true;}
+
+    const assignmentMap=new Map();
+    for(const row of Array.isArray(cls.subjectAssignments)?cls.subjectAssignments:[]){
+      const subject=String(row?.subject||"").trim();
+      if(!subject||assignmentMap.has(subject))continue;
+      assignmentMap.set(subject,{
+        id:row.id||uid("subject"),
+        subjectId:row.subjectId||subjectIdForName(subject),
+        subject,
+        teacherId:String(row.teacherId||""),
+        weeklyCount:Math.max(0,Number(row.weeklyCount)||0)
+      });
+    }
+    for(const [subject,count] of Object.entries(cls.subjectQuotas||{})){
+      if(!assignmentMap.has(subject))assignmentMap.set(subject,{
+        id:uid("subject"),subjectId:subjectIdForName(subject),subject,
+        teacherId:teacherForLegacySubject(cls.id,subject),
+        weeklyCount:Math.max(0,Number(count)||0)
+      });
+    }
+    for(const subject of activeSubjectsForGrade(GRADES.indexOf(cls.grade)+1)){
+      if(!assignmentMap.has(subject.name))assignmentMap.set(subject.name,{
+        id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0
+      });
+    }
+    const nextAssignments=[...assignmentMap.values()].slice(0,MAX_CLASS_SUBJECTS);
+    const nextQuotas=Object.fromEntries(nextAssignments.filter(row=>row.weeklyCount>0).map(row=>[row.subject,row.weeklyCount]));
+    if(JSON.stringify(cls.subjectAssignments||[])!==JSON.stringify(nextAssignments)||
+       JSON.stringify(cls.subjectQuotas||{})!==JSON.stringify(nextQuotas))changed=true;
+    cls.subjectAssignments=nextAssignments;
+    cls.subjectQuotas=nextQuotas;
+    const target=classWeeklyTarget(cls);
+    if(Number(cls.weeklyTarget)!==target){cls.weeklyTarget=target;changed=true;}
+    if(!cls.primarySubject||subjectByName(cls.primarySubject)?.active===false){
+      cls.primarySubject=defaultSubjectForGrade(cls.grade);changed=true;
+    }
+    normalized.push(cls);
+  }
+
+  // Add missing grade records, but never merge existing sections.
+  for(const grade of GRADES){
+    if(normalized.some(cls=>cls.grade===grade))continue;
+    const cls={id:uid("class"),grade,section:"",shift:"متناوب",subjectQuotas:{},subjectAssignments:[],primarySubject:defaultSubjectForGrade(grade)};
+    for(const subject of activeSubjectsForGrade(GRADES.indexOf(grade)+1)){
+      cls.subjectAssignments.push({id:uid("subject"),subjectId:subject.id,subject:subject.name,teacherId:"",weeklyCount:0});
+    }
+    cls.weeklyTarget=classWeeklyTarget(cls);
+    normalized.push(cls);
+    changed=true;
+  }
+
+  if(JSON.stringify(source)!==JSON.stringify(normalized))changed=true;
+  state.classes=normalized;
+  if(changed)persist();
 }
 
 function shiftForSchedulePhase(dayIndex,reversed=false,school="primary") {
