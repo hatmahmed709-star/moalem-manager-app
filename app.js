@@ -1002,15 +1002,19 @@ function classWeeklyTarget(cls) {
 }
 
 function validateClassSubjectConfiguration(sourceRows, requestedTarget, capacity, teachers=state.teachers, gradeNumber=null) {
-  const target=Math.max(1,Number(requestedTarget)||capacity);
+  const rawTarget=Number(requestedTarget);
+  if(!Number.isFinite(rawTarget)||!Number.isInteger(rawTarget)||rawTarget<1)return {error:"عدد حصص الصف يجب أن يكون عدداً صحيحاً موجباً"};
+  const target=rawTarget;
   if(target>capacity)return {error:`الحد الأعلى ${capacity} حصة وفق أيام وحصص الأسبوع`};
   const rows=sourceRows.map(row=>({
     id:row.id||uid("subject"),
     subjectId:row.subjectId||subjectIdForName(row.subject),
     subject:String(row.subject||"").replace(/\s+/g," ").trim(),
     teacherId:String(row.teacherId||""),
-    weeklyCount:Math.max(0,Number(row.weeklyCount)||0)
+    weeklyCount:Number(row.weeklyCount)||0
   })).filter(row=>row.subject||row.weeklyCount||row.teacherId);
+  if(rows.some(row=>!Number.isFinite(row.weeklyCount)||!Number.isInteger(row.weeklyCount)||row.weeklyCount<0))return {error:"عدد حصص كل مادة يجب أن يكون عدداً صحيحاً غير سالب"};
+
   if(!rows.length)return {error:"أضف مادة واحدة على الأقل"};
   if(rows.length>MAX_CLASS_SUBJECTS)return {error:`الحد الأعلى ${MAX_CLASS_SUBJECTS} مادة للصف`};
   if(rows.some(row=>!row.subject))return {error:"اكتب اسم المادة في جميع الخانات المستخدمة"};
