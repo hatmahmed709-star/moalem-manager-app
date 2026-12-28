@@ -3,6 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const source=fs.readFileSync(new URL("../subject-management.js",import.meta.url),"utf8");
+const appSource=fs.readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const subject={id:"subject-1",name:"العلوم",aliases:[],active:true,gradeIds:[4]};
 const context={
   state:{
@@ -114,6 +115,11 @@ assert.match(source,/name="shortName"/,"يجب إتاحة الاسم المخت�
 assert.match(source,/name="description"/,"يجب إتاحة وصف المادة في محررها");
 assert.match(source,/sort\(\(a,b\)=>\(Number\(a\.sortOrder\)\|\|0\)-\(Number\(b\.sortOrder\)\|\|0\)/,"يجب ترتيب المواد حسب ترتيبها المخصص");
 
+assert.ok(source.includes("function renderSubjectDetails()"),"يجب توفير ملف مستقل لتفاصيل المادة");
+assert.ok(source.includes("data-subject-book-open"),"يجب إظهار الكتب المرتبطة بالمادة وفتحها");
+assert.ok(source.includes("data-subject-plan-open"),"يجب إظهار التحاضير المرتبطة بالمادة");
+assert.ok(appSource.includes("subjectDetails:renderSubjectDetails"),"يجب تسجيل صفحة تفاصيل المادة في مسارات التطبيق");
+assert.ok(appSource.includes("data-subject-open"),"يجب توفير مدخل لملف المادة من سجل الإدارة");
 assert.ok(source.includes("function openSubjectDeleteConfirmation(item)"),"يجب عرض نافذة تأكيد مخصصة قبل الحذف النهائي");
 assert.ok(source.includes('const words=["قلم","كتاب","دفتر","مسطرة","سبورة","مدرسة","ممحاة","حقيبة"]'),"يجب توليد كلمة تأكيد عشوائية");
 assert.ok(source.includes("Math.floor(100+Math.random()*900)"),"يجب إلحاق أرقام عشوائية بكلمة التأكيد");
