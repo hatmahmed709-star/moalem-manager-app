@@ -1031,7 +1031,7 @@ const result=vm.runInContext(`(()=>{
   const hiddenReadiness=wholeScheduleReadiness(),hiddenPrint=fullSchedulePrintMarkup();
   state.classes[0].hidden=false;
   if(hiddenReadiness.classRows.length!==5||hiddenReadiness.totalLessons!==150||hiddenPrint.includes('colspan="2">الصف الأول</th>'))throw new Error("يجب استبعاد الصف المخفي من التوليد والطباعة دون حذف بياناته");
-  const generated=buildWholeSchoolSchedule(90);if(!generated.schedule||generated.unresolved.length||Object.keys(generated.schedule).length!==180)throw new Error("توليد الجدول الكامل");
+  const generated=buildWholeSchoolSchedule(90);if(!generated.schedule||generated.unresolved.length||Object.keys(generated.schedule).length!==180)throw new Error("توليد الجدول الكامل: "+JSON.stringify({hasSchedule:!!generated.schedule,lessonCount:Object.keys(generated.schedule||{}).length,unresolved:(generated.unresolved||[]).map(task=>({classId:task.classId,grade:task.grade,subject:task.subject,teacherId:task.teacherId,index:task.index})),readiness:generated.readiness?.issues||[]}));
   const generatedEntries=Object.entries(generated.schedule),teacherSlots=new Set(),classSlots=new Set();
   for(const [key,item] of generatedEntries){
     const parts=key.split("|");
