@@ -931,6 +931,9 @@ const result=vm.runInContext(`(()=>{
   if(subjectConfig.error||subjectConfig.total!==30||subjectConfig.rows.length!==5)throw new Error("حفظ مواد وحصص الصف: "+JSON.stringify(subjectConfig));
   if(!validateClassSubjectConfiguration([...subjectConfig.rows,{subject:"الرياضيات",teacherId:"t1",weeklyCount:0}],30,30,state.teachers).error)throw new Error("منع تكرار المادة");
   if(!validateClassSubjectConfiguration(subjectConfig.rows,29,30,state.teachers).error)throw new Error("مطابقة مجموع الحصص");
+  if(!validateClassSubjectConfiguration(subjectConfig.rows,30.5,30,state.teachers).error)throw new Error("رفض عدد حصص أسبوعي كسري للصف");
+  if(!validateClassSubjectConfiguration([{subject:"الرياضيات",teacherId:"t1",weeklyCount:5.5}],5.5,30,state.teachers).error)throw new Error("رفض عدد حصص كسري للمادة");
+  if(!validateClassSubjectConfiguration([{subject:"الرياضيات",teacherId:"t1",weeklyCount:-1}],-1,30,state.teachers).error)throw new Error("رفض نصاب مادة سالب");
   state.classes[0].subjectAssignments=subjectConfig.rows;
   if(classSubjectAssignments(state.classes[0])[0].teacherId!=="t1"||!classSubjectOptions(state.classes[0]).includes("اللغة العربية"))throw new Error("ربط المادة بالمعلم");
   const customSubject=subjectById("subject_arabic"),customKey=subjectKeyFor(customSubject.id,1);if(subjectMetaFromKey(customKey)?.subjectId!==customSubject.id)throw new Error("توليد مفتاح مادة ديناميكي");
