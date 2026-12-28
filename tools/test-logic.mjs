@@ -1021,6 +1021,8 @@ const result=vm.runInContext(`(()=>{
   state.subjects.forEach(subject=>subject.gradeIds=GRADES.map((_,index)=>index+1));
   state.releases=[{teacherId:"tg3",days:[0],shift:"اليوم كاملاً"}];state.monitorSchedule={1:["tg2"]};state.schedule={};
   const readiness=wholeScheduleReadiness();if(!readiness.ready||readiness.totalLessons!==180)throw new Error("جاهزية توليد الجدول الكامل");
+  const validMonitorPlan=validateMonitorAssignments({0:["tg1","tg2"],1:["tg3"],2:[],3:[],4:["tg4"]}),duplicateMonitorPlan=validateMonitorAssignments({0:["tg1","tg1"],1:[],2:[],3:[],4:[]}),unknownMonitorPlan=validateMonitorAssignments({0:["missing"],1:[],2:[],3:[],4:[]}),overLimitMonitorPlan=validateMonitorAssignments({0:["tg1","tg2","tg3","tg4","tg5"],1:[],2:[],3:[],4:[]});
+  if(!validMonitorPlan.valid||!duplicateMonitorPlan.error||!unknownMonitorPlan.error||!overLimitMonitorPlan.error)throw new Error("التحقق من عدد المراقبين ومنع التكرار والمعرفات غير المعروفة");
   const releasedTeacherLoad=readiness.teacherLoadDetails.find(item=>item.teacherId==="tg3"),monitoredTeacherLoad=readiness.teacherLoadDetails.find(item=>item.teacherId==="tg2");
   if(!releasedTeacherLoad||releasedTeacherLoad.available!==24||!releasedTeacherLoad.releasedDays.includes(0))throw new Error("حساب السعة الأسبوعية بعد يوم التفريغ");
   if(!monitoredTeacherLoad||!monitoredTeacherLoad.monitorDays.includes(1))throw new Error("دمج أيام المراقبة من سجل المعلم وجدول المراقبة");
