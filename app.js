@@ -2345,11 +2345,21 @@ function reverseSchoolShifts() {
   logOperation("تغيير مرحلة الدوام",next?"ما بعد نصف السنة: الأحد والاثنين صباحي، والثلاثاء إلى الخميس مسائي":"ما قبل نصف السنة: الأحد والاثنين مسائي، والثلاثاء إلى الخميس صباحي");syncNativeBellSchedule();notify("تم تغيير نظام الدوام","تم تحديث الجدول والتوقيتات والتنبيهات وفق مرحلة السنة الدراسية.","warning");renderScheduleSettings();
 }
 
+function validateMonitorAssignments(next,teachers=state.teachers) {
+  for(let day=0;day<DAYS.length;day++){
+    const ids=Array.isArray(next?.[day])?next[day].filter(Boolean):[];
+    if(ids.length>4)return {error:`لا يمكن تعيين أكثر من أربعة مراقبين يوم ${DAYS[day]}.`};
+    if(new Set(ids).size!==ids.length)return {error:`يوجد معلم مكرر يوم ${DAYS[day]}.`};
+    if(ids.some(id=>!teachers.some(teacher=>teacher.id===id)))return {error:`يوجد معلم غير معروف في مراقبة يوم ${DAYS[day]}.`};
+  }
+  return {valid:true};
+}
+
 function renderMonitors() {
   const rows=DAYS.map((day,i)=>`<tr><td><strong>${day}</strong><small>${schoolShiftForDay(i)}</small></td>${[0,1,2,3].map(slot=>`<td><select class="table-select monitor-select" data-day="${i}" data-slot="${slot}"><option value="">اختياري</option>${state.teachers.map(t=>`<option value="${t.id}" ${(state.monitorSchedule?.[i]||[])[slot]===t.id?"selected":""}>${escapeHTML(t.name)}</option>`).join("")}</select></td>`).join("")}</tr>`).join("");
   el("main-content").innerHTML=`${renderHeader("جدول المراقبين", "حتى أربعة مراقبين اختياريين لكل يوم")}
     <div class="toolbar no-print"><button class="btn secondary" data-go="scheduleSettings">→ إعدادات الجدول</button><button id="save-monitors" class="btn primary">حفظ الجدول</button><button class="btn secondary" onclick="window.print()">🖨️ طباعة</button></div><div class="print-header"><h2>${state.settings.schoolName}</h2><p>جدول المراقبين • ${state.settings.academicYear}</p></div><div class="table-wrap"><table><thead><tr><th>اليوم</th><th>المراقب الأول</th><th>المراقب الثاني</th><th>المراقب الثالث</th><th>المراقب الرابع</th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint">يمكن ترك أي خانة فارغة. يخفف التوزيع حصص المعلم في يوم مراقبته قدر الإمكان.</p>`;
-  el("save-monitors").onclick=()=>{const next={};for(let day=0;day<5;day++){const ids=[...document.querySelectorAll(`.monitor-select[data-day="${day}"]`)].map(x=>x.value).filter(Boolean);if(new Set(ids).size!==ids.length){toast(`يوجد معلم مكرر يوم ${DAYS[day]}`);return;}next[day]=ids;}state.monitorSchedule=next;state.teachers.forEach(t=>t.monitorDays=DAYS.map((_,i)=>i).filter(i=>(next[i]||[]).includes(t.id)));logOperation("تعديل جدول المراقبين","تم حفظ المراقبين من الأحد إلى الخميس");toast("تم حفظ جدول المراقبين");renderMonitors();};
+  el("save-monitors").onclick=()=>{const next={};for(let day=0;day<DAYS.length;day++)next[day]=[...document.querySelectorAll(`.monitor-select[data-day="${day}"]`)].map(x=>x.value).filter(Boolean);const validation=validateMonitorAssignments(next);if(validation.error){toast(validation.error);return;}const previous=state;state=structuredClone(previous);state.monitorSchedule=next;state.teachers.forEach(t=>t.monitorDays=DAYS.map((_,i)=>i).filter(i=>(next[i]||[]).includes(t.id)));if(!logOperation("تعديل جدول المراقبين","تم حفظ المراقبين من الأحد إلى الخميس")){state=previous;toast("تعذر حفظ جدول المراقبين؛ أُعيدت البيانات إلى آخر حالة محفوظة.");return;}toast("تم حفظ جدول المراقبين");renderMonitors();};
 }
 
 function ordinal(n) {
