@@ -2252,7 +2252,7 @@ function buildWholeSchoolSchedule(maxAttempts=90) {
       const cls=byId(state.classes,task.classId),monitorDays=teacherMonitorDays(task.teacherId),candidates=[];
       for(let day=0;day<DAYS.length;day++)for(let period=1;period<=Number(state.settings.periodsPerDay);period++){
         const shift=schoolShiftForDay(day),key=`${shift}|${task.classId}|${day}|${period}|slot`,busyKey=`${task.teacherId}|${day}|${period}`,sportKey=`${day}|${period}`;
-        if(draft[key]||teacherBusy.has(busyKey)||releaseAppliesToSlot(task.teacherId,day,shift)||(task.subject==="الرياضة"&&sportBusy.has(sportKey)))continue;
+        if(draft[key]||teacherBusy.has(busyKey)||releaseAppliesToSlot(task.teacherId,day,shift)||(task.subject==="الرياضة"&&sportBusy.has(sportKey))||(cls?.grade==="الأول"&&task.subject==="اللغة العربية"&&![1,2].includes(period)))continue;
         const sameSubjectDay=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&value.subject===task.subject&&Number(otherKey.split("|")[2])===day).length;
         const classDay=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&Number(otherKey.split("|")[2])===day).length;
         const teacherDay=Object.entries(draft).filter(([otherKey,value])=>value.teacherId===task.teacherId&&Number(otherKey.split("|")[2])===day).length;
@@ -2492,7 +2492,7 @@ function validateScheduleAssignment({key,shift,classId,day,period,subject,teache
     if(pe)return {hard:"ملعب الرياضة مستخدم لصف آخر في الوقت نفسه."};
   }
   const duplicate=Object.entries(state.schedule).some(([k,v])=>k!==key&&v.subject===subject&&(()=>{const p=k.split("|");return p.length===5&&p[1]===classId&&Number(p[2])===day;})());
-  if(cls?.grade==="الأول"&&subject==="اللغة العربية"&&![1,2].includes(period))return {warning:"أفضلية عربي الصف الأول هي الحصتان الأولى والثانية."};
+  if(cls?.grade==="الأول"&&subject==="اللغة العربية"&&![1,2].includes(period))return {hard:"اللغة العربية للصف الأول مخصصة للحصتين الأولى والثانية فقط."};
   if(duplicate)return {warning:"المادة موجودة بالفعل لهذا الصف في اليوم نفسه."};
   if(teacherMonitorDays(teacherId).includes(day))return {warning:"هذا يوم مراقبة المعلم؛ يُفضّل تخفيف حصصه."};
   return {};
