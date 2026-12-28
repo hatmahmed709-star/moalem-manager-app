@@ -2262,9 +2262,10 @@ function buildWholeSchoolSchedule(maxAttempts=90) {
         const shift=schoolShiftForDay(day),key=`${shift}|${task.classId}|${day}|${period}|slot`,busyKey=`${task.teacherId}|${day}|${period}`,sportKey=`${day}|${period}`;
         if(draft[key]||teacherBusy.has(busyKey)||releaseAppliesToSlot(task.teacherId,day,shift)||(task.subject==="الرياضة"&&sportBusy.has(sportKey))||(cls?.grade==="الأول"&&task.subject==="اللغة العربية"&&![1,2].includes(period)))continue;
         if(task.subject==="الرياضيات"&&hasAdjacentMathLesson(draft,{shift,classId:task.classId,day,period}))continue;
+        const sameSubjectDay=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&value.subject===task.subject&&Number(otherKey.split("|")[2])===day).length;
         const classDay=Object.entries(draft).filter(([otherKey,value])=>value.classId===task.classId&&Number(otherKey.split("|")[2])===day).length;
         const teacherDay=Object.entries(draft).filter(([otherKey,value])=>value.teacherId===task.teacherId&&Number(otherKey.split("|")[2])===day).length;
-        let score=classDay*3+teacherDay*4+period*.12+seededScheduleNoise(attempt,taskIndex,day,period)*3;
+        let score=sameSubjectDay*18+classDay*3+teacherDay*4+period*.12+seededScheduleNoise(attempt,taskIndex,day,period)*3;
         if(monitorDays.includes(day))score+=58+teacherDay*14;
         if(cls?.grade==="الأول"&&task.subject==="اللغة العربية"){
           const companion=draft[`${shift}|${task.classId}|${day}|${period===1?2:1}|slot`];
