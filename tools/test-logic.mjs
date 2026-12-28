@@ -387,9 +387,49 @@ const classVisibilityCheck=vm.runInContext(`(()=>{
   return {hideRestore:true,recordsPreserved:dataPreserved,persistCalls:writes};
 })()`,context);
 if(!classVisibilityCheck.hideRestore||!classVisibilityCheck.recordsPreserved||classVisibilityCheck.persistCalls!==2)throw new Error("اختبار تكامل إخفاء الصفوف وإظهارها");
+
+const separateSectionsMigrationCheck=vm.runInContext(`(()=>{
+  const previousState=state,previousPersist=persist;
+  state={...structuredClone(DEFAULT_STATE),
+    classes:[
+      {id:"grade-one-a",grade:"الأول",section:"أ",subjectQuotas:{},subjectAssignments:[]},
+      {id:"grade-one-b",grade:"الأول",section:"ب",subjectQuotas:{},subjectAssignments:[]},
+      {id:"grade-four",grade:"الرابع",section:"",subjectQuotas:{},subjectAssignments:[]}
+    ],
+    students:[{id:"pupil-a",classId:"grade-one-a"},{id:"pupil-b",classId:"grade-one-b"}],
+    grades:[{id:"score-a",studentId:"pupil-a",classId:"grade-one-a",score:8},{id:"score-b",studentId:"pupil-b",classId:"grade-one-b",score:6}],
+    behavior:[{id:"behavior-a",studentId:"pupil-a",classId:"grade-one-a"}],
+    parentContacts:[],announcements:[],
+    attendance:{"2026-12-28|grade-one-a":{ "pupil-a":{status:"حاضر"} }},
+    homework:{"2026-12-28|grade-one-b|الرياضيات":{"pupil-b":{notebook:true}}},
+    dailySessions:{"2026-12-28|grade-one-a":{classId:"grade-one-a",records:{"pupil-a":{dailyTotal:8}}}},
+    schedule:{"صباحي|grade-one-a|0|1|slot":{classId:"grade-one-a",subject:"الرياضيات"},"صباحي|grade-one-b|0|1|slot":{classId:"grade-one-b",subject:"الرياضيات"}},
+    scheduleHistory:[],substitutions:[]
+  };
+  persist=()=>true;
+  ensurePrimaryClasses();
+  const sections=state.classes.filter(item=>item.grade==="الأول");
+  const result={
+    sectionIds:sections.map(item=>item.id).sort(),
+    labels:sections.map(classLabel).sort(),
+    students:state.students.map(item=>item.classId).sort(),
+    scores:state.grades.map(item=>item.classId).sort(),
+    scheduleKeys:Object.keys(state.schedule).sort(),
+    attendanceKey:Object.keys(state.attendance).find(key=>key.endsWith("grade-one-a")),
+    homeworkKey:Object.keys(state.homework).find(key=>key.endsWith("grade-one-b|الرياضيات"))
+  };
+  state=previousState;persist=previousPersist;
+  if(sections.length!==2||result.sectionIds.join(",")!=="grade-one-a,grade-one-b")throw new Error("دمج الشعب المتعددة أو تغيير معرّفاتها");
+  if(result.students.join(",")!=="grade-one-a,grade-one-b"||result.scores.join(",")!=="grade-one-a,grade-one-b")throw new Error("تغيير ارتباط التلاميذ أو الدرجات بالشعب");
+  if(result.scheduleKeys.length!==2||!result.attendanceKey||!result.homeworkKey)throw new Error("تغيير مفاتيح الجدول أو الحضور أو الواجبات");
+  if(!result.labels.some(label=>label.includes("الشعبة أ"))||!result.labels.some(label=>label.includes("الشعبة ب")))throw new Error("عدم إظهار اسم الشعبة");
+  return result;
+})()`,context);
+if(separateSectionsMigrationCheck.sectionIds.length!==2)throw new Error("اختبار حفظ الشعب المستقلة");
+
 if(!applicationJS.includes('function openSchoolMaterialsManagementSettings()')||!applicationJS.includes('function openClassVisibilitySettings()')||!applicationJS.includes('data-class-visibility-toggle')||!applicationJS.includes('function visibleClasses()')||!applicationJS.includes('function hiddenClasses()')||applicationJS.includes('data-hide-class')||applicationJS.includes('data-show-class'))throw new Error("يجب أن تكون إدارة إظهار الصفوف داخل إعدادات إدارة المواد والصفوف لا في صفحة الصفوف");
 if(!applicationJS.includes("const incomplete=visibleClasses().filter")||!applicationJS.includes("const incompleteClasses = visibleClasses().filter")||!applicationJS.includes("const availableClasses=visibleClasses().filter")||!applicationJS.includes("const visibleIds=new Set(visibleClasses().map(item=>item.id))"))throw new Error("يجب استبعاد الصفوف المخفية من تنبيهات الحضور والرئيسية والسلوك مع إبقاء السجلات");
-if(!applicationJS.includes('visibleClasses().map(cls=>`<th>${cls.grade}</th>`).join("")')||!applicationJS.includes("requestedGradeLevel")||!applicationJS.includes('route==="gradeMaterials"'))throw new Error("يجب استبعاد الصفوف المخفية من الجدول وصفحات مواد الصف");
+if(!applicationJS.includes('visibleClasses().map(cls=>`<th>${classLabel(cls)}</th>`).join("")')||!applicationJS.includes("requestedGradeLevel")||!applicationJS.includes('route==="gradeMaterials"'))throw new Error("يجب استبعاد الصفوف المخفية من الجدول وصفحات مواد الصف");
 if(!applicationJS.includes("for(const cls of visibleClasses())")||!applicationJS.includes("visibleClasses().length*2")||!applicationJS.includes("للصفوف المفعّلة"))throw new Error("مولد وطباعة الجدول يجب أن يستبعدا الصفوف المخفية");
 if(!applicationJS.includes("function activeClassSubjectAssignments(cls)")||!applicationJS.includes("function isScheduleSubjectVisible(item,cls)")||!applicationJS.includes("activeClassSubjectAssignments(cls).filter(row=>Number(row.weeklyCount)>0)"))throw new Error("المواد المؤرشفة يجب أن تختفي من توزيع وطباعة الجدول مع بقاء سجلاتها");
 if(!applicationJS.includes("const eligible=visibleClasses().filter")||!applicationJS.includes("visibleRecipientClassIds=new Set(visibleClasses().map(cls=>cls.id))")||!applicationJS.includes("context.classId = visibleClasses().find"))throw new Error("الصفوف المخفية يجب ألا تظهر في نسخ المواد أو التبليغات أو روابط الصفوف");
