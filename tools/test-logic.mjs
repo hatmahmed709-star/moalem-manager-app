@@ -1019,7 +1019,7 @@ const result=vm.runInContext(`(()=>{
   state.classes=GRADES.map((grade,classIndex)=>{const subjectAssignments=scheduleSubjects.map((subject,subjectIndex)=>({id:"asg"+(classIndex+1)+"_"+(subjectIndex+1),subject,teacherId:"tg"+(((classIndex*5+subjectIndex)%10)+1),weeklyCount:scheduleCounts[subjectIndex]}));return{id:"cg"+(classIndex+1),grade,weeklyTarget:30,subjectAssignments,subjectQuotas:Object.fromEntries(subjectAssignments.map(row=>[row.subject,row.weeklyCount]))};});
   state.teachers=Array.from({length:10},(_,index)=>({id:"tg"+(index+1),name:"معلم "+(index+1),monitorDays:index===1?[1]:[]}));
   state.subjects.forEach(subject=>subject.gradeIds=GRADES.map((_,index)=>index+1));
-  state.releases=[{teacherId:"tg3",days:[0],shift:"اليوم كاملاً"}];state.monitorSchedule={1:["tg2"]};state.schedule={};
+  state.releases=[{teacherId:"tg3",days:[0],shift:"اليوم كاملاً"},{teacherId:"tg2",days:[4],shift:"اليوم كاملاً"}];state.monitorSchedule={1:["tg2"]};state.schedule={};
   const readiness=wholeScheduleReadiness();if(!readiness.ready||readiness.totalLessons!==180)throw new Error("جاهزية توليد الجدول الكامل");
   const validMonitorPlan=validateMonitorAssignments({0:["tg1","tg2"],1:["tg3"],2:[],3:[],4:["tg4"]}),duplicateMonitorPlan=validateMonitorAssignments({0:["tg1","tg1"],1:[],2:[],3:[],4:[]}),unknownMonitorPlan=validateMonitorAssignments({0:["missing"],1:[],2:[],3:[],4:[]}),overLimitMonitorPlan=validateMonitorAssignments({0:["tg1","tg2","tg3","tg4","tg5"],1:[],2:[],3:[],4:[]});
   if(!validMonitorPlan.valid||!duplicateMonitorPlan.error||!unknownMonitorPlan.error||!overLimitMonitorPlan.error)throw new Error("التحقق من عدد المراقبين ومنع التكرار والمعرفات غير المعروفة");
@@ -1046,6 +1046,13 @@ const result=vm.runInContext(`(()=>{
     if(item.className!==classLabel(byId(state.classes,item.classId)))throw new Error("اسم الشعبة في الحصة المولدة لا يطابق سجل الشعبة");
   }
   const releasedKeys=Object.entries(generated.schedule).filter(([,item])=>item.teacherId==="tg3").map(([key])=>key);if(releasedKeys.some(key=>Number(key.split("|")[2])===0))throw new Error("مراعاة تفريغ المعلم في التوليد");
+  const mathLessons=generatedEntries.filter(([,item])=>item.classId==="cg1"&&item.subject==="الرياضيات"),mathDayCounts=new Map();
+  mathLessons.forEach(([key])=>{const day=Number(key.split("|")[2]);mathDayCounts.set(day,(mathDayCounts.get(day)||0)+1);});
+  const mathRepeatDays=[...mathDayCounts.values()].filter(count=>count>1);
+  if(mathLessons.length!==6||mathRepeatDays.length!==2||[...mathDayCounts.values()].some(count=>count>2))throw new Error("يجب توزيع ست حصص رياضيات على أربعة أيام متاحة بتكرار يومين فقط وبحد أقصى حصتين يومياً");
+  state.schedule=generated.schedule;
+  const mathThird=validateScheduleAssignment({key:"صباحي|cg1|0|6|slot",shift:"صباحي",classId:"cg1",day:[...mathDayCounts].find(([,count])=>count===2)?.[0]??0,period:6,subject:"الرياضيات",teacherId:"tg2"});
+  if(!mathThird.hard)throw new Error("يجب منع الحصة الثالثة للمادة في اليوم نفسه");
   const firstGradeArabic=generatedEntries.filter(([,item])=>item.classId==="cg1"&&item.subject==="اللغة العربية");
   if(firstGradeArabic.length!==9||firstGradeArabic.some(([key])=>![1,2].includes(Number(key.split("|")[3]))))throw new Error("يجب حصر عربي الصف الأول في الحصتين الأولى والثانية");
   const firstGradeArabicLate=validateScheduleAssignment({key:"صباحي|cg1|0|3|slot",shift:"صباحي",classId:"cg1",day:0,period:3,subject:"اللغة العربية",teacherId:"tg1"});
