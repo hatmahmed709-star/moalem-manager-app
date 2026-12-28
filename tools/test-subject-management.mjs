@@ -119,7 +119,7 @@ assert.ok(source.includes("function renderSubjectDetails()"),"يجب توفير 
 assert.ok(source.includes("data-subject-book-open"),"يجب إظهار الكتب المرتبطة بالمادة وفتحها");
 assert.ok(source.includes("data-subject-plan-open"),"يجب إظهار التحاضير المرتبطة بالمادة");
 assert.ok(appSource.includes("subjectDetails:renderSubjectDetails"),"يجب تسجيل صفحة تفاصيل المادة في مسارات التطبيق");
-assert.ok(appSource.includes("data-subject-open"),"يجب توفير مدخل لملف المادة من سجل الإدارة");
+assert.ok(source.includes("data-subject-open"),"يجب توفير مدخل لملف المادة من سجل الإدارة");
 assert.ok(source.includes("function openSubjectDeleteConfirmation(item)"),"يجب عرض نافذة تأكيد مخصصة قبل الحذف النهائي");
 assert.ok(source.includes('const words=["قلم","كتاب","دفتر","مسطرة","سبورة","مدرسة","ممحاة","حقيبة"]'),"يجب توليد كلمة تأكيد عشوائية");
 assert.ok(source.includes("Math.floor(100+Math.random()*900)"),"يجب إلحاق أرقام عشوائية بكلمة التأكيد");
