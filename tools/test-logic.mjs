@@ -1021,6 +1021,10 @@ const result=vm.runInContext(`(()=>{
   state.subjects.forEach(subject=>subject.gradeIds=GRADES.map((_,index)=>index+1));
   state.releases=[{teacherId:"tg3",days:[0],shift:"اليوم كاملاً"}];state.monitorSchedule={1:["tg2"]};state.schedule={};
   const readiness=wholeScheduleReadiness();if(!readiness.ready||readiness.totalLessons!==180)throw new Error("جاهزية توليد الجدول الكامل");
+  const releasedTeacherLoad=readiness.teacherLoadDetails.find(item=>item.teacherId==="tg3"),monitoredTeacherLoad=readiness.teacherLoadDetails.find(item=>item.teacherId==="tg2");
+  if(!releasedTeacherLoad||releasedTeacherLoad.available!==24||!releasedTeacherLoad.releasedDays.includes(0))throw new Error("حساب السعة الأسبوعية بعد يوم التفريغ");
+  if(!monitoredTeacherLoad||!monitoredTeacherLoad.monitorDays.includes(1))throw new Error("دمج أيام المراقبة من سجل المعلم وجدول المراقبة");
+  if(readiness.teacherLoadDetails.some(item=>item.assigned>item.available))throw new Error("منع تجاوز نصاب المعلم للسعة الأسبوعية المتاحة");
   state.classes[0].hidden=true;
   const hiddenReadiness=wholeScheduleReadiness(),hiddenPrint=fullSchedulePrintMarkup();
   state.classes[0].hidden=false;
