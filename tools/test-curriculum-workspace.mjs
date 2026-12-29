@@ -161,7 +161,7 @@ assert.ok(subjects.includes('id="curriculum-lesson-skills"'));
 assert.ok(subjects.includes('id="curriculum-lesson-criteria"'));
 assert.ok(subjects.includes("lessonSkillAssessments=(state.lessonSkillAssessments||[]).filter(row=>row.lessonId!==lesson.id)"));
 assert.ok(app.includes('"lessonSkillAssessments"'));
-assert.ok(subjects.includes("state.lessonSkillAssessments]"));
+assert.ok(subjects.includes("state.lessonSkillAssessments,state.lessonInterventionPlans]"));
 for(const marker of ["data-skill-class=","data-skill-student=","data-skill-name=","data-skill-level=","data-skill-evidence=","data-skill-note=","data-skill-assessment-save=","data-skill-assessment-save=\"'+lessonId+'\"","state.lessonSkillAssessments.push(record)","state.lessonSkillAssessments.find(row=>row.lessonId===lessonId","renderSubjectDetails();"])assert.ok(subjects.includes(marker),"missing skill assessment workflow marker: "+marker);
 for(const level of ["not_yet","developing","mastered","advanced"])assert.ok(subjects.includes(level),"missing mastery level: "+level);
 assert.ok(subjects.includes("student.classId!==classId"));
