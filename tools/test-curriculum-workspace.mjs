@@ -180,6 +180,12 @@ assert.ok(app.includes('${renderPupilSkillProgress(student.id,subject,student.cl
 assert.match(app,/السجل الزمني لآخر المتابعات/);
 assert.match(app,/مرات المتابعة/);
 assert.ok(subjects.includes('id="subject-details-skill-report"'));
+assert.ok(subjects.includes('<option value="">جميع الشعب</option>'));
+assert.ok(subjects.includes("جميع الشعب النشطة"));
+assert.ok(subjects.includes("const lessonPupils=pupils.filter"));
+assert.ok(subjects.includes("lessonPupils.length-assessed"));
+assert.ok(subjects.includes('cls?" ("+classLabel(cls)+")":""));
+
 assert.ok(subjects.includes('تقرير متابعة المهارات'));
 assert.ok(subjects.includes('id="skill-report-class"'));
 assert.ok(subjects.includes('id="skill-report-lesson"'));
