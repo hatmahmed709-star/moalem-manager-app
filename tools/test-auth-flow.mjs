@@ -44,7 +44,7 @@ function extractFunction(source,marker){
   throw new Error("Unclosed function: "+marker);
 }
 function createGoogleSandbox(){
-  const listeners=new Map(),timers=new Map();
+  const listeners=new Map(),timers=new Map(),storedValues=new Map();
   let timerId=0,androidCalls=0,lastForceAccountSelection=null;
   const window={
     Android:{signInWithGoogle(force){androidCalls++;lastForceAccountSelection=force===true;}},
@@ -55,11 +55,13 @@ function createGoogleSandbox(){
   };
   const sandbox={
     window,
+    localStorage:{getItem(key){return storedValues.has(key)?storedValues.get(key):null;},setItem(key,value){storedValues.set(key,String(value));},removeItem(key){storedValues.delete(key);}},
     nativeGoogleSignInPromise:null,
     setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
     clearTimeout(id){timers.delete(id);},
     get androidCalls(){return androidCalls;},
     get lastForceAccountSelection(){return lastForceAccountSelection},
+    getStoredValue(key){return storedValues.get(key)||null;},
     timers
   };
   vm.createContext(sandbox);
@@ -310,6 +312,14 @@ vm.createContext(logoutSandbox);
 vm.runInContext(extractFunction(cloudSource,"async function signOut()"),logoutSandbox);
 await logoutSandbox.signOut();
 assert.deepEqual(logoutOrder,["supabase","credential-manager"],"Supabase logout must complete before best-effort Google provider cleanup");
+assert.equal(logoutSandbox.localStorage.getItem("moalem_google_force_account_picker_v1"),"1","Successful logout must persist a request to show all Google accounts on the next login");
+const relogin=createGoogleSandbox();
+relogin.localStorage.setItem("moalem_google_force_account_picker_v1","1");
+const reloginRequest=relogin.signInWithGoogle();
+assert.equal(relogin.lastForceAccountSelection,true,"The first Google login after logout must force the full account chooser");
+relogin.window.emit("moalem-native-google-signed-in",{user:{id:"google-user-after-logout"}});
+await reloginRequest;
+assert.equal(relogin.getStoredValue("moalem_google_force_account_picker_v1"),null,"The forced account chooser flag must clear only after a successful Google sign-in");
 
 
 function createSyncStatusSandbox(activeUserId){
