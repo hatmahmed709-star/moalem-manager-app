@@ -393,7 +393,7 @@ function renderSubjectDetails(){
         const selectedClass=classId?byId(state.classes,classId):null,gradeId=root.querySelector("#skill-report-grade")?.value||"",selectedClassIds=new Set(eligible.filter(cls=>(!classId||cls.id===classId)&&(!gradeId||GRADES.indexOf(cls.grade)+1===Number(gradeId))).map(cls=>cls.id)),pupils=(state.students||[]).filter(student=>selectedClassIds.has(student.classId)).sort((a,b)=>String(a.fullName||"").localeCompare(String(b.fullName||""),"ar"));
         if(!pupils.length){root.querySelector("#skill-report-output").innerHTML='<p class="muted">لا توجد تلاميذ في الشعب المحددة.</p>';return;}
         const rows=[];
-        reportLessons.filter(lesson=>(!lessonId||lesson.id===lessonId)&&(!selectedClass||Number(lesson.gradeId)===GRADES.indexOf(selectedClass.grade)+1)).forEach(lesson=>{
+        reportLessons.filter(lesson=>(!lessonId||lesson.id===lessonId)&&(!gradeId||Number(lesson.gradeId)===Number(gradeId))&&(!selectedClass||Number(lesson.gradeId)===GRADES.indexOf(selectedClass.grade)+1)).forEach(lesson=>{
           const lessonPupils=pupils.filter(student=>{const cls=byId(state.classes,student.classId);return cls&&Number(lesson.gradeId)===GRADES.indexOf(cls.grade)+1;});
           (lesson.learningSkills||[]).forEach(skill=>{
             const latestByPupil=new Map();
