@@ -30,6 +30,7 @@ assert.match(subjects,/data-unit-edit/);
 assert.match(subjects,/data-unit-delete/);
 assert.match(subjects,/data-lesson-edit/);
 assert.match(subjects,/data-lesson-delete/);
+assert.match(subjects,/state\.curriculumUnits,state\.curriculumLessons/);
 assert.match(subjects,/درس مستقل دون وحدة/);
 assert.match(subjects,/الوحدة المحددة لا تتبع الصف المختار/);
 assert.match(subjects,/رقم الدرس مستخدم مسبقاً في هذا الصف/);
