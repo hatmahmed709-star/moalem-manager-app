@@ -276,8 +276,9 @@ function renderSubjectDetails(){
     const gradeId=Number(el("curriculum-unit-grade").value),title=el("curriculum-unit-title").value.trim(),description=el("curriculum-unit-description").value.trim();
     if(!grades.includes(gradeId)||!title)return;
     if(units.some(unit=>Number(unit.gradeId)===gradeId&&unit.title.trim().toLocaleLowerCase("ar")===title.toLocaleLowerCase("ar"))){toast("توجد وحدة بالاسم نفسه في هذا الصف.");return;}
+    const previousUnits=structuredClone(state.curriculumUnits);
     state.curriculumUnits.push({id:uid("unit"),subjectId:subject.id,gradeId,title,description,order:units.filter(unit=>Number(unit.gradeId)===gradeId).length,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
-    if(!persist())return;
+    if(!persist()){state.curriculumUnits=previousUnits;return;}
     toast("تم حفظ الوحدة.");renderSubjectDetails();
   };
   lessonForm.onsubmit=event=>{
@@ -293,11 +294,12 @@ function renderSubjectDetails(){
     if(lessonNumber!==null&&(!Number.isInteger(lessonNumber)||lessonNumber<1||lessonNumber>999)){toast("رقم الدرس غير صالح.");return;}
     if(lessonNumber!==null&&lessons.some(row=>row.id!==id&&Number(row.gradeId)===gradeId&&Number(row.lessonNumber)===lessonNumber)){toast("رقم الدرس مستخدم مسبقاً في هذا الصف.");return;}
     const record={subjectId:subject.id,gradeId,unitId,title,lessonNumber,pageStart,pageEnd,durationMinutes,status,updatedAt:new Date().toISOString()};
+    const previousLessons=structuredClone(state.curriculumLessons);
     if(id){
       const current=state.curriculumLessons.find(row=>row.id===id&&row.subjectId===subject.id);if(!current){toast("تعذر العثور على الدرس لتعديله.");return;}
       Object.assign(current,record);
     }else state.curriculumLessons.push({id:uid("lesson"),...record,createdAt:new Date().toISOString()});
-    if(!persist())return;
+    if(!persist()){state.curriculumLessons=previousLessons;return;}
     toast(id?"تم تحديث الدرس.":"تم حفظ الدرس.");renderSubjectDetails();
   };
   document.querySelectorAll("[data-unit-edit]").forEach(button=>button.onclick=()=>{
@@ -305,13 +307,15 @@ function renderSubjectDetails(){
     const title=prompt("تعديل اسم الوحدة",unit.title);if(title===null)return;
     const next=title.trim();if(!next){toast("اسم الوحدة مطلوب.");return;}
     if(units.some(row=>row.id!==unit.id&&Number(row.gradeId)===Number(unit.gradeId)&&row.title.trim().toLocaleLowerCase("ar")===next.toLocaleLowerCase("ar"))){toast("توجد وحدة بالاسم نفسه في هذا الصف.");return;}
-    unit.title=next;unit.updatedAt=new Date().toISOString();if(persist())renderSubjectDetails();
+    const previousUnits=structuredClone(state.curriculumUnits);
+    unit.title=next;unit.updatedAt=new Date().toISOString();if(persist())renderSubjectDetails();else state.curriculumUnits=previousUnits;
   });
   document.querySelectorAll("[data-unit-delete]").forEach(button=>button.onclick=()=>{
     const unit=units.find(row=>row.id===button.dataset.unitDelete);if(!unit)return;
     if(state.curriculumLessons.some(row=>row.unitId===unit.id)){toast("لا يمكن حذف وحدة تحتوي على دروس. انقل الدروس أو احذفها أولاً.");return;}
     if(!confirm("حذف الوحدة «"+unit.title+"»؟"))return;
-    state.curriculumUnits=state.curriculumUnits.filter(row=>row.id!==unit.id);if(persist())renderSubjectDetails();
+    const previousUnits=structuredClone(state.curriculumUnits);
+    state.curriculumUnits=state.curriculumUnits.filter(row=>row.id!==unit.id);if(persist())renderSubjectDetails();else state.curriculumUnits=previousUnits;
   });
   document.querySelectorAll("[data-lesson-edit]").forEach(button=>button.onclick=()=>{
     const lesson=lessons.find(row=>row.id===button.dataset.lessonEdit);if(!lesson)return;
@@ -324,7 +328,8 @@ function renderSubjectDetails(){
   document.querySelectorAll("[data-lesson-delete]").forEach(button=>button.onclick=()=>{
     const lesson=lessons.find(row=>row.id===button.dataset.lessonDelete);if(!lesson)return;
     if(!confirm("حذف الدرس «"+lesson.title+"»؟"))return;
-    state.curriculumLessons=state.curriculumLessons.filter(row=>row.id!==lesson.id);if(persist())renderSubjectDetails();
+    const previousLessons=structuredClone(state.curriculumLessons);
+    state.curriculumLessons=state.curriculumLessons.filter(row=>row.id!==lesson.id);if(persist())renderSubjectDetails();else state.curriculumLessons=previousLessons;
   });
 }
 
