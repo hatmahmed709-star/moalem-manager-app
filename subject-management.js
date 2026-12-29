@@ -324,7 +324,7 @@ function renderSubjectDetails(){
   document.querySelectorAll("[data-lesson-plan]").forEach(button=>button.onclick=()=>{
     const lesson=lessons.find(row=>row.id===button.dataset.lessonPlan);if(!lesson)return;
     const unit=units.find(row=>row.id===lesson.unitId);
-    openPlanForm({date:todayISO(),subject:subject.name,subjectId:subject.id,grade:gradeLabel(lesson.gradeId),title:lesson.title,unit:unit?.title||"",pages:lesson.pageStart?(String(lesson.pageStart)+(lesson.pageEnd&&lesson.pageEnd!==lesson.pageStart?"–"+lesson.pageEnd:"")):"",objectives:(lesson.learningObjectives||[]).join("\n"),behaviorObjectives:(lesson.behaviorObjectives||[]).join("\n"),lessonId:lesson.id,type:"standard",status:"مخطط",font:state.settings.planFont});
+    openPlanForm({date:todayISO(),subject:subject.name,subjectId:subject.id,grade:gradeLabel(lesson.gradeId),title:lesson.title,unit:unit?.title||"",pages:lesson.pageStart?(String(lesson.pageStart)+(lesson.pageEnd&&lesson.pageEnd!==lesson.pageStart?"–"+lesson.pageEnd:"")):"",objectives:(lesson.learningObjectives||[]).join("\n"),stage1:(lesson.learningObjectives||[]).join("\n"),behaviorObjectives:(lesson.behaviorObjectives||[]).join("\n"),lessonId:lesson.id,type:"standard",status:"مخطط",font:state.settings.planFont});
   });
   document.querySelectorAll("[data-lesson-edit]").forEach(button=>button.onclick=()=>{
     const lesson=lessons.find(row=>row.id===button.dataset.lessonEdit);if(!lesson)return;
