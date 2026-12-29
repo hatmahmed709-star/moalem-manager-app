@@ -306,8 +306,8 @@ assert(appSource.includes("cloud.signInWithGoogle(!!displayedAccountUser)")&&app
 assert(nativeSource.includes("signInWithGoogle(boolean forceAccountSelection)")&&nativeSource.includes("requestGoogleCredential(manager, !forceAccountSelection)"),"Android account switching must include Google accounts not previously authorized for this app");
 assert(nativeSource.includes("clearCredentialStateAsync")&&nativeSource.includes("new ClearCredentialStateRequest()"),"Native logout must clear the Credential Manager provider session");
 assert(cloudSource.includes("await clearNativeGoogleCredentialState();"),"A successful Supabase logout must notify Credential Manager before finishing the logout flow");
-const logoutOrder=[];
-const logoutSandbox={getClient(){return {auth:{async signOut(){logoutOrder.push("supabase");return {error:null};}}};},async clearNativeGoogleCredentialState(){logoutOrder.push("credential-manager");return false;}};
+const logoutOrder=[],logoutValues=new Map();
+const logoutSandbox={localStorage:{getItem(key){return logoutValues.get(key)||null;},setItem(key,value){logoutValues.set(key,String(value));},removeItem(key){logoutValues.delete(key);}},getClient(){return {auth:{async signOut(){logoutOrder.push("supabase");return {error:null};}}};},async clearNativeGoogleCredentialState(){logoutOrder.push("credential-manager");return false;}};
 vm.createContext(logoutSandbox);
 vm.runInContext(extractFunction(cloudSource,"async function signOut()"),logoutSandbox);
 await logoutSandbox.signOut();
