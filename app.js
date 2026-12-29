@@ -127,6 +127,8 @@ const DEFAULT_STATE = {
   plans: [],
   curriculumDocuments: [],
   curriculumArchive: [],
+  curriculumUnits: [],
+  curriculumLessons: [],
   curriculumAnnotations: {},
   curriculumOcrPages: {},
   curriculumReadingProgress: {},
