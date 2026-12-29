@@ -256,8 +256,8 @@ assert.ok(subjects.includes("بلغ مستوى الإتقان"));
 assert.ok(subjects.includes("ما زال يحتاج دعماً"));
 assert.ok(subjects.includes("بانتظار المتابعة"));
 assert.ok(subjects.includes("data-skill-plan-report"));
-assert.ok(subjects.includes("data-plan-export=\\"docx\\""));
-assert.ok(subjects.includes("data-plan-export=\\"xlsx\\""));
+assert.ok(subjects.includes('data-plan-export="docx"'));
+assert.ok(subjects.includes('data-plan-export="xlsx"'));
 assert.ok(subjects.includes("سجل المتابعات التفصيلي"));
 assert.ok(subjects.includes("لا تُحوّل مستويات المهارة إلى درجات"));
 
