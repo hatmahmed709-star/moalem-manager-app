@@ -1342,11 +1342,13 @@ const dailyUiEnd=applicationJS.indexOf("\nfunction saveDailyInspection(",dailyUi
 if(dailyUiStart<0||dailyUiEnd<0)throw new Error("تعذر تحديد شاشة التفقد اليومي للاختبار");
 const dailyUi=applicationJS.slice(dailyUiStart,dailyUiEnd);
 for(const token of ['class="inspection-details is-open"','class="next-student-hint"','student.photoDataUrl||student.photoUrl','${liveStatsMarkup}','skill:selectedSkill'])if(!dailyUi.includes(token))throw new Error("واجهة التفقد اليومي لا تحقق المتطلب: "+token);
+for(const token of ['inspectionPeriodInfo','inspectionPeriodMarkup()','id="inspection-period-timing"','id="inspection-period-remaining"','setInterval(updateInspectionPeriodClock,1000)','clearInterval(window.__dailyCheckinClockTimer)','info.period.start','info.period.end','الوقت المتبقي:','تبدأ بعد:'])if(!dailyUi.includes(token))throw new Error("توقيت الحصة المباشر غير مكتمل في شاشة التفقد: "+token);
 if(dailyUi.includes("<details class=\"inspection-details\"")||dailyUi.includes("<summary>⭐ التقييم اليومي"))throw new Error("أقسام التقييم ما زالت قابلة للطي");
 const dailyStatsAt=dailyUi.indexOf("${liveStatsMarkup}");
 const dailyCardEnd=dailyUi.indexOf("</section>;",dailyUi.indexOf('<section class="daily-inspection card">'));
 if(dailyStatsAt<dailyCardEnd)throw new Error("إحصائيات التفقد يجب أن تظهر أسفل بطاقة التقييم");
 if(!stylesheetCSS.includes(".daily-inspection .next-student-hint")||!stylesheetCSS.includes(".daily-inspection .student-focus .student-avatar img"))throw new Error("تنسيق اسم التلميذ التالي أو مساحة الصورة المستقبلية غير موجود");
+if(!stylesheetCSS.includes(".daily-inspection .next-student-hint{")||!stylesheetCSS.includes("font-size:.72rem")||!stylesheetCSS.includes(".daily-inspection .inspection-period-timing")||!stylesheetCSS.includes(".inspection-period-times"))throw new Error("يجب أن يكون اسم التلميذ التالي صغيراً وأن تظهر لوحة توقيت الحصة بوضوح");
 
  
 // Pupil record linkage and guardian sharing: daily inspection must remain attributable
