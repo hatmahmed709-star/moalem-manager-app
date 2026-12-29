@@ -169,6 +169,12 @@ assert.ok(subjects.includes("GRADES.indexOf(cls.grade)+1!==Number(lesson.gradeId
 assert.ok(subjects.includes("row.skillName||row.skillId"));
 assert.ok(subjects.includes("const learningSkills=[...new Set(splitObjectives(el(\"curriculum-lesson-skills\").value))]"));
 assert.ok(subjects.includes("skillId,skillName:skill"));
+assert.ok(subjects.includes('learningSkills:(lesson.learningSkills||[]).join("\\n")'));
+assert.ok(subjects.includes('assessmentCriteria:(lesson.assessmentCriteria||[]).join("\\n")'));
+assert.ok(app.includes('learningSkills:String(p.learningSkills||"")'));
+assert.ok(app.includes('assessmentCriteria:String(p.assessmentCriteria||"")'));
+assert.ok(app.includes('["المهارات المستهدفة",p.learningSkills]'));
+assert.ok(app.includes('["معايير التحقق من التعلم",p.assessmentCriteria]'));
 assert.ok(styles.includes(".lesson-skill-assessment-form"));
 assert.ok(styles.includes(".lesson-skill-history-list"));
 assert.ok(app.includes('"lessonSkillAssessments"'));
