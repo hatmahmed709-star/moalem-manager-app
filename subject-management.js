@@ -351,7 +351,7 @@ function renderSubjectDetails(){
         reportLessons.filter(lesson=>(!lessonId||lesson.id===lessonId)&&Number(lesson.gradeId)===GRADES.indexOf(selectedClass.grade)+1).forEach(lesson=>{
           (lesson.learningSkills||[]).forEach(skill=>{
             const latestByPupil=new Map();
-            (state.lessonSkillAssessments||[]).filter(row=>row.subjectId===subject.id&&row.lessonId===lesson.id&&row.classId===classId&&String(row.skillId)===String(skill)).sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||""))).forEach(row=>latestByPupil.set(row.studentId,row));
+            (state.lessonSkillAssessments||[]).filter(row=>row.subjectId===subject.id&&row.lessonId===lesson.id&&row.classId===classId&&pupils.some(student=>student.id===row.studentId)&&String(row.skillId)===String(skill)).sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||""))).forEach(row=>latestByPupil.set(row.studentId,row));
             const latest=[...latestByPupil.values()],count=level=>latest.filter(row=>row.level===level).length;
             const assessed=latest.length,notAssessed=Math.max(0,pupils.length-assessed);
             rows.push({lesson:lesson.title,skill,notAssessed,not_yet:count("not_yet"),developing:count("developing"),mastered:count("mastered"),advanced:count("advanced"),assessed});
