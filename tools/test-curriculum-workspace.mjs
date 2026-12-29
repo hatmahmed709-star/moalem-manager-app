@@ -189,7 +189,7 @@ assert.ok(subjects.includes("classLabel(cls)"));
 assert.ok(subjects.includes('تقرير متابعة المهارات'));
 assert.ok(subjects.includes('id="skill-report-class"'));
 assert.ok(subjects.includes('id="skill-report-lesson"'));
-assert.ok(subjects.includes('pupils.some(student=>student.id===row.studentId)'));
+assert.ok(subjects.includes('lessonPupils.some(student=>student.id===row.studentId)'));
 for(const level of ["not_yet","developing","mastered","advanced"])assert.ok(subjects.includes('count("'+level+'")'));
 assert.ok(subjects.includes("لم يُقيّم"));
 assert.ok(subjects.includes("أحدث مستوى مسجل لكل تلميذ"));
