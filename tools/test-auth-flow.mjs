@@ -112,7 +112,7 @@ const webSandbox={
   getClient(){return {auth:{signInWithOAuth:async()=>({data:{url:"https://accounts.google.test/authorize"},error:null})}};}
 };
 vm.createContext(webSandbox);
-vm.runInContext(extractFunction(cloudSource,"function signInWithGoogle()"),webSandbox);
+vm.runInContext(extractFunction(cloudSource,"function signInWithGoogle(forceAccountSelection = false)"),webSandbox);
 await webSandbox.signInWithGoogle();
 assert.equal(webSandbox.window.location.href,"https://accounts.google.test/authorize","Browser OAuth fallback must still redirect");
 
