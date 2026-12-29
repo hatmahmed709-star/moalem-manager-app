@@ -45,9 +45,9 @@ function extractFunction(source,marker){
 }
 function createGoogleSandbox(){
   const listeners=new Map(),timers=new Map();
-  let timerId=0,androidCalls=0;
+  let timerId=0,androidCalls=0,lastForceAccountSelection=null;
   const window={
-    Android:{signInWithGoogle(){androidCalls++;}},
+    Android:{signInWithGoogle(force){androidCalls++;lastForceAccountSelection=force===true;}},
     addEventListener(type,callback){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(callback);},
     removeEventListener(type,callback){listeners.get(type)?.delete(callback);},
     emit(type,detail){for(const callback of [...(listeners.get(type)||[])])callback({detail});},
@@ -59,10 +59,11 @@ function createGoogleSandbox(){
     setTimeout(callback,delay){const id=++timerId;timers.set(id,{callback,delay});return id;},
     clearTimeout(id){timers.delete(id);},
     get androidCalls(){return androidCalls;},
+    get lastForceAccountSelection(){return lastForceAccountSelection},
     timers
   };
   vm.createContext(sandbox);
-  vm.runInContext(extractFunction(cloudSource,"function signInWithGoogle()"),sandbox);
+  vm.runInContext(extractFunction(cloudSource,"function signInWithGoogle(forceAccountSelection = false)"),sandbox);
   return sandbox;
 }
 
@@ -78,6 +79,11 @@ assert.equal(signedInUser.id,"google-user-1","Successful Google result must reso
 assert.equal(google.window.listenerCount(),0,"Successful sign-in must remove temporary event listeners");
 assert.equal(google.nativeGoogleSignInPromise,null,"Successful sign-in must release the in-flight guard");
 assert.equal(google.timers.size,0,"Successful sign-in must clear its timeout");
+
+const switchRequest=google.signInWithGoogle(true);
+assert.equal(google.lastForceAccountSelection,true,"Explicit account switching must ask Android to show all device Google accounts");
+google.window.emit("moalem-native-google-signed-in",{user:{id:"google-user-2"}});
+assert.equal((await switchRequest).id,"google-user-2","A selected alternate Google account must complete the switch");
 
 const failed=google.signInWithGoogle();
 google.window.emit("moalem-auth-error",{message:"اختيار الحساب أُلغي"});
@@ -294,6 +300,17 @@ assert(appSource.includes("requestAnimationFrame")&&appSource.includes('busy(tru
 assert(appSource.includes("moalem-google-auth-progress"),"The login screen must display native Google authentication progress stages");
 assert(nativeSource.includes("reportNativeGoogleProgress")&&nativeSource.includes("جارٍ البحث عن حساب Google محفوظ")&&nativeSource.includes("تم استلام الحساب، جارٍ تأكيده مع الخادم"),"Android must report Google chooser and token stages to the login screen");
 assert(appSource.includes("const freshUser = await cloud.refreshUser();")&&appSource.includes("renderAccount(cachedUser, requestVersion);")&&appSource.includes("if (!isCurrentAccountRequest(requestVersion)) return;"),"Account details must render from the cached session before refreshing, while rejecting stale account requests");
+assert(appSource.includes("cloud.signInWithGoogle(!!displayedAccountUser)")&&appSource.includes("تبديل حساب Google"),"The connected-account settings button must request the full account chooser when switching an existing account");
+assert(nativeSource.includes("signInWithGoogle(boolean forceAccountSelection)")&&nativeSource.includes("requestGoogleCredential(manager, !forceAccountSelection)"),"Android account switching must include Google accounts not previously authorized for this app");
+assert(nativeSource.includes("clearCredentialStateAsync")&&nativeSource.includes("new ClearCredentialStateRequest()"),"Native logout must clear the Credential Manager provider session");
+assert(cloudSource.includes("await clearNativeGoogleCredentialState();"),"A successful Supabase logout must notify Credential Manager before finishing the logout flow");
+const logoutOrder=[];
+const logoutSandbox={getClient(){return {auth:{async signOut(){logoutOrder.push("supabase");return {error:null};}}};},async clearNativeGoogleCredentialState(){logoutOrder.push("credential-manager");return false;}};
+vm.createContext(logoutSandbox);
+vm.runInContext(extractFunction(cloudSource,"async function signOut()"),logoutSandbox);
+await logoutSandbox.signOut();
+assert.deepEqual(logoutOrder,["supabase","credential-manager"],"Supabase logout must complete before best-effort Google provider cleanup");
+
 
 function createSyncStatusSandbox(activeUserId){
   const values=new Map(),events=[];
