@@ -241,6 +241,8 @@ assert.ok(subjects.includes("data-skill-plan-progress"));
 assert.ok(subjects.includes("data-skill-plan-complete"));
 assert.ok(subjects.includes("studentIds:rows.map(row=>row.studentId)"));
 assert.ok(app.includes("lessonInterventionPlans: []"));
+assert.ok(app.includes("studentInterventionPlans=(state.lessonInterventionPlans||[]).filter(plan=>plan.studentIds?.includes(student.id))"));
+assert.ok(app.includes("الخطط العلاجية والإثرائية الخاصة بالتلميذ"));
 assert.ok(app.includes('"lessonSkillAssessments","lessonInterventionPlans"'));
 assert.ok(app.includes('key==="lessonInterventionPlans"&&item?.studentIds?.includes(studentId)'));
 assert.ok(app.includes("existing.studentIds=[...new Set"));
