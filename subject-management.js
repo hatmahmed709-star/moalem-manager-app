@@ -329,12 +329,45 @@ function renderSubjectDetails(){
   html+='<h3 class="section-title">الكتب والمناهج</h3><section class="list">'+bookMarkup+'</section>';
   html+='<p class="muted">كتب مؤرشفة محفوظة: '+archivedBooks.length+' • حصص في الجدول الحالي: '+lessonsInSchedule.length+'</p>';
   html+='<h3 class="section-title">التحاضير والخطط</h3><section class="list">'+planMarkup+'</section>';
-  html+='<div class="toolbar no-print"><button class="btn secondary" id="subject-details-progress">📈 سجل إنجاز المنهج</button><button class="btn secondary" id="subject-details-schedule">🗓️ الجدول اليومي</button></div>';
+  html+='<div class="toolbar no-print"><button class="btn secondary" id="subject-details-progress">📈 سجل إنجاز المنهج</button><button class="btn secondary" id="subject-details-skill-report">📊 تقارير متابعة المهارات</button><button class="btn secondary" id="subject-details-schedule">🗓️ الجدول اليومي</button></div>';
   el("main-content").innerHTML=html;
   el("subject-details-back").onclick=()=>navigate("subjectsManagement");
   el("subject-details-plans").onclick=()=>navigate("plans",{subject:subject.name});
   el("subject-details-books").onclick=()=>navigate("curriculumDocuments");
   el("subject-details-progress").onclick=()=>navigate("curriculumProgress");
+  el("subject-details-skill-report").onclick=()=>{
+    const eligible=(state.classes||[]).filter(cls=>cls.hidden!==true&&grades.includes(GRADES.indexOf(cls.grade)+1));
+    const reportLessons=lessons.filter(lesson=>(lesson.learningSkills||[]).length);
+    if(!reportLessons.length){toast("أضف المهارات المستهدفة إلى الدروس أولاً.");return;}
+    const classOptions=eligible.map(cls=>'<option value="'+escapeHTML(cls.id)+'">'+escapeHTML(classLabel(cls))+'</option>').join("");
+    const lessonOptions='<option value="">جميع دروس المادة</option>'+reportLessons.map(lesson=>'<option value="'+escapeHTML(lesson.id)+'">'+escapeHTML(gradeLabel(lesson.gradeId))+' — '+escapeHTML(lesson.title)+'</option>').join("");
+    const body='<div class="toolbar no-print"><label>الشعبة<select id="skill-report-class">'+classOptions+'</select></label><label>الدرس<select id="skill-report-lesson">'+lessonOptions+'</select></label><button class="btn primary" id="skill-report-print">🖨️ طباعة التقرير</button></div><div id="skill-report-output"></div>';
+    openModal("تقرير متابعة المهارات — "+escapeHTML(subject.name),body,root=>{
+      const render=()=>{
+        const classId=root.querySelector("#skill-report-class")?.value||"",lessonId=root.querySelector("#skill-report-lesson")?.value||"";
+        const selectedClass=byId(state.classes,classId),pupils=(state.students||[]).filter(student=>student.classId===classId).sort((a,b)=>String(a.fullName||"").localeCompare(String(b.fullName||""),"ar"));
+        if(!selectedClass){root.querySelector("#skill-report-output").innerHTML='<p class="muted">اختر شعبة لعرض تقريرها.</p>';return;}
+        const rows=[];
+        reportLessons.filter(lesson=>(!lessonId||lesson.id===lessonId)&&Number(lesson.gradeId)===GRADES.indexOf(selectedClass.grade)+1).forEach(lesson=>{
+          (lesson.learningSkills||[]).forEach(skill=>{
+            const latestByPupil=new Map();
+            (state.lessonSkillAssessments||[]).filter(row=>row.subjectId===subject.id&&row.lessonId===lesson.id&&row.classId===classId&&String(row.skillId)===String(skill)).sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||""))).forEach(row=>latestByPupil.set(row.studentId,row));
+            const latest=[...latestByPupil.values()],count=level=>latest.filter(row=>row.level===level).length;
+            const assessed=latest.length,notAssessed=Math.max(0,pupils.length-assessed);
+            rows.push({lesson:lesson.title,skill,notAssessed,not_yet:count("not_yet"),developing:count("developing"),mastered:count("mastered"),advanced:count("advanced"),assessed});
+          });
+        });
+        const totals=rows.reduce((sum,row)=>({notAssessed:sum.notAssessed+row.notAssessed,not_yet:sum.not_yet+row.not_yet,developing:sum.developing+row.developing,mastered:sum.mastered+row.mastered,advanced:sum.advanced+row.advanced}),{notAssessed:0,not_yet:0,developing:0,mastered:0,advanced:0});
+        const markup=rows.length?'<div class="print-header"><h2>'+escapeHTML(state.settings.schoolName)+'</h2><p>'+escapeHTML(state.settings.teacherName)+' • '+escapeHTML(state.settings.academicYear)+'</p><h3>تقرير متابعة مهارات '+escapeHTML(subject.name)+'</h3><p>'+escapeHTML(classLabel(selectedClass))+' • '+(lessonId?escapeHTML(reportLessons.find(item=>item.id===lessonId)?.title||""):"جميع الدروس")+'</p></div><div class="subject-admin-stats"><article><strong>'+pupils.length+'</strong><span>عدد التلاميذ</span></article><article><strong>'+rows.length+'</strong><span>مهارات مستهدفة</span></article><article><strong>'+totals.mastered+totals.advanced+'</strong><span>متقنون أو متقدمون</span></article><article><strong>'+totals.notAssessed+'</strong><span>متابعات غير مسجلة</span></article></div><div class="table-wrap"><table><thead><tr><th>الدرس</th><th>المهارة</th><th>لم يكتسب بعد</th><th>في طور الإتقان</th><th>متقن</th><th>متقدم</th><th>لم يُقيّم</th><th>إجمالي المتابعات</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+escapeHTML(row.lesson)+'</td><td>'+escapeHTML(row.skill)+'</td><td>'+row.not_yet+'</td><td>'+row.developing+'</td><td>'+row.mastered+'</td><td>'+row.advanced+'</td><td>'+row.notAssessed+'</td><td>'+row.assessed+'</td></tr>').join("")+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th>'+totals.not_yet+'</th><th>'+totals.developing+'</th><th>'+totals.mastered+'</th><th>'+totals.advanced+'</th><th>'+totals.notAssessed+'</th><th></th></tr></tfoot></table></div><p class="muted">الأعداد تمثل أحدث مستوى مسجل لكل تلميذ في كل مهارة. عدم وجود سجل لا يعني أن التلميذ لم يكتسب المهارة.</p>':'<p class="muted">لا توجد مهارات أو سجلات مناسبة لهذه الشعبة والاختيار.</p>';
+        root.querySelector("#skill-report-output").innerHTML=markup;
+      };
+      root.querySelector("#skill-report-class").onchange=render;
+      root.querySelector("#skill-report-lesson").onchange=render;
+      root.querySelector("#skill-report-print").onclick=()=>window.print();
+      render();
+    });
+  };
+
   el("subject-details-schedule").onclick=()=>navigate("todaySchedule");
   document.querySelectorAll("[data-subject-book-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.subjectBookOpen));
   document.querySelectorAll("[data-subject-plan-open]").forEach(button=>button.onclick=()=>openPlanPreview(byId(state.plans,button.dataset.subjectPlanOpen)));
