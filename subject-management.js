@@ -291,6 +291,55 @@ function completeSkillInterventionPlan(planId){
   toast("تم إكمال الخطة مع الاحتفاظ بسجلها.");renderSubjectDetails();
 }
 
+function buildSkillInterventionOutcome(plan){
+  const rank={not_yet:0,developing:1,mastered:2,advanced:3};
+  const label={not_yet:"لم يكتسب بعد",developing:"في طور الإتقان",mastered:"متقن",advanced:"متقدم"};
+  const pupils=(plan.studentIds||[]).map(id=>byId(state.students,id)).filter(Boolean);
+  const rows=pupils.map(student=>{
+    const assessments=(state.lessonSkillAssessments||[]).filter(row=>row.subjectId===plan.subjectId&&row.studentId===student.id&&(plan.classIds||[]).includes(row.classId)&&String(row.skillName||row.skillId||"").trim().toLocaleLowerCase("ar")===String(plan.skill||"").trim().toLocaleLowerCase("ar")&&String(row.assessedAt||"")<=String(plan.createdAt||""));
+    assessments.sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||"")));
+    const baseline=assessments[assessments.length-1]||null;
+    const followups=(plan.progress||[]).filter(row=>row.studentId===student.id).slice().sort((a,b)=>String(a.recordedAt||"").localeCompare(String(b.recordedAt||"")));
+    const latest=followups[followups.length-1]||null;
+    let outcome="pending",outcomeLabel="بانتظار المتابعة";
+    if(latest){
+      const before=baseline?rank[baseline.level]:null,after=rank[latest.level]??-1;
+      if(before!==null&&after>before){outcome="improved";outcomeLabel="تحسن عن المستوى السابق";}
+      else if(after>=2){outcome="achieved";outcomeLabel="بلغ مستوى الإتقان";}
+      else{outcome="support";outcomeLabel="ما زال يحتاج دعماً";}
+    }
+    return {student,baseline,latest,outcome,outcomeLabel,beforeLabel:baseline?(label[baseline.level]||"غير محدد"):"لا يوجد تقييم سابق",afterLabel:latest?(label[latest.level]||"غير محدد"):"لم تتم المتابعة"};
+  });
+  const counts={improved:0,achieved:0,support:0,pending:0};
+  rows.forEach(row=>counts[row.outcome]++);
+  return {rows,counts,total:rows.length,followed:rows.filter(row=>row.latest).length,rank,label};
+}
+
+function buildSkillInterventionPlanReport(plan){
+  const result=buildSkillInterventionOutcome(plan),type=plan.type==="remedial"?"علاجية":"إثرائية";
+  const school=state.settings.schoolName||"مدرسة القادسية الابتدائية للبنين";
+  const classNames=(plan.classIds||[]).map(id=>byId(state.classes,id)).filter(Boolean).map(classLabel);
+  const rows=result.rows.map(row=>'<tr><td>'+escapeHTML(row.student.fullName||"تلميذ")+'</td><td>'+escapeHTML(classLabel(byId(state.classes,row.student.classId)))+'</td><td>'+escapeHTML(row.beforeLabel)+'</td><td>'+escapeHTML(row.afterLabel)+'</td><td>'+escapeHTML(row.outcomeLabel)+'</td><td>'+escapeHTML(row.latest?.note||"—")+'</td></tr>').join("");
+  const progressRows=(plan.progress||[]).slice().sort((a,b)=>String(a.recordedAt||"").localeCompare(String(b.recordedAt||""))).map(entry=>'<tr><td>'+escapeHTML(byId(state.students,entry.studentId)?.fullName||"تلميذ")+'</td><td>'+escapeHTML(result.label[entry.level]||"غير محدد")+'</td><td>'+escapeHTML(entry.note||"—")+'</td><td>'+escapeHTML(String(entry.recordedAt||"").slice(0,10))+'</td></tr>').join("");
+  const status=plan.status==="completed"?"مكتملة":"قيد التنفيذ";
+  return '<div class="print-header"><h2>'+escapeHTML(school)+'</h2><p>إدارة • للبنين</p><h3>تقرير '+type+' — '+escapeHTML(plan.skill)+'</h3><p>'+escapeHTML(gradeLabel(plan.gradeId))+' • '+escapeHTML(classNames.join("، ")||"الشعب المرتبطة")+' • '+escapeHTML(state.settings.academicYear||"")+'</p></div>'+
+    '<section><h3>بيانات الخطة</h3><table><tbody><tr><th>نوع الخطة</th><td>'+type+'</td><th>الحالة</th><td>'+status+'</td></tr><tr><th>الهدف التعليمي</th><td colspan="3">'+escapeHTML(plan.objective||"—")+'</td></tr><tr><th>الإجراءات والأنشطة</th><td colspan="3">'+escapeHTML(plan.activities||"—")+'</td></tr><tr><th>الاستراتيجية</th><td>'+escapeHTML(plan.strategy||"—")+'</td><th>الوسائل</th><td>'+escapeHTML(plan.materials||"—")+'</td></tr><tr><th>مدة التنفيذ</th><td>'+escapeHTML(String(plan.durationDays||"—"))+' يوم</td><th>تاريخ المراجعة</th><td>'+escapeHTML(plan.reviewDate||"—")+'</td></tr></tbody></table></section>'+
+    '<section><h3>ملخص نتائج الخطة</h3><table><thead><tr><th>عدد المستهدفين</th><th>تمت متابعتهم</th><th>تحسنوا</th><th>بلغوا الإتقان</th><th>يحتاجون دعماً</th><th>بانتظار المتابعة</th></tr></thead><tbody><tr><td>'+result.total+'</td><td>'+result.followed+'</td><td>'+result.counts.improved+'</td><td>'+result.counts.achieved+'</td><td>'+result.counts.support+'</td><td>'+result.counts.pending+'</td></tr></tbody></table><p>تُقارن نتيجة المتابعة بآخر تقييم سابق لتاريخ إنشاء الخطة عند توفره. لا تُحوّل مستويات المهارة إلى درجات ولا تدخل في المعدلات.</p></section>'+
+    '<section><h3>النتائج الفردية للتلاميذ</h3><table><thead><tr><th>التلميذ</th><th>الشعبة</th><th>قبل الخطة</th><th>آخر متابعة</th><th>النتيجة</th><th>الدليل / الملاحظة</th></tr></thead><tbody>'+rows+'</tbody></table></section>'+
+    '<section><h3>سجل المتابعات التفصيلي</h3><table><thead><tr><th>التلميذ</th><th>مستوى التقدم</th><th>الدليل / الملاحظة</th><th>التاريخ</th></tr></thead><tbody>'+progressRows+'</tbody></table></section>'+
+    '<footer>المعلم: '+escapeHTML(state.settings.teacherName||"")+' • تاريخ التقرير: '+escapeHTML(todayISO())+'</footer>';
+}
+
+function openSkillInterventionPlanReport(planId){
+  const plan=(state.lessonInterventionPlans||[]).find(row=>row.id===planId);if(!plan)return;
+  const content=buildSkillInterventionPlanReport(plan),title="تقرير خطة "+(plan.type==="remedial"?"علاجية":"إثرائية")+" - "+plan.skill;
+  const body='<div class="toolbar no-print"><button class="btn primary" id="skill-plan-report-print">طباعة التقرير</button><button class="btn secondary" data-plan-export="docx">Word</button><button class="btn secondary" data-plan-export="xlsx">Excel</button><button class="btn secondary" data-plan-export="png">صورة PNG</button><button class="btn secondary" data-plan-export="jpeg">صورة JPEG</button></div><div id="skill-plan-report-content">'+content+'</div>';
+  openModal(title,body,root=>{
+    root.querySelector("#skill-plan-report-print").onclick=()=>window.print();
+    root.querySelectorAll("[data-plan-export]").forEach(button=>button.onclick=()=>exportUnifiedReport(button.dataset.planExport,"skill-intervention",content,title));
+  });
+}
+
 function buildSubjectSkillAnalytics(subjectId,lessons,classIds,gradeId=""){
   const lessonById=new Map(lessons.map(lesson=>[lesson.id,lesson]));
   const classById=new Map((state.classes||[]).map(cls=>[cls.id,cls]));
@@ -457,7 +506,7 @@ function renderSubjectDetails(){
         const analytics=buildSubjectSkillAnalytics(subject.id,reportLessons,selectedClassIds,gradeId);
         const dashboard=analytics.length?'<section class="skill-analytics-dashboard"><h3>لوحة تحليل المهارات حسب الصف والشعبة</h3><p class="muted">تجمع المهارة المتكررة بين الدروس، وتحتسب أحدث مستوى لكل تلميذ مرة واحدة داخل الصف. حجم العينة وتغطية المتابعة ظاهران لكل مهارة.</p>'+analytics.map(item=>'<article class="skill-analytics-card"><div class="skill-analytics-heading"><strong>'+escapeHTML(gradeLabel(item.gradeId))+' — '+escapeHTML(item.skill)+'</strong><span>'+item.assessed+' / '+item.sampleSize+' تمت متابعتهم</span></div><div class="skill-analytics-metrics"><span>لم يكتسب: '+item.not_yet+' ('+item.rates.not_yet+'%)</span><span>يتقدم: '+item.developing+' ('+item.rates.developing+'%)</span><span>متقن: '+item.mastered+' ('+item.rates.mastered+'%)</span><span>متقدم: '+item.advanced+' ('+item.rates.advanced+'%)</span><span>تحسن عبر الزمن: '+item.growth+'</span><span>تراجع: '+item.regression+'</span></div><div class="skill-analytics-classes">'+item.classStats.map(cls=>'<span>'+escapeHTML(cls.label)+': متابعة '+cls.assessed+'/'+cls.total+' • تعثر '+(cls.not_yet+cls.developing)+'</span>').join("")+'</div><small class="muted">دروس مرتبطة: '+item.lessons+' • غير متابعين: '+item.notAssessed+' • آخر تحديث: '+(item.latestAt?escapeHTML(new Date(item.latestAt).toLocaleString("ar-IQ")):"لا توجد متابعة")+'</small><button type="button" class="btn secondary" data-skill-plan-grade="'+item.gradeId+'" data-skill-plan-name="'+escapeHTML(item.skill)+'">إنشاء خطة علاجية / إثرائية لهذه المهارة</button></article>').join("")+'</section>':'<p class="muted">لا توجد بيانات كافية لبناء لوحة التحليل لهذا الاختيار.</p>';
         const savedPlans=(state.lessonInterventionPlans||[]).filter(plan=>plan.subjectId===subject.id&&selectedClassIds.size&&plan.classIds?.some(id=>selectedClassIds.has(id))&&(!gradeId||Number(plan.gradeId)===Number(gradeId)));
-        const plansMarkup=savedPlans.length?'<section class="skill-analytics-dashboard"><h3>الخطط العلاجية والإثرائية المحفوظة</h3>'+savedPlans.map(plan=>'<article class="skill-analytics-card"><div class="skill-analytics-heading"><strong>'+escapeHTML(plan.skill)+' — '+(plan.type==="remedial"?"علاجية":"إثرائية")+'</strong><span>'+(plan.status==="completed"?"مكتملة":"قيد التنفيذ")+'</span></div><p>'+escapeHTML(plan.objective)+'</p><small class="muted">التلاميذ: '+(plan.studentIds||[]).length+' • المتابعات: '+(plan.progress||[]).length+' • مراجعة: '+escapeHTML(plan.reviewDate||"غير محدد")+'</small><div class="toolbar no-print"><button type="button" class="btn secondary" data-skill-plan-progress="'+plan.id+'">تسجيل متابعة</button>'+(plan.status==="completed"?"":'<button type="button" class="btn secondary" data-skill-plan-complete="'+plan.id+'">إكمال الخطة</button>')+'</div>'+(plan.progress||[]).slice(-3).map(entry=>'<small>'+escapeHTML(byId(state.students,entry.studentId)?.fullName||"تلميذ")+' — '+escapeHTML(({not_yet:"لم يكتسب بعد",developing:"في طور الإتقان",mastered:"متقن",advanced:"متقدم"})[entry.level]||"متابعة")+': '+escapeHTML(entry.note)+'</small>').join("")+'</article>').join("")+'</section>':'';
+        const plansMarkup=savedPlans.length?'<section class="skill-analytics-dashboard"><h3>الخطط العلاجية والإثرائية المحفوظة</h3>'+savedPlans.map(plan=>{const outcome=buildSkillInterventionOutcome(plan);return '<article class="skill-analytics-card"><div class="skill-analytics-heading"><strong>'+escapeHTML(plan.skill)+' — '+(plan.type==="remedial"?"علاجية":"إثرائية")+'</strong><span>'+(plan.status==="completed"?"مكتملة":"قيد التنفيذ")+'</span></div><p>'+escapeHTML(plan.objective)+'</p><small class="muted">المستهدفون: '+outcome.total+' • تمت متابعتهم: '+outcome.followed+' • تحسنوا: '+outcome.counts.improved+' • بلغوا الإتقان: '+outcome.counts.achieved+' • يحتاجون دعماً: '+outcome.counts.support+' • دون متابعة: '+outcome.counts.pending+' • مراجعة: '+escapeHTML(plan.reviewDate||"غير محدد")+'</small><div class="toolbar no-print"><button type="button" class="btn secondary" data-skill-plan-report="'+escapeHTML(plan.id)+'">التقرير والطباعة والتصدير</button><button type="button" class="btn secondary" data-skill-plan-progress="'+escapeHTML(plan.id)+'">تسجيل متابعة</button>'+(plan.status==="completed"?"":'<button type="button" class="btn secondary" data-skill-plan-complete="'+escapeHTML(plan.id)+'">إكمال الخطة</button>')+'</div>'+(plan.progress||[]).slice(-3).map(entry=>'<small>'+escapeHTML(byId(state.students,entry.studentId)?.fullName||"تلميذ")+' — '+escapeHTML(({not_yet:"لم يكتسب بعد",developing:"في طور الإتقان",mastered:"متقن",advanced:"متقدم"})[entry.level]||"متابعة")+': '+escapeHTML(entry.note)+'</small>').join("")+'</article>';}).join("")+'</section>':'';
         const markup=rows.length?'<div class="print-header"><h2>'+escapeHTML(state.settings.schoolName)+'</h2><p>'+escapeHTML(state.settings.teacherName)+' • '+escapeHTML(state.settings.academicYear)+'</p><h3>تقرير متابعة مهارات '+escapeHTML(subject.name)+'</h3><p>'+(selectedClass?escapeHTML(classLabel(selectedClass)):"جميع الشعب النشطة")+' • '+(lessonId?escapeHTML(reportLessons.find(item=>item.id===lessonId)?.title||""):"جميع الدروس")+'</p></div>'+dashboard+plansMarkup+'<div class="subject-admin-stats"><article><strong>'+pupils.length+'</strong><span>عدد التلاميذ</span></article><article><strong>'+rows.length+'</strong><span>مهارات مستهدفة</span></article><article><strong>'+totals.mastered+totals.advanced+'</strong><span>مستويات إتقان أو تقدم عبر المهارات</span></article><article><strong>'+totals.notAssessed+'</strong><span>فرص متابعة غير مسجلة عبر المهارات</span></article></div><div class="table-wrap"><table><thead><tr><th>الدرس</th><th>المهارة</th><th>لم يكتسب بعد</th><th>في طور الإتقان</th><th>متقن</th><th>متقدم</th><th>لم يُقيّم</th><th>إجمالي المتابعات</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+escapeHTML(row.lesson)+'</td><td>'+escapeHTML(row.skill)+'</td><td>'+row.not_yet+'</td><td>'+row.developing+'</td><td>'+row.mastered+'</td><td>'+row.advanced+'</td><td>'+row.notAssessed+'</td><td>'+row.assessed+'</td></tr>').join("")+'</tbody><tfoot><tr><th colspan="2">مجموع سجلات المهارات</th><th>'+totals.not_yet+'</th><th>'+totals.developing+'</th><th>'+totals.mastered+'</th><th>'+totals.advanced+'</th><th>'+totals.notAssessed+'</th><th></th></tr></tfoot></table></div><h3>مجموعات الدعم والإثراء المقترحة</h3><div class="list">'+rows.map(row=>{
           const names=level=>[...row.latest.values()].filter(record=>record.level===level).map(record=>{const pupil=byId(state.students,record.studentId),cls=byId(state.classes,record.classId);return pupil?String(pupil.fullName||"")+(cls?" ("+classLabel(cls)+")":""):"";}).filter(Boolean);
           const support=[...names("not_yet"),...names("developing")],advanced=names("advanced"),mastered=names("mastered");
@@ -465,6 +514,7 @@ function renderSubjectDetails(){
         }).join("")+'</div><p class="muted">الأعداد تمثل أحدث مستوى مسجل لكل تلميذ في كل مهارة. عدم وجود سجل لا يعني أن التلميذ لم يكتسب المهارة.</p>':'<p class="muted">لا توجد مهارات أو سجلات مناسبة لهذه الشعبة والاختيار.</p>';
         root.querySelector("#skill-report-output").innerHTML=markup;
         root.querySelectorAll("[data-skill-plan-grade]").forEach(button=>button.onclick=()=>openSkillInterventionPlan(subject,{gradeId:Number(button.dataset.skillPlanGrade),skill:button.dataset.skillPlanName},selectedClassIds));
+        root.querySelectorAll("[data-skill-plan-report]").forEach(button=>button.onclick=()=>openSkillInterventionPlanReport(button.dataset.skillPlanReport));
         root.querySelectorAll("[data-skill-plan-progress]").forEach(button=>button.onclick=()=>recordSkillInterventionProgress(button.dataset.skillPlanProgress));
         root.querySelectorAll("[data-skill-plan-complete]").forEach(button=>button.onclick=()=>completeSkillInterventionPlan(button.dataset.skillPlanComplete));
       };
