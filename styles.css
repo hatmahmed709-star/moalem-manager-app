@@ -1492,6 +1492,19 @@ tr:last-child td { border-bottom: 0; }
 .curriculum-lesson-item { gap: 10px; }
 .curriculum-lesson-item > div:first-child { min-width: 0; flex: 1; }
 .curriculum-lesson-item .subject-admin-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.teaching-strategy-card { display: block; }
+.teaching-strategy-card > summary { cursor: pointer; display: grid; gap: 5px; list-style-position: inside; }
+.teaching-strategy-card > summary small { color: var(--muted); line-height: 1.6; }
+.teaching-strategy-content { margin-top: 12px; padding: 12px; border-top: 1px solid var(--border); color: var(--text); line-height: 1.8; }
+.teaching-strategy-content ul, .teaching-strategy-content ol { padding-inline-start: 24px; margin: 6px 0 12px; }
+.teaching-strategy-content p { margin: 4px 0 12px; }
+.strategy-modeling-types { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.lesson-strategy-picker { margin-top: 10px; }
+.lesson-strategy-picker > summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+.lesson-strategy-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 9px; }
+.lesson-strategy-option { display: flex; align-items: center; gap: 7px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--surface); }
+.lesson-strategy-option input { accent-color: var(--primary); }
 @media (max-width: 520px) {
   .curriculum-editor { grid-template-columns: minmax(0, 1fr); padding: 11px; }
   .curriculum-editor .form-actions { grid-column: 1; }
