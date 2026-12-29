@@ -280,16 +280,34 @@
     console.error("Native Google sign-in:", error);
   }
 
+  function authErrorMessage(error, fallback = "تعذر إكمال المصادقة.") {
+    const code = String(error?.code || error?.name || "").toLowerCase();
+    const message = String(error?.message || "").toLowerCase();
+    if (code === "email_not_confirmed" || /email not confirmed|email_not_confirmed/.test(message)) return "هذا الحساب لم يؤكد بريده الإلكتروني بعد. افتح رسالة التفعيل أو أعد إرسالها من الزر أدناه.";
+    if (code === "email_address_not_authorized" || /email address not authorized/.test(message)) return "خدمة البريد الافتراضية في Supabase لا تسمح بالإرسال إلى هذا العنوان. يلزم إعداد SMTP مخصص للمشروع.";
+    if (code === "over_email_send_rate_limit" || /email rate limit exceeded/.test(message)) return "تجاوز المشروع حد إرسال رسائل البريد. انتظر قبل إعادة المحاولة أو اضبط خدمة SMTP مخصصة.";
+    if (code === "invalid_credentials" || /invalid login credentials/.test(message)) return "البريد الإلكتروني أو الرمز السري غير صحيح.";
+    if (code === "user_already_exists" || /user already registered|already been registered/.test(message)) return "هذا البريد مسجل مسبقاً. انتقل إلى تسجيل الدخول أو استخدم استعادة كلمة المرور.";
+    if (code === "weak_password" || /password should be at least/.test(message)) return "الرمز السري ضعيف؛ استخدم ستة أحرف على الأقل ورمزاً أقوى.";
+    if (code === "too_many_requests" || /too many requests/.test(message)) return "محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم أعد المحاولة.";
+    if (error?.name === "AuthRetryableFetchError" || /failed to fetch|network|timeout/.test(message)) return "تعذر الاتصال بخدمة الحسابات. تحقق من الإنترنت ثم أعد المحاولة.";
+    return error?.message || fallback;
+  }
+
   async function signUp({ firstName, secondName, age, fullName, email, password }) {
     const first = String(firstName || "").trim();
     const second = String(secondName || "").trim();
     const displayName = [first, second].filter(Boolean).join(" ") || String(fullName || "").trim();
     const parsedAge = Number(age);
+    const address = String(email || "").trim().toLowerCase();
+    const secret = String(password || "");
     if (!first || !second) throw new Error("يرجى إدخال الاسم الأول والاسم الثاني.");
     if (!Number.isInteger(parsedAge) || parsedAge < 1) throw new Error("أدخل عمراً صحيحاً بالأرقام.");
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address)) throw new Error("أدخل بريداً إلكترونياً صحيحاً.");
+    if (secret.length < 6) throw new Error("الرمز السري يجب أن يتكون من ستة أحرف على الأقل.");
     const { data, error } = await getClient().auth.signUp({
-      email: String(email || "").trim(),
-      password: String(password || ""),
+      email: address,
+      password: secret,
       options: { data: { first_name: first, last_name: second, full_name: displayName, age: parsedAge }, emailRedirectTo: REDIRECT_URL }
     });
     if (error) throw error;
@@ -297,9 +315,23 @@
   }
 
   async function signInWithPassword({ email, password }) {
+    const address = String(email || "").trim().toLowerCase();
+    if (!address || !String(password || "")) throw new Error("أدخل البريد الإلكتروني والرمز السري.");
     const { data, error } = await getClient().auth.signInWithPassword({
-      email: String(email || "").trim(),
+      email: address,
       password: String(password || "")
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async function resendSignupConfirmation(email) {
+    const address = String(email || "").trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address)) throw new Error("أدخل بريداً إلكترونياً صحيحاً أولاً.");
+    const { data, error } = await getClient().auth.resend({
+      type: "signup",
+      email: address,
+      options: { emailRedirectTo: REDIRECT_URL }
     });
     if (error) throw error;
     return data;
@@ -1076,6 +1108,8 @@
     handleNativeGoogleError,
     signUp,
     signInWithPassword,
+    resendSignupConfirmation,
+    authErrorMessage,
     sendPasswordReset,
     updatePassword,
     signOut,
