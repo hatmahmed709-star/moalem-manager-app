@@ -249,6 +249,7 @@ function renderSubjectDetails(){
   }
   state.curriculumUnits ||= [];
   state.curriculumLessons ||= [];
+  state.lessonSkillAssessments ||= [];
   ensureTeachingStrategyRegistry();
   const matches=row=>!!row&&(row.subjectId===subject.id||subjectRowMatches(subject,row));
   const assignments=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).filter(row=>row.subjectId===subject.id||subjectNameMatches(subject,row.subject)).map(row=>({cls,row})));
