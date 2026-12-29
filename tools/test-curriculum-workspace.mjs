@@ -225,4 +225,8 @@ assert.ok(subjects.includes("آخر تحديث"));
 assert.ok(styles.includes(".skill-analytics-dashboard"));
 assert.ok(styles.includes(".skill-analytics-card"));
 
+assert.ok(subjects.includes("const rates=Object.fromEntries"));
+assert.ok(subjects.includes("item.rates.not_yet"));
+assert.ok(subjects.includes("تعثر '+(cls.not_yet+cls.developing)"));
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
