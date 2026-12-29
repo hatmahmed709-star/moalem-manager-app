@@ -3195,6 +3195,7 @@ function calculateDailyInspectionScore({
 
 
 function renderDailyCheckin() {
+  if(window.__dailyCheckinClockTimer){clearInterval(window.__dailyCheckinClockTimer);window.__dailyCheckinClockTimer=null;}
   const classId=routeContext.classId||visibleClasses()[0]?.id||"",date=routeContext.date||todayISO();
   const cls=byId(state.classes,classId),pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   if(!classId||!pupils.length){el("main-content").innerHTML=`${renderHeader("التفقد اليومي",fmtDate(date))}${emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى الصف أولاً.")}<button class="btn secondary" data-go="classes">العودة إلى الصفوف</button>`;return;}
@@ -3244,6 +3245,28 @@ function renderDailyCheckin() {
   const activityCompleted=activityCompletion==="full";
   const behaviorChoice=existing.behavior||behavior?.kind||"طبيعي";
   const progress=Math.round((index/pupils.length)*100);
+  const inspectionPeriodInfo=()=>{
+    const now=new Date();
+    if(date!==todayISO())return {message:"التوقيت المباشر متاح لتفقد اليوم الحالي فقط",period:null,mode:"inactive"};
+    if((state.calendar||[]).some(item=>item.date===date&&item.type==="عطلة"))return {message:"لا توجد حصة اليوم بسبب العطلة",period:null,mode:"inactive"};
+    const dayIndex=DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(now));
+    if(dayIndex<0)return {message:"لا توجد حصة مجدولة اليوم",period:null,mode:"inactive"};
+    const shift=schoolShiftForDay(dayIndex),periods=buildPeriodTimes(shift),nowMinutes=now.getHours()*60+now.getMinutes()+now.getSeconds()/60;
+    const current=periods.find(item=>nowMinutes>=item.startMin&&nowMinutes<item.endMin);
+    if(current)return {period:current,mode:"during",targetSeconds:current.endMin*60,message:"الحصة جارية"};
+    const next=periods.find(item=>item.startMin>nowMinutes);
+    if(next)return {period:next,mode:"before",targetSeconds:next.startMin*60,message:"تبدأ الحصة بعد"};
+    const last=periods[periods.length-1];
+    return {period:last,mode:"ended",message:"انتهى دوام اليوم"};
+  };
+  const inspectionPeriodMarkup=()=>{
+    const info=inspectionPeriodInfo();
+    if(!info.period)return `<section class="inspection-period-timing" id="inspection-period-timing"><div><strong>توقيت الحصة</strong><small>${escapeHTML(info.message)}</small></div></section>`;
+    const scheduleKey=`${schoolShiftForDay(DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(new Date())))}|${classId}|${DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(new Date()))}|${info.period.number}|slot`;
+    const scheduled=state.schedule?.[scheduleKey];
+    const subjectLabel=scheduled?.subject?escapeHTML(scheduled.subject)+" • ":"";
+    return `<section class="inspection-period-timing" id="inspection-period-timing" data-mode="${info.mode}" data-target-seconds="${info.targetSeconds||0}"><div class="inspection-period-heading"><strong>${info.mode==="during"?"الحصة الجارية":info.mode==="before"?"الحصة القادمة":"توقيت آخر حصة"}</strong><small>${subjectLabel}الحصة ${ordinal(info.period.number)}</small></div><div class="inspection-period-times"><span>البداية <b>${info.period.start}</b></span><span>النهاية <b>${info.period.end}</b></span></div><p id="inspection-period-remaining">${escapeHTML(info.message)}</p></section>`;
+  };
   const scoreButtons=Array.from({length:availableDailyScore+1},(_,n)=>`<button type="button" class="score-button ${Number(score)===n&&score!==""?"selected":""}" data-daily-score="${n}">${n}</button>`).join("");
   const notebookLabels={full:"حل الواجب",half:"حل نصفه",none:"لم يحل"};
   const activityLabels={full:"حل الواجب",half:"حل نصفه",none:"لم يحل"};
@@ -3251,6 +3274,7 @@ function renderDailyCheckin() {
   el("main-content").innerHTML=`${renderHeader("التفقد اليومي",`${classLabel(cls)} • ${fmtDate(date)}`)}
     <section class="daily-inspection card">
       <div class="inspection-top"><span>التلميذ ${index+1} من ${pupils.length}</span><strong>${progress}%</strong></div><div class="progress"><span style="width:${progress}%"></span></div>
+      ${inspectionPeriodMarkup()}
       <div class="attendance-actions" style="margin:12px 0"><button id="mark-present" class="btn success">✓ حاضر • درجة</button><button id="mark-absent" class="btn danger">✕ غائب</button></div>
       <div class="student-focus">
         <div class="student-avatar" aria-label="صورة التلميذ">${student.photoDataUrl||student.photoUrl?'<img src="'+escapeHTML(student.photoDataUrl||student.photoUrl)+'" alt="صورة '+escapeHTML(student.fullName)+'">':escapeHTML(student.fullName.trim().charAt(0)||"ت")}</div>
@@ -3274,6 +3298,20 @@ function renderDailyCheckin() {
   document.querySelectorAll("[data-skill-choice]").forEach(button=>button.onclick=()=>{selectedSkill=button.dataset.skillChoice;document.querySelectorAll("[data-skill-choice]").forEach(item=>item.classList.toggle("selected",item===button));});
   document.querySelectorAll("[data-behavior-choice]").forEach(button=>button.onclick=()=>{selectedBehavior=button.dataset.behaviorChoice;document.querySelectorAll("[data-behavior-choice]").forEach(item=>item.classList.toggle("selected",item===button));});
   updatePreview();
+  const updateInspectionPeriodClock=()=>{
+    const panel=el("inspection-period-timing"),remainingLabel=el("inspection-period-remaining");
+    if(!panel||!remainingLabel)return;
+    const info=inspectionPeriodInfo();
+    if(!info.period){panel.innerHTML=`<div><strong>توقيت الحصة</strong><small>${escapeHTML(info.message)}</small></div>`;return;}
+    panel.dataset.mode=info.mode;
+    panel.dataset.targetSeconds=String(info.targetSeconds||0);
+    const now=new Date(),remainingSeconds=Math.max(0,Math.ceil((info.targetSeconds||0)-(now.getHours()*3600+now.getMinutes()*60+now.getSeconds())));
+    const minutes=Math.floor(remainingSeconds/60),seconds=remainingSeconds%60;
+    remainingLabel.textContent=info.mode==="during"?`الوقت المتبقي: ${minutes} دقيقة و${String(seconds).padStart(2,"0")} ثانية`:info.mode==="before"?`تبدأ بعد: ${minutes} دقيقة و${String(seconds).padStart(2,"0")} ثانية`:info.message;
+    if(info.mode==="ended")remainingLabel.textContent=info.message;
+  };
+  updateInspectionPeriodClock();
+  window.__dailyCheckinClockTimer=setInterval(updateInspectionPeriodClock,1000);
   const save=status=>saveDailyInspection({session,pupils,index,student,cls,subject,status,score:selectedScore,skill:selectedSkill,notebookCompleted:selectedNotebookCompletion==="full",notebookCompletion:selectedNotebookCompletion,activityCompletion:selectedActivityCompletion,behavior:selectedBehavior,note:el("daily-note")?.value||""});
   el("mark-present").onclick=()=>save("حاضر");el("mark-absent").onclick=()=>save("غائب");el("save-other-status").onclick=()=>{const status=el("daily-other-status").value;if(!status){toast("اختر حالة أخرى قبل الحفظ");return;}save(status);};
   el("daily-previous").onclick=()=>navigate("dailyCheckin",{classId,date,index:index-1});el("daily-summary").onclick=()=>navigate("dailyCheckin",{classId,date,summary:true});
