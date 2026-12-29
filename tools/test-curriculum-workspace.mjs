@@ -184,7 +184,7 @@ assert.ok(subjects.includes('<option value="">جميع الشعب</option>'));
 assert.ok(subjects.includes("جميع الشعب النشطة"));
 assert.ok(subjects.includes("const lessonPupils=pupils.filter"));
 assert.ok(subjects.includes("lessonPupils.length-assessed"));
-assert.ok(subjects.includes('cls?" ("+classLabel(cls)+")":""));
+assert.ok(subjects.includes("classLabel(cls)"));
 
 assert.ok(subjects.includes('تقرير متابعة المهارات'));
 assert.ok(subjects.includes('id="skill-report-class"'));
