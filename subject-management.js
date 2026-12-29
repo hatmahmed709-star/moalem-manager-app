@@ -31,6 +31,16 @@ function ensureTeachingStrategyRegistry(){
     strategy.active=strategy.active!==false;
     return true;
   });
+  const validStrategyIds=new Set(state.teachingStrategies.map(strategy=>strategy.id));
+  const validLessonIds=new Set((state.curriculumLessons||[]).map(lesson=>lesson.id));
+  const seenLinks=new Set();
+  state.lessonStrategyPlans=state.lessonStrategyPlans.filter(link=>{
+    if(!link||!validLessonIds.has(link.lessonId)||!validStrategyIds.has(link.strategyId))return false;
+    const key=link.lessonId+"::"+link.strategyId;
+    if(seenLinks.has(key))return false;
+    seenLinks.add(key);
+    return true;
+  });
   return state.teachingStrategies;
 }
 
@@ -393,8 +403,10 @@ function renderSubjectDetails(){
   document.querySelectorAll("[data-lesson-delete]").forEach(button=>button.onclick=()=>{
     const lesson=lessons.find(row=>row.id===button.dataset.lessonDelete);if(!lesson)return;
     if(!confirm("حذف الدرس «"+lesson.title+"»؟"))return;
-    const previousLessons=structuredClone(state.curriculumLessons);
-    state.curriculumLessons=state.curriculumLessons.filter(row=>row.id!==lesson.id);if(persist())renderSubjectDetails();else state.curriculumLessons=previousLessons;
+    const previousLessons=structuredClone(state.curriculumLessons),previousStrategyLinks=structuredClone(state.lessonStrategyPlans);
+    state.curriculumLessons=state.curriculumLessons.filter(row=>row.id!==lesson.id);
+    state.lessonStrategyPlans=state.lessonStrategyPlans.filter(link=>link.lessonId!==lesson.id);
+    if(persist())renderSubjectDetails();else{state.curriculumLessons=previousLessons;state.lessonStrategyPlans=previousStrategyLinks;}
   });
 }
 
