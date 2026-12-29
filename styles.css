@@ -1542,3 +1542,10 @@ tr:last-child td { border-bottom: 0; }
 @media print {
   .skill-analytics-card { break-inside: avoid; }
 }
+
+
+.skill-analytics-card .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.skill-analytics-card .toolbar .btn { flex: 0 1 auto; }
+#skill-intervention-form { display: grid; gap: 12px; }
+#skill-intervention-form .field { min-width: 0; }
+#skill-plan-target-count { padding: 9px 11px; border-radius: 8px; background: var(--surface-2, var(--background)); }
