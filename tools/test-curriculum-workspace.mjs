@@ -187,6 +187,10 @@ assert.ok(subjects.includes('pupils.some(student=>student.id===row.studentId)'))
 for(const level of ["not_yet","developing","mastered","advanced"])assert.ok(subjects.includes('count("'+level+'")'));
 assert.ok(subjects.includes("لم يُقيّم"));
 assert.ok(subjects.includes("أحدث مستوى مسجل لكل تلميذ"));
+assert.ok(subjects.includes("مجموعات الدعم والإثراء المقترحة"));
+assert.ok(subjects.includes("إعادة نمذجة المهارة"));
+assert.ok(subjects.includes("تقديم مهمة إثرائية"));
+assert.ok(subjects.includes("إتقان مستقر"));
 
 assert.ok(styles.includes(".lesson-skill-assessment-form"));
 assert.ok(styles.includes(".lesson-skill-history-list"));
