@@ -638,7 +638,7 @@ function renderWelcomeIntro(onComplete = () => {}) {
   window.__welcomeIntroTimer = setTimeout(finish, 6500);
 }
 
-function renderAuthScreen(mode = "home", message = "", success = false) {
+function renderAuthScreen(mode = "home", message = "", success = false, emailToConfirm = "") {
   window.__welcomeIntroCancel?.();
   const root = el("auth-root");
   if (!root) return;
@@ -669,6 +669,7 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
             <button class="auth-submit" type="submit">${signup ? "إنشاء الحساب" : login ? "تسجيل الدخول" : reset ? "إرسال رابط الاستعادة" : "حفظ الرمز السري الجديد"}</button>
           </form>
           ${login ? '<button id="auth-forgot" type="button" class="auth-switch">نسيت كلمة المرور؟</button>' : ""}
+          ${login && emailToConfirm ? '<button id="auth-resend" type="button" class="auth-switch">إعادة إرسال رسالة تفعيل البريد</button>' : ""}
           ${reset || recovery ? '<button id="auth-back" type="button" class="auth-switch">العودة إلى تسجيل الدخول</button>' : '<button id="auth-switch" type="button" class="auth-switch">' + (signup ? "دخول بالبريد الإلكتروني" : "إنشاء حساب جديد") + '</button>'}
         ` : `
           <div class="auth-divider">أو</div><button id="auth-create" type="button" class="auth-submit">إنشاء حساب جديد</button><button id="auth-existing" type="button" class="auth-switch">لدي حساب بالفعل — تسجيل الدخول</button>
@@ -726,6 +727,17 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
   root.querySelector("#auth-switch")?.addEventListener("click", () => renderAuthScreen(signup ? "login" : "signup"));
   root.querySelector("#auth-forgot")?.addEventListener("click", () => renderAuthScreen("reset"));
   root.querySelector("#auth-back")?.addEventListener("click", () => renderAuthScreen("login"));
+  root.querySelector("#auth-resend")?.addEventListener("click", async () => {
+    const button = root.querySelector("#auth-resend");
+    if (!button || !emailToConfirm || !window.MoalemCloud?.resendSignupConfirmation) return;
+    button.disabled = true;
+    try {
+      await window.MoalemCloud.resendSignupConfirmation(emailToConfirm);
+      setMessage("قبلت خدمة المصادقة طلب إعادة الإرسال. افحص الوارد والرسائل غير المرغوب فيها؛ لا يمكن ضمان التسليم قبل ضبط SMTP.", true);
+    } catch (error) {
+      setMessage(window.MoalemCloud.authErrorMessage?.(error, "تعذر إعادة إرسال رسالة التفعيل.") || error.message || "تعذر إعادة إرسال رسالة التفعيل.");
+    } finally { if (button.isConnected) button.disabled = false; }
+  });
   root.querySelector("#auth-form")?.addEventListener("submit", async event => {
     event.preventDefault();
     const fd = new FormData(event.currentTarget);
@@ -735,11 +747,15 @@ function renderAuthScreen(mode = "home", message = "", success = false) {
       busy(true, signup ? "جارٍ إنشاء الحساب..." : login ? "جارٍ التحقق من بيانات الحساب..." : reset ? "جارٍ إرسال رابط الاستعادة..." : "جارٍ تحديث الرمز السري...");
       if (signup) {
         const result = await window.MoalemCloud.signUp(values);
-        if (!result.session?.user) renderAuthScreen("login", "تم إنشاء الحساب. تحقق من بريدك الإلكتروني ثم سجّل الدخول.", true);
+        if (!result.session?.user) renderAuthScreen("login", "تم إنشاء سجل الحساب، لكن يلزم تأكيد البريد قبل الدخول. إذا لم تصلك الرسالة فاستخدم إعادة الإرسال أدناه.", true, values.email);
       } else if (login) { await window.MoalemCloud.signInWithPassword(values); }
       else if (reset) { await window.MoalemCloud.sendPasswordReset(values.email); renderAuthScreen("login", "إذا كان البريد مسجلاً، فستصلك رسالة تتضمن رابط استعادة كلمة المرور.", true); }
       else if (recovery) { await window.MoalemCloud.updatePassword(values.password); await window.MoalemCloud.signOut(); renderAuthScreen("login", "تم تحديث الرمز السري. يمكنك تسجيل الدخول الآن.", true); }
-    } catch (error) { busy(false); setMessage(error.message || "تعذر إكمال العملية."); }
+    } catch (error) {
+      const authMessage = window.MoalemCloud.authErrorMessage?.(error, "تعذر إكمال العملية.") || error.message || "تعذر إكمال العملية.";
+      if (login && String(error?.code || "").toLowerCase() === "email_not_confirmed") renderAuthScreen("login", authMessage, false, values.email);
+      else { busy(false); setMessage(authMessage); }
+    }
   });
 }
 function enterAccount(user) {
