@@ -190,7 +190,7 @@
     return null;
   }
 
-  function signInWithGoogle() {
+  function signInWithGoogle(forceAccountSelection = false) {
     if (window.Android && typeof window.Android.signInWithGoogle === "function") {
       if (nativeGoogleSignInPromise) return nativeGoogleSignInPromise;
       const pending = new Promise((resolve, reject) => {
@@ -212,7 +212,7 @@
         const timeoutId = setTimeout(() => finish(new Error("انتهت مهلة تسجيل الدخول بواسطة Google. أعد المحاولة.")), 120000);
         window.addEventListener("moalem-native-google-signed-in", onSuccess);
         window.addEventListener("moalem-auth-error", onError);
-        try { window.Android.signInWithGoogle(); }
+        try { window.Android.signInWithGoogle(Boolean(forceAccountSelection)); }
         catch (error) { finish(error); }
       });
       nativeGoogleSignInPromise = pending.finally(() => {
@@ -322,9 +322,38 @@
     return data.user;
   }
 
+  async function clearNativeGoogleCredentialState() {
+    if (!window.Android || typeof window.Android.clearGoogleCredentialState !== "function") return true;
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = success => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        window.removeEventListener("moalem-google-credential-state-cleared", onCleared);
+        resolve(success);
+      };
+      const onCleared = event => {
+        const success = event.detail?.success === true;
+        if (!success) console.warn("Google credential provider state was not cleared:", event.detail?.message || "unknown error");
+        finish(success);
+      };
+      const timeoutId = setTimeout(() => finish(false), 5000);
+      window.addEventListener("moalem-google-credential-state-cleared", onCleared);
+      try { window.Android.clearGoogleCredentialState(); }
+      catch (error) {
+        console.warn("Google credential state clear bridge failed:", error);
+        finish(false);
+      }
+    });
+  }
+
   async function signOut() {
     const { error } = await getClient().auth.signOut();
     if (error) throw error;
+    // Supabase logout is authoritative. Credential Manager cleanup is best-effort
+    // and must never turn a successful logout into a reported failure.
+    await clearNativeGoogleCredentialState();
   }
 
   async function handleNativeAuthCallback(rawUrl) {
