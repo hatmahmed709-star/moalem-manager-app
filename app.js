@@ -130,6 +130,7 @@ const DEFAULT_STATE = {
   curriculumUnits: [],
   curriculumLessons: [],
   lessonSkillAssessments: [],
+  lessonInterventionPlans: [],
   teachingStrategies: [],
   teachingStrategiesInitialized: false,
   lessonStrategyPlans: [],
@@ -2829,11 +2830,11 @@ function findStudentDuplicate(candidate,excludeId=""){
   const name=normalizeStudentName(candidate.fullName),phone=normalizeIraqiPhone(candidate.phone);
   return (state.students||[]).find(item=>item.id!==excludeId&&item.classId===candidate.classId&&((name&&normalizeStudentName(item.fullName)===name)||(phone&&normalizeIraqiPhone(item.phone)===phone)))||null;
 }
-const STUDENT_LINKED_ARRAYS=["grades","behavior","parentContacts","interventionFeedback","plans","aiPlans","aiToolHistory","notifications","announcements","lessonSkillAssessments"];
+const STUDENT_LINKED_ARRAYS=["grades","behavior","parentContacts","interventionFeedback","plans","aiPlans","aiToolHistory","notifications","announcements","lessonSkillAssessments","lessonInterventionPlans"];
 const STUDENT_LINKED_MAPS=["attendance","homework","curriculumLetterProgress","dailySessions"];
 function captureStudentLinkedRecords(source,studentId){
   const records={arrays:{},maps:{}};
-  for(const key of STUDENT_LINKED_ARRAYS){const rows=Array.isArray(source[key])?source[key].filter(item=>item?.studentId===studentId):[];if(rows.length)records.arrays[key]=structuredClone(rows);}
+  for(const key of STUDENT_LINKED_ARRAYS){const rows=Array.isArray(source[key])?source[key].filter(item=>item?.studentId===studentId||(key==="lessonInterventionPlans"&&item?.studentIds?.includes(studentId))):[];if(rows.length)records.arrays[key]=structuredClone(rows);}
   for(const key of STUDENT_LINKED_MAPS){const collection=source[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;
     if(key==="dailySessions"){const nested={};for(const [recordKey,value] of Object.entries(collection))if(value?.records&&Object.prototype.hasOwnProperty.call(value.records,studentId))nested[recordKey]={records:{[studentId]:structuredClone(value.records[studentId])}};if(Object.keys(nested).length)records.maps[key]=nested;continue;}
     if(Object.prototype.hasOwnProperty.call(collection,studentId))records.maps[key]={[studentId]:structuredClone(collection[studentId])};
@@ -2841,7 +2842,7 @@ function captureStudentLinkedRecords(source,studentId){
   }return records;
 }
 function removeStudentLinkedRecords(target,studentId){
-  for(const key of STUDENT_LINKED_ARRAYS)if(Array.isArray(target[key]))target[key]=target[key].filter(item=>item?.studentId!==studentId);
+  for(const key of STUDENT_LINKED_ARRAYS)if(Array.isArray(target[key])){if(key==="lessonInterventionPlans"){target[key]=target[key].map(item=>item?.studentIds?.includes(studentId)?{...item,studentIds:item.studentIds.filter(id=>id!==studentId)}:item).filter(item=>item?.studentId!==studentId&&(item?.studentIds?.length!==0));}else target[key]=target[key].filter(item=>item?.studentId!==studentId);}
   for(const key of STUDENT_LINKED_MAPS){const collection=target[key];if(!collection||typeof collection!=="object"||Array.isArray(collection))continue;
     if(key==="dailySessions"){for(const value of Object.values(collection))if(value?.records)delete value.records[studentId];continue;}
     delete collection[studentId];for(const value of Object.values(collection))if(value&&typeof value==="object")delete value[studentId];
@@ -2859,7 +2860,7 @@ function appendUniqueStudentRows(targetRows,rows){
 }
 function restoreStudentLinkedRecords(target,item){
   const studentId=item.student.id,records=item.linkedRecords||{arrays:{},maps:{}};
-  for(const [key,rows] of Object.entries(records.arrays||{}))target[key]=appendUniqueStudentRows(target[key],rows);
+  for(const [key,rows] of Object.entries(records.arrays||{})){if(key==="lessonInterventionPlans"){target[key]||=[];for(const row of rows){const existing=target[key].find(item=>item.id===row.id);if(existing)existing.studentIds=[...new Set([...(existing.studentIds||[]),...(row.studentIds||[])])];else target[key].push(structuredClone(row));}}else target[key]=appendUniqueStudentRows(target[key],rows);}
   for(const [key,entries] of Object.entries(records.maps||{})){target[key]||={};for(const [recordKey,value] of Object.entries(entries||{})){
     if(key==="dailySessions"){target[key][recordKey]||={};target[key][recordKey].records||={};target[key][recordKey].records[studentId]=structuredClone(value.records[studentId]);}
     else if(recordKey===studentId)target[key][studentId]=structuredClone(value);
