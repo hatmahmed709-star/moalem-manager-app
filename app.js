@@ -228,11 +228,27 @@ function loadState(storageKey = activeDbKey) {
   } catch { /* تجاهل النسخ القديمة التالفة دون المساس ببيانات المدرسة */ }
   window.__moalemStorageRecoveryRequired = false;
   window.__moalemStorageRecoveryKey = null;
-  return {
+  const merged = {
     ...structuredClone(DEFAULT_STATE),
     ...parsed,
     settings: {...DEFAULT_STATE.settings, ...(parsed.settings || {})}
   };
+  // ترحيل مفاتيح الجدول مرة واحدة ليتوافق توزيع الأحد/الاثنين صباحي والثلاثاء-الخميس مسائي.
+  if (Number(merged.settings.scheduleWeekPatternVersion || 0) < 2) {
+    const remappedSchedule = {};
+    for (const [key, value] of Object.entries(merged.schedule || {})) {
+      const parts = key.split("|");
+      if (parts.length === 5 && Number.isInteger(Number(parts[2])) && Number(parts[2]) >= 0 && Number(parts[2]) <= 4) {
+        parts[0] = shiftForSchedulePhase(Number(parts[2]), !!merged.settings.scheduleReversed);
+        remappedSchedule[parts.join("|")] = value;
+      } else remappedSchedule[key] = value;
+    }
+    merged.schedule = remappedSchedule;
+    merged.settings.scheduleWeekPatternVersion = 2;
+    try { localStorage.setItem(storageKey, JSON.stringify(merged)); }
+    catch (error) { console.warn("تعذر حفظ ترحيل توزيع أيام الدوام؛ سيعاد تطبيقه عند التحميل التالي.", error); }
+  }
+  return merged;
 }
 
 window.getArabicLetterLessonStudents = () => state.students
@@ -1133,7 +1149,7 @@ function ensurePrimaryClasses() {
 }
 
 function shiftForSchedulePhase(dayIndex,reversed=false,school="primary") {
-  const original = dayIndex <= 1 ? "مسائي" : "صباحي";
+  const original = dayIndex <= 1 ? "صباحي" : "مسائي";
   const primary = reversed ? (original === "صباحي" ? "مسائي" : "صباحي") : original;
   return school === "secondary" ? (primary === "صباحي" ? "مسائي" : "صباحي") : primary;
 }
@@ -2374,7 +2390,7 @@ function reverseSchoolShifts() {
   if(!confirm(next?"اعتماد نظام ما بعد نصف السنة: الأحد والاثنين صباحي والثلاثاء إلى الخميس مسائي؟":"العودة إلى نظام ما قبل نصف السنة؟"))return;
   state.settings.scheduleReversed=next;
   const remapped={};for(const [key,value] of Object.entries(state.schedule)){const p=key.split("|");if(p.length===5){p[0]=schoolShiftForDay(Number(p[2]));remapped[p.join("|")]=value;}else remapped[key]=value;}state.schedule=remapped;
-  logOperation("تغيير مرحلة الدوام",next?"ما بعد نصف السنة: الأحد والاثنين صباحي، والثلاثاء إلى الخميس مسائي":"ما قبل نصف السنة: الأحد والاثنين مسائي، والثلاثاء إلى الخميس صباحي");syncNativeBellSchedule();notify("تم تغيير نظام الدوام","تم تحديث الجدول والتوقيتات والتنبيهات وفق مرحلة السنة الدراسية.","warning");renderScheduleSettings();
+  logOperation("تغيير مرحلة الدوام",next?"ما بعد نصف السنة: الأحد والاثنين مسائي، والثلاثاء إلى الخميس صباحي":"ما قبل نصف السنة: الأحد والاثنين صباحي، والثلاثاء إلى الخميس مسائي");syncNativeBellSchedule();notify("تم تغيير نظام الدوام","تم تحديث الجدول والتوقيتات والتنبيهات وفق مرحلة السنة الدراسية.","warning");renderScheduleSettings();
 }
 
 function validateMonitorAssignments(next,teachers=state.teachers) {
