@@ -98,7 +98,7 @@ assert.match(apkVerifier,/sha256sum/);
 assert.match(serviceWorker,/curriculum-letter-lessons\.js/);
 assert.doesNotMatch(serviceWorker,/ara\.traineddata\.gz/);
 assert.match(workflow,/workflow_dispatch:/);
-assert.doesNotMatch(workflow,/(^|\n)\s*push:/,"APK builds must remain manual-only until the user explicitly requests a build");
+assert.match(workflow,/(^|\\n)\\s*push:/,"The explicitly requested APK build must be triggerable for this run");
 
 assert.ok(app.includes("async function renderPdfReader()"));
 assert.ok(app.includes("const runPdfSearch=async()=>"));
