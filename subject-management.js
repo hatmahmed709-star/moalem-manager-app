@@ -294,13 +294,13 @@ function renderSubjectDetails(){
     const classOptions=eligibleClasses.map(cls=>'<option value="'+escapeHTML(cls.id)+'">'+escapeHTML(classLabel(cls))+'</option>').join("");
     const pupilOptions=selectedClass?pupilsForClass(selectedClass.id).map(student=>'<option value="'+escapeHTML(student.id)+'">'+escapeHTML(student.fullName||"تلميذ دون اسم")+'</option>').join(""):"";
     const skills=(lesson.learningSkills||[]).filter(Boolean);
-    const skillOptions=skills.map((skill,index)=>'<option value="'+index+'">'+escapeHTML(skill)+'</option>').join("");
+    const skillOptions=skills.map(skill=>'<option value="'+escapeHTML(skill)+'">'+escapeHTML(skill)+'</option>').join("");
     const levels=[["not_yet","لم يكتسب بعد"],["developing","في طور الإتقان"],["mastered","متقن"],["advanced","متقدم"]];
     const levelLabel=value=>levels.find(item=>item[0]===value)?.[1]||"غير محدد";
     const history=(state.lessonSkillAssessments||[]).filter(row=>row.lessonId===lesson.id).sort((a,b)=>String(b.assessedAt||"").localeCompare(String(a.assessedAt||""))).slice(0,12);
     const historyMarkup=history.length?'<div class="lesson-skill-history"><strong>آخر سجلات المتابعة</strong><div class="lesson-skill-history-list">'+history.map(row=>{
       const pupil=byId(state.students,row.studentId),cls=byId(state.classes,row.classId);
-      return '<article><div><strong>'+escapeHTML(pupil?.fullName||"تلميذ غير موجود")+'</strong><small>'+escapeHTML(row.skillName||skills[Number(row.skillId)]||"مهارة")+' • '+escapeHTML(classLabel(cls))+'</small></div><span class="pill">'+escapeHTML(levelLabel(row.level))+'</span><small>'+escapeHTML(String(row.assessedAt||"").slice(0,10))+'</small>'+(row.evidence?'<p>الدليل: '+escapeHTML(row.evidence)+'</p>':"")+(row.note?'<p>ملاحظة: '+escapeHTML(row.note)+'</p>':"")+'</article>';
+      return '<article><div><strong>'+escapeHTML(pupil?.fullName||"تلميذ غير موجود")+'</strong><small>'+escapeHTML(row.skillName||row.skillId||"مهارة")+' • '+escapeHTML(classLabel(cls))+'</small></div><span class="pill">'+escapeHTML(levelLabel(row.level))+'</span><small>'+escapeHTML(String(row.assessedAt||"").slice(0,10))+'</small>'+(row.evidence?'<p>الدليل: '+escapeHTML(row.evidence)+'</p>':"")+(row.note?'<p>ملاحظة: '+escapeHTML(row.note)+'</p>':"")+'</article>';
     }).join("")+'</div></div>': '<p class="muted">لا توجد متابعة مسجلة لهذا الدرس بعد.</p>';
     const assessmentMarkup=skills.length?'<details class="lesson-skill-assessment no-print"><summary>متابعة إتقان المهارات ('+history.length+')</summary><div class="lesson-skill-assessment-form"><label>الشعبة<select data-skill-class="'+escapeHTML(lesson.id)+'">'+(classOptions||'<option value="">لا توجد شعبة لهذا الصف</option>')+'</select></label><label>التلميذ<select data-skill-student="'+escapeHTML(lesson.id)+'">'+(pupilOptions||'<option value="">لا يوجد تلاميذ في الشعبة</option>')+'</select></label><label>المهارة<select data-skill-name="'+escapeHTML(lesson.id)+'">'+skillOptions+'</select></label><label>مستوى الإتقان<select data-skill-level="'+escapeHTML(lesson.id)+'">'+levels.map(item=>'<option value="'+item[0]+'">'+item[1]+'</option>').join("")+'</select></label><label>دليل الملاحظة (اختياري)<input maxlength="500" data-skill-evidence="'+escapeHTML(lesson.id)+'" placeholder="مثال: قرأ الكلمات دون مساعدة"></label><label>ملاحظة المعلم (اختياري)<textarea rows="2" maxlength="1000" data-skill-note="'+escapeHTML(lesson.id)+'" placeholder="ملاحظة تساعد في المتابعة القادمة"></textarea></label><button type="button" class="btn small primary" data-skill-assessment-save="'+escapeHTML(lesson.id)+'" '+(selectedClass&&pupilsForClass(selectedClass.id).length?"":"disabled")+'>حفظ المتابعة</button></div>'+historyMarkup+'</details>':'<p class="muted">أضف المهارات المستهدفة إلى بيانات الدرس لتفعيل المتابعة.</p>';
     return '<article class="list-item curriculum-lesson-item"><div><strong>'+escapeHTML(lesson.lessonNumber?("الدرس "+lesson.lessonNumber+" — "):"")+escapeHTML(lesson.title)+'</strong><small>'+escapeHTML(gradeLabel(lesson.gradeId))+' • '+(lesson.pageStart?("صفحة "+lesson.pageStart+(lesson.pageEnd&&lesson.pageEnd!==lesson.pageStart?"–"+lesson.pageEnd:"")+" • "):"")+(Number(lesson.durationMinutes)||40)+' دقيقة • '+escapeHTML(statusLabel(lesson.status))+' • '+(lesson.learningObjectives||[]).length+' أهداف تعليمية • '+(lesson.behaviorObjectives||[]).length+' أهداف سلوكية • '+skills.length+' مهارات مستهدفة • '+(lesson.learningActivities||[]).length+' أنشطة • '+(lesson.teachingResources||[]).length+' وسائل • '+linkedBooks.length+' كتب مرتبطة • '+assigned.length+' استراتيجيات</small>'+(linkedBookButtons?'<div class="lesson-linked-books">'+linkedBookButtons+'</div>':"")+'<details class="lesson-strategy-picker no-print"><summary>اختيار استراتيجيات لهذا الدرس ('+assigned.length+')</summary><div class="lesson-strategy-options">'+controls+'</div></details>'+assessmentMarkup+'</div><div class="subject-admin-actions"><button class="btn small primary" data-lesson-plan="'+escapeHTML(lesson.id)+'">تحضير الدرس</button><button class="btn small secondary" data-lesson-edit="'+escapeHTML(lesson.id)+'">تعديل</button><button class="btn small danger" data-lesson-delete="'+escapeHTML(lesson.id)+'">حذف</button></div></article>';
@@ -374,7 +374,7 @@ function renderSubjectDetails(){
     const splitObjectives=value=>String(value||"").split(/\r?\n/).map(item=>item.trim()).filter(Boolean);
     const learningObjectives=splitObjectives(el("curriculum-lesson-learning-objectives").value);
     const behaviorObjectives=splitObjectives(el("curriculum-lesson-behavior-objectives").value);
-    const learningSkills=splitObjectives(el("curriculum-lesson-skills").value);
+    const learningSkills=[...new Set(splitObjectives(el("curriculum-lesson-skills").value))];
     const assessmentCriteria=splitObjectives(el("curriculum-lesson-criteria").value);
     const learningActivities=splitObjectives(el("curriculum-lesson-activities").value);
     const teachingResources=splitObjectives(el("curriculum-lesson-resources").value);
@@ -413,15 +413,15 @@ function renderSubjectDetails(){
     const lessonId=button.dataset.skillAssessmentSave,lesson=lessons.find(row=>row.id===lessonId);
     const classId=document.querySelector('[data-skill-class="'+lessonId+'"]')?.value||"";
     const studentId=document.querySelector('[data-skill-student="'+lessonId+'"]')?.value||"";
-    const skillIndex=Number(document.querySelector('[data-skill-name="'+lessonId+'"]')?.value);
+    const skillId=document.querySelector('[data-skill-name="'+lessonId+'"]')?.value||"";
     const level=document.querySelector('[data-skill-level="'+lessonId+'"]')?.value||"";
     const evidence=document.querySelector('[data-skill-evidence="'+lessonId+'"]')?.value.trim()||"";
     const note=document.querySelector('[data-skill-note="'+lessonId+'"]')?.value.trim()||"";
-    const cls=byId(state.classes,classId),student=byId(state.students,studentId),skill=(lesson?.learningSkills||[])[skillIndex];
+    const cls=byId(state.classes,classId),student=byId(state.students,studentId),skill=(lesson?.learningSkills||[]).find(item=>item===skillId);
     if(!lesson||!cls||!student||student.classId!==classId||GRADES.indexOf(cls.grade)+1!==Number(lesson.gradeId)||!skill||!["not_yet","developing","mastered","advanced"].includes(level)){toast("تحقق من الشعبة والتلميذ والمهارة ومستوى الإتقان.");return;}
     const previous=structuredClone(state.lessonSkillAssessments||[]),assessedAt=new Date().toISOString(),assessmentDate=assessedAt.slice(0,10);
-    const existing=state.lessonSkillAssessments.find(row=>row.lessonId===lessonId&&row.classId===classId&&row.studentId===studentId&&String(row.skillId)===String(skillIndex)&&String(row.assessedAt||"").slice(0,10)===assessmentDate);
-    const record={id:existing?.id||uid("skill_assessment"),lessonId,subjectId:subject.id,gradeId:Number(lesson.gradeId),classId,studentId,skillId:String(skillIndex),skillName:skill,level,evidence,note,assessedAt};
+    const existing=state.lessonSkillAssessments.find(row=>row.lessonId===lessonId&&row.classId===classId&&row.studentId===studentId&&String(row.skillId)===String(skillId)&&String(row.assessedAt||"").slice(0,10)===assessmentDate);
+    const record={id:existing?.id||uid("skill_assessment"),lessonId,subjectId:subject.id,gradeId:Number(lesson.gradeId),classId,studentId,skillId,skillName:skill,level,evidence,note,assessedAt};
     if(existing)Object.assign(existing,record);else state.lessonSkillAssessments.push(record);
     if(!persist()){state.lessonSkillAssessments=previous;return;}
     toast(existing?"تم تحديث متابعة المهارة لهذا اليوم.":"تم حفظ متابعة المهارة.");
