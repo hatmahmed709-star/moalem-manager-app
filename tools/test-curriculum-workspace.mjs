@@ -111,4 +111,34 @@ assert.ok(native.includes("reportGallerySave(false, error.getMessage())"));
 assert.ok(app.includes("state.curriculumReadingProgress[id]"));
 assert.ok(app.includes("visitedPages"));
 
+
+assert.match(app,/teachingStrategies: \\[\\]/);
+assert.match(app,/teachingStrategiesInitialized: false/);
+assert.match(app,/lessonStrategyPlans: \\[\\]/);
+const strategyCatalog=subjects.match(/const DEFAULT_TEACHING_STRATEGIES = \\[([\\s\\S]*?)\\n\\];/);
+assert.ok(strategyCatalog,"central teaching strategy catalog must exist");
+const strategyIds=[...strategyCatalog[1].matchAll(/\\bid:"(strategy_[^"]+)"/g)].map(match=>match[1]);
+assert.ok(strategyIds.length>=10,"expected a broad starter strategy library");
+assert.equal(new Set(strategyIds).size,strategyIds.length,"strategy IDs must be unique");
+assert.match(strategyCatalog[1],/type:"MODELING"/);
+assert.match(strategyCatalog[1],/id:"skill",label:"نمذجة مهارة"/);
+assert.match(strategyCatalog[1],/id:"thinking",label:"نمذجة التفكير"/);
+assert.match(strategyCatalog[1],/id:"problem_solving",label:"نمذجة حل مسألة"/);
+assert.match(strategyCatalog[1],/id:"experiment",label:"نمذجة تجربة"/);
+assert.match(strategyCatalog[1],/id:"behavior",label:"نمذجة سلوك أو أداء"/);
+assert.match(strategyCatalog[1],/title:"عرض النموذج"/);
+assert.match(strategyCatalog[1],/title:"التفكير بصوت مسموع"/);
+assert.match(strategyCatalog[1],/title:"الممارسة الموجهة"/);
+assert.match(strategyCatalog[1],/title:"الممارسة المستقلة"/);
+assert.match(strategyCatalog[1],/title:"التقويم والتغذية الراجعة"/);
+assert.match(subjects,/function ensureTeachingStrategyRegistry\\(\\)/);
+assert.match(subjects,/data-lesson-strategy=/);
+assert.match(subjects,/state\\.lessonStrategyPlans\\.push/);
+assert.match(subjects,/lessonStrategyPlans=previous/);
+assert.match(subjects,/استراتيجيات التدريس/);
+assert.match(subjects,/متى تستخدم؟/);
+assert.match(subjects,/دور المعلم/);
+assert.match(subjects,/دور التلميذ/);
+assert.match(subjects,/التحديات/);
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
