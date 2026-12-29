@@ -229,4 +229,17 @@ assert.ok(subjects.includes("const rates=Object.fromEntries"));
 assert.ok(subjects.includes("item.rates.not_yet"));
 assert.ok(subjects.includes("تعثر '+(cls.not_yet+cls.developing)"));
 
+
+assert.ok(subjects.includes("function openSkillInterventionPlan(subject,item,classIds)"));
+assert.ok(subjects.includes("function recordSkillInterventionProgress(planId)"));
+assert.ok(subjects.includes("function completeSkillInterventionPlan(planId)"));
+assert.ok(subjects.includes("state.lessonInterventionPlans.push({id:uid(\"skill_plan\")"));
+assert.ok(subjects.includes("data-skill-plan-progress"));
+assert.ok(subjects.includes("data-skill-plan-complete"));
+assert.ok(subjects.includes("studentIds:rows.map(row=>row.studentId)"));
+assert.ok(app.includes("lessonInterventionPlans: []"));
+assert.ok(app.includes('"lessonSkillAssessments","lessonInterventionPlans"'));
+assert.ok(app.includes('key==="lessonInterventionPlans"&&item?.studentIds?.includes(studentId)'));
+assert.ok(app.includes("existing.studentIds=[...new Set"));
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
