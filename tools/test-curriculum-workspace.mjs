@@ -211,4 +211,18 @@ assert.ok(subjects.includes("linkedBooks.length+' كتب مرتبطة"));
 
 assert.ok(subjects.includes('input[name="curriculumDocumentIds"]'));
 
+
+assert.match(subjects,/function buildSubjectSkillAnalytics\\(subjectId,lessons,classIds,gradeId=""/);
+assert.ok(subjects.includes('id="skill-report-grade"'));
+assert.ok(subjects.includes("buildSubjectSkillAnalytics(subject.id,reportLessons,selectedClassIds,gradeId)"));
+assert.ok(subjects.includes("const firstByPupil=new Map(),latestByPupil=new Map()"));
+assert.ok(subjects.includes("const growth=latest.filter"));
+assert.ok(subjects.includes("const regression=latest.filter"));
+assert.ok(subjects.includes("skill-analytics-dashboard"));
+assert.ok(subjects.includes("حجم العينة وتغطية المتابعة"));
+assert.ok(subjects.includes("تحسن عبر الزمن"));
+assert.ok(subjects.includes("آخر تحديث"));
+assert.ok(styles.includes(".skill-analytics-dashboard"));
+assert.ok(styles.includes(".skill-analytics-card"));
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
