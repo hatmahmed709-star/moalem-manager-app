@@ -909,9 +909,9 @@ const result=vm.runInContext(`(()=>{
   const morning=buildPeriodTimes("صباحي"),evening=buildPeriodTimes("مسائي");
   if(morning[0].start!=="8:00 ص"||morning[5].end!=="12:30 م")throw new Error("توقيت الصباحي");
   if(evening[0].start!=="1:00 م"||evening[5].end!=="5:25 م")throw new Error("توقيت المسائي");
-  if(schoolShiftForDay(0)!=="مسائي"||schoolShiftForDay(2)!=="صباحي")throw new Error("نظام الدوام الأصلي");
+  if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(1)!=="صباحي"||schoolShiftForDay(2)!=="مسائي"||schoolShiftForDay(3)!=="مسائي"||schoolShiftForDay(4)!=="مسائي")throw new Error("توزيع الدوام المطلوب: الأحد والاثنين صباحي والثلاثاء إلى الخميس مسائي");
   state.schedule={"مسائي|phase-class|0|1|slot":{subject:"اللغة العربية"}};applySchedulePhase(true);
-  if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(2)!=="مسائي")throw new Error("نظام ما بعد نصف السنة");
+  if(schoolShiftForDay(0)!=="مسائي"||schoolShiftForDay(1)!=="مسائي"||schoolShiftForDay(2)!=="صباحي"||schoolShiftForDay(3)!=="صباحي"||schoolShiftForDay(4)!=="صباحي")throw new Error("عكس توزيع الدوام بعد تغيير المرحلة");
   if(!state.schedule["صباحي|phase-class|0|1|slot"])throw new Error("نقل الجدول عند عكس الدوام");
   applySchedulePhase(false);
   state.subjects=[
