@@ -1503,6 +1503,19 @@ tr:last-child td { border-bottom: 0; }
 .lesson-strategy-picker { margin-top: 10px; }
 .lesson-strategy-picker > summary { cursor: pointer; color: var(--primary); font-weight: 600; }
 .lesson-strategy-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 9px; }
+.lesson-skill-assessment { margin-top: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.lesson-skill-assessment > summary { cursor: pointer; color: var(--primary); font-weight: 650; }
+.lesson-skill-assessment-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; margin-top: 10px; }
+.lesson-skill-assessment-form label { display: grid; gap: 5px; color: var(--text); font-size: .86rem; }
+.lesson-skill-assessment-form input, .lesson-skill-assessment-form select, .lesson-skill-assessment-form textarea { width: 100%; min-width: 0; padding: 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--surface); font: inherit; }
+.lesson-skill-assessment-form button { align-self: end; }
+.lesson-skill-history { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); }
+.lesson-skill-history-list { display: grid; gap: 7px; margin-top: 8px; }
+.lesson-skill-history-list > article { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 6px 10px; padding: 9px; border: 1px solid var(--border); border-radius: 8px; }
+.lesson-skill-history-list > article > div { display: grid; gap: 3px; min-width: 0; }
+.lesson-skill-history-list small { color: var(--muted); }
+.lesson-skill-history-list p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.lesson-skill-history-list .pill { white-space: nowrap; }
 .lesson-strategy-option { display: flex; align-items: center; gap: 7px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--surface); }
 .lesson-strategy-option input { accent-color: var(--primary); }
 
