@@ -770,6 +770,11 @@ for(const item of requiredScoreRanges){
 }
 const zeroScore=vm.runInContext('calculateDailyInspectionScore({dailyScore:0,notebookRequired:true,activityRequired:true,notebookCompleted:true,activityCompleted:true,attendanceStatus:"حاضر"})',context);
 if(zeroScore.totalDaily!==4||zeroScore.totalWithAttendance!==5)throw new Error("يجب قبول درجة صفر وإضافة الواجب والحضور بصورة مستقلة");
+const notebookCompletionCases=[["full",2],["half",1],["none",0]];
+for(const [notebookCompletion,expected] of notebookCompletionCases){
+ const actual=vm.runInContext(`calculateDailyInspectionScore({dailyScore:5,notebookRequired:true,notebookCompletion:"${notebookCompletion}"})`,context);
+ if(actual.notebookScore!==expected||actual.totalDaily!==5+expected)throw new Error("درجة واجب الدفتر غير صحيحة للحالة: "+notebookCompletion);
+}
 const activityCompletionCases=[["full",2],["half",1],["none",0]];
 for(const [activityCompletion,expected] of activityCompletionCases){
  const actual=vm.runInContext(`calculateDailyInspectionScore({dailyScore:5,activityRequired:true,activityCompletion:"${activityCompletion}"})`,context);
@@ -778,9 +783,9 @@ for(const [activityCompletion,expected] of activityCompletionCases){
 const legacyActivity=vm.runInContext('calculateDailyInspectionScore({dailyScore:5,activityRequired:true,activityCompleted:true})',context);
 if(legacyActivity.activityScore!==2)throw new Error("يجب الحفاظ على سجلات واجب النشاط القديمة المنجز بالكامل");
 if(!applicationJS.includes("session.setupCompleted")||!applicationJS.includes("notebookRequired")||!applicationJS.includes("activityRequired")||!applicationJS.includes("behaviorEnabled"))throw new Error("أسئلة ما قبل التفقد");
-if(!applicationJS.includes('data-homework-complete="notebook"')||!applicationJS.includes('data-activity-completion="${value}"')||!applicationJS.includes('activityLabels={full:"كامل",half:"نصف",none:"لم يكتب"}')||!applicationJS.includes('savedActivityCompletion==="full"'))throw new Error("يجب حفظ حالات واجب النشاط الثلاث مع دعم سجلات الإنجاز القديمة");
+if(!applicationJS.includes('data-notebook-completion="${value}"')||!applicationJS.includes('data-activity-completion="${value}"')||!applicationJS.includes('notebookLabels={full:"حل الواجب",half:"حل نصفه",none:"لم يحل"}')||!applicationJS.includes('activityLabels={full:"حل الواجب",half:"حل نصفه",none:"لم يحل"}')||!applicationJS.includes('savedNotebookCompletion==="full"')||!applicationJS.includes("notebookCompletion:savedNotebookCompletion"))throw new Error("يجب حفظ حالات الدفتر والنشاط الثلاث مع دعم سجلات الإنجاز القديمة");
 if(!applicationJS.includes("points:0")||applicationJS.includes('points:behavior==="إيجابي"?1:-1'))throw new Error("السلوك يجب ألا يخصم درجات");
-if(!applicationJS.includes('class="inspection-details is-open"')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"')||!applicationJS.includes("اختر حالة أخرى قبل الحفظ")||!applicationJS.includes("اختر حالة أخرى</option>"))throw new Error("يجب إبقاء التقييمات مفتوحة ومنع حفظ حالة افتراضية غير مقصودة");
+if(!applicationJS.includes('class="inspection-details is-open"')||!applicationJS.includes('${liveStatsMarkup}')||!applicationJS.includes('id="mark-present"')||!applicationJS.includes('id="mark-absent"')||!applicationJS.includes("اختر حالة أخرى قبل الحفظ")||!applicationJS.includes("اختر حالة أخرى</option>"))throw new Error("يجب إبقاء التقييمات مفتوحة ومنع حفظ حالة افتراضية غير مقصودة");
 
 const inspectionScoreCases=[
   {input:{dailyScore:9},available:9,daily:9,homework:0,total:9},
