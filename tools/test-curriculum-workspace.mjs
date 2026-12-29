@@ -141,4 +141,14 @@ assert.match(subjects,/دور المعلم/);
 assert.match(subjects,/دور التلميذ/);
 assert.match(subjects,/التحديات/);
 
+
+assert.match(subjects,/const validStrategyIds=new Set/);
+assert.match(subjects,/const validLessonIds=new Set/);
+assert.match(subjects,/const seenLinks=new Set/);
+assert.match(subjects,/previousStrategyLinks=structuredClone\\(state\\.lessonStrategyPlans\\)/);
+assert.match(subjects,/state\\.lessonStrategyPlans=state\\.lessonStrategyPlans\\.filter\\(link=>link\\.lessonId!==lesson\\.id\\)/);
+assert.match(cloud,/function cleanPayload\\(source\\)/);
+assert.match(cloud,/JSON\\.parse\\(JSON\\.stringify\\(source \\|\\| \\{\\}\\)\\)/);
+assert.match(cloud,/window\\.MoalemApp\\.replaceState\\(payload\\)/);
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
