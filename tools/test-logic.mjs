@@ -910,10 +910,11 @@ const result=vm.runInContext(`(()=>{
   if(morning[0].start!=="8:00 ص"||morning[5].end!=="12:30 م")throw new Error("توقيت الصباحي");
   if(evening[0].start!=="1:00 م"||evening[5].end!=="5:25 م")throw new Error("توقيت المسائي");
   if(schoolShiftForDay(0)!=="صباحي"||schoolShiftForDay(1)!=="صباحي"||schoolShiftForDay(2)!=="مسائي"||schoolShiftForDay(3)!=="مسائي"||schoolShiftForDay(4)!=="مسائي")throw new Error("توزيع الدوام المطلوب: الأحد والاثنين صباحي والثلاثاء إلى الخميس مسائي");
-  state.schedule={"مسائي|phase-class|0|1|slot":{subject:"اللغة العربية"}};applySchedulePhase(true);
+  state.schedule={"صباحي|phase-class|0|1|slot":{subject:"اللغة العربية"}};applySchedulePhase(true);
   if(schoolShiftForDay(0)!=="مسائي"||schoolShiftForDay(1)!=="مسائي"||schoolShiftForDay(2)!=="صباحي"||schoolShiftForDay(3)!=="صباحي"||schoolShiftForDay(4)!=="صباحي")throw new Error("عكس توزيع الدوام بعد تغيير المرحلة");
-  if(!state.schedule["صباحي|phase-class|0|1|slot"])throw new Error("نقل الجدول عند عكس الدوام");
+  if(!state.schedule["مسائي|phase-class|0|1|slot"]||state.schedule["مسائي|phase-class|0|1|slot"].subject!=="اللغة العربية")throw new Error("نقل الجدول من صباحي إلى مسائي بعد نصف السنة مع الحفاظ على بيانات الحصة");
   applySchedulePhase(false);
+  if(!state.schedule["صباحي|phase-class|0|1|slot"]||state.schedule["صباحي|phase-class|0|1|slot"].subject!=="اللغة العربية")throw new Error("إعادة الجدول من مسائي إلى صباحي قبل نصف السنة");
   state.subjects=[
     {id:"subject_math",name:"الرياضيات",gradeIds:[1],icon:"➗",active:false,aliases:[]},
     {id:"subject_islamic",name:"التربية الإسلامية",gradeIds:[1],icon:"📖",active:false,aliases:[]},
