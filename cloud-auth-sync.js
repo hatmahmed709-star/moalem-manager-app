@@ -13,6 +13,7 @@
   const CURRICULUM_BUCKET = "moalem-curriculum";
   const DEVICE_KEY = "moalem_sync_device_v1";
   const AUTH_STORAGE_KEY = "moalem_supabase_auth_v1";
+  const GOOGLE_ACCOUNT_PICKER_KEY = "moalem_google_force_account_picker_v1";
 
   let client = null;
   let nativeGoogleSignInPromise = null;
@@ -191,6 +192,8 @@
   }
 
   function signInWithGoogle(forceAccountSelection = false) {
+    let forcePicker = Boolean(forceAccountSelection);
+    try { forcePicker = forcePicker || localStorage.getItem(GOOGLE_ACCOUNT_PICKER_KEY) === "1"; } catch (_) {}
     if (window.Android && typeof window.Android.signInWithGoogle === "function") {
       if (nativeGoogleSignInPromise) return nativeGoogleSignInPromise;
       const pending = new Promise((resolve, reject) => {
@@ -207,12 +210,15 @@
           if (error) reject(error);
           else resolve(user || null);
         };
-        const onSuccess = event => finish(null, event.detail?.user || null);
+        const onSuccess = event => {
+          if (forcePicker) { try { localStorage.removeItem(GOOGLE_ACCOUNT_PICKER_KEY); } catch (_) {} }
+          finish(null, event.detail?.user || null);
+        };
         const onError = event => finish(new Error(event.detail?.message || "تعذر تسجيل الدخول بحساب Google."));
         const timeoutId = setTimeout(() => finish(new Error("انتهت مهلة تسجيل الدخول بواسطة Google. أعد المحاولة.")), 120000);
         window.addEventListener("moalem-native-google-signed-in", onSuccess);
         window.addEventListener("moalem-auth-error", onError);
-        try { window.Android.signInWithGoogle(Boolean(forceAccountSelection)); }
+        try { window.Android.signInWithGoogle(forcePicker); }
         catch (error) { finish(error); }
       });
       nativeGoogleSignInPromise = pending.finally(() => {
@@ -351,6 +357,10 @@
   async function signOut() {
     const { error } = await getClient().auth.signOut();
     if (error) throw error;
+    // Remember that the next Google login must show all device accounts.
+    // Keep the flag after cancellation and clear it only after Supabase accepts
+    // the newly selected Google identity.
+    try { localStorage.setItem(GOOGLE_ACCOUNT_PICKER_KEY, "1"); } catch (_) {}
     // Supabase logout is authoritative. Credential Manager cleanup is best-effort
     // and must never turn a successful logout into a reported failure.
     await clearNativeGoogleCredentialState();
