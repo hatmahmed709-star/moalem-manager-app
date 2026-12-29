@@ -1505,6 +1505,11 @@ tr:last-child td { border-bottom: 0; }
 .lesson-strategy-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-top: 9px; }
 .lesson-strategy-option { display: flex; align-items: center; gap: 7px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: var(--surface); }
 .lesson-strategy-option input { accent-color: var(--primary); }
+
+.lesson-book-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.lesson-book-option { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); }
+.lesson-book-option input { accent-color: var(--primary); }
+.lesson-linked-books { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 @media (max-width: 520px) {
   .curriculum-editor { grid-template-columns: minmax(0, 1fr); padding: 11px; }
   .curriculum-editor .form-actions { grid-column: 1; }
