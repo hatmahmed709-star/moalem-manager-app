@@ -150,4 +150,15 @@ assert.ok(subjects.includes("strategyIds:lessonStrategyLinks.filter"));
 assert.ok(subjects.includes("strategyNames:lessonStrategyLinks.filter"));
 
 
+
+assert.ok(subjects.includes('id="curriculum-lesson-activities"'));
+assert.ok(subjects.includes('id="curriculum-lesson-resources"'));
+assert.ok(subjects.includes('name="curriculumDocumentIds"'));
+assert.ok(subjects.includes("learningActivities,teachingResources,curriculumDocumentIds"));
+assert.ok(subjects.includes("activity:(lesson.learningActivities||[]).join"));
+assert.ok(subjects.includes("aids:(lesson.teachingResources||[]).join"));
+assert.ok(subjects.includes('data-lesson-book='));
+assert.ok(subjects.includes("openStoredCurriculum(button.dataset.lessonBook)"));
+assert.ok(subjects.includes('input[name="curriculumDocumentIds"]'));
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
