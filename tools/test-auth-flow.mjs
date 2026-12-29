@@ -540,4 +540,37 @@ const switchedDownloadSandbox=createEnsureCurriculumSandbox({switchDuringDownloa
 await assert.rejects(switchedDownloadSandbox.ensureCurriculumFile("book-1"),/تغير الحساب أثناء تنزيل الكتاب/,"A download finishing after an account switch must be discarded");
 assert.equal(switchedDownloadSandbox.putCalls.length,0,"A stale account download must never be written into local storage");
 
+
+function createEmailAuthSandbox(){
+  const calls=[];
+  const auth={
+    async signUp(input){calls.push({method:"signUp",input});return {data:{user:{id:"new-user"},session:null},error:null};},
+    async signInWithPassword(input){calls.push({method:"signInWithPassword",input});return {data:{user:{id:"new-user"},session:{access_token:"test"}},error:null};},
+    async resend(input){calls.push({method:"resend",input});return {data:{},error:null};}
+  };
+  const sandbox={REDIRECT_URL:"com.alkadisiya.moalem://auth/callback",getClient(){return {auth};},get calls(){return calls;}};
+  vm.createContext(sandbox);
+  for(const marker of ["function authErrorMessage(","async function signUp(","async function signInWithPassword(","async function resendSignupConfirmation("]){
+    vm.runInContext(extractFunction(cloudSource,marker),sandbox);
+  }
+  return sandbox;
+}
+const emailAuth=createEmailAuthSandbox();
+const created=await emailAuth.signUp({firstName:"Akram",secondName:"Teacher",age:"35",email:"  TEST@Example.COM ",password:"strong-pass"});
+assert.equal(created.user.id,"new-user","Email registration must return the created user");
+assert.equal(emailAuth.calls[0].input.email,"test@example.com","Email registration must normalize surrounding spaces and case");
+assert.equal(emailAuth.calls[0].input.options.emailRedirectTo,"com.alkadisiya.moalem://auth/callback","Confirmation email must return to the Android app callback");
+assert.equal(emailAuth.calls[0].input.options.data.full_name,"Akram Teacher","Registration metadata must preserve the entered name");
+await emailAuth.resendSignupConfirmation(" TEST@Example.COM ");
+assert.equal(emailAuth.calls[1].method,"resend","An unconfirmed account must be able to request a new confirmation email");
+assert.equal(emailAuth.calls[1].input.type,"signup","Resend must request the signup confirmation template");
+assert.equal(emailAuth.calls[1].input.email,"test@example.com","Confirmation resend must normalize the email address");
+await emailAuth.signInWithPassword({email:" TEST@Example.COM ",password:"strong-pass"});
+assert.equal(emailAuth.calls[2].input.email,"test@example.com","Password sign-in must use the same normalized email as registration");
+assert.match(emailAuth.authErrorMessage({code:"email_address_not_authorized"}),/SMTP مخصص/,"Blocked default SMTP delivery must produce an actionable explanation");
+assert.match(emailAuth.authErrorMessage({code:"over_email_send_rate_limit"}),/حد إرسال/,"Email rate limits must not be reported as a generic error");
+assert.match(emailAuth.authErrorMessage({code:"email_not_confirmed"}),/لم يؤكد بريده/,"Unconfirmed accounts must be directed to confirmation");
+assert.match(emailAuth.authErrorMessage({code:"invalid_credentials"}),/غير صحيح/,"Invalid credentials must have a clear Arabic error");
+assert(appSource.includes('id="auth-resend"')&&appSource.includes("resendSignupConfirmation(emailToConfirm)")&&appSource.includes('renderAuthScreen("login", "تم إنشاء سجل الحساب'),"The login UI must expose a resend action after an unconfirmed signup");
+
 console.log("Auth-flow tests passed: Google authentication/progress, proactive token refresh, offline local queue, offline/online recovery, bounded retry backoff, account-switch retry isolation, safe first-account restoration, and per-account curriculum file isolation, offline reload persistence, and service-worker offline fallback.");
