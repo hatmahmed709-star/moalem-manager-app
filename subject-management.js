@@ -168,7 +168,7 @@ function subjectReferenceCount(subject){
   for(const cls of state.classes||[]){count+=(cls.subjectAssignments||[]).filter(row=>row.subjectId===subject.id||matches(row.subject)).length;for(const name of Object.keys(cls.subjectQuotas||{}))if(matches(name))count++;}
   for(const schedule of [state.schedule,state.savedFullSchedule?.schedule,...(state.scheduleHistory||[]).map(item=>item.schedule)])for(const item of Object.values(schedule||{}))if(item?.subjectId===subject.id||matches(item?.subject))count++;
   for(const list of [state.grades,state.curriculumDocuments,state.curriculumArchive,state.aiPlans,state.plans,state.questionBank,state.assessments,state.educationalAids])count+=(list||[]).filter(row=>subjectRowMatches(subject,row)).length;
-  for(const list of [state.curriculumUnits,state.curriculumLessons,state.lessonSkillAssessments])count+=(list||[]).filter(row=>row?.subjectId===subject.id).length;
+  for(const list of [state.curriculumUnits,state.curriculumLessons,state.lessonSkillAssessments,state.lessonInterventionPlans])count+=(list||[]).filter(row=>row?.subjectId===subject.id).length;
   for(const key of Object.keys(state.homework||{}))if(matches(key.split("|").at(-1)))count++;
   for(const row of state.announcements||[])if(matches(row.subject))count++;
   return count;
