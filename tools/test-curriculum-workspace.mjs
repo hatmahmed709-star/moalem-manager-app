@@ -212,7 +212,7 @@ assert.ok(subjects.includes("linkedBooks.length+' كتب مرتبطة"));
 assert.ok(subjects.includes('input[name="curriculumDocumentIds"]'));
 
 
-assert.match(subjects,/function buildSubjectSkillAnalytics\\(subjectId,lessons,classIds,gradeId=""/);
+assert.ok(subjects.includes('function buildSubjectSkillAnalytics(subjectId,lessons,classIds,gradeId="")'));
 assert.ok(subjects.includes('id="skill-report-grade"'));
 assert.ok(subjects.includes("buildSubjectSkillAnalytics(subject.id,reportLessons,selectedClassIds,gradeId)"));
 assert.ok(subjects.includes("const firstByPupil=new Map(),latestByPupil=new Map()"));
