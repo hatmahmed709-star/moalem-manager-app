@@ -44,7 +44,7 @@ assert.match(subjects,/data-lesson-plan/);
 assert.match(subjects,/openPlanForm\(\{/);
 assert.match(app,/behaviorObjectives:String\(fd\.get\("behaviorObjectives"\)\|\|""\)/);
 assert.match(app,/الأهداف السلوكية ومؤشرات الأداء/);
-assert.ok(app.includes('const stages=p.type==="five"?[["استراتيجيات التدريس",p.strategyNames],["الأهداف السلوكية ومؤشرات الأداء",p.behaviorObjectives]]'));
+assert.ok(app.includes('const stages=p.type==="five"?[["المهارات المستهدفة",p.learningSkills],["معايير التحقق من التعلم",p.assessmentCriteria],["استراتيجيات التدريس",p.strategyNames],["الأهداف السلوكية ومؤشرات الأداء",p.behaviorObjectives]]'));
 
 assert.match(subjects,/class="curriculum-editor no-print"/);
 assert.match(styles,/\.curriculum-editor\[hidden\] \{ display: none !important; \}/);
