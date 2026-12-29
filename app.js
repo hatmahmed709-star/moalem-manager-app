@@ -1779,9 +1779,9 @@ function renderHome() {
   el("main-content").innerHTML = `
     <section class="hero">
       <button type="button" id="home-clock" class="today home-clock" aria-label="عرض التاريخ العربي">${new Intl.DateTimeFormat("ar-IQ-u-nu-latn",{hour:"numeric",minute:"2-digit"}).format(new Date())}</button>
-      <h1 id="home-current-period">${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : ""}</h1>
-      <p id="home-period-details">${period ? `${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")} • ` : ""}${period.start} – ${period.end}` : ""}</p>
-      <div id="home-period-countdown" class="chip-row">${period ? `<span class="chip">⏳ متبقي ${Math.max(0,Math.ceil(period.endMin-(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)))} دقيقة</span>` : ""}</div>
+      <h1 id="home-current-period">${period ? (scheduleEntry ? `الحصة ${ordinal(period.number)} – ${period.shift}` : "لا يوجد درس مسجل في الوقت الحالي") : "لا توجد حصة جارية"}</h1>
+      <p id="home-period-details">${period ? `${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")} • ` : "يمكنك استثمار هذا الوقت في متابعة التلاميذ أو التحضير. "}${period.start} – ${period.end}` : teacherSpace.nextLesson ? `الحصة القادمة: ${escapeHTML(teacherSpace.nextLesson.entry.subject||"درس")} • ${escapeHTML(teacherSpace.nextLesson.className)} • تبدأ ${teacherSpace.nextLesson.period.start}` : "لا توجد حصة قادمة مسجلة؛ يمكنك مراجعة التحضير والمواعيد والمهام."}</p>
+      <div id="home-period-countdown" class="chip-row">${period ? `<span class="chip">⏳ متبقي ${Math.max(0,Math.ceil(period.endMin-(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)))} دقيقة</span>` : teacherSpace.nextLesson ? `<span class="chip">⏭️ الحصة ${ordinal(teacherSpace.nextLesson.period.number)} • ${teacherSpace.nextLesson.period.start}</span>` : '<span class="chip">💡 وقت مناسب للإنجاز والتخطيط</span>'}</div>
     </section>
 
     <section class="teacher-space card no-print" aria-labelledby="teacher-space-title">
