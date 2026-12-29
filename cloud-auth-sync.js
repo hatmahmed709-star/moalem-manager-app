@@ -303,7 +303,7 @@
     const secret = String(password || "");
     if (!first || !second) throw new Error("يرجى إدخال الاسم الأول والاسم الثاني.");
     if (!Number.isInteger(parsedAge) || parsedAge < 1) throw new Error("أدخل عمراً صحيحاً بالأرقام.");
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address)) throw new Error("أدخل بريداً إلكترونياً صحيحاً.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error("أدخل بريداً إلكترونياً صحيحاً.");
     if (secret.length < 6) throw new Error("الرمز السري يجب أن يتكون من ستة أحرف على الأقل.");
     const { data, error } = await getClient().auth.signUp({
       email: address,
@@ -327,7 +327,7 @@
 
   async function resendSignupConfirmation(email) {
     const address = String(email || "").trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address)) throw new Error("أدخل بريداً إلكترونياً صحيحاً أولاً.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error("أدخل بريداً إلكترونياً صحيحاً أولاً.");
     const { data, error } = await getClient().auth.resend({
       type: "signup",
       email: address,
