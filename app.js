@@ -5193,9 +5193,11 @@ function openSyncSettings() {
       root.querySelector("#sync-conflict")?.classList.toggle("hidden",!s.conflict);
     };
     let accountRequestVersion = 0;
+    let displayedAccountUser = null;
     const isCurrentAccountRequest = version => version === accountRequestVersion && root.isConnected;
     const renderAccount = (user, version = accountRequestVersion) => {
       if (!isCurrentAccountRequest(version)) return;
+      displayedAccountUser = user || null;
       const account=root.querySelector("#sync-account"), nameNode=root.querySelector("#sync-account-name"), avatar=root.querySelector("#sync-avatar"), hint=root.querySelector("#sync-account-hint");
       if(!account)return;
       const name=user?.user_metadata?.full_name||user?.user_metadata?.name||user?.user_metadata?.fullName||"";
@@ -5205,7 +5207,7 @@ function openSyncSettings() {
       if(avatar)avatar.src=/^https:\/\//i.test(photo)?photo:"assets/icon.svg";
       if(signoutButton)signoutButton.classList.toggle("hidden",!user);
       if(connectButton)connectButton.textContent=user?"تبديل حساب Google":"ربط حساب Google";
-      if(hint)hint.textContent=user?"هذا هو الحساب المستخدم للمزامنة السحابية. تسجيل الخروج لا يحذف البيانات المحفوظة محلياً.":"لا يوجد حساب مرتبط حالياً. اربط حساب Google لتفعيل المزامنة السحابية.";
+      if(hint)hint.textContent=user?"هذا هو الحساب المستخدم للمزامنة السحابية. زر تبديل الحساب يعرض حسابات Google المتاحة على الجهاز. تسجيل الخروج لا يحذف بياناتك المحلية.":"لا يوجد حساب مرتبط حالياً. اربط حساب Google لتفعيل المزامنة السحابية.";
     };
     const loadAccount = async () => {
       const requestVersion = ++accountRequestVersion;
@@ -5237,7 +5239,7 @@ function openSyncSettings() {
       const previousLabel=connectButton.textContent;
       connectButton.disabled=true;
       connectButton.textContent="بانتظار اختيار حساب Google...";
-      try{await cloud.signInWithGoogle();toast("تم ربط حساب Google بنجاح.");}
+      try{await cloud.signInWithGoogle(!!displayedAccountUser);toast(displayedAccountUser?"تم تبديل حساب Google بنجاح.":"تم ربط حساب Google بنجاح.");}
       catch(error){toast(error.message||"تعذر بدء ربط Google.");}
       finally{
         connectButton.disabled=false;
@@ -5251,7 +5253,7 @@ function openSyncSettings() {
       finally{button.disabled=false;}
     };
     root.querySelector("#sync-now").onclick=async()=>{const button=root.querySelector("#sync-now");button.disabled=true;try{await cloud.syncNow();refresh();}catch(error){toast(error.message||"تعذرت المزامنة.");}finally{button.disabled=false;}};
-    signoutButton.onclick=async()=>{if(!confirm("تسجيل الخروج من حساب Google؟ ستبقى البيانات المحلية محفوظة على هذا الجهاز."))return;signoutButton.disabled=true;try{await cloud.signOut();renderAccount(null);refresh();toast("تم تسجيل الخروج. بقيت بياناتك المحلية محفوظة.");}catch(error){toast(error.message||"تعذر تسجيل الخروج.");}finally{signoutButton.disabled=false;}};
+    signoutButton.onclick=async()=>{if(!confirm("تسجيل الخروج من الحساب الحالي؟ ستبقى بيانات هذا الحساب محفوظة محلياً، ولن تُحذف من السحابة."))return;signoutButton.disabled=true;try{await cloud.signOut();renderAccount(null);refresh();toast("تم تسجيل الخروج. بيانات الحساب محفوظة محلياً وسحابياً.");}catch(error){toast(error.message||"تعذر تسجيل الخروج.");}finally{signoutButton.disabled=false;}};
     root.querySelector("#sync-use-cloud")?.addEventListener("click",async()=>{if(!confirm("سيتم اعتماد النسخة السحابية على هذا الجهاز. تبقى النسخة المحلية محفوظة في سجل التعارض."))return;try{await cloud.resolveConflict("cloud");refresh();toast("تم اعتماد النسخة السحابية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
     root.querySelector("#sync-use-local")?.addEventListener("click",async()=>{if(!confirm("سيتم رفع النسخة المحلية فوق النسخة السحابية الحالية. هل راجعت البيانات وتؤكد ذلك؟"))return;try{await cloud.resolveConflict("local");refresh();toast("تم رفع النسخة المحلية.");}catch(error){toast(error.message||"تعذرت معالجة التعارض.");}});
     root.querySelector("#sync-export-backup").onclick=()=>exportBackup();
