@@ -4,6 +4,7 @@ import fs from "node:fs";
 const app=fs.readFileSync(new URL("../app.js",import.meta.url),"utf8");
 const smart=fs.readFileSync(new URL("../smart-tools.js",import.meta.url),"utf8");
 const subjects=fs.readFileSync(new URL("../subject-management.js",import.meta.url),"utf8");
+const styles=fs.readFileSync(new URL("../styles.css",import.meta.url),"utf8");
 const index=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const assets=fs.readFileSync(new URL("../sync-assets.sh",import.meta.url),"utf8");
 const workflow=fs.readFileSync(new URL("../.github/workflows/build-apk.yml",import.meta.url),"utf8");
@@ -34,6 +35,9 @@ assert.match(subjects,/الوحدة المحددة لا تتبع الصف الم
 assert.match(subjects,/رقم الدرس مستخدم مسبقاً في هذا الصف/);
 assert.match(subjects,/curriculumUnits\.push/);
 assert.match(subjects,/curriculumLessons\.push/);
+assert.match(subjects,/class="curriculum-editor no-print"/);
+assert.match(styles,/\.curriculum-editor\[hidden\] \{ display: none !important; \}/);
+assert.match(styles,/\.curriculum-editor \{[\s\S]*grid-template-columns/);
 assert.match(subjects,/if\(!persist\(\)\)\{/);
 assert.match(app,/function renderCurriculumDocuments\(\)/);
 assert.doesNotMatch(app,/CURRICULUM_BOOK_CATALOG\.map\(/);
