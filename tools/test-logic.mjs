@@ -1336,6 +1336,11 @@ for (const token of ["const nativePreview=!!window.Android?.printPage", "unified
 }
 
 
+// Adaptive teacher space: home must surface useful context when no period is active.
+for(const token of ["function getNextHomeLesson(","function buildHomeTeacherSpace(","مساحة المعلم","home-space-primary-action","home-space-more","data-home-space-route","الحصة القادمة","فكرة تربوية اليوم","أحداث اليوم"])if(!applicationJS.includes(token))throw new Error("مساحة المعلم أو ربطها بالبيانات غير مكتمل: "+token);
+if(!applicationJS.includes('state.calendar||[]).filter(item=>item.date>=todayISO()')||!applicationJS.includes('state.plans||[]).filter(item=>item.date===todayISO()||item.date>todayISO())')||!applicationJS.includes('incompleteClasses>0'))throw new Error("اقتراحات مساحة المعلم يجب أن تستند إلى المواعيد والخطط والتفقد الفعلي");
+for(const token of [".teacher-space-feature",".teacher-space-mini-grid",".teacher-space-more","@media(max-width:390px)"])if(!stylesheetCSS.includes(token))throw new Error("التنسيق المتجاوب لمساحة المعلم غير مكتمل: "+token);
+
 // Daily inspection UI contract: assessment controls stay expanded, counters follow the card,
 // and the next pupil is shown in a compact hint with an optional future photo slot.
 const dailyUiStart=applicationJS.indexOf("function renderDailyCheckin()");
