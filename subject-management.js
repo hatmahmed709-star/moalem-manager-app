@@ -241,6 +241,48 @@ function openSubjectDeleteConfirmation(item){
     });
 }
 
+function buildSubjectSkillAnalytics(subjectId,lessons,classIds,gradeId=""){
+  const lessonById=new Map(lessons.map(lesson=>[lesson.id,lesson]));
+  const classById=new Map((state.classes||[]).map(cls=>[cls.id,cls]));
+  const pupils=(state.students||[]).filter(student=>{
+    const cls=classById.get(student.classId);
+    return cls&&classIds.has(cls.id)&&(!gradeId||GRADES.indexOf(cls.grade)+1===Number(gradeId));
+  });
+  const pupilById=new Map(pupils.map(student=>[student.id,student]));
+  const groups=new Map();
+  for(const lesson of lessons){
+    if(gradeId&&Number(lesson.gradeId)!==Number(gradeId))continue;
+    for(const skill of lesson.learningSkills||[]){
+      const key=Number(lesson.gradeId)+"::"+String(skill).trim().toLocaleLowerCase("ar");
+      if(!groups.has(key))groups.set(key,{gradeId:Number(lesson.gradeId),skill:String(skill).trim(),lessonIds:new Set(),records:[]});
+      groups.get(key).lessonIds.add(lesson.id);
+    }
+  }
+  for(const record of state.lessonSkillAssessments||[]){
+    const lesson=lessonById.get(record.lessonId),pupil=pupilById.get(record.studentId);
+    if(!lesson||!pupil||record.subjectId!==subjectId||!classIds.has(record.classId))continue;
+    if(gradeId&&Number(lesson.gradeId)!==Number(gradeId))continue;
+    const key=Number(lesson.gradeId)+"::"+String(record.skillName||record.skillId||"").trim().toLocaleLowerCase("ar");
+    const group=groups.get(key);
+    if(group)group.records.push(record);
+  }
+  const rank={not_yet:0,developing:1,mastered:2,advanced:3};
+  return [...groups.values()].map(group=>{
+    const chronological=group.records.slice().sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||"")));
+    const firstByPupil=new Map(),latestByPupil=new Map();
+    chronological.forEach(record=>{if(!firstByPupil.has(record.studentId))firstByPupil.set(record.studentId,record);latestByPupil.set(record.studentId,record);});
+    const latest=[...latestByPupil.values()],count=level=>latest.filter(record=>record.level===level).length;
+    const gradePupils=pupils.filter(student=>{const cls=classById.get(student.classId);return cls&&GRADES.indexOf(cls.grade)+1===group.gradeId;});
+    const growth=latest.filter(record=>(rank[record.level]??-1)>(rank[firstByPupil.get(record.studentId)?.level]??-1)).length;
+    const regression=latest.filter(record=>(rank[record.level]??-1)<(rank[firstByPupil.get(record.studentId)?.level]??-1)).length;
+    const classStats=[...new Set(gradePupils.map(student=>student.classId))].map(id=>{
+      const cls=classById.get(id),classPupils=gradePupils.filter(student=>student.classId===id),assessed=latest.filter(record=>record.classId===id).length;
+      return {label:cls?classLabel(cls):"شعبة",assessed,total:classPupils.length};
+    });
+    return {gradeId:group.gradeId,skill:group.skill,lessons:group.lessonIds.size,sampleSize:gradePupils.length,assessed:latest.length,notAssessed:Math.max(0,gradePupils.length-latest.length),not_yet:count("not_yet"),developing:count("developing"),mastered:count("mastered"),advanced:count("advanced"),growth,regression,latestAt:chronological.at(-1)?.assessedAt||"",classStats};
+  }).sort((a,b)=>a.gradeId-b.gradeId||a.skill.localeCompare(b.skill,"ar"));
+}
+
 function renderSubjectDetails(){
   const subject=subjectById(routeContext.subjectId);
   if(!subject){
@@ -341,11 +383,12 @@ function renderSubjectDetails(){
     if(!reportLessons.length){toast("أضف المهارات المستهدفة إلى الدروس أولاً.");return;}
     const classOptions='<option value="">جميع الشعب</option>'+eligible.map(cls=>'<option value="'+escapeHTML(cls.id)+'">'+escapeHTML(classLabel(cls))+'</option>').join("");
     const lessonOptions='<option value="">جميع دروس المادة</option>'+reportLessons.map(lesson=>'<option value="'+escapeHTML(lesson.id)+'">'+escapeHTML(gradeLabel(lesson.gradeId))+' — '+escapeHTML(lesson.title)+'</option>').join("");
-    const body='<div class="toolbar no-print"><label>الشعبة<select id="skill-report-class">'+classOptions+'</select></label><label>الدرس<select id="skill-report-lesson">'+lessonOptions+'</select></label><button class="btn primary" id="skill-report-print">🖨️ طباعة التقرير</button></div><div id="skill-report-output"></div>';
+    const gradeOptions='<option value="">جميع الصفوف</option>'+grades.map(grade=>'<option value="'+grade+'">'+escapeHTML(gradeLabel(grade))+'</option>').join("");
+    const body='<div class="toolbar no-print"><label>الصف<select id="skill-report-grade">'+gradeOptions+'</select></label><label>الشعبة<select id="skill-report-class">'+classOptions+'</select></label><label>الدرس<select id="skill-report-lesson">'+lessonOptions+'</select></label><button class="btn primary" id="skill-report-print">🖨️ طباعة التقرير</button></div><div id="skill-report-output"></div>';
     openModal("تقرير متابعة المهارات — "+escapeHTML(subject.name),body,root=>{
       const render=()=>{
         const classId=root.querySelector("#skill-report-class")?.value||"",lessonId=root.querySelector("#skill-report-lesson")?.value||"";
-        const selectedClass=classId?byId(state.classes,classId):null,selectedClassIds=new Set(eligible.filter(cls=>!classId||cls.id===classId).map(cls=>cls.id)),pupils=(state.students||[]).filter(student=>selectedClassIds.has(student.classId)).sort((a,b)=>String(a.fullName||"").localeCompare(String(b.fullName||""),"ar"));
+        const selectedClass=classId?byId(state.classes,classId):null,gradeId=root.querySelector("#skill-report-grade")?.value||"",selectedClassIds=new Set(eligible.filter(cls=>(!classId||cls.id===classId)&&(!gradeId||GRADES.indexOf(cls.grade)+1===Number(gradeId))).map(cls=>cls.id)),pupils=(state.students||[]).filter(student=>selectedClassIds.has(student.classId)).sort((a,b)=>String(a.fullName||"").localeCompare(String(b.fullName||""),"ar"));
         if(!pupils.length){root.querySelector("#skill-report-output").innerHTML='<p class="muted">لا توجد تلاميذ في الشعب المحددة.</p>';return;}
         const rows=[];
         reportLessons.filter(lesson=>(!lessonId||lesson.id===lessonId)&&(!selectedClass||Number(lesson.gradeId)===GRADES.indexOf(selectedClass.grade)+1)).forEach(lesson=>{
@@ -359,13 +402,16 @@ function renderSubjectDetails(){
           });
         });
         const totals=rows.reduce((sum,row)=>({notAssessed:sum.notAssessed+row.notAssessed,not_yet:sum.not_yet+row.not_yet,developing:sum.developing+row.developing,mastered:sum.mastered+row.mastered,advanced:sum.advanced+row.advanced}),{notAssessed:0,not_yet:0,developing:0,mastered:0,advanced:0});
-        const markup=rows.length?'<div class="print-header"><h2>'+escapeHTML(state.settings.schoolName)+'</h2><p>'+escapeHTML(state.settings.teacherName)+' • '+escapeHTML(state.settings.academicYear)+'</p><h3>تقرير متابعة مهارات '+escapeHTML(subject.name)+'</h3><p>'+(selectedClass?escapeHTML(classLabel(selectedClass)):"جميع الشعب النشطة")+' • '+(lessonId?escapeHTML(reportLessons.find(item=>item.id===lessonId)?.title||""):"جميع الدروس")+'</p></div><div class="subject-admin-stats"><article><strong>'+pupils.length+'</strong><span>عدد التلاميذ</span></article><article><strong>'+rows.length+'</strong><span>مهارات مستهدفة</span></article><article><strong>'+totals.mastered+totals.advanced+'</strong><span>متقنون أو متقدمون</span></article><article><strong>'+totals.notAssessed+'</strong><span>متابعات غير مسجلة</span></article></div><div class="table-wrap"><table><thead><tr><th>الدرس</th><th>المهارة</th><th>لم يكتسب بعد</th><th>في طور الإتقان</th><th>متقن</th><th>متقدم</th><th>لم يُقيّم</th><th>إجمالي المتابعات</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+escapeHTML(row.lesson)+'</td><td>'+escapeHTML(row.skill)+'</td><td>'+row.not_yet+'</td><td>'+row.developing+'</td><td>'+row.mastered+'</td><td>'+row.advanced+'</td><td>'+row.notAssessed+'</td><td>'+row.assessed+'</td></tr>').join("")+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th>'+totals.not_yet+'</th><th>'+totals.developing+'</th><th>'+totals.mastered+'</th><th>'+totals.advanced+'</th><th>'+totals.notAssessed+'</th><th></th></tr></tfoot></table></div><h3>مجموعات الدعم والإثراء المقترحة</h3><div class="list">'+rows.map(row=>{
+        const analytics=buildSubjectSkillAnalytics(subject.id,reportLessons,selectedClassIds,gradeId);
+        const dashboard=analytics.length?'<section class="skill-analytics-dashboard"><h3>لوحة تحليل المهارات حسب الصف والشعبة</h3><p class="muted">تجمع المهارة المتكررة بين الدروس، وتحتسب أحدث مستوى لكل تلميذ مرة واحدة داخل الصف. حجم العينة وتغطية المتابعة ظاهران لكل مهارة.</p>'+analytics.map(item=>'<article class="skill-analytics-card"><div class="skill-analytics-heading"><strong>'+escapeHTML(gradeLabel(item.gradeId))+' — '+escapeHTML(item.skill)+'</strong><span>'+item.assessed+' / '+item.sampleSize+' تمت متابعتهم</span></div><div class="skill-analytics-metrics"><span>لم يكتسب: '+item.not_yet+'</span><span>يتقدم: '+item.developing+'</span><span>متقن: '+item.mastered+'</span><span>متقدم: '+item.advanced+'</span><span>تحسن عبر الزمن: '+item.growth+'</span><span>تراجع: '+item.regression+'</span></div><div class="skill-analytics-classes">'+item.classStats.map(cls=>'<span>'+escapeHTML(cls.label)+': '+cls.assessed+'/'+cls.total+'</span>').join("")+'</div><small class="muted">دروس مرتبطة: '+item.lessons+' • غير متابعين: '+item.notAssessed+' • آخر تحديث: '+(item.latestAt?escapeHTML(new Date(item.latestAt).toLocaleString("ar-IQ")):"لا توجد متابعة")+'</small></article>').join("")+'</section>':'<p class="muted">لا توجد بيانات كافية لبناء لوحة التحليل لهذا الاختيار.</p>';
+        const markup=rows.length?'<div class="print-header"><h2>'+escapeHTML(state.settings.schoolName)+'</h2><p>'+escapeHTML(state.settings.teacherName)+' • '+escapeHTML(state.settings.academicYear)+'</p><h3>تقرير متابعة مهارات '+escapeHTML(subject.name)+'</h3><p>'+(selectedClass?escapeHTML(classLabel(selectedClass)):"جميع الشعب النشطة")+' • '+(lessonId?escapeHTML(reportLessons.find(item=>item.id===lessonId)?.title||""):"جميع الدروس")+'</p></div>'+dashboard+'<div class="subject-admin-stats"><article><strong>'+pupils.length+'</strong><span>عدد التلاميذ</span></article><article><strong>'+rows.length+'</strong><span>مهارات مستهدفة</span></article><article><strong>'+totals.mastered+totals.advanced+'</strong><span>متقنون أو متقدمون</span></article><article><strong>'+totals.notAssessed+'</strong><span>متابعات غير مسجلة</span></article></div><div class="table-wrap"><table><thead><tr><th>الدرس</th><th>المهارة</th><th>لم يكتسب بعد</th><th>في طور الإتقان</th><th>متقن</th><th>متقدم</th><th>لم يُقيّم</th><th>إجمالي المتابعات</th></tr></thead><tbody>'+rows.map(row=>'<tr><td>'+escapeHTML(row.lesson)+'</td><td>'+escapeHTML(row.skill)+'</td><td>'+row.not_yet+'</td><td>'+row.developing+'</td><td>'+row.mastered+'</td><td>'+row.advanced+'</td><td>'+row.notAssessed+'</td><td>'+row.assessed+'</td></tr>').join("")+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th>'+totals.not_yet+'</th><th>'+totals.developing+'</th><th>'+totals.mastered+'</th><th>'+totals.advanced+'</th><th>'+totals.notAssessed+'</th><th></th></tr></tfoot></table></div><h3>مجموعات الدعم والإثراء المقترحة</h3><div class="list">'+rows.map(row=>{
           const names=level=>[...row.latest.values()].filter(record=>record.level===level).map(record=>{const pupil=byId(state.students,record.studentId),cls=byId(state.classes,record.classId);return pupil?String(pupil.fullName||"")+(cls?" ("+classLabel(cls)+")":""):"";}).filter(Boolean);
           const support=[...names("not_yet"),...names("developing")],advanced=names("advanced"),mastered=names("mastered");
           return '<details class="list-item"><summary><strong>'+escapeHTML(row.skill)+'</strong> — دعم: '+support.length+' • إثراء: '+advanced.length+'</summary><p><strong>دعم علاجي — لم يكتسب بعد / في طور الإتقان:</strong> '+escapeHTML(support.join("، ")||"لا يوجد")+'</p><p><strong>إثراء — متقدم:</strong> '+escapeHTML(advanced.join("، ")||"لا يوجد")+'</p><p><strong>إتقان مستقر:</strong> '+escapeHTML(mastered.join("، ")||"لا يوجد")+'</p><p><strong>مقترح:</strong> '+(row.not_yet?'إعادة نمذجة المهارة وتقسيمها إلى خطوات مع ممارسة موجهة. ':'' )+(row.developing?'تدريب متدرج وتغذية راجعة ثم إعادة التحقق. ':'')+(row.advanced?'تقديم مهمة إثرائية وتكليف التلميذ بتفسير خطواته أو دعم زميل. ':'')+'</p></details>';
         }).join("")+'</div><p class="muted">الأعداد تمثل أحدث مستوى مسجل لكل تلميذ في كل مهارة. عدم وجود سجل لا يعني أن التلميذ لم يكتسب المهارة.</p>':'<p class="muted">لا توجد مهارات أو سجلات مناسبة لهذه الشعبة والاختيار.</p>';
         root.querySelector("#skill-report-output").innerHTML=markup;
       };
+      root.querySelector("#skill-report-grade").onchange=render;
       root.querySelector("#skill-report-class").onchange=render;
       root.querySelector("#skill-report-lesson").onchange=render;
       root.querySelector("#skill-report-print").onclick=()=>window.print();
