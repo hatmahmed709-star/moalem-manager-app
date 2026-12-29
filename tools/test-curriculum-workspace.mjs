@@ -247,4 +247,18 @@ assert.ok(app.includes('"lessonSkillAssessments","lessonInterventionPlans"'));
 assert.ok(app.includes('key==="lessonInterventionPlans"&&item?.studentIds?.includes(studentId)'));
 assert.ok(app.includes("existing.studentIds=[...new Set"));
 
+
+assert.ok(subjects.includes("function buildSkillInterventionOutcome(plan)"));
+assert.ok(subjects.includes("function buildSkillInterventionPlanReport(plan)"));
+assert.ok(subjects.includes("function openSkillInterventionPlanReport(planId)"));
+assert.ok(subjects.includes("تحسن عن المستوى السابق"));
+assert.ok(subjects.includes("بلغ مستوى الإتقان"));
+assert.ok(subjects.includes("ما زال يحتاج دعماً"));
+assert.ok(subjects.includes("بانتظار المتابعة"));
+assert.ok(subjects.includes("data-skill-plan-report"));
+assert.ok(subjects.includes("data-plan-export=\\"docx\\""));
+assert.ok(subjects.includes("data-plan-export=\\"xlsx\\""));
+assert.ok(subjects.includes("سجل المتابعات التفصيلي"));
+assert.ok(subjects.includes("لا تُحوّل مستويات المهارة إلى درجات"));
+
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
