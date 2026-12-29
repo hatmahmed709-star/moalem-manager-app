@@ -1080,7 +1080,7 @@ const result=vm.runInContext(`(()=>{
 
 const dailySaveIntegration=vm.runInContext(`(()=>{
   navigate=()=>{};persist=()=>true;
-  state.grades=[];state.attendance={};state.homework={};state.behavior=[];state.operations=[];state.notifications=[];state.students=[];state.dailySessions={};
+  state.grades=[];state.attendance={};state.homework={};state.homeworkDefaults={};state.behavior=[];state.operations=[];state.notifications=[];state.students=[];state.dailySessions={};
   const student={id:"daily-score-test",classId:"c1",fullName:"تلميذ اختبار"};state.students=[student];
   const pupils=[student],cls={grade:"الأول"};
   const session={date:"2026-12-13",classId:"c1",notebookRequired:true,activityRequired:true,behaviorEnabled:true,records:{}};state.dailySessions["2026-12-13|c1"]=session;
