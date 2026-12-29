@@ -1558,3 +1558,69 @@ tr:last-child td { border-bottom: 0; }
 #skill-intervention-form { display: grid; gap: 12px; }
 #skill-intervention-form .field { min-width: 0; }
 #skill-plan-target-count { padding: 9px 11px; border-radius: 8px; background: var(--surface-2, var(--background)); }
+
+
+/* Daily inspection: compact controls and collapsible secondary sections */
+.daily-inspection .inspection-collapsible {
+  margin-top: 9px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb,var(--primary-2) 22%,var(--border));
+  border-radius: 13px;
+  background: color-mix(in srgb,var(--surface-2) 72%,var(--surface));
+}
+.daily-inspection .inspection-collapsible > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--primary);
+  font-size: .82rem;
+  font-weight: 850;
+}
+.daily-inspection .inspection-collapsible > summary::-webkit-details-marker { display:none; }
+.daily-inspection .inspection-collapsible > summary::after { content:"＋"; font-size:1rem; color:var(--primary-2); }
+.daily-inspection .inspection-collapsible[open] > summary::after { content:"−"; }
+.daily-inspection .inspection-collapsible > summary span { margin-inline-start:auto; color:var(--muted); font-size:.68rem; font-weight:600; }
+.daily-inspection .inspection-collapsible .inspection-section { padding: 0 10px 10px; }
+.daily-inspection .inspection-skills { margin-top: 12px; }
+.daily-inspection .homework-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.daily-inspection .activity-completion-control { min-width:0; display:grid; gap:5px; padding:7px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); }
+.daily-inspection .activity-completion-control > span { font-size:.68rem; font-weight:850; color:var(--text); }
+.daily-inspection .activity-completion-control .quick-picker { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; }
+.daily-inspection .activity-completion-control .quick-button { min-width:0; padding:6px 2px; border-radius:7px; font-size:.61rem; line-height:1.25; white-space:normal; }
+@media (max-width:360px) {
+  .daily-inspection .homework-controls { gap:5px; }
+  .daily-inspection .activity-completion-control { padding:5px; }
+  .daily-inspection .activity-completion-control .quick-button { font-size:.56rem; }
+}
+
+/* Modern luminous class tiles with high-contrast typography */
+.class-card {
+  border: 1px solid rgba(125,211,252,.72);
+  color: #f8fbff;
+  background: linear-gradient(118deg,#123b67 0%,#126b82 54%,#168b91 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), inset 0 -10px 20px rgba(4,30,55,.16), 0 8px 22px rgba(12,87,117,.22);
+}
+.class-card::before { border-color: rgba(224,247,255,.34); }
+.class-card::after { color: rgba(210,246,255,.13); }
+.class-card strong { color:#fff; font-size:.94rem; font-weight:900; letter-spacing:.1px; text-shadow:0 1px 2px rgba(0,0,0,.16); }
+.class-card small { color:rgba(242,250,255,.88); font-weight:600; }
+.class-card .class-number {
+  color:#07324b;
+  background:linear-gradient(145deg,#b9f3f0,#62d5dc);
+  border:2px solid rgba(255,255,255,.82);
+  box-shadow:0 4px 13px rgba(0,0,0,.18);
+}
+.class-card-tail, .class-card-tail small, .class-card-tail i { color:#f8fbff; }
+.class-card-tail .class-count {
+  color:#06354c;
+  background:linear-gradient(145deg,#d5fbf5,#8de8dc);
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 3px 9px rgba(0,0,0,.16);
+}
+.class-card:focus-visible { outline:3px solid #facc65; outline-offset:3px; }
+body.dark .class-card { color:#f8fbff; border-color:#64dbe4; }
