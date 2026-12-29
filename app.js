@@ -3199,6 +3199,7 @@ function renderDailyCheckin() {
   const cls=byId(state.classes,classId),pupils=state.students.filter(s=>s.classId===classId).sort((a,b)=>a.fullName.localeCompare(b.fullName,"ar"));
   if(!classId||!pupils.length){el("main-content").innerHTML=`${renderHeader("التفقد اليومي",fmtDate(date))}${emptyState("👦🏻","لا يوجد تلاميذ","أضف التلاميذ إلى الصف أولاً.")}<button class="btn secondary" data-go="classes">العودة إلى الصفوف</button>`;return;}
   state.dailySessions ||= {};
+  state.homeworkDefaults ||= {};
   const key=dailySessionKey(date,classId),session=state.dailySessions[key]||{id:uid("daily"),date,classId,subject:defaultSubjectForClass(classId),cursor:0,completed:false,records:{},startedAt:new Date().toISOString()};
   state.dailySessions[key]=session;
   if(!session.setupCompleted){
@@ -3227,6 +3228,7 @@ function renderDailyCheckin() {
   const attendance=state.attendance?.[`${date}|${classId}`]?.[student.id]||{};
   const grade=gradeRecord(student.id,subject,"يومي",date);
   const homework=state.homework?.[`${date}|${classId}|${subject}`]?.[student.id]||{};
+  const homeworkDefaults=state.homeworkDefaults?.[`${classId}|${student.id}`]||{};
   const behavior=state.behavior.find(x=>x.sourceKey===`${key}|${student.id}`);
   const existing=session.records?.[student.id]||{};
   const availableDailyScore=9-(session.notebookRequired?2:0)-(session.activityRequired?2:0);
@@ -3234,10 +3236,12 @@ function renderDailyCheckin() {
   const score=savedBase===undefined||savedBase===null?"":Math.max(0,Math.min(availableDailyScore,Number(savedBase)||0));
   const skillOptions=cls?.grade==="الأول"?["عام","قراءة الحروف","قراءة الكلمات","الطلاقة","الفهم","المشاركة"]:["عام","فهم المفهوم","الملاحظة","التجربة","التفسير","المشاركة"];
   const skill=grade?.skill||existing.skill||"عام";
-  const notebookCompleted=existing.notebookCompleted??homework.notebook??false;
-  const notebookCompletion=existing.notebookCompletion||homework.notebookCompletion||(notebookCompleted?"full":"none");
-  const activityCompleted=existing.activityCompleted??homework.workbook??false;
-  const activityCompletion=existing.activityCompletion||homework.activityCompletion||(activityCompleted?"full":"none");
+  const existingAttendanceAvailable=["حاضر","متأخر"].includes(existing.status);
+  const homeworkAttendanceAvailable=homework.status!=="غائب";
+  const notebookCompletion=(existingAttendanceAvailable?existing.notebookCompletion:"")||(homeworkAttendanceAvailable?homework.notebookCompletion:"")||homeworkDefaults.notebookCompletion||"full";
+  const notebookCompleted=notebookCompletion==="full";
+  const activityCompletion=(existingAttendanceAvailable?existing.activityCompletion:"")||(homeworkAttendanceAvailable?homework.activityCompletion:"")||homeworkDefaults.activityCompletion||"full";
+  const activityCompleted=activityCompletion==="full";
   const behaviorChoice=existing.behavior||behavior?.kind||"طبيعي";
   const progress=Math.round((index/pupils.length)*100);
   const scoreButtons=Array.from({length:availableDailyScore+1},(_,n)=>`<button type="button" class="score-button ${Number(score)===n&&score!==""?"selected":""}" data-daily-score="${n}">${n}</button>`).join("");
@@ -3286,6 +3290,11 @@ function saveDailyInspection({session,pupils,index,student,cls,subject,status,sc
     const isAvailable=["حاضر","متأخر"].includes(status);
     const savedNotebookCompletion=isAvailable&&["full","half","none"].includes(notebookCompletion)?notebookCompletion:(isAvailable&&notebookCompleted?"full":"none");
     const savedActivityCompletion=isAvailable&&["full","half","none"].includes(activityCompletion)?activityCompletion:(isAvailable&&activityCompleted?"full":"none");
+    state.homeworkDefaults||={};
+    const homeworkDefaultsKey=classId+"|"+student.id;
+    state.homeworkDefaults[homeworkDefaultsKey]||={notebookCompletion:"full",activityCompletion:"full"};
+    if(isAvailable&&currentSession.notebookRequired)state.homeworkDefaults[homeworkDefaultsKey].notebookCompletion=savedNotebookCompletion;
+    if(isAvailable&&currentSession.activityRequired)state.homeworkDefaults[homeworkDefaultsKey].activityCompletion=savedActivityCompletion;
     const gradeKeyValue=gradeKey(student.id,subject,"يومي",date),gradeIndex=state.grades.findIndex(item=>item.key===gradeKeyValue);
     const result=calculateDailyInspectionScore({dailyScore:score??0,notebookRequired:currentSession.notebookRequired,activityRequired:currentSession.activityRequired,notebookCompleted:isAvailable&&savedNotebookCompletion==="full",notebookCompletion:savedNotebookCompletion,activityCompletion:savedActivityCompletion,attendanceStatus:status});
     const assessed=isAvailable&&score!==null&&score!==undefined&&Number.isFinite(Number(score));
