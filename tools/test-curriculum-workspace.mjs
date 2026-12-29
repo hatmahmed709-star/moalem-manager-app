@@ -232,6 +232,9 @@ assert.ok(subjects.includes("تعثر '+(cls.not_yet+cls.developing)"));
 
 assert.ok(subjects.includes("function openSkillInterventionPlan(subject,item,classIds)"));
 assert.ok(subjects.includes("function recordSkillInterventionProgress(planId)"));
+assert.ok(subjects.includes('name="studentId"'));
+assert.ok(subjects.includes('name="level"'));
+assert.ok(subjects.includes("studentId,level,note,recordedAt:now"));
 assert.ok(subjects.includes("function completeSkillInterventionPlan(planId)"));
 assert.ok(subjects.includes("state.lessonInterventionPlans.push({id:uid(\"skill_plan\")"));
 assert.ok(subjects.includes("data-skill-plan-progress"));
