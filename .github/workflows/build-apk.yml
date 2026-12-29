@@ -1,9 +1,6 @@
 name: Build Android APK (auth boot verification)
 
 on:
-  push:
-    branches:
-      - work/feature-completion-no-apk-20261221
   workflow_dispatch:
 permissions:
   contents: read
