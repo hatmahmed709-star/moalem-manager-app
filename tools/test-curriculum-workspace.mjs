@@ -34,7 +34,7 @@ assert.match(subjects,/الوحدة المحددة لا تتبع الصف الم
 assert.match(subjects,/رقم الدرس مستخدم مسبقاً في هذا الصف/);
 assert.match(subjects,/curriculumUnits\.push/);
 assert.match(subjects,/curriculumLessons\.push/);
-assert.match(subjects,/if\(!persist\(\)\)return/);
+assert.match(subjects,/if\(!persist\(\)\)\{/);
 assert.match(app,/function renderCurriculumDocuments\(\)/);
 assert.doesNotMatch(app,/CURRICULUM_BOOK_CATALOG\.map\(/);
 assert.match(app,/if\(!availableSubjects\.length\)/);
