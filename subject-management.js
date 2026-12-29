@@ -349,11 +349,12 @@ function renderSubjectDetails(){
         if(!pupils.length){root.querySelector("#skill-report-output").innerHTML='<p class="muted">لا توجد تلاميذ في الشعب المحددة.</p>';return;}
         const rows=[];
         reportLessons.filter(lesson=>(!lessonId||lesson.id===lessonId)&&(!selectedClass||Number(lesson.gradeId)===GRADES.indexOf(selectedClass.grade)+1)).forEach(lesson=>{
+          const lessonPupils=pupils.filter(student=>{const cls=byId(state.classes,student.classId);return cls&&Number(lesson.gradeId)===GRADES.indexOf(cls.grade)+1;});
           (lesson.learningSkills||[]).forEach(skill=>{
             const latestByPupil=new Map();
-            (state.lessonSkillAssessments||[]).filter(row=>row.subjectId===subject.id&&row.lessonId===lesson.id&&selectedClassIds.has(row.classId)&&pupils.some(student=>student.id===row.studentId)&&String(row.skillId)===String(skill)).sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||""))).forEach(row=>latestByPupil.set(row.studentId,row));
+            (state.lessonSkillAssessments||[]).filter(row=>row.subjectId===subject.id&&row.lessonId===lesson.id&&selectedClassIds.has(row.classId)&&lessonPupils.some(student=>student.id===row.studentId)&&String(row.skillId)===String(skill)).sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||""))).forEach(row=>latestByPupil.set(row.studentId,row));
             const latest=[...latestByPupil.values()],count=level=>latest.filter(row=>row.level===level).length;
-            const assessed=latest.length,notAssessed=Math.max(0,pupils.length-assessed);
+            const assessed=latest.length,notAssessed=Math.max(0,lessonPupils.length-assessed);
             rows.push({lesson:lesson.title,skill,notAssessed,not_yet:count("not_yet"),developing:count("developing"),mastered:count("mastered"),advanced:count("advanced"),assessed,latest:latestByPupil});
           });
         });
