@@ -129,6 +129,7 @@ const DEFAULT_STATE = {
   curriculumArchive: [],
   curriculumUnits: [],
   curriculumLessons: [],
+  lessonSkillAssessments: [],
   teachingStrategies: [],
   teachingStrategiesInitialized: false,
   lessonStrategyPlans: [],
@@ -2828,7 +2829,7 @@ function findStudentDuplicate(candidate,excludeId=""){
   const name=normalizeStudentName(candidate.fullName),phone=normalizeIraqiPhone(candidate.phone);
   return (state.students||[]).find(item=>item.id!==excludeId&&item.classId===candidate.classId&&((name&&normalizeStudentName(item.fullName)===name)||(phone&&normalizeIraqiPhone(item.phone)===phone)))||null;
 }
-const STUDENT_LINKED_ARRAYS=["grades","behavior","parentContacts","interventionFeedback","plans","aiPlans","aiToolHistory","notifications","announcements"];
+const STUDENT_LINKED_ARRAYS=["grades","behavior","parentContacts","interventionFeedback","plans","aiPlans","aiToolHistory","notifications","announcements","lessonSkillAssessments"];
 const STUDENT_LINKED_MAPS=["attendance","homework","curriculumLetterProgress","dailySessions"];
 function captureStudentLinkedRecords(source,studentId){
   const records={arrays:{},maps:{}};
