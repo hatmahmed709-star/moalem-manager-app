@@ -1710,6 +1710,42 @@ function incompleteDailyClass() {
   })||visibleClasses().find(c=>state.students.some(s=>s.classId===c.id));
 }
 
+function getNextHomeLesson(now=new Date()) {
+  const dayName=new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(now);
+  const dayIndex=DAYS.indexOf(dayName);
+  if(dayIndex<0||(state.calendar||[]).some(item=>item.date===todayISO()&&item.type==="عطلة"))return null;
+  const shift=schoolShiftForDay(dayIndex),nowMinutes=now.getHours()*60+now.getMinutes();
+  const periods=buildPeriodTimes(shift).filter(item=>item.startMin>nowMinutes);
+  for(const period of periods){
+    for(const cls of visibleClasses()){
+      const key=`${shift}|${cls.id}|${dayIndex}|${period.number}|slot`;
+      const entry=state.schedule[key];
+      if(entry&&isScheduleSubjectVisible(entry,cls))return {period,shift,entry,classId:cls.id,className:classLabel(cls)};
+    }
+  }
+  return null;
+}
+
+function buildHomeTeacherSpace({period,incompleteClasses,todayEvents}) {
+  const now=new Date(),nextLesson=period?null:getNextHomeLesson(now);
+  const upcomingEvent=(state.calendar||[]).filter(item=>item.date>=todayISO()&&item.type!=="عطلة").sort((a,b)=>a.date.localeCompare(b.date))[0]||null;
+  const pendingPlans=(state.plans||[]).filter(item=>item.date===todayISO()||item.date>todayISO()).sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  const primary=incompleteClasses>0
+    ? {icon:"👦🏻",eyebrow:"فرصة إنجاز",title:"أكمل تفقد التلاميذ",description:`لديك ${incompleteClasses} صفوف تحتاج إلى استكمال تسجيل اليوم.`,action:"daily",button:"متابعة التفقد"}
+    : nextLesson
+      ? {icon:"📚",eyebrow:"الحصة القادمة",title:`${nextLesson.entry.subject||"درس قادم"} • ${nextLesson.className}`,description:`الحصة ${ordinal(nextLesson.period.number)} تبدأ الساعة ${nextLesson.period.start} وتنتهي ${nextLesson.period.end}.`,action:"materials",button:"فتح المواد والتحضير"}
+      : upcomingEvent
+        ? {icon:"🗓️",eyebrow:"موعد قادم",title:upcomingEvent.title||upcomingEvent.type||"موعد مسجل",description:`التاريخ: ${fmtDate(upcomingEvent.date)}. راجع تفاصيل الموعد واستعد له.`,action:"calendar",button:"عرض التقويم"}
+        : {icon:"💡",eyebrow:"فكرة تربوية اليوم",title:"التعلم بالتفكير ثم المشاركة",description:"اطرح سؤالاً قصيراً، امنح التلاميذ دقيقة للتفكير، ثم اطلب منهم مناقشة إجاباتهم مع زميل قبل المشاركة أمام الصف.",action:"materials",button:"استكشف طرائق التدريس"};
+  const secondary=[];
+  if(upcomingEvent&&primary.action!=="calendar")secondary.push({icon:"📅",title:"موعدك القادم",description:`${upcomingEvent.title||upcomingEvent.type} • ${fmtDate(upcomingEvent.date)}`,route:"calendar"});
+  if(nextLesson&&primary.action!=="materials")secondary.push({icon:"⏭️",title:"الحصة التالية",description:`${nextLesson.entry.subject||"درس"} • ${nextLesson.className} • ${nextLesson.period.start}`,route:"materials"});
+  if(pendingPlans.length)secondary.push({icon:"📝",title:"خطط قادمة",description:`لديك ${pendingPlans.length} خطة مسجلة لمواعيد قادمة.`,route:"materials"});
+  if(!secondary.length)secondary.push({icon:"📖",title:"تطوير الدرس",description:"راجع هدف الدرس وحدد نشاطاً عملياً وسؤال تقويم ختامياً.",route:"materials"});
+  if(todayEvents.length)secondary.unshift({icon:"📌",title:"أحداث اليوم",description:todayEvents.map(item=>item.title).filter(Boolean).slice(0,2).join("، ")||"لديك أحداث مسجلة اليوم.",route:"calendar"});
+  return {primary,secondary:secondary.slice(0,2),nextLesson};
+}
+
 function renderHome() {
   if(window.__homeClockTimer){clearInterval(window.__homeClockTimer);window.__homeClockTimer=null;}
   const period = getCurrentPeriod();
@@ -1729,6 +1765,7 @@ function renderHome() {
   const todayEvents=(state.calendar||[]).filter(x=>x.date===todayISO());
   const smartCount=state.notifications.filter(n=>!n.read&&["learning","homework","behavior","improvement"].includes(n.category)).length;
   const availableClasses=visibleClasses().filter(c=>state.students.some(s=>s.classId===c.id));
+  const teacherSpace=buildHomeTeacherSpace({period,incompleteClasses,todayEvents});
   const suggestedClass=incompleteDailyClass()||availableClasses[0]||visibleClasses()[0];
   const savedClass=byId(state.classes,state.settings.homeCheckClassId);
   const dailyClass=savedClass&&isClassVisible(savedClass)&&state.students.some(s=>s.classId===savedClass.id)?savedClass:suggestedClass;
@@ -1745,6 +1782,17 @@ function renderHome() {
       <h1 id="home-current-period">${period ? `الحصة ${ordinal(period.number)} – ${period.shift}` : ""}</h1>
       <p id="home-period-details">${period ? `${scheduleEntry ? `${escapeHTML(scheduleEntry.subject)} • ${escapeHTML(scheduleEntry.className || "")} • ` : ""}${period.start} – ${period.end}` : ""}</p>
       <div id="home-period-countdown" class="chip-row">${period ? `<span class="chip">⏳ متبقي ${Math.max(0,Math.ceil(period.endMin-(new Date().getHours()*60+new Date().getMinutes()+new Date().getSeconds()/60)))} دقيقة</span>` : ""}</div>
+    </section>
+
+    <section class="teacher-space card no-print" aria-labelledby="teacher-space-title">
+      <div class="teacher-space-heading"><div><span class="teacher-space-kicker">مساحة المعلم</span><h2 id="teacher-space-title">ماذا يمكنك إنجازه الآن؟</h2></div><span class="teacher-space-mark">✦</span></div>
+      <article class="teacher-space-feature">
+        <span class="teacher-space-feature-icon">${teacherSpace.primary.icon}</span>
+        <div class="teacher-space-feature-copy"><small>${teacherSpace.primary.eyebrow}</small><h3>${escapeHTML(teacherSpace.primary.title)}</h3><p>${escapeHTML(teacherSpace.primary.description)}</p></div>
+        <button type="button" id="home-space-primary-action" class="btn primary compact">${teacherSpace.primary.button}</button>
+      </article>
+      <div class="teacher-space-mini-grid">${teacherSpace.secondary.map(item=>`<button type="button" class="teacher-space-mini" data-home-space-route="${item.route}"><span>${item.icon}</span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.description)}</small></button>`).join("")}</div>
+      <button type="button" id="home-space-more" class="teacher-space-more">عرض المزيد من المعلومات والاقتراحات ←</button>
     </section>
 
     <section class="card daily-launch home-daily-check no-print">
@@ -1777,6 +1825,15 @@ function renderHome() {
     <h2 class="section-title">الأقسام</h2>
     <section class="grid two feature-grid">${features.map(([emoji,title,sub,go]) => `<button class="feature-card" data-go="${go}"><span class="emoji">${emoji}</span><span><strong>${title}</strong><small>${sub}</small></span><span>‹</span></button>`).join("")}</section>`;
   el("home-check-class")?.addEventListener("change",event=>{state.settings.homeCheckClassId=event.target.value;persist();renderHome();});
+  el("home-space-primary-action")?.addEventListener("click",()=>{
+    if(teacherSpace.primary.action==="daily"){
+      const target=incompleteDailyClass()||dailyClass;
+      if(target&&state.students.some(student=>student.classId===target.id))navigate("dailyCheckin",{classId:target.id,date:todayISO(),index:0});
+      else navigate("classes");
+    }else navigate(teacherSpace.primary.action==="calendar"?"calendar":"materials");
+  });
+  document.querySelectorAll("[data-home-space-route]").forEach(button=>button.addEventListener("click",()=>navigate(button.dataset.homeSpaceRoute)));
+  el("home-space-more")?.addEventListener("click",()=>openModal("مساحة المعلم",`<section class="card"><h3>اقتراحات تساعدك على استثمار وقتك</h3><ul><li>راجع هدف الحصة القادمة وحدد دليلاً واضحاً على تحقق التعلم.</li><li>جهّز سؤالاً للتفكير الناقد ونشاطاً قصيراً بمستويين من الصعوبة.</li><li>تابع التلاميذ الذين لم يكتمل تسجيل حضورهم أو تقييمهم.</li><li>راجع المواعيد والخطط القادمة قبل نهاية الدوام.</li></ul><p class="hint">تُعرض المواعيد والخطط الفعلية المسجلة في التطبيق، أما الأفكار التربوية فهي اقتراحات وليست مهاماً محفوظة.</p></section>`));
   el("home-clock")?.addEventListener("click",()=>openModal("التاريخ",`<section class="card"><div class="row between center"><span class="hint" id="calendar-kind">التقويم الميلادي</span><button type="button" class="btn secondary compact" id="calendar-toggle">عرض التقويم الهجري</button></div><h2 id="calendar-date" style="margin-top:14px">${escapeHTML(formatCalendarDate(new Date(),"gregory"))}</h2><p class="hint" id="calendar-note">التاريخ الميلادي • الأرقام الغربية.</p></section>`,root=>{let hijri=false;const toggle=root.querySelector("#calendar-toggle"),date=root.querySelector("#calendar-date"),kind=root.querySelector("#calendar-kind"),note=root.querySelector("#calendar-note");toggle?.addEventListener("click",()=>{hijri=!hijri;if(hijri){try{date.textContent=formatCalendarDate(new Date(),"hijri");kind.textContent="التقويم الهجري — أم القرى";note.textContent="التاريخ وفق تقويم أم القرى • الأرقام الغربية.";toggle.textContent="عرض التقويم الميلادي";}catch(error){hijri=false;toast("تعذر عرض تقويم أم القرى على هذا الجهاز");}}else{date.textContent=formatCalendarDate(new Date(),"gregory");kind.textContent="التقويم الميلادي";note.textContent="التاريخ الميلادي • الأرقام الغربية.";toggle.textContent="عرض التقويم الهجري";}});}));
   const updateHomeTime=()=>{
     const clockButton=el("home-clock");if(!clockButton){if(window.__homeClockTimer){clearInterval(window.__homeClockTimer);window.__homeClockTimer=null;}return;}
