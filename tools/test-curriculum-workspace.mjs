@@ -166,7 +166,9 @@ for(const marker of ["data-skill-class=","data-skill-student=","data-skill-name=
 for(const level of ["not_yet","developing","mastered","advanced"])assert.ok(subjects.includes(level),"missing mastery level: "+level);
 assert.ok(subjects.includes("student.classId!==classId"));
 assert.ok(subjects.includes("GRADES.indexOf(cls.grade)+1!==Number(lesson.gradeId)"));
-assert.ok(subjects.includes("row.skillName||skills[Number(row.skillId)]"));
+assert.ok(subjects.includes("row.skillName||row.skillId"));
+assert.ok(subjects.includes("const learningSkills=[...new Set(splitObjectives(el(\"curriculum-lesson-skills\").value))]"));
+assert.ok(subjects.includes("skillId,skillName:skill"));
 assert.ok(styles.includes(".lesson-skill-assessment-form"));
 assert.ok(styles.includes(".lesson-skill-history-list"));
 assert.ok(app.includes('"lessonSkillAssessments"'));
