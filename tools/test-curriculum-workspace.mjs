@@ -36,6 +36,13 @@ assert.match(subjects,/الوحدة المحددة لا تتبع الصف الم
 assert.match(subjects,/رقم الدرس مستخدم مسبقاً في هذا الصف/);
 assert.match(subjects,/curriculumUnits\.push/);
 assert.match(subjects,/curriculumLessons\.push/);
+assert.match(subjects,/learningObjectives/);
+assert.match(subjects,/behaviorObjectives/);
+assert.match(subjects,/data-lesson-plan/);
+assert.match(subjects,/openPlanForm\(\{/);
+assert.match(app,/behaviorObjectives:String\(fd\.get\("behaviorObjectives"\)\|\|""\)/);
+assert.match(app,/الأهداف السلوكية ومؤشرات الأداء/);
+
 assert.match(subjects,/class="curriculum-editor no-print"/);
 assert.match(styles,/\.curriculum-editor\[hidden\] \{ display: none !important; \}/);
 assert.match(styles,/\.curriculum-editor \{[\s\S]*grid-template-columns/);
