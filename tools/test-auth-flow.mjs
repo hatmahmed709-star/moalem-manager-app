@@ -54,6 +54,7 @@ function createGoogleSandbox(){
     listenerCount(){return [...listeners.values()].reduce((sum,set)=>sum+set.size,0);}
   };
   const sandbox={
+    GOOGLE_ACCOUNT_PICKER_KEY:"moalem_google_force_account_picker_v1",
     window,
     localStorage:{getItem(key){return storedValues.has(key)?storedValues.get(key):null;},setItem(key,value){storedValues.set(key,String(value));},removeItem(key){storedValues.delete(key);}},
     nativeGoogleSignInPromise:null,
@@ -307,7 +308,7 @@ assert(nativeSource.includes("signInWithGoogle(boolean forceAccountSelection)")&
 assert(nativeSource.includes("clearCredentialStateAsync")&&nativeSource.includes("new ClearCredentialStateRequest()"),"Native logout must clear the Credential Manager provider session");
 assert(cloudSource.includes("await clearNativeGoogleCredentialState();"),"A successful Supabase logout must notify Credential Manager before finishing the logout flow");
 const logoutOrder=[],logoutValues=new Map();
-const logoutSandbox={localStorage:{getItem(key){return logoutValues.get(key)||null;},setItem(key,value){logoutValues.set(key,String(value));},removeItem(key){logoutValues.delete(key);}},getClient(){return {auth:{async signOut(){logoutOrder.push("supabase");return {error:null};}}};},async clearNativeGoogleCredentialState(){logoutOrder.push("credential-manager");return false;}};
+const logoutSandbox={GOOGLE_ACCOUNT_PICKER_KEY:"moalem_google_force_account_picker_v1",localStorage:{getItem(key){return logoutValues.get(key)||null;},setItem(key,value){logoutValues.set(key,String(value));},removeItem(key){logoutValues.delete(key);}},getClient(){return {auth:{async signOut(){logoutOrder.push("supabase");return {error:null};}}};},async clearNativeGoogleCredentialState(){logoutOrder.push("credential-manager");return false;}};
 vm.createContext(logoutSandbox);
 vm.runInContext(extractFunction(cloudSource,"async function signOut()"),logoutSandbox);
 await logoutSandbox.signOut();
