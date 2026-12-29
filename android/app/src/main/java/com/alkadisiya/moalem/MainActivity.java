@@ -27,12 +27,14 @@ import android.util.Base64;
 import android.util.Log;
 import android.widget.Toast;
 import androidx.credentials.Credential;
+import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.credentials.exceptions.NoCredentialException;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
@@ -361,13 +363,15 @@ public class MainActivity extends FragmentActivity {
         });
     }
 
-    private void beginNativeGoogleSignIn() {
+    private void beginNativeGoogleSignIn(boolean forceAccountSelection) {
         try {
             googleAuthStartedAtMs = System.currentTimeMillis();
-            recordGoogleAuthDiagnostic("START", "Google sign-in requested", null);
-            Log.i(GOOGLE_AUTH_TAG, "Google sign-in requested");
+            recordGoogleAuthDiagnostic("START", "Google sign-in requested; forceAccountSelection=" + forceAccountSelection, null);
+            Log.i(GOOGLE_AUTH_TAG, "Google sign-in requested; forceAccountSelection=" + forceAccountSelection);
             CredentialManager manager = CredentialManager.create(getApplicationContext());
-            requestGoogleCredential(manager, true);
+            // Account switching must include every Google account on the device,
+            // not only accounts that previously authorized this app.
+            requestGoogleCredential(manager, !forceAccountSelection);
         } catch (Throwable error) {
             Log.e(GOOGLE_AUTH_TAG, "Unable to initialize Credential Manager", error);
             reportNativeGoogleError("تعذر تشغيل تسجيل Google: " + error.getClass().getSimpleName()
@@ -506,6 +510,14 @@ public class MainActivity extends FragmentActivity {
     private void reportNativeGoogleToken(String token) {
         String script = "window.MoalemCloud&&window.MoalemCloud.handleNativeGoogleToken("
                 + JSONObject.quote(token) + ").catch(function(e){window.MoalemCloud.handleNativeGoogleError(e&&e.message||'تعذر إكمال تسجيل الدخول بحساب Google.');});";
+        runOnUiThread(() -> {
+            if (webView != null) webView.evaluateJavascript(script, null);
+        });
+    }
+
+    private void reportGoogleCredentialStateCleared(boolean success, String message) {
+        String script = "window.dispatchEvent(new CustomEvent('moalem-google-credential-state-cleared', {detail:{success:"
+                + success + ",message:" + JSONObject.quote(message == null ? "" : message) + "}}));";
         runOnUiThread(() -> {
             if (webView != null) webView.evaluateJavascript(script, null);
         });
@@ -700,11 +712,11 @@ public class MainActivity extends FragmentActivity {
         }
 
         @JavascriptInterface
-        public void signInWithGoogle() {
+        public void signInWithGoogle(boolean forceAccountSelection) {
             try {
                 runOnUiThread(() -> {
                     try {
-                        beginNativeGoogleSignIn();
+                        beginNativeGoogleSignIn(forceAccountSelection);
                     } catch (Throwable error) {
                         Log.e(GOOGLE_AUTH_TAG, "Unhandled Google sign-in bridge failure", error);
                         reportNativeGoogleError("تعذر بدء تسجيل Google: " + error.getClass().getSimpleName());
@@ -713,6 +725,40 @@ public class MainActivity extends FragmentActivity {
             } catch (Throwable error) {
                 Log.e(GOOGLE_AUTH_TAG, "Google JavaScript bridge invocation failed", error);
                 reportNativeGoogleError("تعذر الاتصال بمكوّن Google داخل التطبيق.");
+            }
+        }
+
+        @JavascriptInterface
+        public void clearGoogleCredentialState() {
+            try {
+                runOnUiThread(() -> {
+                    try {
+                        CredentialManager manager = CredentialManager.create(getApplicationContext());
+                        Handler mainHandler = new Handler(Looper.getMainLooper());
+                        manager.clearCredentialStateAsync(
+                                new ClearCredentialStateRequest(),
+                                new CancellationSignal(),
+                                command -> mainHandler.post(command),
+                                new CredentialManagerCallback<Void, ClearCredentialException>() {
+                                    @Override
+                                    public void onResult(Void result) {
+                                        reportGoogleCredentialStateCleared(true, "");
+                                    }
+
+                                    @Override
+                                    public void onError(ClearCredentialException error) {
+                                        Log.w(GOOGLE_AUTH_TAG, "Unable to clear Google credential provider state", error);
+                                        reportGoogleCredentialStateCleared(false,
+                                                error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+                                    }
+                                });
+                    } catch (Throwable error) {
+                        Log.w(GOOGLE_AUTH_TAG, "Google credential state clear failed", error);
+                        reportGoogleCredentialStateCleared(false, error.getMessage());
+                    }
+                });
+            } catch (Throwable error) {
+                reportGoogleCredentialStateCleared(false, error.getMessage());
             }
         }
 
