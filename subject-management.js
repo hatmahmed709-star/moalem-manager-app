@@ -241,6 +241,48 @@ function openSubjectDeleteConfirmation(item){
     });
 }
 
+function openSkillInterventionPlan(subject,item,classIds){
+  state.lessonInterventionPlans ||= [];
+  const latestByStudent=new Map();
+  (state.lessonSkillAssessments||[]).filter(row=>row.subjectId===subject.id&&Number(row.gradeId)===Number(item.gradeId)&&classIds.has(row.classId)&&String(row.skillName||row.skillId||"").trim().toLocaleLowerCase("ar")===item.skill.trim().toLocaleLowerCase("ar")).slice().sort((a,b)=>String(a.assessedAt||"").localeCompare(String(b.assessedAt||""))).forEach(row=>latestByStudent.set(row.studentId,row));
+  const treatment=[...latestByStudent.values()].filter(row=>["not_yet","developing"].includes(row.level));
+  const enrichment=[...latestByStudent.values()].filter(row=>["mastered","advanced"].includes(row.level));
+  const targetSummary=(rows)=>rows.map(row=>byId(state.students,row.studentId)?.fullName||"تلميذ").join("، ");
+  const existing=state.lessonInterventionPlans.filter(plan=>plan.subjectId===subject.id&&Number(plan.gradeId)===Number(item.gradeId)&&plan.skill.toLocaleLowerCase("ar")===item.skill.toLocaleLowerCase("ar")&&plan.status!=="completed");
+  const body='<form id="skill-intervention-form"><p class="muted">المهارة: <strong>'+escapeHTML(item.skill)+'</strong> — '+escapeHTML(gradeLabel(item.gradeId))+'</p><div class="field"><label>نوع الخطة</label><select name="type"><option value="remedial">علاجية — لم يكتسب / في طور الإتقان ('+treatment.length+')</option><option value="enrichment">إثرائية — متقن / متقدم ('+enrichment.length+')</option></select></div><div class="field"><label>الهدف التعليمي</label><textarea name="objective" required maxlength="500" rows="2" placeholder="مثال: أن يقرأ التلميذ الكلمات المستهدفة قراءة صحيحة باستقلال."></textarea></div><div class="field"><label>الإجراءات والأنشطة</label><textarea name="activities" required maxlength="1200" rows="4" placeholder="1. نمذجة المهارة.&#10;2. ممارسة موجهة.&#10;3. نشاط فردي.&#10;4. تقويم قصير وإعادة متابعة."></textarea></div><div class="grid two"><div class="field"><label>مدة التنفيذ (أيام)</label><input name="duration" type="number" min="1" max="30" value="5" required></div><div class="field"><label>تاريخ المراجعة</label><input name="reviewDate" type="date" value="'+new Date(Date.now()+5*86400000).toISOString().slice(0,10)+'" required></div></div><div class="field"><label>الوسائل التعليمية</label><input name="materials" maxlength="300" placeholder="بطاقات، صور، أدوات محسوسة..."></div><div class="field"><label>استراتيجية التدريس</label><select name="strategy"><option value="النمذجة">النمذجة</option><option value="التدريس المتدرج بالدعم">التدريس المتدرج بالدعم</option><option value="التعلم التعاوني">التعلم التعاوني</option><option value="الاستقصاء">الاستقصاء</option><option value="التعلم بالممارسة">التعلم بالممارسة</option></select></div><p id="skill-plan-target-count" class="muted">سيتم تحديد التلاميذ وفق نوع الخطة.</p><button class="btn primary" type="submit">حفظ الخطة ومتابعتها</button></form>';
+  openModal("إنشاء خطة علاجية / إثرائية",body,root=>{
+    const form=root.querySelector("#skill-intervention-form"),type=form.elements.type,count=root.querySelector("#skill-plan-target-count");
+    const update=()=>{const rows=type.value==="remedial"?treatment:enrichment;count.textContent="التلاميذ المستهدفون: "+rows.length+(rows.length?" — "+targetSummary(rows):" — لا توجد سجلات تقييم مؤهلة لهذا النوع بعد.");};
+    type.onchange=update;update();
+    form.onsubmit=event=>{
+      event.preventDefault();const rows=type.value==="remedial"?treatment:enrichment;
+      if(!rows.length){toast("لا توجد نتائج تقييم مسجلة تكفي لاختيار تلاميذ هذه الخطة. سجّل متابعة المهارة أولاً.");return;}
+      const data=new FormData(form),now=new Date().toISOString(),previous=structuredClone(state.lessonInterventionPlans);
+      state.lessonInterventionPlans.push({id:uid("skill_plan"),subjectId:subject.id,gradeId:Number(item.gradeId),skill:item.skill,type:type.value,studentIds:rows.map(row=>row.studentId),classIds:[...new Set(rows.map(row=>row.classId))],objective:String(data.get("objective")||"").trim(),activities:String(data.get("activities")||"").trim(),durationDays:Number(data.get("duration")),reviewDate:String(data.get("reviewDate")||""),materials:String(data.get("materials")||"").trim(),strategy:String(data.get("strategy")||""),status:"active",progress:[],createdAt:now,updatedAt:now});
+      if(!persist()){state.lessonInterventionPlans=previous;return;}
+      closeModal();toast("تم حفظ الخطة وربطها بالتلاميذ المستهدفين.");renderSubjectDetails();
+    };
+  });
+}
+function recordSkillInterventionProgress(planId){
+  state.lessonInterventionPlans ||= [];
+  const plan=state.lessonInterventionPlans.find(row=>row.id===planId);if(!plan)return;
+  const note=prompt("اكتب نتيجة التنفيذ أو ملاحظة المتابعة:");
+  if(note===null)return;if(!note.trim()){toast("اكتب ملاحظة متابعة قبل الحفظ.");return;}
+  const previous=structuredClone(state.lessonInterventionPlans);
+  plan.progress||=[];plan.progress.push({id:uid("skill_plan_progress"),note:note.trim(),recordedAt:new Date().toISOString()});plan.updatedAt=new Date().toISOString();
+  if(!persist()){state.lessonInterventionPlans=previous;return;}
+  toast("تم تسجيل متابعة الخطة.");renderSubjectDetails();
+}
+function completeSkillInterventionPlan(planId){
+  state.lessonInterventionPlans ||= [];
+  const plan=state.lessonInterventionPlans.find(row=>row.id===planId);if(!plan||plan.status==="completed")return;
+  if(!confirm("اعتماد إكمال الخطة؟ ستبقى محفوظة في السجل."))return;
+  const previous=structuredClone(state.lessonInterventionPlans);plan.status="completed";plan.completedAt=new Date().toISOString();plan.updatedAt=plan.completedAt;
+  if(!persist()){state.lessonInterventionPlans=previous;return;}
+  toast("تم إكمال الخطة مع الاحتفاظ بسجلها.");renderSubjectDetails();
+}
+
 function buildSubjectSkillAnalytics(subjectId,lessons,classIds,gradeId=""){
   const lessonById=new Map(lessons.map(lesson=>[lesson.id,lesson]));
   const classById=new Map((state.classes||[]).map(cls=>[cls.id,cls]));
