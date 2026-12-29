@@ -205,28 +205,51 @@ function renderSubjectDetails(){
     el("main-content").innerHTML=renderHeader("ملف المادة","تعذر العثور على المادة المطلوبة")+emptyState("📚","المادة غير موجودة","ربما أُزيلت أو تغير سجلها.")+'<button class="btn secondary" data-go="subjectsManagement">العودة إلى إدارة المواد</button>';
     return;
   }
+  state.curriculumUnits ||= [];
+  state.curriculumLessons ||= [];
   const matches=row=>!!row&&(row.subjectId===subject.id||subjectRowMatches(subject,row));
   const assignments=(state.classes||[]).flatMap(cls=>classSubjectAssignments(cls).filter(row=>row.subjectId===subject.id||subjectNameMatches(subject,row.subject)).map(row=>({cls,row})));
   const books=(state.curriculumDocuments||[]).filter(matches);
   const archivedBooks=(state.curriculumArchive||[]).filter(matches);
   const plans=(state.plans||[]).filter(matches).sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   const smartPlans=(state.aiPlans||[]).filter(matches);
-  const lessons=Object.values(state.schedule||{}).filter(matches);
-  const grades=(subject.gradeIds||[]).map(n=>GRADES[n-1]).filter(Boolean);
+  const lessonsInSchedule=Object.values(state.schedule||{}).filter(matches);
+  const grades=(subject.gradeIds||[]).map(Number).filter(n=>n>=1&&n<=6);
+  const units=state.curriculumUnits.filter(row=>row.subjectId===subject.id).sort((a,b)=>(Number(a.gradeId)-Number(b.gradeId))||(Number(a.order)-Number(b.order))||(a.title||"").localeCompare(b.title||"","ar"));
+  const lessons=state.curriculumLessons.filter(row=>row.subjectId===subject.id).sort((a,b)=>(Number(a.gradeId)-Number(b.gradeId))||(Number(a.lessonNumber||0)-Number(b.lessonNumber||0))||(a.title||"").localeCompare(b.title||"","ar"));
+  const gradeLabel=grade=>GRADES[Number(grade)-1]||"غير محدد";
+  const statusLabel=status=>({planned:"قيد التخطيط",in_progress:"قيد التدريس",completed:"مكتمل",paused:"مؤجل"}[status]||"قيد التخطيط");
   const assignmentMarkup=assignments.length?assignments.map(({cls,row})=>{
     const teacher=byId(state.teachers,row.teacherId);
     return '<article class="list-item"><div><strong>'+escapeHTML(classLabel(cls))+'</strong><small>'+(teacher?escapeHTML(teacher.name):"لم يحدد المعلم")+' • '+(Number(row.weeklyCount)||0)+' حصة أسبوعية</small></div><span class="pill">'+escapeHTML(cls.grade||"")+'</span></article>';
   }).join(""):emptyState("🏫","لا توجد إسنادات صفية","اربط المادة بالصفوف وحدد عدد الحصص من إعدادات الصف.");
   const bookMarkup=books.length?books.map(book=>'<article class="list-item"><div><strong>'+escapeHTML(book.title||"كتاب دون عنوان")+'</strong><small>'+escapeHTML(curriculumRoleLabel(book.role))+' • '+escapeHTML(curriculumStatusLabel(book.status))+'</small></div><button class="btn small secondary" data-subject-book-open="'+escapeHTML(book.id)+'">فتح الكتاب</button></article>').join(""):emptyState("📖","لا توجد كتب مرتبطة","يمكن إضافة كتب المنهج والأنشطة من مكتبة الكتب.");
   const planMarkup=plans.length?plans.slice(0,8).map(plan=>'<article class="list-item"><div><strong>'+escapeHTML(plan.title||"تحضير دون عنوان")+'</strong><small>'+escapeHTML(plan.grade||"")+' • '+fmtDate(plan.date)+'</small></div><button class="btn small secondary" data-subject-plan-open="'+escapeHTML(plan.id)+'">عرض التحضير</button></article>').join(""):emptyState("📝","لا توجد تحاضير محفوظة","ستظهر هنا الخطط المرتبطة بهذه المادة.");
+  const gradeOptions=grades.map(grade=>'<option value="'+grade+'">'+escapeHTML(gradeLabel(grade))+'</option>').join("");
+  const unitOptionsFor=grade=>units.filter(unit=>Number(unit.gradeId)===Number(grade)).map(unit=>'<option value="'+escapeHTML(unit.id)+'">'+escapeHTML(unit.title)+'</option>').join("");
+  const lessonCard=lesson=>'<article class="list-item curriculum-lesson-item"><div><strong>'+escapeHTML(lesson.lessonNumber?("الدرس "+lesson.lessonNumber+" — "):"")+escapeHTML(lesson.title)+'</strong><small>'+escapeHTML(gradeLabel(lesson.gradeId))+' • '+(lesson.pageStart?("صفحة "+lesson.pageStart+(lesson.pageEnd&&lesson.pageEnd!==lesson.pageStart?"–"+lesson.pageEnd:"")+" • "):"")+(Number(lesson.durationMinutes)||40)+' دقيقة • '+escapeHTML(statusLabel(lesson.status))+'</small></div><div class="subject-admin-actions"><button class="btn small secondary" data-lesson-edit="'+escapeHTML(lesson.id)+'">تعديل</button><button class="btn small danger" data-lesson-delete="'+escapeHTML(lesson.id)+'">حذف</button></div></article>';
+  const unitsMarkup=grades.map(grade=>{
+    const gradeUnits=units.filter(unit=>Number(unit.gradeId)===grade);
+    const gradeLessons=lessons.filter(lesson=>Number(lesson.gradeId)===grade&&!lesson.unitId);
+    const unitCards=gradeUnits.map(unit=>{
+      const rows=lessons.filter(lesson=>lesson.unitId===unit.id);
+      return '<section class="subject-admin-section"><div class="list-item"><div><strong>'+escapeHTML(unit.title)+'</strong><small>'+escapeHTML(gradeLabel(grade))+' • '+rows.length+' درس'+(unit.description?' • '+escapeHTML(unit.description):"")+'</small></div><div class="subject-admin-actions"><button class="btn small secondary" data-unit-edit="'+escapeHTML(unit.id)+'">تعديل</button><button class="btn small danger" data-unit-delete="'+escapeHTML(unit.id)+'">حذف</button></div></div><div class="list">'+(rows.length?rows.map(lessonCard).join(""):emptyState("📘","لا توجد دروس داخل هذه الوحدة","أضف درساً واختر هذه الوحدة."))+'</div></section>';
+    }).join("");
+    return '<section class="subject-admin-section"><h4 class="section-title">الصف '+escapeHTML(gradeLabel(grade))+'</h4>'+(unitCards||emptyState("📚","لا توجد وحدات بعد","يمكنك إضافة وحدة، أو إضافة دروس مستقلة دون وحدة."))+(gradeLessons.length?'<h5>دروس مستقلة</h5><div class="list">'+gradeLessons.map(lessonCard).join("")+'</div>':"")+'</section>';
+  }).join("");
   let html=renderHeader(subject.name,subject.description||"ملف المادة ومصادرها وسجلاتها التعليمية");
   html+='<div class="toolbar no-print"><button class="btn secondary" id="subject-details-back">→ إدارة المواد</button><button class="btn primary" id="subject-details-plans">＋ تحضير جديد</button><button class="btn secondary" id="subject-details-books">📚 مكتبة الكتب</button></div>';
-  html+='<section class="subject-admin-hero"><div><span class="subject-admin-kicker">الملف التعليمي للمادة</span><h2>'+escapeHTML(subject.shortName||subject.name)+'</h2><p>'+escapeHTML(subject.description||"لم يُضف وصف للمادة بعد.")+'</p><small>الصفوف: '+escapeHTML(grades.join("، ")||"غير محددة")+'</small></div><div class="subject-admin-emblem">'+escapeHTML(subject.icon||"📚")+'</div></section>';
+  html+='<section class="subject-admin-hero"><div><span class="subject-admin-kicker">الملف التعليمي للمادة</span><h2>'+escapeHTML(subject.shortName||subject.name)+'</h2><p>'+escapeHTML(subject.description||"لم يُضف وصف للمادة بعد.")+'</p><small>الصفوف: '+escapeHTML(grades.map(gradeLabel).join("، ")||"غير محددة")+'</small></div><div class="subject-admin-emblem">'+escapeHTML(subject.icon||"📚")+'</div></section>';
   html+='<section class="subject-admin-stats"><article><strong>'+assignments.length+'</strong><span>إسنادات صفية</span></article><article><strong>'+books.length+'</strong><span>كتب نشطة</span></article><article><strong>'+plans.length+'</strong><span>تحاضير محفوظة</span></article><article><strong>'+smartPlans.length+'</strong><span>خطط ذكية</span></article></section>';
   html+='<div class="subject-admin-notice"><strong>سلامة السجلات</strong><span>هذا الملف يعرض الروابط الموجودة في سجلات التطبيق الحالية. لا ينشئ نسخاً موازية للدرجات أو الواجبات أو الحصص، ولا يغيّر البيانات التاريخية.</span></div>';
+  html+='<h3 class="section-title">المنهج والوحدات والدروس</h3><div class="toolbar no-print"><button class="btn primary" id="curriculum-unit-toggle">＋ إضافة وحدة</button><button class="btn secondary" id="curriculum-lesson-toggle">＋ إضافة درس مستقل</button></div>';
+  html+='<form id="curriculum-unit-form" class="form-grid no-print" hidden><div class="form-group"><label for="curriculum-unit-grade">الصف</label><select id="curriculum-unit-grade" required>'+gradeOptions+'</select></div><div class="form-group"><label for="curriculum-unit-title">اسم الوحدة</label><input id="curriculum-unit-title" maxlength="120" required placeholder="مثال: الكائنات الحية"></div><div class="form-group"><label for="curriculum-unit-description">وصف مختصر (اختياري)</label><input id="curriculum-unit-description" maxlength="240" placeholder="فكرة الوحدة أو محورها"></div><div class="form-actions"><button class="btn primary" type="submit">حفظ الوحدة</button><button class="btn secondary" type="button" id="curriculum-unit-cancel">إلغاء</button></div></form>';
+  html+='<form id="curriculum-lesson-form" class="form-grid no-print" hidden><input type="hidden" id="curriculum-lesson-id"><div class="form-group"><label for="curriculum-lesson-grade">الصف</label><select id="curriculum-lesson-grade" required>'+gradeOptions+'</select></div><div class="form-group"><label for="curriculum-lesson-unit">الوحدة (اختياري)</label><select id="curriculum-lesson-unit"><option value="">درس مستقل دون وحدة</option></select></div><div class="form-group"><label for="curriculum-lesson-title">عنوان الدرس</label><input id="curriculum-lesson-title" maxlength="160" required placeholder="عنوان الدرس"></div><div class="form-group"><label for="curriculum-lesson-number">رقم الدرس (اختياري)</label><input id="curriculum-lesson-number" type="number" min="1" max="999" step="1"></div><div class="form-group"><label for="curriculum-lesson-page-start">من صفحة</label><input id="curriculum-lesson-page-start" type="number" min="1" step="1"></div><div class="form-group"><label for="curriculum-lesson-page-end">إلى صفحة</label><input id="curriculum-lesson-page-end" type="number" min="1" step="1"></div><div class="form-group"><label for="curriculum-lesson-duration">المدة بالدقائق</label><input id="curriculum-lesson-duration" type="number" min="1" max="240" value="40" required></div><div class="form-group"><label for="curriculum-lesson-status">حالة الدرس</label><select id="curriculum-lesson-status"><option value="planned">قيد التخطيط</option><option value="in_progress">قيد التدريس</option><option value="completed">مكتمل</option><option value="paused">مؤجل</option></select></div><div class="form-actions"><button class="btn primary" type="submit" id="curriculum-lesson-save">حفظ الدرس</button><button class="btn secondary" type="button" id="curriculum-lesson-cancel">إلغاء</button></div></form>';
+  html+=units.length||lessons.length?unitsMarkup:emptyState("📚","ابدأ بتنظيم المنهج","أضف وحدات الكتاب ودروسها، أو سجّل درساً مستقلاً إذا لم يكن المنهج مقسماً إلى وحدات.");
+  html+='<p class="muted">إجمالي الوحدات: '+units.length+' • إجمالي الدروس: '+lessons.length+' • الدروس المستقلة: '+lessons.filter(lesson=>!lesson.unitId).length+'</p>';
   html+='<h3 class="section-title">الصفوف والإسنادات</h3><section class="list">'+assignmentMarkup+'</section>';
   html+='<h3 class="section-title">الكتب والمناهج</h3><section class="list">'+bookMarkup+'</section>';
-  html+='<p class="muted">كتب مؤرشفة محفوظة: '+archivedBooks.length+' • حصص في الجدول الحالي: '+lessons.length+'</p>';
+  html+='<p class="muted">كتب مؤرشفة محفوظة: '+archivedBooks.length+' • حصص في الجدول الحالي: '+lessonsInSchedule.length+'</p>';
   html+='<h3 class="section-title">التحاضير والخطط</h3><section class="list">'+planMarkup+'</section>';
   html+='<div class="toolbar no-print"><button class="btn secondary" id="subject-details-progress">📈 سجل إنجاز المنهج</button><button class="btn secondary" id="subject-details-schedule">🗓️ الجدول اليومي</button></div>';
   el("main-content").innerHTML=html;
@@ -237,6 +260,72 @@ function renderSubjectDetails(){
   el("subject-details-schedule").onclick=()=>navigate("todaySchedule");
   document.querySelectorAll("[data-subject-book-open]").forEach(button=>button.onclick=()=>openStoredCurriculum(button.dataset.subjectBookOpen));
   document.querySelectorAll("[data-subject-plan-open]").forEach(button=>button.onclick=()=>openPlanPreview(byId(state.plans,button.dataset.subjectPlanOpen)));
+  const unitForm=el("curriculum-unit-form"),lessonForm=el("curriculum-lesson-form");
+  const lessonGrade=el("curriculum-lesson-grade"),lessonUnit=el("curriculum-lesson-unit");
+  const refreshUnitOptions=(grade,selected="")=>{
+    lessonUnit.innerHTML='<option value="">درس مستقل دون وحدة</option>'+unitOptionsFor(grade);
+    lessonUnit.value=selected;
+  };
+  el("curriculum-unit-toggle").onclick=()=>{lessonForm.hidden=true;unitForm.hidden=!unitForm.hidden;};
+  el("curriculum-lesson-toggle").onclick=()=>{unitForm.hidden=true;lessonForm.hidden=!lessonForm.hidden;lessonForm.reset();el("curriculum-lesson-id").value="";el("curriculum-lesson-duration").value="40";refreshUnitOptions(lessonGrade.value);el("curriculum-lesson-save").textContent="حفظ الدرس";};
+  el("curriculum-unit-cancel").onclick=()=>{unitForm.reset();unitForm.hidden=true;};
+  el("curriculum-lesson-cancel").onclick=()=>{lessonForm.reset();lessonForm.hidden=true;el("curriculum-lesson-id").value="";};
+  lessonGrade.onchange=()=>refreshUnitOptions(lessonGrade.value);
+  unitForm.onsubmit=event=>{
+    event.preventDefault();
+    const gradeId=Number(el("curriculum-unit-grade").value),title=el("curriculum-unit-title").value.trim(),description=el("curriculum-unit-description").value.trim();
+    if(!grades.includes(gradeId)||!title)return;
+    if(units.some(unit=>Number(unit.gradeId)===gradeId&&unit.title.trim().toLocaleLowerCase("ar")===title.toLocaleLowerCase("ar"))){toast("توجد وحدة بالاسم نفسه في هذا الصف.");return;}
+    state.curriculumUnits.push({id:uid("unit"),subjectId:subject.id,gradeId,title,description,order:units.filter(unit=>Number(unit.gradeId)===gradeId).length,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+    if(!persist())return;
+    toast("تم حفظ الوحدة.");renderSubjectDetails();
+  };
+  lessonForm.onsubmit=event=>{
+    event.preventDefault();
+    const id=el("curriculum-lesson-id").value,gradeId=Number(lessonGrade.value),unitId=lessonUnit.value,title=el("curriculum-lesson-title").value.trim();
+    const lessonNumber=el("curriculum-lesson-number").value?Number(el("curriculum-lesson-number").value):null;
+    const pageStart=el("curriculum-lesson-page-start").value?Number(el("curriculum-lesson-page-start").value):null;
+    const pageEnd=el("curriculum-lesson-page-end").value?Number(el("curriculum-lesson-page-end").value):null;
+    const durationMinutes=Number(el("curriculum-lesson-duration").value),status=el("curriculum-lesson-status").value;
+    if(!grades.includes(gradeId)||!title||!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>240)return;
+    if(unitId&&!units.some(unit=>unit.id===unitId&&Number(unit.gradeId)===gradeId)){toast("الوحدة المحددة لا تتبع الصف المختار.");return;}
+    if(pageStart!==null&&(!Number.isInteger(pageStart)||pageStart<1)||pageEnd!==null&&(!Number.isInteger(pageEnd)||pageEnd<1)||pageStart!==null&&pageEnd!==null&&pageEnd<pageStart){toast("تحقق من نطاق الصفحات؛ صفحة النهاية يجب ألا تسبق البداية.");return;}
+    if(lessonNumber!==null&&(!Number.isInteger(lessonNumber)||lessonNumber<1||lessonNumber>999)){toast("رقم الدرس غير صالح.");return;}
+    if(lessonNumber!==null&&lessons.some(row=>row.id!==id&&Number(row.gradeId)===gradeId&&Number(row.lessonNumber)===lessonNumber)){toast("رقم الدرس مستخدم مسبقاً في هذا الصف.");return;}
+    const record={subjectId:subject.id,gradeId,unitId,title,lessonNumber,pageStart,pageEnd,durationMinutes,status,updatedAt:new Date().toISOString()};
+    if(id){
+      const current=state.curriculumLessons.find(row=>row.id===id&&row.subjectId===subject.id);if(!current){toast("تعذر العثور على الدرس لتعديله.");return;}
+      Object.assign(current,record);
+    }else state.curriculumLessons.push({id:uid("lesson"),...record,createdAt:new Date().toISOString()});
+    if(!persist())return;
+    toast(id?"تم تحديث الدرس.":"تم حفظ الدرس.");renderSubjectDetails();
+  };
+  document.querySelectorAll("[data-unit-edit]").forEach(button=>button.onclick=()=>{
+    const unit=units.find(row=>row.id===button.dataset.unitEdit);if(!unit)return;
+    const title=prompt("تعديل اسم الوحدة",unit.title);if(title===null)return;
+    const next=title.trim();if(!next){toast("اسم الوحدة مطلوب.");return;}
+    if(units.some(row=>row.id!==unit.id&&Number(row.gradeId)===Number(unit.gradeId)&&row.title.trim().toLocaleLowerCase("ar")===next.toLocaleLowerCase("ar"))){toast("توجد وحدة بالاسم نفسه في هذا الصف.");return;}
+    unit.title=next;unit.updatedAt=new Date().toISOString();if(persist())renderSubjectDetails();
+  });
+  document.querySelectorAll("[data-unit-delete]").forEach(button=>button.onclick=()=>{
+    const unit=units.find(row=>row.id===button.dataset.unitDelete);if(!unit)return;
+    if(state.curriculumLessons.some(row=>row.unitId===unit.id)){toast("لا يمكن حذف وحدة تحتوي على دروس. انقل الدروس أو احذفها أولاً.");return;}
+    if(!confirm("حذف الوحدة «"+unit.title+"»؟"))return;
+    state.curriculumUnits=state.curriculumUnits.filter(row=>row.id!==unit.id);if(persist())renderSubjectDetails();
+  });
+  document.querySelectorAll("[data-lesson-edit]").forEach(button=>button.onclick=()=>{
+    const lesson=lessons.find(row=>row.id===button.dataset.lessonEdit);if(!lesson)return;
+    unitForm.hidden=true;lessonForm.hidden=false;el("curriculum-lesson-id").value=lesson.id;lessonGrade.value=String(lesson.gradeId);refreshUnitOptions(lesson.gradeId,lesson.unitId||"");
+    el("curriculum-lesson-title").value=lesson.title||"";el("curriculum-lesson-number").value=lesson.lessonNumber??"";
+    el("curriculum-lesson-page-start").value=lesson.pageStart??"";el("curriculum-lesson-page-end").value=lesson.pageEnd??"";
+    el("curriculum-lesson-duration").value=lesson.durationMinutes||40;el("curriculum-lesson-status").value=lesson.status||"planned";
+    el("curriculum-lesson-save").textContent="حفظ التعديلات";lessonForm.scrollIntoView({behavior:"smooth",block:"center"});
+  });
+  document.querySelectorAll("[data-lesson-delete]").forEach(button=>button.onclick=()=>{
+    const lesson=lessons.find(row=>row.id===button.dataset.lessonDelete);if(!lesson)return;
+    if(!confirm("حذف الدرس «"+lesson.title+"»؟"))return;
+    state.curriculumLessons=state.curriculumLessons.filter(row=>row.id!==lesson.id);if(persist())renderSubjectDetails();
+  });
 }
 
 function renderSubjectManagement(){
