@@ -179,6 +179,15 @@ assert.match(app,/function renderPupilSkillProgress\(studentId,subject,classId="
 assert.ok(app.includes('${renderPupilSkillProgress(student.id,subject,student.classId)}'));
 assert.match(app,/السجل الزمني لآخر المتابعات/);
 assert.match(app,/مرات المتابعة/);
+assert.ok(subjects.includes('id="subject-details-skill-report"'));
+assert.ok(subjects.includes('تقرير متابعة المهارات'));
+assert.ok(subjects.includes('id="skill-report-class"'));
+assert.ok(subjects.includes('id="skill-report-lesson"'));
+assert.ok(subjects.includes('pupils.some(student=>student.id===row.studentId)'));
+for(const level of ["not_yet","developing","mastered","advanced"])assert.ok(subjects.includes('count("'+level+'")'));
+assert.ok(subjects.includes("لم يُقيّم"));
+assert.ok(subjects.includes("أحدث مستوى مسجل لكل تلميذ"));
+
 assert.ok(styles.includes(".lesson-skill-assessment-form"));
 assert.ok(styles.includes(".lesson-skill-history-list"));
 assert.ok(app.includes('"lessonSkillAssessments"'));
