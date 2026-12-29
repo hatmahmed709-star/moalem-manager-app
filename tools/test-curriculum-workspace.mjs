@@ -143,5 +143,11 @@ assert.ok(app.includes('["استراتيجيات التدريس",p.strategyNames
 assert.ok(subjects.includes("strategyIds:lessonStrategyLinks.filter"));
 assert.ok(subjects.includes("strategyNames:lessonStrategyLinks.filter"));
 
+assert.ok(app.includes('strategyIds:Array.isArray(p.strategyIds)?p.strategyIds:[]'));
+assert.ok(app.includes('strategyNames:String(fd.get("strategyNames")||"")'));
+assert.ok(app.includes('["استراتيجيات التدريس",p.strategyNames]'));
+assert.ok(subjects.includes("strategyIds:lessonStrategyLinks.filter"));
+assert.ok(subjects.includes("strategyNames:lessonStrategyLinks.filter"));
+
 
 console.log("PASS: empty user-managed subjects, dynamic PDF library, progress, notes, highlights, page assistant, local Arabic OCR, offline assets and deferred APK build.");
