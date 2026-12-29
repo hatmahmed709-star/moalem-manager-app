@@ -3265,7 +3265,7 @@ function renderDailyCheckin() {
     const scheduleKey=`${schoolShiftForDay(DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(new Date())))}|${classId}|${DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(new Date()))}|${info.period.number}|slot`;
     const scheduled=state.schedule?.[scheduleKey];
     const subjectLabel=scheduled?.subject?escapeHTML(scheduled.subject)+" • ":"";
-    return `<section class="inspection-period-timing" id="inspection-period-timing" data-mode="${info.mode}" data-target-seconds="${info.targetSeconds||0}"><div class="inspection-period-heading"><strong>${info.mode==="during"?"الحصة الجارية":info.mode==="before"?"الحصة القادمة":"توقيت آخر حصة"}</strong><small>${subjectLabel}الحصة ${ordinal(info.period.number)}</small></div><div class="inspection-period-times"><span>البداية <b>${info.period.start}</b></span><span>النهاية <b>${info.period.end}</b></span></div><p id="inspection-period-remaining">${escapeHTML(info.message)}</p></section>`;
+    return `<section class="inspection-period-timing" id="inspection-period-timing" data-mode="${info.mode}" data-target-seconds="${info.targetSeconds||0}"><div class="inspection-period-heading"><strong class="inspection-period-title">${info.mode==="during"?"الحصة الجارية":info.mode==="before"?"الحصة القادمة":"توقيت آخر حصة"}</strong><small class="inspection-period-subtitle">${subjectLabel}الحصة ${ordinal(info.period.number)}</small></div><div class="inspection-period-times"><span>البداية <b class="inspection-period-start">${info.period.start}</b></span><span>النهاية <b class="inspection-period-end">${info.period.end}</b></span></div><p id="inspection-period-remaining">${escapeHTML(info.message)}</p></section>`;
   };
   const scoreButtons=Array.from({length:availableDailyScore+1},(_,n)=>`<button type="button" class="score-button ${Number(score)===n&&score!==""?"selected":""}" data-daily-score="${n}">${n}</button>`).join("");
   const notebookLabels={full:"حل الواجب",half:"حل نصفه",none:"لم يحل"};
@@ -3305,6 +3305,15 @@ function renderDailyCheckin() {
     if(!info.period){panel.innerHTML=`<div><strong>توقيت الحصة</strong><small>${escapeHTML(info.message)}</small></div>`;return;}
     panel.dataset.mode=info.mode;
     panel.dataset.targetSeconds=String(info.targetSeconds||0);
+    const dayIndex=DAYS.indexOf(new Intl.DateTimeFormat("ar-IQ",{weekday:"long"}).format(new Date()));
+    const shift=dayIndex>=0?schoolShiftForDay(dayIndex):"صباحي";
+    const scheduleKey=dayIndex>=0?`${shift}|${classId}|${dayIndex}|${info.period.number}|slot`:"";
+    const scheduled=state.schedule?.[scheduleKey];
+    const title=el("inspection-period-title"),subtitle=el("inspection-period-subtitle"),start=el("inspection-period-start"),end=el("inspection-period-end");
+    if(title)title.textContent=info.mode==="during"?"الحصة الجارية":info.mode==="before"?"الحصة القادمة":"توقيت آخر حصة";
+    if(subtitle)subtitle.textContent=`${scheduled?.subject?scheduled.subject+" • ":""}الحصة ${ordinal(info.period.number)}`;
+    if(start)start.textContent=info.period.start;
+    if(end)end.textContent=info.period.end;
     const now=new Date(),remainingSeconds=Math.max(0,Math.ceil((info.targetSeconds||0)-(now.getHours()*3600+now.getMinutes()*60+now.getSeconds())));
     const minutes=Math.floor(remainingSeconds/60),seconds=remainingSeconds%60;
     remainingLabel.textContent=info.mode==="during"?`الوقت المتبقي: ${minutes} دقيقة و${String(seconds).padStart(2,"0")} ثانية`:info.mode==="before"?`تبدأ بعد: ${minutes} دقيقة و${String(seconds).padStart(2,"0")} ثانية`:info.message;
