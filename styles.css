@@ -1654,3 +1654,19 @@ tr:last-child td { border-bottom: 0; }
 }
 .class-card:focus-visible { outline:3px solid #facc65; outline-offset:3px; }
 body.dark .class-card { color:#f8fbff; border-color:#64dbe4; }
+
+
+/* Comprehensive student record: consistent spacing and readable responsive tables. */
+.student-record-section{margin-top:14px;min-width:0}
+.student-record-section .table-wrap{max-width:100%;overflow-x:auto}
+.student-record-section table{width:100%;border-collapse:collapse;min-width:480px}
+.student-record-section th,.student-record-section td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:right;vertical-align:top}
+.student-record-section th{color:var(--primary-2);background:var(--surface-2);font-weight:850;white-space:nowrap}
+.student-record-section td{color:var(--text);font-size:.88rem;line-height:1.6}
+@media print{
+ .student-record-section{break-inside:auto;page-break-inside:auto;margin-top:8px}
+ .student-record-section h2{break-after:avoid-page;page-break-after:avoid}
+ .student-record-section tr{break-inside:avoid;page-break-inside:avoid}
+ .student-record-section table{min-width:0;font-size:9pt}
+ .student-record-section th,.student-record-section td{padding:4px 5px}
+}
