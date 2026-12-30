@@ -4291,7 +4291,7 @@ function unifiedStudentHomework(student){
  return Object.entries(state.homework||{}).flatMap(([key,group])=>{const parts=key.split('|');if(parts.length<2||parts[1]!==student.classId)return[];const record=group?.[student.id];return record?[{date:parts[0],subject:parts[2]||'—',notebook:!!record.notebook,workbook:!!record.workbook,activityCompletion:record.activityCompletion||(record.workbook?'full':'none'),activityStatus:record.activityStatus||(record.workbook?'كامل':'لم يكتب'),notebookRequired:!!record.notebookRequired,activityRequired:!!record.activityRequired,status:record.status||'—',note:record.note||'',source:record.source||'',updatedAt:record.updatedAt||''}]:[];}).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function unifiedIndividualPrint(student,options={}){
- const cls=byId(state.classes,student.classId),from=String(options.from||""),to=String(options.to||""),selected=new Set(Array.isArray(options.sections)&&options.sections.length?options.sections:["profile","attendance","grades","homework","behavior","inspection","interventions"]);
+ const cls=byId(state.classes,student.classId),from=String(options.from||""),to=String(options.to||""),selected=new Set(Array.isArray(options.sections)?options.sections:["profile","attendance","grades","homework","behavior","inspection","interventions"]);
  const inRange=value=>{const date=String(value||"").slice(0,10);return (!from||date>=from)&&(!to||date<=to);};
  const attendance=unifiedStudentAttendance(student).filter(row=>inRange(row.date));
  const homework=unifiedStudentHomework(student).filter(row=>inRange(row.date));
