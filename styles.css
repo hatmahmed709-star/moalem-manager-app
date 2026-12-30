@@ -1670,3 +1670,21 @@ body.dark .class-card { color:#f8fbff; border-color:#64dbe4; }
  .student-record-section table{min-width:0;font-size:9pt}
  .student-record-section th,.student-record-section td{padding:4px 5px}
 }
+
+
+/* Individual student report controls and repeated print identity. */
+.individual-report-options{margin-top:14px}
+.individual-section-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+.individual-section-options label{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);font-weight:700}
+.individual-section-options input{accent-color:var(--primary);width:18px;height:18px}
+.individual-photo{display:block;width:76px;height:76px;object-fit:cover;border-radius:14px;border:2px solid var(--accent);margin:0 auto 6px}
+.individual-period{text-align:center;font-size:9pt;color:#555;margin:0 0 3mm}
+.individual-repeat-name{grid-column:1/-1;text-align:center;font-weight:900;font-size:12pt;color:var(--primary);padding-top:1mm}
+@media print{
+ .individual-report-options{display:none!important}
+ .unified-individual section{break-inside:auto;page-break-inside:auto}
+ .unified-individual section h3{break-after:avoid-page;page-break-after:avoid}
+ .unified-individual .unified-print-table thead{display:table-header-group}
+ .unified-individual .unified-print-table tr{break-inside:avoid;page-break-inside:avoid}
+ .individual-photo{width:22mm;height:22mm}
+}
