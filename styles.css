@@ -1628,32 +1628,32 @@ tr:last-child td { border-bottom: 0; }
   .daily-inspection .activity-completion-control .quick-button { font-size:.56rem; }
 }
 
-/* Modern luminous class tiles with high-contrast typography */
-.class-card {
-  border: 1px solid rgba(125,211,252,.72);
-  color: #f8fbff;
-  background: linear-gradient(118deg,#123b67 0%,#126b82 54%,#168b91 100%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), inset 0 -10px 20px rgba(4,30,55,.16), 0 8px 22px rgba(12,87,117,.22);
+/* Modern class tiles follow the active application theme. */
+.class-card{
+ border:1px solid color-mix(in srgb,var(--accent) 68%,var(--border));
+ color:var(--on-primary);
+ background:linear-gradient(118deg,var(--primary),var(--primary-2) 54%,var(--teal));
+ box-shadow:0 8px 22px color-mix(in srgb,var(--primary) 18%,transparent);
 }
-.class-card::before { border-color: rgba(224,247,255,.34); }
-.class-card::after { color: rgba(210,246,255,.13); }
-.class-card strong { color:#fff; font-size:.94rem; font-weight:900; letter-spacing:.1px; text-shadow:0 1px 2px rgba(0,0,0,.16); }
-.class-card small { color:rgba(242,250,255,.88); font-weight:600; }
-.class-card .class-number {
-  color:#07324b;
-  background:linear-gradient(145deg,#b9f3f0,#62d5dc);
-  border:2px solid rgba(255,255,255,.82);
-  box-shadow:0 4px 13px rgba(0,0,0,.18);
+.class-card::before{border-color:color-mix(in srgb,var(--surface) 34%,transparent)}
+.class-card::after{color:color-mix(in srgb,var(--on-primary) 13%,transparent)}
+.class-card strong{color:var(--on-primary);font-size:.94rem;font-weight:900;letter-spacing:.1px;text-shadow:0 1px 2px color-mix(in srgb,var(--primary) 35%,transparent)}
+.class-card small{color:color-mix(in srgb,var(--on-primary) 88%,transparent);font-weight:600}
+.class-card .class-number{
+ color:var(--primary);
+ background:linear-gradient(145deg,var(--surface),var(--accent));
+ border:2px solid color-mix(in srgb,var(--surface) 82%,transparent);
+ box-shadow:0 4px 13px color-mix(in srgb,var(--primary) 18%,transparent);
 }
-.class-card-tail, .class-card-tail small, .class-card-tail i { color:#f8fbff; }
-.class-card-tail .class-count {
-  color:#06354c;
-  background:linear-gradient(145deg,#d5fbf5,#8de8dc);
-  border:1px solid rgba(255,255,255,.85);
-  box-shadow:0 3px 9px rgba(0,0,0,.16);
+.class-card-tail,.class-card-tail small,.class-card-tail i{color:var(--on-primary)}
+.class-card-tail .class-count{
+ color:var(--primary);
+ background:linear-gradient(145deg,var(--surface),var(--accent));
+ border:1px solid color-mix(in srgb,var(--surface) 85%,transparent);
+ box-shadow:0 3px 9px color-mix(in srgb,var(--primary) 16%,transparent);
 }
-.class-card:focus-visible { outline:3px solid #facc65; outline-offset:3px; }
-body.dark .class-card { color:#f8fbff; border-color:#64dbe4; }
+.class-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
 
 
 /* Comprehensive student record: consistent spacing and readable responsive tables. */
