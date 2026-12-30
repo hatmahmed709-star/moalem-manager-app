@@ -4435,7 +4435,7 @@ function openUnifiedPrint(type,classId,studentId,subject,month,term,individualOp
  }).filter(Boolean);
  const headerEnabled=state.settings.printHeaderEnabled!==false,footerEnabled=state.settings.printFooterEnabled!==false;
  const makeHeaderColumn=position=>renderedFields.filter(x=>x.position===position).map(x=>x.html).join('');
- const header=headerEnabled?'<header class="unified-print-header"><section class="right">'+makeHeaderColumn('right')+'</section><section class="center">'+makeHeaderColumn('center')+'</section><section class="left">'+makeHeaderColumn('left')+'</section></header>':'';
+ const header=headerEnabled?'<header class="unified-print-header"><section class="right">'+makeHeaderColumn('right')+'</section><section class="center">'+makeHeaderColumn('center')+'</section><section class="left">'+makeHeaderColumn('left')+'</section>'+(type==='individual'&&student?'<div class="individual-repeat-name">ملف التلميذ: '+escapeHTML(student.fullName)+'</div>':'')+'</header>':'';
  const footerFields=footerEnabled?renderedFields.filter(x=>x.position==='footer').map(x=>x.html).join(''):'';
  const footer=footerFields?'<footer class="unified-print-footer">'+footerFields+'</footer>':'';
  const pageNumberRule=showPageNumbers?'@bottom-center{content:"صفحة " counter(page) " من " counter(pages);font:9pt Tahoma,Arial}':'';
